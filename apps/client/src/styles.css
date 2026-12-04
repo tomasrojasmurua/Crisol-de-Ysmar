@@ -589,6 +589,7 @@ body {
   .camp-stage *,
   .menu-title h1::before,
   .menu-title h1::after,
+  #ui .menu-entry.fresh::after,
   #ui .menu-play::before {
     animation: none !important;
   }
