@@ -1,0 +1,153 @@
+import type { ElementId } from '@crisol/core';
+import { el } from '../dom';
+import { CampParticles } from './CampParticles';
+import { CAMP_SCENES, type CampCloth, type CampScene } from './scenes';
+
+/** Franjas por tela: más franjas, ondas más suaves (y más capas para el celular). */
+const STRIPS = 7;
+
+/**
+ * El campamento vivo: la pintura de tu Linaje con la cámara que respira, fuegos que titilan,
+ * banderas que ondean, los hilos del Crisol que vibran, niebla que pasa y partículas. Todo va
+ * con animaciones del navegador (solo transformaciones y opacidad) y un lienzo 2D chico, sin
+ * imágenes nuevas. Con "reducir movimiento" queda la pintura con sus luces quietas.
+ */
+export class CampLife {
+  private readonly stage = el('div', 'camp-stage');
+  private particles: CampParticles | null = null;
+  private running = false;
+  private light = false;
+  private url = '';
+
+  constructor(private readonly host: HTMLElement) {
+    this.stage.setAttribute('aria-hidden', 'true');
+    host.append(this.stage);
+  }
+
+  /** Arma el campamento de `school` sobre la pintura ya cargada en `url`. */
+  show(school: ElementId, url: string): void {
+    const scene = CAMP_SCENES[school];
+    this.particles?.stop();
+    this.stage.replaceChildren();
+    this.url = url;
+    this.stage.style.setProperty('--camp-image', `url("${url}")`);
+    this.stage.dataset.school = school;
+    this.stage.append(...mist(scene), ...threads(scene), ...glows(scene));
+    for (const cloth of scene.cloth) this.stage.append(clothPiece(cloth));
+    if (scene.water) this.stage.append(water(scene.water));
+    if (scene.lightning) this.stage.append(el('div', 'camp-lightning'));
+    this.particles = new CampParticles(scene);
+    this.particles.light = this.light;
+    this.stage.append(this.particles.canvas);
+    if (this.running) this.start();
+  }
+
+  /** La pintura y dónde está dibujada ahora (con la cámara que respira), para el retrato 3D. */
+  get backdrop(): { url: string; area: DOMRect } | null {
+    return this.url ? { url: this.url, area: this.stage.getBoundingClientRect() } : null;
+  }
+
+  /** Liviana (celulares modestos): menos partículas y sin cámara que respira. */
+  setLight(value: boolean): void {
+    this.light = value;
+    this.host.classList.toggle('camp-light', value);
+    if (this.particles) this.particles.light = value;
+  }
+
+  /** Se mueve solo mientras el menú está a la vista. */
+  setRunning(value: boolean): void {
+    this.running = value;
+    if (value) this.start();
+    else this.particles?.stop();
+  }
+
+  private start(): void {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    this.particles?.start();
+  }
+}
+
+/** Un elemento ubicado en % de la pintura. */
+function placed(className: string, x: number, y: number, w: number, h: number): HTMLElement {
+  const node = el('div', className);
+  node.style.cssText = `left:${x}%;top:${y}%;width:${w}%;height:${h}%`;
+  return node;
+}
+
+function glows(scene: CampScene): HTMLElement[] {
+  return scene.glows.map((glow) => {
+    const node = placed(
+      `camp-glow ${glow.kind}`,
+      glow.x - glow.w / 2,
+      glow.y - glow.h / 2,
+      glow.w,
+      glow.h,
+    );
+    node.style.setProperty('--glow', glow.color);
+    node.style.animationDelay = `-${glow.delay ?? 0}s`;
+    if (glow.kind === 'blink') node.append(el('span', 'camp-lid'));
+    return node;
+  });
+}
+
+/** Los cinco hilos del Crisol: cada uno vibra a su ritmo. */
+function threads(scene: CampScene): HTMLElement[] {
+  return scene.threads.map((x, index) => {
+    const node = placed('camp-thread', x - 0.9, 0, 1.8, scene.threadsBottom);
+    node.style.setProperty('--thread', THREAD_COLORS[index] ?? '#fff');
+    node.style.animationDelay = `-${index * 0.7}s`;
+    node.style.animationDuration = `${2.6 + index * 0.35}s`;
+    return node;
+  });
+}
+
+/** Rojo, celeste, azul, verde y violeta: el orden en que los pinta cada campamento. */
+const THREAD_COLORS = ['#ff6a2b', '#8fd3ff', '#2f7dff', '#5fd068', '#a35cff'];
+
+function mist(scene: CampScene): HTMLElement[] {
+  return scene.mist.map((band, index) => {
+    const node = placed('camp-mist', -20, band.y, 140, band.h);
+    node.style.setProperty('--mist', band.color);
+    node.style.animationDuration = `${38 + index * 17}s`;
+    node.style.animationDirection = index % 2 ? 'alternate-reverse' : 'alternate';
+    return node;
+  });
+}
+
+function water(area: NonNullable<CampScene['water']>): HTMLElement {
+  const node = placed('camp-water', area.x, area.y, area.w, area.h);
+  node.append(el('span', 'camp-water-glints'));
+  return node;
+}
+
+/**
+ * Una tela cortada en franjas de la misma pintura. Cada franja muestra su pedazo exacto de la
+ * imagen y se mece con un retraso, de modo que la onda baja (o corre) desde el amarre.
+ */
+function clothPiece(cloth: CampCloth): HTMLElement {
+  const group = el('div', `camp-cloth pin-${cloth.pin}`);
+  const vertical = cloth.pin === 'top';
+  for (let i = 0; i < STRIPS; i++) {
+    const along = (i + 0.5) / STRIPS;
+    // Desde el amarre hacia la punta: la punta es la que más se mueve.
+    const reach = cloth.pin === 'right' ? 1 - along : along;
+    const x = vertical ? cloth.x : cloth.x + (cloth.w * i) / STRIPS;
+    const y = vertical ? cloth.y + (cloth.h * i) / STRIPS : cloth.y;
+    const w = vertical ? cloth.w : cloth.w / STRIPS;
+    const h = vertical ? cloth.h / STRIPS : cloth.h;
+    // Un pelo más grande que su franja, para que no se vean rendijas al moverse.
+    const strip = placed('camp-strip', x, y, w + (vertical ? 0 : 0.15), h + (vertical ? 0.25 : 0));
+    strip.style.backgroundSize = `${(100 / w) * 100}% ${(100 / h) * 100}%`;
+    strip.style.backgroundPosition = `${percent(x, w)}% ${percent(y, h)}%`;
+    strip.style.setProperty('--sway', `${(cloth.sway * reach ** 1.3).toFixed(3)}cqw`);
+    strip.style.animationDuration = `${cloth.period}s`;
+    strip.style.animationDelay = `-${(reach * cloth.period * 0.35).toFixed(2)}s`;
+    group.append(strip);
+  }
+  return group;
+}
+
+/** La posición de fondo (en %) que muestra justo el pedazo que empieza en `start`. */
+function percent(start: number, size: number): number {
+  return size >= 100 ? 0 : (start / (100 - size)) * 100;
+}

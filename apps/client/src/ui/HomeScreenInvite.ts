@@ -16,7 +16,7 @@ const SHARE_ICON =
   '<path d="M12 15V3M8 7l4-4 4 4"/></svg>';
 
 /**
- * En iPhone, una tarjeta discreta en el menú (bajo Sonido) invita a agregar el juego a la
+ * En iPhone, un ícono discreto arriba a la derecha del menú invita a agregar el juego a la
  * pantalla de inicio para que Safari no borre el progreso. Al tocarla se explica cómo, y
  * mientras la explicación está abierta la dirección lleva el progreso para el ícono nuevo.
  */
@@ -25,7 +25,7 @@ export class HomeScreenInvite {
   private readonly sheet: HTMLElement;
 
   constructor(side: HTMLElement, overlayParent: HTMLElement) {
-    this.card = el('button', 'menu-card menu-home');
+    this.card = el('button', 'menu-home');
     this.card.type = 'button';
     this.card.innerHTML = `
       ${MENU_ICONS.keep}
