@@ -1,11 +1,12 @@
-import { createMatch, type GameRules, type Wizard } from '@crisol/core';
+import { createMatch, type ElementId, type GameRules, type Wizard } from '@crisol/core';
 import * as THREE from 'three';
+import { CAMP_LIGHTS, type CampLight, STUDIO_LIGHT } from './campLight';
 import { PORTRAIT_RIM_STRENGTH, type WizardLook, WizardView } from './WizardView';
 
 /**
- * Tu mago en la tarjeta del menú: una escena aparte, con su propia luz de estudio, que se
- * dibuja encima de la arena solo en el recuadro de la tarjeta. Así se ve exactamente como
- * lo vestiste, sin un retrato pintado aparte.
+ * Tu mago en el menú: una escena aparte que se dibuja solo en su recuadro. Lo ilumina su
+ * campamento (la fogata, los faroles, el contraluz de la magia de la aldea, los relámpagos) y
+ * proyecta una sombra suave en el suelo, así parece parado en la pintura y no pegado encima.
  */
 export class MenuPortrait {
   private readonly scene = new THREE.Scene();
@@ -17,15 +18,30 @@ export class MenuPortrait {
   /** La pintura del campamento, para dibujarla detrás del mago (ver `PortraitBackdrop`). */
   private painting: { url: string; texture: THREE.Texture } | null = null;
 
+  private readonly ambient = new THREE.HemisphereLight();
+  private readonly key = new THREE.DirectionalLight();
+  private readonly rim = new THREE.DirectionalLight();
+  private readonly flashColor = new THREE.Color('#dce9ff');
+
   constructor(private readonly rules: GameRules) {
-    this.scene.add(new THREE.HemisphereLight('#a9b2e0', '#2a2018', 2.4));
-    const key = new THREE.DirectionalLight('#ffe2bd', 3.6);
-    key.position.set(-2, 3, 3);
-    const rim = new THREE.DirectionalLight('#9fb6ff', 2.2);
-    rim.position.set(2, 2.5, -3);
-    this.scene.add(key, rim);
+    this.key.position.set(-2, 3, 3);
+    this.rim.position.set(3.2, 2, -2);
+    this.scene.add(this.ambient, this.key, this.rim, groundShadow(rules.wizard.radius));
     this.camera.position.set(0, 1.25, 5.4);
     this.camera.lookAt(0, 1.0, 0);
+  }
+
+  /** La luz del campamento, con su titileo y el relámpago que aclara el contraluz. */
+  private light(light: CampLight, time: number, flash: number): void {
+    const flicker =
+      1 + light.flicker * (0.6 * Math.sin(time * 9.1) + 0.4 * Math.sin(time * 23.7 + 1.3));
+    this.ambient.color.set(light.sky);
+    this.ambient.groundColor.set(light.ground);
+    this.ambient.intensity = light.ambient * (1 + flash * 0.8);
+    this.key.color.set(light.key);
+    this.key.intensity = light.keyStrength * flicker;
+    this.rim.color.set(light.rim).lerp(this.flashColor, flash);
+    this.rim.intensity = light.rimStrength * (1 + flash * 2.5);
   }
 
   setLook(look: WizardLook): void {
@@ -39,6 +55,7 @@ export class MenuPortrait {
     );
     this.wizard = state.wizards[0] ?? null;
     this.view = new WizardView(look, this.rules, null, PORTRAIT_RIM_STRENGTH);
+    this.view.showRing = false;
     this.scene.add(this.view.group);
   }
 
@@ -58,6 +75,8 @@ export class MenuPortrait {
     const wizard = this.wizard;
     if (!view || !wizard || rect.width < 2 || rect.height < 2) return;
     view.update(wizard, 0, 0, timeSeconds, deltaSeconds, this.rules);
+    const camp = backdrop ? CAMP_LIGHTS[backdrop.school] : STUDIO_LIGHT;
+    this.light(camp, timeSeconds, backdrop?.flash ?? 0);
     // Gira despacio para lucir la ropa por todos lados.
     view.group.rotation.y = Math.sin(timeSeconds * 0.35) * 0.9;
     this.camera.aspect = rect.width / rect.height;
@@ -104,4 +123,43 @@ export class MenuPortrait {
 export interface PortraitBackdrop {
   readonly url: string;
   readonly area: DOMRect;
+  readonly school: ElementId;
+  /** Cuánto aclara un relámpago ahora mismo (0 a 1). */
+  readonly flash: number;
+}
+
+/** Una sombra redonda y difusa bajo los pies: un degradado en una textura chica. */
+function groundShadow(radius: number): THREE.Mesh {
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext('2d');
+  if (context) {
+    const gradient = context.createRadialGradient(
+      size / 2,
+      size / 2,
+      0,
+      size / 2,
+      size / 2,
+      size / 2,
+    );
+    gradient.addColorStop(0, 'rgba(0,0,0,0.85)');
+    gradient.addColorStop(0.4, 'rgba(0,0,0,0.55)');
+    gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, size, size);
+  }
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(radius * 6, radius * 6),
+    new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(canvas),
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.01;
+  shadow.renderOrder = -1;
+  return shadow;
 }

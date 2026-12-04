@@ -76,6 +76,17 @@ La pintura no queda quieta: `ui/camp/CampLife.ts` le da vida sin imágenes nueva
   Brasa, lluvia en Tormenta, nieve en Marea, luciérnagas en Raíz y motas en Umbra.
 - Detrás del mago se dibuja el mismo pedazo de la pintura (`MenuPortrait`), así queda parado en
   el campamento sin un óvalo oscuro alrededor.
+- **El mago con la luz de su aldea** (`render/campLight.ts`): el cielo, la luz principal (fogata,
+  faroles, luna) y el contraluz del color de la magia de la aldea. En Brasa y Raíz la luz titila
+  como fuego; en Tormenta, cada relámpago de la pintura aclara al mago. Lleva una sombra suave en
+  el suelo en vez del anillo de equipo.
+- **Sonido de fondo** (`audio/campSoundscape.ts` y `audio/campSounds.ts`), hecho con ruido
+  filtrado y osciladores, sin archivos: fogata que cruje y lava en Brasa; viento, lluvia y el
+  trueno de cada relámpago en Tormenta; olas y hielo en Marea; hojas, grillos, pájaros y una
+  fogata chica en Raíz; un bordón grave y susurros en Umbra. Va por el canal de efectos, debajo
+  de la música, y calla fuera del menú.
+- **Botones que suenan a tu Linaje**: las opciones del menú tocan la nota de tu Linaje, y
+  "Entrar al Crisol" el acorde de los cinco hilos.
 
 Todo se detiene cuando el menú se esconde. En calidad Liviana no respira la cámara ni pasa la
 niebla, y hay la mitad de partículas. Con "reducir movimiento" en el sistema queda la pintura con

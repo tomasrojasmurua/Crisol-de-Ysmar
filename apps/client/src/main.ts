@@ -223,6 +223,10 @@ const menu = new Menu(
   () => profileScreen.open(profile, playerStats.record),
 );
 menu.setLight(quality === 'liviana');
+menu.onCampSound(
+  (school) => audio.setCamp(school),
+  () => audio.thunder(),
+);
 menu.onStory = () => openStory();
 const profileScreen = new ProfileScreen(uiRoot);
 const wardrobe = new Wardrobe(
@@ -480,7 +484,11 @@ uiRoot.addEventListener('click', (event) => {
   if (!button || button.closest('.element-button, .cast-button, .cancel-button, .duel-button')) {
     return;
   }
-  audio.click();
+  // En el menú, las opciones suenan con la nota de tu Linaje y "Entrar al Crisol" con los cinco.
+  const school = menu.campSchool;
+  if (button.closest('.menu-play')) audio.enterCrisol();
+  else if (school && button.closest('.menu-entry, .menu-tab, .menu-link')) audio.menuTouch(school);
+  else audio.click();
 });
 // Si el celular cambia de app en plena partida contra la IA, queda en pausa.
 document.addEventListener('visibilitychange', () => {

@@ -13,6 +13,7 @@ import {
 } from '@crisol/core';
 import type { PlayerAction } from '../input/PlayerInput';
 import { AudioEngine } from './AudioEngine';
+import { CampAmbience } from './CampAmbience';
 import { Music, type MusicMood } from './Music';
 import { SoundBank, type SoundKey } from './SoundBank';
 import { CENTER, type Placement, Synth } from './Synth';
@@ -45,6 +46,7 @@ export class GameAudio {
   private readonly bank = new SoundBank(this.engine);
   private readonly music = new Music(this.engine, this.bank);
   private readonly voices = new VoiceBank(this.engine);
+  private readonly camp = new CampAmbience(this.engine);
   private listener: Vec2 = { x: 0, z: 0 };
   private right: Vec2 = { x: 1, z: 0 };
   private playerId: EntityId = -1;
@@ -255,6 +257,27 @@ export class GameAudio {
   /** Un botón de la interfaz. */
   click(): void {
     this.sound('click', CENTER, () => this.synth.click());
+  }
+
+  /** El sonido de fondo del campamento del menú (null: silencio). */
+  setCamp(school: ElementId | null): void {
+    this.camp.set(school);
+  }
+
+  /** Un relámpago en la pintura de Tormenta: su trueno. */
+  thunder(): void {
+    this.camp.thunder();
+  }
+
+  /** Tocar una opción del menú: la nota de tu Linaje, suave, como un hilo que se pulsa. */
+  menuTouch(school: ElementId): void {
+    const place = { gain: 0.4, pan: 0 };
+    this.sound(`note.${school}`, place, () => this.synth.note(school, place));
+  }
+
+  /** "Entrar al Crisol": los cinco hilos a la vez, el acorde del Crisol. */
+  enterCrisol(): void {
+    this.synth.chord(['brasa', 'tormenta', 'marea', 'raiz', 'umbra'], { gain: 0.8, pan: 0 }, true);
   }
 
   private onPhase(phase: RoundPhase): void {
