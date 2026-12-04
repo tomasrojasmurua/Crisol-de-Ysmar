@@ -1,4 +1,4 @@
-import { BOT_LEVEL_NAMES, ELEMENTS, FEATURES, masterOf } from '@crisol/content';
+import { BOT_LEVEL_NAMES, ELEMENTS, FEATURES } from '@crisol/content';
 import {
   BOT_LEVELS,
   type BotLevel,
@@ -9,6 +9,7 @@ import {
 import type { AudioEngine } from '../audio/AudioEngine';
 import type { MatchOptions } from '../game/LocalMatch';
 import type { Profile } from '../game/Profile';
+import { CampLife } from './camp/CampLife';
 import { Dropdown } from './Dropdown';
 import { el, query } from './dom';
 import { HomeScreenInvite } from './HomeScreenInvite';
@@ -61,21 +62,16 @@ const DEATH_RULES = ALL_DEATH_RULES.filter((rule) => rule.id !== 'lives' || FEAT
 
 const STORAGE_KEY = 'crisol.menu';
 
-/** Bajo el logo, mientras no tengas Linaje; con Linaje, habla tu maestro. */
-const TAGLINE = 'Teje la magia. Lee al rival. Sobrevive al Crisol.';
-
-/** Las tres pestañas del mockup; equipos y todos contra todos eligen además el tamaño. */
+/** Las tres pestañas de modo; equipos y todos contra todos eligen además el tamaño. */
 const TABS: readonly {
   readonly id: 'duel' | 'teams' | 'ffa';
   readonly title: string;
-  readonly icon: string;
   readonly sizes: readonly { readonly modeId: string; readonly label: string }[];
 }[] = [
-  { id: 'duel', title: 'Duelo', icon: MENU_ICONS.duel, sizes: [{ modeId: 'duel', label: '' }] },
+  { id: 'duel', title: 'Duelo', sizes: [{ modeId: 'duel', label: '' }] },
   {
     id: 'teams',
     title: 'Equipos',
-    icon: MENU_ICONS.teams,
     sizes: [
       { modeId: 'teams2', label: '2 contra 2' },
       { modeId: 'teams3', label: '3 contra 3' },
@@ -84,7 +80,6 @@ const TABS: readonly {
   {
     id: 'ffa',
     title: 'Todos contra todos',
-    icon: MENU_ICONS.ffa,
     sizes: [
       { modeId: 'ffa3', label: '3 magos' },
       { modeId: 'ffa4', label: '4 magos' },
@@ -95,16 +90,18 @@ const TABS: readonly {
 ];
 
 type SoundChoice = 'all' | 'effects' | 'off';
+/** Un solo botón de sonido: cada toque pasa al siguiente. */
 const SOUND_CHOICES: readonly { id: SoundChoice; label: string; icon: string }[] = [
-  { id: 'all', label: 'Música y efectos', icon: MENU_ICONS.soundAll },
-  { id: 'effects', label: 'Solo efectos', icon: MENU_ICONS.soundEffects },
-  { id: 'off', label: 'Silencio', icon: MENU_ICONS.soundOff },
+  { id: 'all', label: 'Sonido: música y efectos', icon: MENU_ICONS.soundAll },
+  { id: 'effects', label: 'Sonido: solo efectos', icon: MENU_ICONS.soundEffects },
+  { id: 'off', label: 'Sonido: silencio', icon: MENU_ICONS.soundOff },
 ];
 
 /**
- * La portada: tu mago a la izquierda, el título y la elección de modo al centro, y Grimorio
- * y Sonido a la derecha, sobre el Crisol que gira de fondo. Recuerda la última elección en
- * este celular.
+ * La portada: el campamento de tu Linaje, vivo, con tu mago parado en él a la izquierda. Arriba el
+ * logo; a la derecha, la lista de lugares a los que ir (texto suelto sobre la pintura, sin
+ * cuadros); y abajo a la derecha, al alcance del pulgar, el modo y "Entrar al Crisol", el único
+ * botón con placa. Recuerda la última elección en este celular.
  */
 export class Menu {
   private readonly root: HTMLElement;
@@ -116,25 +113,22 @@ export class Menu {
   private readonly wizardAffinity: HTMLElement;
   private readonly affinityIcon: HTMLElement;
   private readonly portrait: HTMLElement;
-  private readonly grimoireCount: HTMLElement;
+  private readonly grimoireEntry: HTMLElement;
   private readonly grimoireNew: HTMLElement;
+  private readonly soundButton: HTMLButtonElement;
   /** Un desplegable de tamaño por pestaña (equipos y todos contra todos). */
   private readonly sizePickers = new Map<string, Dropdown>();
   private readonly rulesBox: HTMLElement;
   private readonly rulePicker: Dropdown;
   private readonly levelPicker: Dropdown;
-  private readonly tagline: HTMLElement;
-  /** Tu Linaje y la última frase de su maestro, para no repetirla al volver al menú. */
-  private school: ElementId | null = null;
-  private campLine = -1;
   private readonly camp: HTMLElement;
+  private readonly life: CampLife;
   /** El Linaje cuya ilustración ya se pidió, para no pedirla de nuevo. */
   private campFor: ElementId | null = null;
-  /** La columna derecha (Grimorio, Sonido…), para sumarle tarjetas desde afuera. */
+  /** Los íconos de arriba a la derecha (sonido, respaldo…), para sumarles otros desde afuera. */
   readonly side: HTMLElement;
   /** La Historia (se ve una vez elegido el Linaje). */
-  private readonly storyCard: HTMLElement;
-  private readonly storyState: HTMLElement;
+  private readonly storyEntry: HTMLElement;
   /** Al tocar la Historia. */
   onStory: () => void = () => {};
   /** El último tamaño elegido en cada pestaña, para volver a él. */
@@ -150,8 +144,6 @@ export class Menu {
     onQuick: () => void,
     private readonly audio: AudioEngine,
     onProfile: () => void,
-    /** Dice una frase de tu maestro si existe su voz (`voice.…`). */
-    private readonly onVoice: (key: string) => void = () => {},
   ) {
     this.restore();
     this.root = el('div', 'menu');
@@ -159,48 +151,37 @@ export class Menu {
       <div class="menu-camp"></div>
       <div class="menu-veil"></div>
       <small class="menu-version"></small>
-      <aside class="menu-card menu-wizard-card">
+      <aside class="menu-wizard">
         <button type="button" class="menu-portrait" aria-label="Abrir el Vestidor"></button>
-        <strong class="menu-wizard-name"></strong>
-        <span class="menu-wizard-affinity"><span class="menu-affinity-icon"></span><span class="menu-affinity-text"></span></span>
-        <button type="button" class="secondary menu-wizard menu-profile">${MENU_ICONS.profile}<span>Perfil</span></button>
-        <button type="button" class="secondary menu-wizard menu-wardrobe">${MENU_ICONS.wardrobe}<span>Vestidor</span></button>
+        <div class="menu-nameplate">
+          <button type="button" class="menu-wizard-name" aria-label="Abrir tu Perfil"></button>
+          <span class="menu-wizard-affinity"><span class="menu-affinity-icon"></span><span class="menu-affinity-text"></span></span>
+          <span class="menu-wizard-links">
+            <button type="button" class="menu-link menu-profile">Perfil</button>
+            <button type="button" class="menu-link menu-wardrobe">Vestidor</button>
+          </span>
+        </div>
       </aside>
       <header class="menu-title">
         <h1><img class="menu-logo" src="/logo.webp" alt="Crisol de Ysmar" width="658" height="288" decoding="async" /></h1>
-        <p class="menu-tagline">${TAGLINE}</p>
       </header>
+      <div class="menu-tools"></div>
+      <nav class="menu-nav" aria-label="Menú">
+        <button type="button" class="menu-entry menu-quick"><span>Partida rápida</span></button>
+        <button type="button" class="menu-entry menu-friend"><span>Con amigos</span></button>
+        <button type="button" class="menu-entry menu-story gap" hidden><span>Historia</span></button>
+        <button type="button" class="menu-entry menu-book"><span>Grimorio</span><i class="menu-grimoire-new" hidden></i></button>
+        <button type="button" class="menu-entry menu-training gap"><span>Entrenamiento</span></button>
+      </nav>
       <section class="menu-center">
         <div class="menu-tabs" role="tablist" aria-label="Modo"></div>
         <div class="menu-options">
           <div class="menu-option menu-size"></div>
           <div class="menu-option menu-rules"><span class="menu-option-label">Al caer</span></div>
-          <div class="menu-option menu-level"><span class="menu-option-label">IA</span></div>
+          <div class="menu-option menu-level"><span class="menu-option-label">contra la IA</span></div>
         </div>
-        <button type="button" class="primary menu-play">${MENU_ICONS.star}<span>Entrar al Crisol</span>${MENU_ICONS.star}</button>
-        <div class="menu-extra">
-          <button type="button" class="secondary menu-quick">${MENU_ICONS.quick}<span>Partida rápida</span></button>
-          <button type="button" class="secondary menu-friend">${MENU_ICONS.friend}<span>Con amigos</span></button>
-          <button type="button" class="secondary menu-training">${MENU_ICONS.training}<span>Entrenamiento</span></button>
-        </div>
-      </section>
-      <aside class="menu-side">
-        <button type="button" class="menu-card menu-grimoire menu-story" hidden>
-          ${MENU_ICONS.story}
-          <span class="menu-grimoire-text"><strong>Historia</strong><span class="menu-story-state"></span></span>
-          ${MENU_ICONS.chevron}
-        </button>
-        <button type="button" class="menu-card menu-grimoire menu-book">
-          ${MENU_ICONS.grimoire}
-          <span class="menu-grimoire-text"><strong>Grimorio</strong><span class="menu-grimoire-count"></span></span>
-          <span class="menu-grimoire-new" hidden></span>
-          ${MENU_ICONS.chevron}
-        </button>
-        <div class="menu-card menu-sound">
-          <div class="menu-sound-head">${MENU_ICONS.soundAll}<strong>Sonido</strong></div>
-          <div class="menu-sound-options"></div>
-        </div>
-      </aside>`;
+        <button type="button" class="primary menu-play"><span>Entrar al Crisol</span></button>
+      </section>`;
     parent.append(this.root);
     query(this.root, '.menu-version').textContent =
       typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
@@ -208,40 +189,32 @@ export class Menu {
     this.wizardAffinity = query(this.root, '.menu-affinity-text');
     this.affinityIcon = query(this.root, '.menu-affinity-icon');
     this.portrait = query(this.root, '.menu-portrait');
-    this.grimoireCount = query(this.root, '.menu-grimoire-count');
+    this.grimoireEntry = query(this.root, '.menu-book');
     this.grimoireNew = query(this.root, '.menu-grimoire-new');
     this.camp = query(this.root, '.menu-camp');
+    this.life = new CampLife(this.camp);
     // El mago 3D se dibuja en el lienzo, detrás del menú: la ilustración le deja una ventana.
     new ResizeObserver(() => this.fitCampWindow()).observe(this.portrait);
     window.addEventListener('resize', () => this.fitCampWindow());
-    this.tagline = query(this.root, '.menu-tagline');
-    // Tocar a tu maestro le saca otra frase.
-    this.tagline.addEventListener('click', () => this.speak(true));
-    this.side = query(this.root, '.menu-side');
+    this.side = query(this.root, '.menu-tools');
+    this.soundButton = el('button', 'menu-tool menu-sound') as HTMLButtonElement;
+    this.soundButton.type = 'button';
+    this.soundButton.addEventListener('click', () => {
+      const index = SOUND_CHOICES.findIndex((choice) => choice.id === this.sound);
+      const next = SOUND_CHOICES[(index + 1) % SOUND_CHOICES.length]?.id ?? 'all';
+      this.audio.muted = next === 'off';
+      if (next !== 'off') this.audio.musicOn = next === 'all';
+      this.refresh();
+    });
+    this.side.append(this.soundButton);
     new HomeScreenInvite(this.side, this.root);
     query(this.root, '.menu-wardrobe').addEventListener('click', onWardrobe);
     query(this.root, '.menu-profile').addEventListener('click', onProfile);
+    this.wizardName.addEventListener('click', onProfile);
     this.portrait.addEventListener('click', onWardrobe);
-    query(this.root, '.menu-book').addEventListener('click', onGrimoire);
-    this.storyCard = query(this.root, '.menu-story');
-    this.storyState = query(this.root, '.menu-story-state');
-    this.storyCard.addEventListener('click', () => this.onStory());
-
-    const soundOptions = query(this.root, '.menu-sound-options');
-    for (const choice of SOUND_CHOICES) {
-      const button = el('button', 'menu-sound-option');
-      button.type = 'button';
-      button.dataset.id = choice.id;
-      button.setAttribute('aria-label', choice.label);
-      button.title = choice.label;
-      button.innerHTML = choice.icon;
-      button.addEventListener('click', () => {
-        this.audio.muted = choice.id === 'off';
-        if (choice.id !== 'off') this.audio.musicOn = choice.id === 'all';
-        this.refresh();
-      });
-      soundOptions.append(button);
-    }
+    this.grimoireEntry.addEventListener('click', onGrimoire);
+    this.storyEntry = query(this.root, '.menu-story');
+    this.storyEntry.addEventListener('click', () => this.onStory());
 
     const tabs = query(this.root, '.menu-tabs');
     for (const tab of TABS) {
@@ -249,7 +222,7 @@ export class Menu {
       button.type = 'button';
       button.dataset.id = tab.id;
       button.setAttribute('role', 'tab');
-      button.innerHTML = `${tab.icon}<span>${tab.title}</span>`;
+      button.textContent = tab.title;
       button.addEventListener('click', () => {
         this.modeId = this.lastSize.get(tab.id) ?? tab.sizes[0]?.modeId ?? 'duel';
         this.refresh();
@@ -257,15 +230,14 @@ export class Menu {
       tabs.append(button);
     }
 
-    // Tamaño, regla al caer y dificultad de la IA: una sola fila de desplegables, de alto fijo,
-    // para que elegir "Todos contra todos" no empuje las pestañas sobre el subtítulo.
-    const center = query(this.root, '.menu-center');
+    // Tamaño, regla al caer y dificultad de la IA: una línea de texto bajo el modo. La lista se
+    // abre en un cuadro propio sobre el menú.
     const sizeBox = query(this.root, '.menu-size');
     for (const tab of TABS) {
       if (tab.sizes.length < 2) continue;
       const picker = new Dropdown({
         title: tab.title,
-        host: center,
+        host: this.root,
         options: tab.sizes.map((size) => ({ id: size.modeId, label: size.label })),
         onPick: (id) => {
           this.modeId = id;
@@ -278,7 +250,7 @@ export class Menu {
     this.rulesBox = query(this.root, '.menu-rules');
     this.rulePicker = new Dropdown({
       title: 'Al caer',
-      host: center,
+      host: this.root,
       options: DEATH_RULES.map((rule) => ({ id: rule.id, label: rule.title })),
       onPick: (id) => {
         const rule = DEATH_RULES.find((r) => r.id === id);
@@ -289,7 +261,7 @@ export class Menu {
     this.rulesBox.append(this.rulePicker.root);
     this.levelPicker = new Dropdown({
       title: 'Dificultad de la IA',
-      host: center,
+      host: this.root,
       options: BOT_LEVELS.map((level) => ({ id: level, label: BOT_LEVEL_NAMES[level] })),
       onPick: (id) => {
         const level = BOT_LEVELS.find((l) => l === id);
@@ -320,16 +292,25 @@ export class Menu {
     };
   }
 
-  /** Por dónde vas en la Historia ("Acto 1"); null la esconde (sin Linaje todavía). */
+  /**
+   * Por dónde vas en la Historia ("Acto 1"); null la esconde (sin Linaje todavía). No se escribe
+   * en el menú: mientras no la hayas empezado, su nudo arde.
+   */
   setStory(state: string | null): void {
-    this.storyCard.hidden = state === null;
-    this.storyState.textContent = state ?? '';
+    this.storyEntry.hidden = state === null;
+    this.storyEntry.setAttribute('aria-label', state ? `Historia, ${state}` : 'Historia');
+    this.storyEntry.classList.toggle('fresh', state === 'Empezar');
   }
 
   /** Dónde va el mago en 3D, o null si el menú no está a la vista. */
   get portraitRect(): DOMRect | null {
     if (this.root.hidden) return null;
     return this.portrait.getBoundingClientRect();
+  }
+
+  /** La pintura del campamento detrás del retrato, o null sin campamento a la vista. */
+  get portraitBackdrop(): { url: string; area: DOMRect } | null {
+    return this.root.classList.contains('has-camp') ? this.life.backdrop : null;
   }
 
   /** Cuántas páginas nuevas del Grimorio faltan por leer (0 esconde la marca). */
@@ -342,7 +323,7 @@ export class Menu {
     );
   }
 
-  /** Muestra quién eres, tu Afinidad y cuánto llevas del Grimorio. */
+  /** Muestra quién eres y tu Afinidad; lo que llevas del Grimorio queda para quien lo pregunte. */
   setIdentity(profile: Profile, known: number, total: number): void {
     this.affinity = profile.affinity;
     const element = ELEMENTS.find((e) => e.id === profile.affinity);
@@ -350,58 +331,44 @@ export class Menu {
     this.wizardAffinity.textContent = element ? `Afinidad: ${element.name}` : 'Sin Afinidad';
     this.affinityIcon.innerHTML = profile.affinity ? elementIcon(profile.affinity) : '';
     this.affinityIcon.style.setProperty('--icon-color', element?.color ?? 'var(--gold)');
-    this.grimoireCount.textContent = `${known} de ${total}`;
-    this.school = profile.school;
+    this.grimoireEntry.setAttribute('aria-label', `Grimorio, ${known} de ${total}`);
     this.showCamp(profile.school);
     const linaje = ELEMENTS.find((e) => e.id === profile.school);
     if (linaje) this.root.style.setProperty('--linaje', linaje.color);
     else this.root.style.removeProperty('--linaje');
-    this.speak();
   }
 
-  /**
-   * El campamento de tu Linaje: bajo el logo, tu maestro dice algo distinto cada vez que vuelves
-   * al menú (o lo tocas). Sin Linaje queda el lema del juego.
-   */
-  private speak(aloud = false): void {
-    this.tagline.classList.toggle('master', this.school !== null);
-    if (!this.school) {
-      this.tagline.textContent = TAGLINE;
-      return;
-    }
-    const master = masterOf(this.school);
-    const lines = master.lines.camp;
-    let next = Math.floor(Math.random() * lines.length);
-    if (lines.length > 1 && next === this.campLine) next = (next + 1) % lines.length;
-    this.campLine = next;
-    // En voz alta solo si lo tocaste: volver al menú no debería hablarte cada vez.
-    if (aloud) this.onVoice(`voice.${this.school}.camp.${next}`);
-    const quote = el('q', 'menu-tagline-quote', lines[next] ?? '');
-    const name = el('span', 'menu-tagline-master', master.name.split(',')[0] ?? master.name);
-    this.tagline.replaceChildren(quote, name);
+  /** Celulares modestos (calidad Liviana): el campamento se mueve menos. */
+  setLight(value: boolean): void {
+    this.life.setLight(value);
   }
 
   set visible(value: boolean) {
     if (!value) Dropdown.closeAll();
     this.root.hidden = !value;
+    this.life.setRunning(value && this.campFor !== null);
     if (value) this.fitCampWindow();
   }
 
   /**
-   * El fondo ilustrado del campamento de tu Linaje (`public/campamento/<elemento>.webp`). Si no
-   * existe, o mientras carga, se ve el Crisol 3D de siempre.
+   * El fondo ilustrado del campamento de tu Linaje (`public/campamento/<elemento>.webp`), vivo
+   * (ver `camp/CampLife.ts`). Si no existe, o mientras carga, se ve el Crisol 3D de siempre.
    */
   private showCamp(school: ElementId | null): void {
     if (school === this.campFor) return;
     this.campFor = school;
     this.root.classList.remove('has-camp');
-    if (!school) return;
+    if (!school) {
+      this.life.setRunning(false);
+      return;
+    }
     const url = `/campamento/${school}.webp`;
     const image = new Image();
     image.onload = () => {
       if (this.campFor !== school) return;
-      this.camp.style.backgroundImage = `url("${url}")`;
+      this.life.show(school, url);
       this.root.classList.add('has-camp');
+      this.life.setRunning(!this.root.hidden);
       this.fitCampWindow();
     };
     image.src = url;
@@ -419,10 +386,16 @@ export class Menu {
     style.setProperty('--portrait-h', `${rect.height}px`);
   }
 
+  private get sound(): SoundChoice {
+    return this.audio.muted ? 'off' : this.audio.musicOn ? 'all' : 'effects';
+  }
+
   private refresh(): void {
-    const sound: SoundChoice = this.audio.muted ? 'off' : this.audio.musicOn ? 'all' : 'effects';
-    for (const button of this.root.querySelectorAll<HTMLElement>('.menu-sound-option')) {
-      button.classList.toggle('selected', button.dataset.id === sound);
+    const sound = SOUND_CHOICES.find((choice) => choice.id === this.sound) ?? SOUND_CHOICES[0];
+    if (sound) {
+      this.soundButton.innerHTML = sound.icon;
+      this.soundButton.setAttribute('aria-label', sound.label);
+      this.soundButton.title = sound.label;
     }
     const tab = TABS.find((t) => t.sizes.some((size) => size.modeId === this.modeId)) ?? TABS[0];
     if (tab) this.lastSize.set(tab.id, this.modeId);

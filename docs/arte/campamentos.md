@@ -61,3 +61,31 @@ The hidden camp of a secretive people at the lip of a bottomless ravine. Dark ho
 ilustración, salvo una ventana donde se dibuja tu mago (el lienzo 3D sigue detrás). Encima va el
 velo oscuro del menú y el resplandor del color de tu Linaje, así que la imagen puede ser un poco
 más clara de lo que se verá.
+
+## El campamento vivo
+
+La pintura no queda quieta: `ui/camp/CampLife.ts` le da vida sin imágenes nuevas.
+
+- **Cámara que respira**: la pintura se acerca y se aleja muy despacio (34 s por vuelta).
+- **Luces**: fogatas, faroles, lava y ojos que parpadean, ubicados en `ui/camp/scenes.ts` en % de
+  la pintura (16:9). Si se cambia una pintura, hay que volver a medir esos puntos.
+- **Telas**: banderas y velas cortadas en franjas de la misma pintura; cada franja se mece con un
+  poco de retraso, así la onda corre desde el amarre hasta la punta.
+- **Los cinco hilos del Crisol** vibran, pasa niebla, y en Tormenta caen relámpagos.
+- **Partículas** en un lienzo 2D chico (media resolución, 30 cuadros por segundo): brasas en
+  Brasa, lluvia en Tormenta, nieve en Marea, luciérnagas en Raíz y motas en Umbra.
+- Detrás del mago se dibuja el mismo pedazo de la pintura (`MenuPortrait`), así queda parado en
+  el campamento sin un óvalo oscuro alrededor.
+
+Todo se detiene cuando el menú se esconde. En calidad Liviana no respira la cámara ni pasa la
+niebla, y hay la mitad de partículas. Con "reducir movimiento" en el sistema queda la pintura con
+sus luces quietas.
+
+## El menú encima
+
+Sin cuadros: el arte manda. Arriba a la izquierda el logo; a la izquierda tu mago con su nombre,
+su afinidad, Perfil y Vestidor; a la derecha la lista de entradas (Partida rápida, Con amigos,
+Historia, Grimorio, Entrenamiento) como texto suelto con un nudo de hilo; abajo a la derecha los
+modos, la IA y un solo botón grande, "Entrar al Crisol". Sonido y respaldo son íconos chicos
+arriba a la derecha. Sin bajadas ni contadores: el Grimorio solo avisa cuando hay páginas nuevas
+y la Historia brilla cuando hay un capítulo por empezar.

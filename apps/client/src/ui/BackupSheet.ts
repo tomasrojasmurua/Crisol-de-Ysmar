@@ -4,7 +4,7 @@ import { el, query } from './dom';
 import { MENU_ICONS } from './menuIcons';
 
 /**
- * Tu respaldo: una tarjeta chica en el menú (bajo Sonido; sin el código a la vista, que las capturas
+ * Tu respaldo: una llave chica arriba a la derecha del menú (sin el código a la vista, que las capturas
  * del menú se comparten) y una ventana con tu código de
  * respaldo, para copiarlo, y un campo para traer a un hechicero desde otro celular. La primera
  * vez que se abre el juego, el Vestidor ofrece lo mismo ("¿Ya tienes un hechicero?").
@@ -28,10 +28,10 @@ export class BackupSheet {
     overlayParent: HTMLElement,
     private readonly backup: ProfileBackup,
   ) {
-    this.card = el('button', 'menu-card menu-home menu-backup');
+    this.card = el('button', 'menu-home menu-backup');
     this.card.type = 'button';
     this.card.innerHTML = `
-      ${MENU_ICONS.keep}
+      ${MENU_ICONS.key}
       <span class="menu-home-text"><strong>Tu respaldo</strong><span>Ver tu código</span></span>`;
     this.card.addEventListener('click', () => this.open(false));
     side.append(this.card);

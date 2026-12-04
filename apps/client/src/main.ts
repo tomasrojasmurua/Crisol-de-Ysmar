@@ -155,6 +155,7 @@ function setQuality(next: QualityName): void {
   quality = next;
   saveQuality(quality);
   view.applyQuality(quality);
+  menu.setLight(quality === 'liviana');
   if (match) diagnostics.qualityChanged(quality);
 }
 const input = new PlayerInput();
@@ -220,8 +221,8 @@ const menu = new Menu(
   () => void quickMatch(),
   audio.engine,
   () => profileScreen.open(profile, playerStats.record),
-  (key) => audio.say(key),
 );
+menu.setLight(quality === 'liviana');
 menu.onStory = () => openStory();
 const profileScreen = new ProfileScreen(uiRoot);
 const wardrobe = new Wardrobe(
@@ -1179,7 +1180,9 @@ renderer.setAnimationLoop((now) => {
   }
   // Tu mago en la tarjeta del menú, encima de la arena, solo mientras el menú está a la vista.
   const portraitRect = menu.portraitRect;
-  if (portraitRect) menuPortrait.render(renderer, portraitRect, elapsed, delta);
+  if (portraitRect) {
+    menuPortrait.render(renderer, portraitRect, elapsed, delta, menu.portraitBackdrop);
+  }
 });
 
 // ---------- Inicio ----------

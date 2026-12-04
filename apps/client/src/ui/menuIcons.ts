@@ -64,6 +64,8 @@ export const MENU_ICONS = {
   story: icon(
     '<path d="M8 4h11v12a4 4 0 0 1-4 4H7a3 3 0 0 1-3-3v-1h10v1a3 3 0 0 0 3 3"/><path d="M8 4a2 2 0 0 0-2 2v10"/><path d="M11 8h5M11 12h5"/>',
   ),
+  /** Una llave: tu código de respaldo. */
+  key: icon('<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L20 3M16 7l3 3M14 9l2 2"/>'),
   /** Un celular con un signo más: agregar el juego a la pantalla de inicio. */
   keep: icon('<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 8v6M9 11h6"/>'),
   /** Estrella de cuatro puntas, sólida: adorna el botón principal. */
