@@ -5,6 +5,8 @@ import { CAMP_SCENES, type CampCloth, type CampScene } from './scenes';
 
 /** Franjas por tela: más franjas, ondas más suaves (y más capas para el celular). */
 const STRIPS = 7;
+/** El relámpago de la pintura empieza a aclarar al 78% de su vuelta de 11 s (ver styles.css). */
+const FLASH_AFTER_MS = 8580;
 
 /**
  * El campamento vivo: la pintura de tu Linaje con la cámara que respira, fuegos que titilan,
@@ -18,6 +20,13 @@ export class CampLife {
   private running = false;
   private light = false;
   private url = '';
+  private current: ElementId | null = null;
+  private flashAt = -Infinity;
+  private flashTimer = 0;
+  /** Avisa qué campamento suena (o null: silencio), para el sonido de fondo. */
+  onSound: ((school: ElementId | null) => void) | null = null;
+  /** Avisa cuando cae un relámpago, para el trueno. */
+  onThunder: (() => void) | null = null;
 
   constructor(private readonly host: HTMLElement) {
     this.stage.setAttribute('aria-hidden', 'true');
@@ -30,21 +39,33 @@ export class CampLife {
     this.particles?.stop();
     this.stage.replaceChildren();
     this.url = url;
+    this.current = school;
+    clearTimeout(this.flashTimer);
     this.stage.style.setProperty('--camp-image', `url("${url}")`);
     this.stage.dataset.school = school;
     this.stage.append(...mist(scene), ...threads(scene), ...glows(scene));
     for (const cloth of scene.cloth) this.stage.append(clothPiece(cloth));
     if (scene.water) this.stage.append(water(scene.water));
-    if (scene.lightning) this.stage.append(el('div', 'camp-lightning'));
+    if (scene.lightning) this.stage.append(this.lightning());
     this.particles = new CampParticles(scene);
     this.particles.light = this.light;
     this.stage.append(this.particles.canvas);
-    if (this.running) this.start();
+    if (!this.running) return;
+    this.onSound?.(school);
+    this.start();
+  }
+
+  /** El Linaje del campamento a la vista, o null si no hay. */
+  get school(): ElementId | null {
+    return this.current;
   }
 
   /** La pintura y dónde está dibujada ahora (con la cámara que respira), para el retrato 3D. */
-  get backdrop(): { url: string; area: DOMRect } | null {
-    return this.url ? { url: this.url, area: this.stage.getBoundingClientRect() } : null;
+  get backdrop(): CampBackdrop | null {
+    if (!this.url || !this.current) return null;
+    const area = this.stage.getBoundingClientRect();
+    const flash = flashAt((performance.now() - this.flashAt) / 1000);
+    return { url: this.url, area, school: this.current, flash };
   }
 
   /** Liviana (celulares modestos): menos partículas y sin cámara que respira. */
@@ -56,15 +77,49 @@ export class CampLife {
 
   /** Se mueve solo mientras el menú está a la vista. */
   setRunning(value: boolean): void {
+    if (value !== this.running) this.onSound?.(value ? this.current : null);
     this.running = value;
     if (value) this.start();
     else this.particles?.stop();
+  }
+
+  /**
+   * El destello del cielo. Cada vuelta de su animación programa el momento del relámpago, así el
+   * mago se aclara y el trueno suena justo con lo que se ve (y nunca con el menú escondido).
+   */
+  private lightning(): HTMLElement {
+    const node = el('div', 'camp-lightning');
+    const arm = () => {
+      clearTimeout(this.flashTimer);
+      this.flashTimer = window.setTimeout(() => {
+        if (!this.running) return;
+        this.flashAt = performance.now();
+        this.onThunder?.();
+      }, FLASH_AFTER_MS);
+    };
+    node.addEventListener('animationstart', arm);
+    node.addEventListener('animationiteration', arm);
+    return node;
   }
 
   private start(): void {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     this.particles?.start();
   }
+}
+
+export interface CampBackdrop {
+  readonly url: string;
+  readonly area: DOMRect;
+  readonly school: ElementId;
+  readonly flash: number;
+}
+
+/** Cuánto aclara el relámpago `t` segundos después de empezar: un destello y un rebote. */
+function flashAt(t: number): number {
+  if (t < 0 || t > 0.7) return 0;
+  const pulse = (peak: number, width: number) => Math.max(0, 1 - Math.abs(t - peak) / width);
+  return Math.max(pulse(0.11, 0.12), 0.6 * pulse(0.44, 0.2));
 }
 
 /** Un elemento ubicado en % de la pintura. */

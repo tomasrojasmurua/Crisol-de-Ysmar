@@ -9,7 +9,7 @@ import {
 import type { AudioEngine } from '../audio/AudioEngine';
 import type { MatchOptions } from '../game/LocalMatch';
 import type { Profile } from '../game/Profile';
-import { CampLife } from './camp/CampLife';
+import { type CampBackdrop, CampLife } from './camp/CampLife';
 import { Dropdown } from './Dropdown';
 import { el, query } from './dom';
 import { HomeScreenInvite } from './HomeScreenInvite';
@@ -309,8 +309,19 @@ export class Menu {
   }
 
   /** La pintura del campamento detrás del retrato, o null sin campamento a la vista. */
-  get portraitBackdrop(): { url: string; area: DOMRect } | null {
+  get portraitBackdrop(): CampBackdrop | null {
     return this.root.classList.contains('has-camp') ? this.life.backdrop : null;
+  }
+
+  /** El Linaje del campamento a la vista (para el sonido de sus botones), o null. */
+  get campSchool(): ElementId | null {
+    return this.root.classList.contains('has-camp') ? this.life.school : null;
+  }
+
+  /** El sonido de fondo del campamento y sus truenos. */
+  onCampSound(sound: (school: ElementId | null) => void, thunder: () => void): void {
+    this.life.onSound = sound;
+    this.life.onThunder = thunder;
   }
 
   /** Cuántas páginas nuevas del Grimorio faltan por leer (0 esconde la marca). */

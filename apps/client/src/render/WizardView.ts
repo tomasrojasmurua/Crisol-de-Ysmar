@@ -95,6 +95,8 @@ export class WizardView {
   private flinch = 0;
   private wasChanneling = false;
   private ghostly = false;
+  /** El anillo de equipo en el suelo; el retrato del menú lo apaga (ahí va una sombra). */
+  showRing = true;
 
   constructor(
     look: WizardLook,
@@ -271,7 +273,7 @@ export class WizardView {
     );
     this.body.visible = alive;
     this.grave.visible = !alive;
-    this.teamRing.visible = alive;
+    this.teamRing.visible = alive && this.showRing;
     if (this.grave.visible) {
       this.grave.rotation.z = timeSeconds * 0.4;
     }
