@@ -95,6 +95,7 @@ import { TrainingChooser } from './ui/TrainingChooser';
 import { TrainingPanel } from './ui/TrainingPanel';
 import { TutorialCard } from './ui/TutorialCard';
 import { preloadTitleArt } from './ui/titleArt';
+import { playTitleEntrance } from './ui/titleEntrance';
 import { UiObstacles } from './ui/UiObstacles';
 import { Wardrobe } from './ui/Wardrobe';
 import { WeaveName } from './ui/WeaveName';
@@ -579,6 +580,7 @@ function openStory(): void {
   enterImmersive();
   menu.visible = false;
   playStory();
+  playTitleEntrance('Historia');
 }
 
 /** Muestra lo que toca: una escena, la tarjeta del combate o el final de lo que hay. */

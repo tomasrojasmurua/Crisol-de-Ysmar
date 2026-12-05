@@ -21,6 +21,7 @@ import { cleanName, NAME_MAX_LENGTH, type Profile, randomAppearance } from '../g
 import { Dropdown } from './Dropdown';
 import { el, query } from './dom';
 import { applyTitleArt } from './titleArt';
+import { playTitleEntrance } from './titleEntrance';
 
 const elementName = (id: ElementId): string => ELEMENTS.find((e) => e.id === id)?.name ?? id;
 
@@ -203,6 +204,7 @@ export class Wardrobe {
     this.tab = 'mago';
     this.refresh();
     this.root.hidden = false;
+    playTitleEntrance(query(this.root, '.wardrobe-title'));
     this.measure();
   }
 

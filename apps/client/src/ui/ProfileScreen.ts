@@ -7,6 +7,7 @@ import { replayEntrance } from './entrance';
 import { weaveOrbs } from './GrimoireBook';
 import { elementIcon } from './icons';
 import { applyTitleArt } from './titleArt';
+import { playTitleEntrance } from './titleEntrance';
 
 const MODE_NAMES: Record<ModeGroup, string> = {
   duel: 'Duelo',
@@ -164,6 +165,7 @@ export class ProfileScreen {
     ]);
     this.root.hidden = false;
     replayEntrance(this.root);
+    playTitleEntrance(query(this.root, '.profile-heading'));
     this.onToggle(true);
   }
 

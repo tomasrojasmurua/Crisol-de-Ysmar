@@ -16,12 +16,21 @@ const TITLE_ART: Readonly<Record<string, { readonly file: string; readonly width
   Perfil: { file: 'perfil', width: 608 },
   Vestidor: { file: 'vestidor', width: 811 },
   Entrenamiento: { file: 'entrenamiento', width: 1044 },
+  Historia: { file: 'historia', width: 691 },
 };
 
 const ART_HEIGHT = 144;
 
 function artUrl(file: string): string {
   return `/titulos/${file}.webp`;
+}
+
+/** La imagen de un título y su proporción (ancho / alto), o null si no tiene dibujo. */
+export function titleArtImage(
+  text: string,
+): { readonly src: string; readonly ratio: number } | null {
+  const art = TITLE_ART[text];
+  return art ? { src: artUrl(art.file), ratio: art.width / ART_HEIGHT } : null;
 }
 
 /** Si ese título tiene letra dibujada. */

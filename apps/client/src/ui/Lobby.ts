@@ -11,6 +11,7 @@ import { replayEntrance } from './entrance';
 import { LOBBY_HTML, playerItem } from './lobbyMarkup';
 import { modeLabel, SETTING_ROWS, type SettingRow } from './lobbySettings';
 import { applyTitleArt, setTitle } from './titleArt';
+import { playTitleEntrance } from './titleEntrance';
 
 /**
  * Jugar con amigos: creas una sala y los invitas por WhatsApp, o entras con su código. En la sala
@@ -161,7 +162,10 @@ export class Lobby {
     query(this.root, '.lobby-cancel').hidden = waiting;
     query(this.root, '.lobby-leave').hidden = !waiting;
     query(this.root, '.lobby-grimoire').hidden = !waiting;
-    if (fresh) replayEntrance(this.root);
+    if (fresh) {
+      replayEntrance(this.root);
+      playTitleEntrance(query(this.root, '.lobby-title'));
+    }
   }
 
   /** La Partida rápida no invita ni deja elegir ajustes: solo quién llegó y cuánto falta. */

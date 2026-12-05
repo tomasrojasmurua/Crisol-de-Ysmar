@@ -36,6 +36,7 @@ import { OwnComboEditor } from './OwnComboEditor';
 import type { Practice } from './PocketStrip';
 import { spellCard } from './spellFacts';
 import { applyTitleArt } from './titleArt';
+import { playTitleEntrance } from './titleEntrance';
 
 const ELEMENT_NAMES: Record<ElementId, string> = {
   brasa: 'Brasa',
@@ -233,6 +234,7 @@ export class GrimoireBook {
     this.render();
     this.root.hidden = false;
     if (spell) this.openDetail(spell);
+    else playTitleEntrance(query(this.root, '.grimoire-head h2'));
   }
 
   get visible(): boolean {
