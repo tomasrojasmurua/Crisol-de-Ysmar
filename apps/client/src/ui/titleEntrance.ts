@@ -6,8 +6,9 @@ import { titleArtImage } from './titleArt';
  * escribe de izquierda a derecha con un destello que lo recorre y después vuela a su lugar en la
  * pantalla. En la Historia, que no tiene encabezado, se queda al centro y se desvanece.
  *
- * Pasa una vez por título en cada visita (la segunda vez que abres el Perfil ya no espera) y un
- * toque la salta. Con "reducir movimiento" no se muestra.
+ * Hoy solo la usa la Historia, como portada al entrar; las demás pantallas abren con su propia
+ * transición. Pasa una vez por título en cada visita y un toque la salta. Con "reducir
+ * movimiento" no se muestra.
  */
 
 /** Los títulos que ya entraron en esta visita. */

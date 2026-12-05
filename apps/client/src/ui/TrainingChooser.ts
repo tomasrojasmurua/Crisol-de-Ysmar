@@ -2,7 +2,6 @@ import type { TutorialChapter } from '../game/Tutorial';
 import { el, query } from './dom';
 import { MENU_ICONS } from './menuIcons';
 import { applyTitleArt } from './titleArt';
-import { playTitleEntrance } from './titleEntrance';
 
 /** Qué eligió: el tutorial desde un capítulo (entero o solo ese) o la práctica libre. */
 export type TrainingChoice =
@@ -86,7 +85,6 @@ export class TrainingChooser {
     this.options.hidden = false;
     this.chapters.hidden = true;
     this.root.hidden = false;
-    playTitleEntrance(query(this.root, '.training-chooser-head h2'));
   }
 
   hide(): void {
