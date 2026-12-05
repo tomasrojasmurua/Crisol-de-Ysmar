@@ -25,8 +25,10 @@ import type { ComboLog, OwnCombo } from '../game/ComboLog';
 import type { Grimoire } from '../game/Grimoire';
 import { comboPage, type GrimoireSeen, spellPage } from '../game/GrimoireSeen';
 import { POCKET_SIZE, type Pocket } from '../game/Pocket';
+import { BookPages } from './bookPages';
 import { comboStepsView, spellStepsView } from './comboSteps';
 import { el, query } from './dom';
+import { erasedName, erasedNames, ribbonUrl, sealHtml } from './grimoireInk';
 import { BOOKMARK_ICON, elementIcon } from './icons';
 import { intentIcon, intentMark } from './intentTag';
 import { MENU_ICONS } from './menuIcons';
@@ -131,6 +133,7 @@ export class GrimoireBook {
   private readonly progressText: HTMLElement;
   private readonly progressFill: HTMLElement;
   private readonly detail: HTMLElement;
+  private readonly pages: BookPages;
   /** La pestaña abierta: un elemento o los combos. */
   private tab: Tab = 'brasa';
   private grimoire: Grimoire | null = null;
@@ -176,6 +179,12 @@ export class GrimoireBook {
           <nav class="grimoire-tabs"></nav>
         </header>
         <div class="grimoire-list"></div>
+        <nav class="grimoire-pages" aria-label="Hojas">
+          <button type="button" class="grimoire-page-turn" aria-label="Hoja anterior">‹</button>
+          <span class="grimoire-page-number"></span>
+          <span class="grimoire-page-number"></span>
+          <button type="button" class="grimoire-page-turn" aria-label="Hoja siguiente">›</button>
+        </nav>
         <div class="grimoire-detail" hidden></div>
       </section>`;
     applyTitleArt(this.root);
@@ -185,6 +194,11 @@ export class GrimoireBook {
     this.progressText = query(this.root, '.grimoire-progress-text');
     this.progressFill = query(this.root, '.grimoire-progress-fill');
     this.detail = query(this.root, '.grimoire-detail');
+    const [prev, next] = this.root.querySelectorAll<HTMLButtonElement>('.grimoire-page-turn');
+    const [leftNumber, rightNumber] =
+      this.root.querySelectorAll<HTMLElement>('.grimoire-page-number');
+    if (!prev || !next || !leftNumber || !rightNumber) throw new Error('Faltan las hojas');
+    this.pages = new BookPages(this.list, prev, next, [leftNumber, rightNumber]);
     this.detail.addEventListener('click', () => {
       this.detail.hidden = true;
     });
@@ -192,7 +206,7 @@ export class GrimoireBook {
 
     for (const element of ELEMENTS) {
       const id = element.id as ElementId;
-      this.tabs.append(this.tabButton(id, ELEMENT_NAMES[id], element.color, elementIcon(id)));
+      this.tabs.append(this.tabButton(id, ELEMENT_NAMES[id], element.color, sealHtml(id)));
     }
     this.tabs.append(this.tabButton('combos', 'Combos', '#f3dfb0', COMBO_TAB_ICON));
     this.editor = new OwnComboEditor(this.root, () => this.render());
@@ -238,6 +252,7 @@ export class GrimoireBook {
     tab.dataset.id = id;
     tab.setAttribute('aria-label', name);
     tab.style.setProperty('--element', color);
+    tab.style.setProperty('--ribbon', ribbonUrl(id));
     tab.innerHTML = icon;
     tab.append(el('span', 'grimoire-tab-count'));
     tab.addEventListener('click', () => {
@@ -261,9 +276,7 @@ export class GrimoireBook {
     }
     if (known && this.seen.markRead([spellPage(weave)])) {
       this.onRead?.();
-      const scroll = this.list.scrollTop;
-      this.render();
-      this.list.scrollTop = scroll;
+      this.render(true);
     }
     const card = spellCard(spell, this.rules());
     card.classList.add('grimoire-card');
@@ -358,10 +371,11 @@ export class GrimoireBook {
     this.list.append(bar);
   }
 
-  private render(): void {
+  /** Dibuja la pestaña abierta; con `keep` se queda en la hoja donde estaba. */
+  private render(keep = false): void {
     const grimoire = this.grimoire;
     if (!grimoire) return;
-    this.progressText.textContent = `${grimoire.count} de ${grimoire.total}`;
+    this.progressText.textContent = `${grimoire.count} de ${grimoire.total} nombres`;
     this.progressFill.style.transform = `scaleX(${grimoire.count / grimoire.total})`;
 
     for (const tab of this.tabs.querySelectorAll<HTMLElement>('.grimoire-tab')) {
@@ -392,7 +406,8 @@ export class GrimoireBook {
     if (this.tab === 'combos') this.renderCombos(grimoire);
     else this.renderElement(this.tab, grimoire);
     this.renderGuide();
-    this.list.scrollTop = 0;
+    if (keep) this.pages.keep();
+    else this.pages.reset();
   }
 
   /**
@@ -438,7 +453,7 @@ export class GrimoireBook {
     const known = weaves.filter((w) => grimoire.has(w));
     this.list.append(
       this.heading(
-        elementIcon(element),
+        sealHtml(element),
         ELEMENT_NAMES[element],
         `${known.length} de ${weaves.length}`,
         known.length === 0
@@ -498,15 +513,7 @@ export class GrimoireBook {
         grid.append(card);
       }
       const left = inGroup.length - found.length;
-      if (left > 0 && intent === null) {
-        grid.append(
-          el(
-            'span',
-            'grimoire-spell missing',
-            left === 1 ? '1 por descubrir' : `${left} por descubrir`,
-          ),
-        );
-      }
+      if (left > 0 && intent === null) grid.append(...erasedNames(left, group.length * 5));
       section.append(title, grid);
       this.list.append(section);
     }
@@ -534,7 +541,7 @@ export class GrimoireBook {
       const role = el('span', 'grimoire-recipe-role', SECOND_ELEMENT_ROLES[second].verb);
       role.style.setProperty('--second', colorOf(second));
       text.append(
-        known ? spellNameView(weave) : el('span', 'grimoire-spell-name', 'Por descubrir'),
+        known ? spellNameView(weave) : erasedName(ELEMENTS.findIndex((e) => e.id === second)),
         role,
       );
       card.append(weaveGlyphs(weave), text);
@@ -582,9 +589,7 @@ export class GrimoireBook {
       event.stopPropagation();
       this.pocket.toggle(weave);
       paint();
-      const scroll = this.list.scrollTop;
-      this.render();
-      this.list.scrollTop = scroll;
+      this.render(true);
     });
     paint();
     return button;
@@ -710,15 +715,7 @@ export class GrimoireBook {
       if (this.canTry && !combo.team) card.append(this.tryButton({ kind: 'combo', combo }));
       grid.append(card);
     }
-    if (left > 0) {
-      grid.append(
-        el(
-          'span',
-          'grimoire-spell missing',
-          left === 1 ? '1 por descubrir' : `${left} por descubrir`,
-        ),
-      );
-    }
+    if (left > 0) grid.append(...erasedNames(left, 2));
     section.append(title, grid);
     this.list.append(section);
   }
