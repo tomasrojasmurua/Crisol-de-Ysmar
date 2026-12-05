@@ -153,3 +153,19 @@ la imagen no carga, vuelve la letra de siempre. "Empate" no tiene dibujo y se es
 Para sumar un título: pedir la imagen con el mismo prompt (ver
 `/mnt/project-files/identidad/prompts-grimorio-y-titulos.md` en el proyecto), recortarla al
 borde de su brillo, bajarla a 144 px de alto y agregarla a `TITLE_ART`.
+
+## El Grimorio, el libro de los nombres
+
+El Grimorio no sigue la forma del menú: es el libro que el maestro abre en la Historia (escena 7),
+donde los nombres se borran. Ocupa la pantalla abierto sobre la mesa (`public/grimorio/libro.webp`)
+y lo pinta `src/grimoire-book.css`, que se carga después de `styles.css`.
+
+- **Tinta.** Lo descubierto va escrito en IM Fell English (OFL, en `public/fonts/`), color tinta
+  de hierro. Lo que falta son nombres borrados (`nombres-borrados.webp`, ocho manchas en una
+  lámina): se dibujan hasta cuatro por grupo y al pie se cuenta el resto. Al descubrir uno, su
+  nombre vuelve a escribirse de izquierda a derecha sobre la mancha que se desvanece.
+- **Cintas y sellos.** Cada pestaña es una cinta que cuelga del borde (`cinta-*.webp`) con el sello
+  de cera de su elemento (`sello-*.webp`); la de combos es dorada. La abierta baja un poco más.
+- **Hojas.** La lista corre en dos columnas, una por hoja, y se pasa de a pliego arrastrando o con
+  las esquinas (`ui/bookPages.ts`); no hay desplazamiento vertical.
+- **Ficha.** La ficha de un hechizo es una hoja suelta del mismo pergamino.
