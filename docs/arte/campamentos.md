@@ -169,3 +169,15 @@ y lo pinta `src/grimoire-book.css`, que se carga después de `styles.css`.
 - **Hojas.** La lista corre en dos columnas, una por hoja, y se pasa de a pliego arrastrando o con
   las esquinas (`ui/bookPages.ts`); no hay desplazamiento vertical.
 - **Ficha.** La ficha de un hechizo es una hoja suelta del mismo pergamino.
+
+## Entrada con título
+
+Al abrir una pantalla con título dibujado (Con amigos, Partida rápida, Perfil, Vestidor, Grimorio
+y Entrenamiento), el título aparece grande al centro sobre un velo, se escribe de izquierda a
+derecha con un destello que corre por las letras y vuela a su lugar (`ui/titleEntrance.ts`). La
+Historia se abre con su título como portada, al centro, antes de la primera escena. Pasa una vez
+por título en cada visita, un toque la salta y con "reducir movimiento" no se muestra. Pausa y el
+resultado no la llevan: ahí no se puede esperar.
+
+Elegir linaje, Entrenamiento, Tu respaldo y Agregar a inicio dejaron el marco: texto suelto sobre
+un velo, columnas separadas por hilos y el nudo en lo elegido.
