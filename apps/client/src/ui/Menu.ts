@@ -377,7 +377,7 @@ export class Menu {
     const image = new Image();
     image.onload = () => {
       if (this.campFor !== school) return;
-      this.life.show(school, url);
+      this.life.show(school, image);
       this.root.classList.add('has-camp');
       this.life.setRunning(!this.root.hidden);
       this.fitCampWindow();
