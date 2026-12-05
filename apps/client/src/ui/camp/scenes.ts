@@ -29,7 +29,7 @@ export interface CampGlow {
  *
  * Solo sirve para telas que llenan su rectángulo (banderas rectas): todo lo que queda dentro del
  * rectángulo se mueve con la tela, así que una cinta en diagonal o un velo rasgado arrastraría el
- * cielo y las montañas de atrás. Esas necesitan una capa recortada aparte para moverse.
+ * cielo y las montañas de atrás. Esas van recortadas aparte (`image`).
  */
 export interface CampCloth {
   readonly x: number;
@@ -42,6 +42,11 @@ export interface CampCloth {
   readonly sway: number;
   /** Segundos de un vaivén completo. */
   readonly period: number;
+  /**
+   * La tela recortada aparte, con fondo transparente (`public/campamento/…`). Así puede ser
+   * rasgada o en diagonal: debajo queda la pintura limpia, sin la tela, y no se arrastra nada.
+   */
+  readonly image?: string;
 }
 
 export type ParticleKind = 'embers' | 'rain' | 'snow' | 'fireflies' | 'motes';
@@ -125,7 +130,29 @@ export const CAMP_SCENES: Readonly<Record<ElementId, CampScene>> = {
       { x: 91.5, y: 71, w: 4, h: 6, kind: 'lantern', color: '#ffb35a', delay: 0.7 },
       { x: 7, y: 66, w: 6, h: 28, kind: 'lantern', color: '#3a9dff', delay: 2 },
     ],
-    cloth: [{ x: 7, y: 0, w: 11, h: 38, pin: 'top', sway: 1.65, period: 3.6 }],
+    cloth: [
+      { x: 7, y: 0, w: 11, h: 38, pin: 'top', sway: 1.65, period: 3.6 },
+      {
+        x: 22,
+        y: 0,
+        w: 20.62,
+        h: 14.67,
+        pin: 'left',
+        sway: 1.6,
+        period: 2.8,
+        image: 'tormenta-cinta-roja.webp',
+      },
+      {
+        x: 69,
+        y: 28,
+        w: 26.25,
+        h: 22.89,
+        pin: 'right',
+        sway: 1.8,
+        period: 3.1,
+        image: 'tormenta-cinta-azul.webp',
+      },
+    ],
     particles: { kind: 'rain', count: 90 },
     mist: [
       { y: 32, h: 26, color: 'rgba(150, 170, 200, 0.12)' },
@@ -198,7 +225,19 @@ export const CAMP_SCENES: Readonly<Record<ElementId, CampScene>> = {
       { x: 63.8, y: 63.2, w: 2.2, h: 2.4, kind: 'blink', color: '#d79bff' },
       { x: 81.4, y: 76.8, w: 2.2, h: 2.4, kind: 'blink', color: '#d79bff', delay: 3.3 },
     ],
-    cloth: [{ x: 13, y: 7, w: 2.6, h: 9, pin: 'top', sway: 0.36, period: 3.8 }],
+    cloth: [
+      { x: 13, y: 7, w: 2.6, h: 9, pin: 'top', sway: 0.36, period: 3.8 },
+      {
+        x: 18.06,
+        y: 0,
+        w: 34.56,
+        h: 24.22,
+        pin: 'left',
+        sway: 1.5,
+        period: 4.4,
+        image: 'umbra-velo.webp',
+      },
+    ],
     particles: { kind: 'motes', count: 40 },
     mist: [
       { y: 42, h: 26, color: 'rgba(140, 100, 190, 0.14)' },

@@ -2,6 +2,7 @@ import type { ElementId } from '@crisol/core';
 import { el } from '../dom';
 import { CampParticles } from './CampParticles';
 import { CAMP_SCENES, type CampCloth, type CampScene } from './scenes';
+import { paintingWithCloth } from './withCloth';
 
 /** Franjas por tela: más franjas, ondas más suaves (y más capas para el celular). */
 const STRIPS = 12;
@@ -24,6 +25,8 @@ export class CampLife {
   private running = false;
   private light = false;
   private url = '';
+  /** La pintura con sus telas recortadas, para el fondo del retrato (ver `paintingWithCloth`). */
+  private portraitUrl: string | null = null;
   private current: ElementId | null = null;
   private flashAt = -Infinity;
   private flashTimer = 0;
@@ -37,9 +40,16 @@ export class CampLife {
     host.append(this.stage);
   }
 
-  /** Arma el campamento de `school` sobre la pintura ya cargada en `url`. */
-  show(school: ElementId, url: string): void {
+  /** Arma el campamento de `school` sobre la pintura ya cargada (`painting`). */
+  show(school: ElementId, painting: HTMLImageElement): void {
     const scene = CAMP_SCENES[school];
+    const url = painting.getAttribute('src') ?? '';
+    if (this.portraitUrl) URL.revokeObjectURL(this.portraitUrl);
+    this.portraitUrl = null;
+    void paintingWithCloth(painting, scene.cloth).then((composed) => {
+      if (composed && this.current === school) this.portraitUrl = composed;
+      else if (composed) URL.revokeObjectURL(composed);
+    });
     this.particles?.stop();
     this.stage.replaceChildren();
     this.url = url;
@@ -69,7 +79,7 @@ export class CampLife {
     if (!this.url || !this.current) return null;
     const area = this.stage.getBoundingClientRect();
     const flash = flashAt((performance.now() - this.flashAt) / 1000);
-    return { url: this.url, area, school: this.current, flash };
+    return { url: this.portraitUrl ?? this.url, area, school: this.current, flash };
   }
 
   /** Liviana (celulares modestos): menos partículas y sin cámara que respira. */
@@ -184,7 +194,7 @@ function water(area: NonNullable<CampScene['water']>): HTMLElement {
  * imagen y se mece con un retraso, de modo que la onda baja (o corre) desde el amarre.
  */
 function clothPiece(cloth: CampCloth): HTMLElement {
-  const group = el('div', `camp-cloth pin-${cloth.pin}`);
+  const group = el('div', `camp-cloth pin-${cloth.pin}${cloth.image ? ' cut' : ''}`);
   const vertical = cloth.pin === 'top';
   // La amplitud en la punta (en cqw), que crece desde el amarre.
   const swayAt = (t: number) => cloth.sway * (cloth.pin === 'right' ? 1 - t : t) ** 1.3;
@@ -200,8 +210,15 @@ function clothPiece(cloth: CampCloth): HTMLElement {
     const w = vertical ? cloth.w : cloth.w / STRIPS + 0.2;
     const h = vertical ? cloth.h / STRIPS + 0.3 : cloth.h;
     const strip = placed('camp-strip', x, y, w, h);
-    strip.style.backgroundSize = `${(100 / w) * 100}% ${(100 / h) * 100}%`;
-    strip.style.backgroundPosition = `${percent(x, w)}% ${percent(y, h)}%`;
+    if (cloth.image) {
+      // La tela recortada ocupa justo su rectángulo: cada franja muestra su pedazo.
+      strip.style.backgroundImage = `url("/campamento/${cloth.image}")`;
+      strip.style.backgroundSize = `${(cloth.w / w) * 100}% ${(cloth.h / h) * 100}%`;
+      strip.style.backgroundPosition = `${percent(x - cloth.x, w, cloth.w)}% ${percent(y - cloth.y, h, cloth.h)}%`;
+    } else {
+      strip.style.backgroundSize = `${(100 / w) * 100}% ${(100 / h) * 100}%`;
+      strip.style.backgroundPosition = `${percent(x, w)}% ${percent(y, h)}%`;
+    }
     const sway = (swayAt(start) + swayAt(end)) / 2;
     const tilt = (Math.atan((swayAt(end) - swayAt(start)) / length) * 180) / Math.PI;
     strip.style.setProperty('--sway', `${sway.toFixed(3)}cqw`);
@@ -213,7 +230,10 @@ function clothPiece(cloth: CampCloth): HTMLElement {
   return group;
 }
 
-/** La posición de fondo (en %) que muestra justo el pedazo que empieza en `start`. */
-function percent(start: number, size: number): number {
-  return size >= 100 ? 0 : (start / (100 - size)) * 100;
+/**
+ * La posición de fondo (en %) que muestra justo el pedazo que empieza en `start` (de largo
+ * `size`) dentro de una imagen de largo `total` (todo en la misma unidad).
+ */
+function percent(start: number, size: number, total = 100): number {
+  return size >= total ? 0 : (start / (total - size)) * 100;
 }
