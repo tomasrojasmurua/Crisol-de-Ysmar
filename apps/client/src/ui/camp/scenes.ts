@@ -237,6 +237,16 @@ export const CAMP_SCENES: Readonly<Record<ElementId, CampScene>> = {
         period: 4.4,
         image: 'umbra-velo.webp',
       },
+      {
+        x: 85.12,
+        y: 27.67,
+        w: 14.88,
+        h: 48.56,
+        pin: 'right',
+        sway: 1.2,
+        period: 5.2,
+        image: 'umbra-tela-derecha.webp',
+      },
     ],
     particles: { kind: 'motes', count: 40 },
     mist: [
