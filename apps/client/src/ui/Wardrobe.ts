@@ -20,6 +20,7 @@ import { type ElementId, isElementId, opposingOf, SeededRng } from '@crisol/core
 import { cleanName, NAME_MAX_LENGTH, type Profile, randomAppearance } from '../game/Profile';
 import { Dropdown } from './Dropdown';
 import { el, query } from './dom';
+import { applyTitleArt } from './titleArt';
 
 const elementName = (id: ElementId): string => ELEMENTS.find((e) => e.id === id)?.name ?? id;
 
@@ -94,6 +95,7 @@ export class Wardrobe {
     this.root = el('div', 'wardrobe');
     this.root.hidden = true;
     this.root.innerHTML = `
+      <h2 class="wardrobe-title" data-title-art>Vestidor</h2>
       <section class="wardrobe-panel">
         <nav class="wardrobe-tabs"></nav>
         <div class="wardrobe-body">
@@ -118,6 +120,7 @@ export class Wardrobe {
           <button type="button" class="primary wardrobe-done">Listo</button>
         </div>
       </section>`;
+    applyTitleArt(this.root);
     parent.append(this.root);
     this.panel = query(this.root, '.wardrobe-panel');
     this.nameInput = query<HTMLInputElement>(this.root, 'input');

@@ -11,7 +11,7 @@ import { MENU_ICONS } from './menuIcons';
  */
 export const LOBBY_HTML = `
   <div class="lobby-main">
-    <h2 class="lobby-title">Con amigos</h2>
+    <h2 class="lobby-title" data-title-art>Con amigos</h2>
     <div class="lobby-choose">
       <p class="lobby-hint">Crea una sala e invita a tus amigos. El modo, el tiempo y las rondas se eligen adentro, a la vista de todos.</p>
       <button type="button" class="primary lobby-create"><span>Crear sala</span></button>

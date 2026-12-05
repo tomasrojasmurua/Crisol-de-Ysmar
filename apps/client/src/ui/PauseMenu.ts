@@ -1,6 +1,7 @@
 import type { AudioEngine } from '../audio/AudioEngine';
 import { el, query } from './dom';
 import { MENU_ICONS } from './menuIcons';
+import { applyTitleArt } from './titleArt';
 
 type SoundChoice = 'all' | 'effects' | 'off';
 const SOUND_CHOICES: readonly { id: SoundChoice; label: string; icon: string }[] = [
@@ -54,7 +55,7 @@ export class PauseMenu {
     // Continuar, la única placa, al alcance del pulgar.
     this.overlay.innerHTML = `
       <div class="pause-panel">
-        <h2 class="pause-title">Pausa</h2>
+        <h2 class="pause-title" data-title-art>Pausa</h2>
         <p class="pause-note" hidden>En línea la partida sigue mientras estás aquí.</p>
         <div class="pause-settings">
           <div class="pause-sound-line">
@@ -81,6 +82,7 @@ export class PauseMenu {
           <button type="button" class="primary pause-resume"><span>Continuar</span></button>
         </nav>
       </div>`;
+    applyTitleArt(this.overlay);
     parent.append(this.button, this.overlay);
     this.onlineNote = query(this.overlay, '.pause-note');
     this.grimoireButton = query(this.overlay, '.pause-grimoire');

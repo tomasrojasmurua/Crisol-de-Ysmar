@@ -33,6 +33,7 @@ import { MENU_ICONS } from './menuIcons';
 import { OwnComboEditor } from './OwnComboEditor';
 import type { Practice } from './PocketStrip';
 import { spellCard } from './spellFacts';
+import { applyTitleArt } from './titleArt';
 
 const ELEMENT_NAMES: Record<ElementId, string> = {
   brasa: 'Brasa',
@@ -166,7 +167,7 @@ export class GrimoireBook {
         <header class="grimoire-head">
           <button type="button" class="secondary grimoire-close" aria-label="Volver">${MENU_ICONS.back}</button>
           <div class="grimoire-title">
-            <h2>Grimorio</h2>
+            <h2 data-title-art>Grimorio</h2>
             <div class="grimoire-progress">
               <span class="grimoire-progress-track"><span class="grimoire-progress-fill"></span></span>
               <span class="grimoire-progress-text"></span>
@@ -177,6 +178,7 @@ export class GrimoireBook {
         <div class="grimoire-list"></div>
         <div class="grimoire-detail" hidden></div>
       </section>`;
+    applyTitleArt(this.root);
     parent.append(this.root);
     this.tabs = query(this.root, '.grimoire-tabs');
     this.list = query(this.root, '.grimoire-list');

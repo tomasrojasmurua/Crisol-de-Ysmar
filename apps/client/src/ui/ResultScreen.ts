@@ -4,6 +4,7 @@ import { el, query } from './dom';
 import { weaveOrbs } from './GrimoireBook';
 import { type HighlightView, highlightCard } from './HighlightCard';
 import { MENU_ICONS } from './menuIcons';
+import { setTitle } from './titleArt';
 
 export type Outcome = 'win' | 'loss' | 'draw';
 
@@ -346,7 +347,7 @@ export class ResultScreen {
   show(summary: ResultSummary): void {
     this.root.dataset.outcome = summary.outcome;
     this.crest.innerHTML = crest(summary.outcome);
-    this.title.textContent = TITLES[summary.outcome];
+    setTitle(this.title, TITLES[summary.outcome]);
     this.detail.textContent = summary.detail;
     this.detail.hidden = summary.detail === '';
     this.score.replaceChildren(

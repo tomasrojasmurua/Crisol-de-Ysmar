@@ -142,3 +142,14 @@ mago va la sala en el mismo idioma: el título con su separador, texto suelto y 
 - **Vestidor**: tu mago grande a la izquierda; a la derecha, sin cuadro, las pestañas como los
   modos del menú (hilo y nudo en la elegida), los ajustes como texto con su flecha y "Listo" como
   placa.
+
+## Títulos dibujados
+
+Los títulos de pantalla (Con amigos, Partida rápida, Grimorio, Pausa, Victoria, Derrota, Perfil,
+Vestidor y Entrenamiento) son letra labrada de la familia del logo, con un hilo de la Trama que
+pasa entre las letras y se anuda al final. Están en `public/titulos/` (WebP de 144 px de alto) y
+los pone `ui/titleArt.ts`: el texto queda escondido en la página para lectores de pantalla y, si
+la imagen no carga, vuelve la letra de siempre. "Empate" no tiene dibujo y se escribe con letra.
+Para sumar un título: pedir la imagen con el mismo prompt (ver
+`/mnt/project-files/identidad/prompts-grimorio-y-titulos.md` en el proyecto), recortarla al
+borde de su brillo, bajarla a 144 px de alto y agregarla a `TITLE_ART`.
