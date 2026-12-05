@@ -3,6 +3,7 @@ import { type ElementId, SPELL_WEAVES, type SpellId } from '@crisol/core';
 import { MODE_GROUPS, type ModeGroup, type PlayerRecord, topSpells } from '../game/PlayerStats';
 import type { Profile } from '../game/Profile';
 import { el, query } from './dom';
+import { replayEntrance } from './entrance';
 import { weaveOrbs } from './GrimoireBook';
 import { elementIcon } from './icons';
 
@@ -38,13 +39,13 @@ function favoriteElement(spells: Partial<Record<SpellId, number>>): ElementId | 
 }
 
 /**
- * Tu perfil: lo que llevas jugado desde que creaste a tu hechicero. Se abre desde la tarjeta de
- * tu mago en el menú. Arriba las cuatro cifras grandes; abajo el combate, tus favoritos y cómo
- * te va en cada modo.
+ * Tu perfil: lo que llevas jugado desde que creaste a tu hechicero. Se abre desde tu mago en el
+ * menú y, como la sala con amigos, va encima del menú sin cuadro: tu mago y el campamento quedan
+ * a la izquierda, y a la derecha las cuatro cifras grandes, el combate, tus favoritos y cómo te va
+ * en cada modo.
  */
 export class ProfileScreen {
   private readonly root: HTMLElement;
-  private readonly title: HTMLElement;
   private readonly lineage: HTMLElement;
   private readonly tiles: HTMLElement;
   private readonly empty: HTMLElement;
@@ -52,17 +53,18 @@ export class ProfileScreen {
   private readonly favorites: HTMLElement;
   private readonly modes: HTMLElement;
 
-  constructor(parent: HTMLElement) {
-    this.root = el('div', 'home-invite profile-sheet');
+  constructor(
+    parent: HTMLElement,
+    /** Al abrir y cerrar: el menú queda detrás mientras está abierto. */
+    private readonly onToggle: (open: boolean) => void = () => {},
+  ) {
+    this.root = el('div', 'profile-sheet');
     this.root.hidden = true;
     this.root.setAttribute('role', 'dialog');
     this.root.setAttribute('aria-label', 'Tu perfil');
     this.root.innerHTML = `
-      <div class="home-invite-card profile-card">
-        <header class="home-invite-head">
-          <h2 class="profile-title"></h2>
-          <button type="button" class="grimoire-card-close" aria-label="Cerrar">×</button>
-        </header>
+      <div class="profile-main">
+        <h2 class="profile-heading">Perfil</h2>
         <p class="profile-lineage"></p>
         <div class="profile-tiles"></div>
         <p class="profile-empty" hidden>Juega una partida contra la IA o con amigos y aquí verás tu historial.</p>
@@ -78,19 +80,18 @@ export class ProfileScreen {
             <dl class="profile-list profile-modes"></dl>
           </section>
         </div>
-      </div>`;
+      </div>
+      <nav class="profile-links" aria-label="Perfil">
+        <button type="button" class="menu-link profile-close">Volver</button>
+      </nav>`;
     parent.append(this.root);
-    this.title = query(this.root, '.profile-title');
     this.lineage = query(this.root, '.profile-lineage');
     this.tiles = query(this.root, '.profile-tiles');
     this.empty = query(this.root, '.profile-empty');
     this.combat = query(this.root, '.profile-combat');
     this.favorites = query(this.root, '.profile-favorites');
     this.modes = query(this.root, '.profile-modes');
-    query(this.root, '.grimoire-card-close').addEventListener('click', () => this.close());
-    this.root.addEventListener('click', (event) => {
-      if (event.target === this.root) this.close();
-    });
+    query(this.root, '.profile-close').addEventListener('click', () => this.close());
   }
 
   get isOpen(): boolean {
@@ -98,7 +99,6 @@ export class ProfileScreen {
   }
 
   open(profile: Profile, record: PlayerRecord): void {
-    this.title.textContent = profile.name || 'Tu perfil';
     const school = ELEMENTS.find((e) => e.id === profile.school);
     this.lineage.textContent = school ? `Linaje de ${school.name}` : '';
     this.lineage.hidden = !school;
@@ -161,10 +161,14 @@ export class ProfileScreen {
       ['En red', winsOf(record.online.wins, record.online.played)],
     ]);
     this.root.hidden = false;
+    replayEntrance(this.root);
+    this.onToggle(true);
   }
 
   close(): void {
+    if (this.root.hidden) return;
     this.root.hidden = true;
+    this.onToggle(false);
   }
 }
 

@@ -228,7 +228,11 @@ menu.onCampSound(
   () => audio.thunder(),
 );
 menu.onStory = () => openStory();
-const profileScreen = new ProfileScreen(uiRoot);
+// El perfil va encima del menú, que queda detrás con tu mago (como la sala con amigos).
+const profileScreen = new ProfileScreen(uiRoot, (open) => {
+  if (open) menu.showBehind();
+  else menu.visible = true;
+});
 const wardrobe = new Wardrobe(
   uiRoot,
   (draft) => view.showPreview(ownLook(draft), rules),
