@@ -56,7 +56,7 @@ export class PauseMenu {
         <div class="pause-settings">
           <div class="pause-column">
           <span class="pause-label">Sonido</span>
-          <div class="menu-sound-options pause-sound"></div>
+          <div class="pause-sound"></div>
           </div>
           <div class="pause-column">
           <label class="pause-toggle">
@@ -101,7 +101,7 @@ export class PauseMenu {
 
     const sound = query(this.overlay, '.pause-sound');
     for (const choice of SOUND_CHOICES) {
-      const option = el('button', 'menu-sound-option');
+      const option = el('button', 'pause-sound-option');
       option.type = 'button';
       option.dataset.id = choice.id;
       option.setAttribute('aria-label', choice.label);
@@ -159,7 +159,7 @@ export class PauseMenu {
 
   private refreshSound(): void {
     const current: SoundChoice = this.audio.muted ? 'off' : this.audio.musicOn ? 'all' : 'effects';
-    for (const option of this.overlay.querySelectorAll<HTMLElement>('.menu-sound-option')) {
+    for (const option of this.overlay.querySelectorAll<HTMLElement>('.pause-sound-option')) {
       option.classList.toggle('selected', option.dataset.id === current);
     }
   }
