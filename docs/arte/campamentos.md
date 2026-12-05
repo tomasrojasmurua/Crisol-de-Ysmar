@@ -71,6 +71,10 @@ La pintura no queda quieta: `ui/camp/CampLife.ts` le da vida sin imágenes nueva
   la pintura (16:9). Si se cambia una pintura, hay que volver a medir esos puntos.
 - **Telas**: banderas y velas cortadas en franjas de la misma pintura; cada franja se mece con un
   poco de retraso, así la onda corre desde el amarre hasta la punta.
+  Esto solo sirve para banderas rectas, que llenan su rectángulo. Las telas rasgadas o en
+  diagonal (el velo de Umbra, las cintas de Tormenta) van **recortadas aparte** con fondo
+  transparente (`umbra-velo.webp`, `tormenta-cinta-*.webp`) sobre una pintura limpia sin ellas;
+  se piden a ChatGPT con los prompts de `identidad/telas/prompts-telas.md`.
 - **Los cinco hilos del Crisol** vibran, pasa niebla, y en Tormenta caen relámpagos.
 - **Partículas** en un lienzo 2D chico (media resolución, 30 cuadros por segundo): brasas en
   Brasa, lluvia en Tormenta, nieve en Marea, luciérnagas en Raíz y motas en Umbra.
