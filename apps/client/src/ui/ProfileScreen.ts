@@ -6,6 +6,7 @@ import { el, query } from './dom';
 import { replayEntrance } from './entrance';
 import { weaveOrbs } from './GrimoireBook';
 import { elementIcon } from './icons';
+import { applyTitleArt } from './titleArt';
 
 const MODE_NAMES: Record<ModeGroup, string> = {
   duel: 'Duelo',
@@ -64,7 +65,7 @@ export class ProfileScreen {
     this.root.setAttribute('aria-label', 'Tu perfil');
     this.root.innerHTML = `
       <div class="profile-main">
-        <h2 class="profile-heading">Perfil</h2>
+        <h2 class="profile-heading" data-title-art>Perfil</h2>
         <p class="profile-lineage"></p>
         <div class="profile-tiles"></div>
         <p class="profile-empty" hidden>Juega una partida contra la IA o con amigos y aquí verás tu historial.</p>
@@ -84,6 +85,7 @@ export class ProfileScreen {
       <nav class="profile-links" aria-label="Perfil">
         <button type="button" class="menu-link profile-close">Volver</button>
       </nav>`;
+    applyTitleArt(this.root);
     parent.append(this.root);
     this.lineage = query(this.root, '.profile-lineage');
     this.tiles = query(this.root, '.profile-tiles');

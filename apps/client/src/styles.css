@@ -8510,3 +8510,90 @@ body {
 #ui .hud-result-grimoire-chip.open .hud-result-grimoire-name {
   color: var(--ink);
 }
+
+/* ----- Títulos dibujados (ui/titleArt.ts) -----
+ * Letra labrada de la familia del logo, con su hilo y su nudo: el título ya trae su firma, así
+ * que deja el separador de abajo. El texto queda en la página, escondido, para quien no ve. */
+
+.title-art {
+  position: relative;
+  line-height: 0;
+  letter-spacing: 0;
+  text-shadow: none;
+}
+
+#ui .lobby-title.title-art,
+#ui .profile-heading.title-art,
+#ui .pause-title.title-art {
+  padding: 0 8px;
+  background: none;
+}
+
+.title-art-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.title-art-image {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: var(--title-h, 40px);
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6));
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.lobby-title,
+.profile-heading {
+  --title-h: 42px;
+}
+
+.pause-title {
+  --title-h: 48px;
+}
+
+.grimoire-head h2 {
+  --title-h: 34px;
+}
+
+.training-chooser-head h2 {
+  --title-h: 36px;
+}
+
+.hud-result h2 {
+  --title-h: clamp(54px, 20vh, 104px);
+}
+
+.hud-result-card.with-players h2 {
+  --title-h: clamp(46px, 15vh, 84px);
+}
+
+@media (max-height: 380px) {
+  .lobby-title,
+  .profile-heading {
+    --title-h: 36px;
+  }
+
+  .grimoire-head h2 {
+    --title-h: 30px;
+  }
+}
+
+/* En el Vestidor el título va arriba a la izquierda, sobre la cabeza del mago. */
+.wardrobe-title {
+  --title-h: 40px;
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(18px, env(safe-area-inset-left));
+  z-index: 1;
+  margin: 0;
+  pointer-events: none;
+  animation: enter-fade 0.4s ease-out backwards;
+}

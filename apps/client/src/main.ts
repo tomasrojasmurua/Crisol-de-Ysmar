@@ -94,6 +94,7 @@ import { StoryScreen } from './ui/StoryScreen';
 import { TrainingChooser } from './ui/TrainingChooser';
 import { TrainingPanel } from './ui/TrainingPanel';
 import { TutorialCard } from './ui/TutorialCard';
+import { preloadTitleArt } from './ui/titleArt';
 import { UiObstacles } from './ui/UiObstacles';
 import { Wardrobe } from './ui/Wardrobe';
 import { WeaveName } from './ui/WeaveName';
@@ -211,6 +212,7 @@ const screenAwake = new ScreenAwake();
 const hud = new Hud(uiRoot, rematch, () => showMenu());
 const weaveName = new WeaveName(hud.layer, (weave) => grimoire.has(weave));
 const pocketStrip = new PocketStrip(hud.playerColumn, pocket);
+preloadTitleArt();
 const menu = new Menu(
   uiRoot,
   (options) => startMatch(options),

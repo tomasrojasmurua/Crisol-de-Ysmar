@@ -1,6 +1,7 @@
 import type { TutorialChapter } from '../game/Tutorial';
 import { el, query } from './dom';
 import { MENU_ICONS } from './menuIcons';
+import { applyTitleArt } from './titleArt';
 
 /** Qué eligió: el tutorial desde un capítulo (entero o solo ese) o la práctica libre. */
 export type TrainingChoice =
@@ -32,7 +33,7 @@ export class TrainingChooser {
     this.root.innerHTML = `
       <div class="training-chooser-card">
         <header class="training-chooser-head">
-          <h2>Entrenamiento</h2>
+          <h2 data-title-art>Entrenamiento</h2>
           <button type="button" class="grimoire-card-close" aria-label="Cerrar">×</button>
         </header>
         <div class="training-chooser-options">
@@ -52,6 +53,7 @@ export class TrainingChooser {
           <div class="training-chapter-list"></div>
         </div>
       </div>`;
+    applyTitleArt(this.root);
     parent.append(this.root);
     this.badge = query(this.root, '.training-option-badge');
     this.options = query(this.root, '.training-chooser-options');

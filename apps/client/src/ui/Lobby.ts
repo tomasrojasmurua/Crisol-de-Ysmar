@@ -10,6 +10,7 @@ import { el, query } from './dom';
 import { replayEntrance } from './entrance';
 import { LOBBY_HTML, playerItem } from './lobbyMarkup';
 import { modeLabel, SETTING_ROWS, type SettingRow } from './lobbySettings';
+import { applyTitleArt, setTitle } from './titleArt';
 
 /**
  * Jugar con amigos: creas una sala y los invitas por WhatsApp, o entras con su código. En la sala
@@ -59,6 +60,7 @@ export class Lobby {
     this.root = el('div', 'lobby');
     this.root.hidden = true;
     this.root.innerHTML = LOBBY_HTML;
+    applyTitleArt(this.root);
     parent.append(this.root);
     this.choose = query(this.root, '.lobby-choose');
     this.waiting = query(this.root, '.lobby-waiting');
@@ -166,7 +168,7 @@ export class Lobby {
   private applyQuick(quick: boolean): void {
     this.quick = quick;
     this.root.classList.toggle('quick', quick);
-    query(this.root, '.lobby-title').textContent = quick ? 'Partida rápida' : 'Con amigos';
+    setTitle(query(this.root, '.lobby-title'), quick ? 'Partida rápida' : 'Con amigos');
     query(this.root, '.lobby-code-box').hidden = quick;
     query(this.root, '.lobby-settings').hidden = quick;
   }
