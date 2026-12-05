@@ -166,18 +166,22 @@ y lo pinta `src/grimoire-book.css`, que se carga después de `styles.css`.
   nombre vuelve a escribirse de izquierda a derecha sobre la mancha que se desvanece.
 - **Cintas y sellos.** Cada pestaña es una cinta que cuelga del borde (`cinta-*.webp`) con el sello
   de cera de su elemento (`sello-*.webp`); la de combos es dorada. La abierta baja un poco más.
-- **Hojas.** La lista corre en dos columnas, una por hoja, y se pasa de a pliego arrastrando o con
-  las esquinas (`ui/bookPages.ts`); no hay desplazamiento vertical.
+- **Hojas.** La hoja izquierda es el índice: el elemento con su sello y su cuenta, un renglón por
+  grupo (Tu linaje, Básico, Dos elementos, Grandes hechizos; en combos, Reacciones, Seguidillas y
+  Mis combos), el filtro por para qué sirve y tu bolsillo. La derecha se lee de arriba abajo; tocar
+  un renglón del índice la lleva a ese grupo y el renglón del grupo que lees queda marcado
+  (`ui/grimoireIndex.ts`). Se probó pasar hojas de lado y no se entendía: un título quedaba en una
+  hoja y sus hechizos en la otra.
+- **Contraste.** El pergamino va desaturado y un poco más claro que la foto, y los sellos y signos
+  llevan un filo de tinta, para que la tinta y los colores de cada elemento se lean bien.
 - **Ficha.** La ficha de un hechizo es una hoja suelta del mismo pergamino.
 
 ## Entrada con título
 
-Al abrir una pantalla con título dibujado (Con amigos, Partida rápida, Perfil, Vestidor, Grimorio
-y Entrenamiento), el título aparece grande al centro sobre un velo, se escribe de izquierda a
-derecha con un destello que corre por las letras y vuela a su lugar (`ui/titleEntrance.ts`). La
-Historia se abre con su título como portada, al centro, antes de la primera escena. Pasa una vez
-por título en cada visita, un toque la salta y con "reducir movimiento" no se muestra. Pausa y el
-resultado no la llevan: ahí no se puede esperar.
+La Historia se abre con su título labrado como portada: aparece grande al centro sobre un velo,
+se escribe de izquierda a derecha con un destello y se desvanece antes de la primera escena
+(`ui/titleEntrance.ts`). Las demás pantallas abren con su propia transición, sin portada. Pasa una
+vez por visita, un toque la salta y con "reducir movimiento" no se muestra.
 
 Elegir linaje, Entrenamiento, Tu respaldo y Agregar a inicio dejaron el marco: texto suelto sobre
 un velo, columnas separadas por hilos y el nudo en lo elegido.
