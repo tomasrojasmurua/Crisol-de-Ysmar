@@ -87,9 +87,9 @@ export const CAMP_SCENES: Readonly<Record<ElementId, CampScene>> = {
       { x: 18, y: 14, w: 5, h: 6, kind: 'lava', color: '#ff5a1e', delay: 1 },
     ],
     cloth: [
-      { x: 5, y: 1, w: 10.5, h: 42, pin: 'top', sway: 0.45, period: 5.5 },
-      { x: 27.6, y: 26.5, w: 3.6, h: 13.5, pin: 'top', sway: 0.22, period: 4.2 },
-      { x: 83.8, y: 28.5, w: 4.2, h: 16.5, pin: 'top', sway: 0.25, period: 4.8 },
+      { x: 5, y: 1, w: 10.5, h: 42, pin: 'top', sway: 1.35, period: 5.5 },
+      { x: 27.6, y: 26.5, w: 3.6, h: 13.5, pin: 'top', sway: 0.66, period: 4.2 },
+      { x: 83.8, y: 28.5, w: 4.2, h: 16.5, pin: 'top', sway: 0.75, period: 4.8 },
     ],
     particles: {
       kind: 'embers',
@@ -122,9 +122,9 @@ export const CAMP_SCENES: Readonly<Record<ElementId, CampScene>> = {
       { x: 7, y: 66, w: 6, h: 28, kind: 'lantern', color: '#3a9dff', delay: 2 },
     ],
     cloth: [
-      { x: 7, y: 0, w: 11, h: 50, pin: 'top', sway: 0.55, period: 3.6 },
-      { x: 22, y: 0, w: 20, h: 16, pin: 'left', sway: 0.6, period: 2.8 },
-      { x: 69, y: 28, w: 26, h: 23, pin: 'right', sway: 0.6, period: 3.1 },
+      { x: 7, y: 0, w: 11, h: 50, pin: 'top', sway: 1.65, period: 3.6 },
+      { x: 22, y: 0, w: 20, h: 16, pin: 'left', sway: 1.8, period: 2.8 },
+      { x: 69, y: 28, w: 26, h: 23, pin: 'right', sway: 1.8, period: 3.1 },
     ],
     particles: { kind: 'rain', count: 90 },
     mist: [
@@ -152,9 +152,9 @@ export const CAMP_SCENES: Readonly<Record<ElementId, CampScene>> = {
       { x: 23, y: 44, w: 14, h: 7, kind: 'lava', color: '#ffb35a', delay: 1 },
     ],
     cloth: [
-      { x: 8, y: 1, w: 10.5, h: 39, pin: 'top', sway: 0.35, period: 6.4 },
-      { x: 30, y: 26, w: 2.8, h: 7, pin: 'top', sway: 0.12, period: 4.6 },
-      { x: 36.6, y: 37, w: 2.2, h: 5.5, pin: 'top', sway: 0.1, period: 4 },
+      { x: 8, y: 1, w: 10.5, h: 39, pin: 'top', sway: 1.05, period: 6.4 },
+      { x: 30, y: 26, w: 2.8, h: 7, pin: 'top', sway: 0.36, period: 4.6 },
+      { x: 36.6, y: 37, w: 2.2, h: 5.5, pin: 'top', sway: 0.3, period: 4 },
     ],
     particles: { kind: 'snow', count: 70 },
     mist: [
@@ -179,7 +179,7 @@ export const CAMP_SCENES: Readonly<Record<ElementId, CampScene>> = {
       { x: 97.6, y: 62, w: 4, h: 5, kind: 'lantern', color: '#c8ff9a', delay: 0.4 },
       { x: 43.8, y: 41, w: 3, h: 4, kind: 'fire', color: FIRE, delay: 0.7 },
     ],
-    cloth: [{ x: 17.6, y: 20, w: 3, h: 12, pin: 'top', sway: 0.12, period: 5 }],
+    cloth: [{ x: 17.6, y: 20, w: 3, h: 12, pin: 'top', sway: 0.36, period: 5 }],
     particles: { kind: 'fireflies', count: 34 },
     mist: [
       { y: 40, h: 20, color: 'rgba(120, 160, 120, 0.1)' },
@@ -199,9 +199,9 @@ export const CAMP_SCENES: Readonly<Record<ElementId, CampScene>> = {
       { x: 81.4, y: 76.8, w: 2.2, h: 2.4, kind: 'blink', color: '#d79bff', delay: 3.3 },
     ],
     cloth: [
-      { x: 18, y: 0, w: 32, h: 26, pin: 'left', sway: 0.5, period: 4.4 },
-      { x: 86, y: 28, w: 14, h: 44, pin: 'top', sway: 0.35, period: 5.2 },
-      { x: 13, y: 7, w: 2.6, h: 9, pin: 'top', sway: 0.12, period: 3.8 },
+      { x: 18, y: 0, w: 32, h: 26, pin: 'left', sway: 1.5, period: 4.4 },
+      { x: 86, y: 28, w: 14, h: 44, pin: 'top', sway: 1.05, period: 5.2 },
+      { x: 13, y: 7, w: 2.6, h: 9, pin: 'top', sway: 0.36, period: 3.8 },
     ],
     particles: { kind: 'motes', count: 40 },
     mist: [

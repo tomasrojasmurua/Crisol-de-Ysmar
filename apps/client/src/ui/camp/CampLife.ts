@@ -4,7 +4,11 @@ import { CampParticles } from './CampParticles';
 import { CAMP_SCENES, type CampCloth, type CampScene } from './scenes';
 
 /** Franjas por tela: más franjas, ondas más suaves (y más capas para el celular). */
-const STRIPS = 7;
+const STRIPS = 12;
+/** Alto de la pintura en cqw cuando ocupa todo el ancho (16:9). */
+const STAGE_HEIGHT_CQW = 56.25;
+/** Cuánto se atrasa la onda de la punta respecto del amarre (en vueltas). */
+const WAVE_LAG = 0.3;
 /** El relámpago de la pintura empieza a aclarar al 78% de su vuelta de 11 s (ver styles.css). */
 const FLASH_AFTER_MS = 8580;
 
@@ -182,21 +186,28 @@ function water(area: NonNullable<CampScene['water']>): HTMLElement {
 function clothPiece(cloth: CampCloth): HTMLElement {
   const group = el('div', `camp-cloth pin-${cloth.pin}`);
   const vertical = cloth.pin === 'top';
+  // La amplitud en la punta (en cqw), que crece desde el amarre.
+  const swayAt = (t: number) => cloth.sway * (cloth.pin === 'right' ? 1 - t : t) ** 1.3;
+  // El largo de cada franja en cqw, para inclinarla según cuánto más se mueve su borde de abajo.
+  const length = vertical ? ((cloth.h / STRIPS) * STAGE_HEIGHT_CQW) / 100 : cloth.w / STRIPS;
   for (let i = 0; i < STRIPS; i++) {
-    const along = (i + 0.5) / STRIPS;
-    // Desde el amarre hacia la punta: la punta es la que más se mueve.
-    const reach = cloth.pin === 'right' ? 1 - along : along;
-    const x = vertical ? cloth.x : cloth.x + (cloth.w * i) / STRIPS;
-    const y = vertical ? cloth.y + (cloth.h * i) / STRIPS : cloth.y;
-    const w = vertical ? cloth.w : cloth.w / STRIPS;
-    const h = vertical ? cloth.h / STRIPS : cloth.h;
-    // Un pelo más grande que su franja, para que no se vean rendijas al moverse.
-    const strip = placed('camp-strip', x, y, w + (vertical ? 0 : 0.15), h + (vertical ? 0.25 : 0));
+    const start = i / STRIPS;
+    const end = (i + 1) / STRIPS;
+    const reach = cloth.pin === 'right' ? 1 - (start + end) / 2 : (start + end) / 2;
+    // Un pelo más larga que su franja, para que no se vean rendijas al moverse.
+    const x = vertical ? cloth.x : cloth.x + cloth.w * start;
+    const y = vertical ? cloth.y + cloth.h * start : cloth.y;
+    const w = vertical ? cloth.w : cloth.w / STRIPS + 0.2;
+    const h = vertical ? cloth.h / STRIPS + 0.3 : cloth.h;
+    const strip = placed('camp-strip', x, y, w, h);
     strip.style.backgroundSize = `${(100 / w) * 100}% ${(100 / h) * 100}%`;
     strip.style.backgroundPosition = `${percent(x, w)}% ${percent(y, h)}%`;
-    strip.style.setProperty('--sway', `${(cloth.sway * reach ** 1.3).toFixed(3)}cqw`);
+    const sway = (swayAt(start) + swayAt(end)) / 2;
+    const tilt = (Math.atan((swayAt(end) - swayAt(start)) / length) * 180) / Math.PI;
+    strip.style.setProperty('--sway', `${sway.toFixed(3)}cqw`);
+    strip.style.setProperty('--tilt', `${tilt.toFixed(2)}deg`);
     strip.style.animationDuration = `${cloth.period}s`;
-    strip.style.animationDelay = `-${(reach * cloth.period * 0.35).toFixed(2)}s`;
+    strip.style.animationDelay = `-${(reach * cloth.period * WAVE_LAG).toFixed(2)}s`;
     group.append(strip);
   }
   return group;

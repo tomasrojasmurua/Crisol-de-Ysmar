@@ -496,28 +496,40 @@ body {
   animation: camp-sway-x 5s ease-in-out infinite alternate;
 }
 
+/*
+ * Los bordes de la tela que se corren se esfuman: así no se ve el corte del cielo que queda
+ * dentro del rectángulo de la tela.
+ */
+.pin-top .camp-strip {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent);
+}
+
 .pin-left .camp-strip,
 .pin-right .camp-strip {
   animation-name: camp-sway-y;
+  -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
 }
 
+/* Cada franja se corre y se inclina: juntas dibujan la curva de la tela. */
 @keyframes camp-sway-x {
   from {
-    transform: translateX(calc(var(--sway) * -1));
+    transform: translateX(calc(var(--sway) * -1)) skewX(calc(var(--tilt) * -1));
   }
 
   to {
-    transform: translateX(var(--sway));
+    transform: translateX(var(--sway)) skewX(var(--tilt));
   }
 }
 
 @keyframes camp-sway-y {
   from {
-    transform: translateY(calc(var(--sway) * -1));
+    transform: translateY(calc(var(--sway) * -1)) skewY(calc(var(--tilt) * -1));
   }
 
   to {
-    transform: translateY(var(--sway));
+    transform: translateY(var(--sway)) skewY(var(--tilt));
   }
 }
 
