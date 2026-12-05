@@ -228,10 +228,10 @@ export const CAMP_SCENES: Readonly<Record<ElementId, CampScene>> = {
     cloth: [
       { x: 13, y: 7, w: 2.6, h: 9, pin: 'top', sway: 0.36, period: 3.8 },
       {
-        x: 18.06,
+        x: 11.44,
         y: 0,
-        w: 34.56,
-        h: 24.22,
+        w: 41.12,
+        h: 30.22,
         pin: 'left',
         sway: 1.5,
         period: 4.4,
