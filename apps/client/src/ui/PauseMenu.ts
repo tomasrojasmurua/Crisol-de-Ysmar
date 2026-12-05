@@ -49,16 +49,19 @@ export class PauseMenu {
 
     this.overlay = el('div', 'pause');
     this.overlay.hidden = true;
+    // Como el menú: texto suelto sobre la partida a oscuras, sin cuadro. A la izquierda los
+    // ajustes, cada uno con su nudo; a la derecha Grimorio y Salir colgando de su hilo, y abajo
+    // Continuar, la única placa, al alcance del pulgar.
     this.overlay.innerHTML = `
       <div class="pause-panel">
-        <h2>Pausa</h2>
+        <h2 class="pause-title">Pausa</h2>
         <p class="pause-note" hidden>En línea la partida sigue mientras estás aquí.</p>
         <div class="pause-settings">
-          <div class="pause-column">
-          <span class="pause-label">Sonido</span>
-          <div class="pause-sound"></div>
+          <div class="pause-sound-line">
+            <span class="pause-label">Sonido</span>
+            <div class="pause-sound"></div>
+            <span class="pause-sound-name"></span>
           </div>
-          <div class="pause-column">
           <label class="pause-toggle">
             <input type="checkbox" class="pause-damage" />
             <span>Números de daño <small>(en partidas; en entrenamiento siempre)</small></span>
@@ -71,13 +74,12 @@ export class PauseMenu {
             <input type="checkbox" class="pause-diagnostics" />
             <span>Mostrar datos de rendimiento <small>(FPS y conexión)</small></span>
           </label>
-          </div>
         </div>
-        <div class="pause-actions">
-          <button type="button" class="secondary pause-menu">${MENU_ICONS.leave}<span>Salir al menú</span></button>
-          <button type="button" class="secondary pause-grimoire">${MENU_ICONS.grimoire}<span>Grimorio</span></button>
-          <button type="button" class="primary pause-resume">Continuar</button>
-        </div>
+        <nav class="pause-actions" aria-label="Pausa">
+          <button type="button" class="menu-entry pause-grimoire"><span>Grimorio</span></button>
+          <button type="button" class="menu-entry pause-menu"><span>Salir al menú</span></button>
+          <button type="button" class="primary pause-resume"><span>Continuar</span></button>
+        </nav>
       </div>`;
     parent.append(this.button, this.overlay);
     this.onlineNote = query(this.overlay, '.pause-note');
@@ -162,5 +164,7 @@ export class PauseMenu {
     for (const option of this.overlay.querySelectorAll<HTMLElement>('.pause-sound-option')) {
       option.classList.toggle('selected', option.dataset.id === current);
     }
+    query(this.overlay, '.pause-sound-name').textContent =
+      SOUND_CHOICES.find((choice) => choice.id === current)?.label ?? '';
   }
 }

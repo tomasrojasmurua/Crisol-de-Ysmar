@@ -1492,7 +1492,8 @@ body {
  * Sin cuadros: texto suelto sobre la pintura, con un velo más oscuro a la derecha del mago para
  * que se lea. Una sola placa: "Crear sala" o "Empezar".
  */
-.lobby {
+.lobby,
+.profile-sheet {
   --wizard-w: clamp(150px, 28vw, 260px);
   --accent: var(--linaje, var(--gold));
   --menu-shadow:
@@ -1508,7 +1509,8 @@ body {
   );
 }
 
-.lobby-main {
+.lobby-main,
+.profile-main {
   position: absolute;
   top: var(--safe-top);
   bottom: var(--safe-bottom);
@@ -1521,7 +1523,8 @@ body {
 }
 
 /* El título lleva debajo el separador labrado, como tu nombre en el menú. */
-.lobby-title {
+.lobby-title,
+.profile-heading {
   flex: none;
   align-self: center;
   margin: 0;
@@ -1957,7 +1960,8 @@ body {
 }
 
 /* Abajo a la izquierda, bajo tu mago (donde el menú tiene Perfil y Vestidor). */
-.lobby-links {
+.lobby-links,
+.profile-links {
   position: absolute;
   left: var(--safe-left);
   bottom: calc(var(--safe-bottom) + 6px);
@@ -1968,7 +1972,8 @@ body {
   text-shadow: var(--menu-shadow);
 }
 
-#ui .lobby-links .menu-link {
+#ui .lobby-links .menu-link,
+#ui .profile-links .menu-link {
   color: var(--ink);
 }
 
@@ -1977,7 +1982,8 @@ body {
 }
 
 .lobby-links,
-.lobby-links * {
+.lobby-links *,
+.profile-links * {
   touch-action: manipulation;
 }
 
@@ -2966,6 +2972,25 @@ body {
   min-height: 48px;
 }
 
+/* Como en el menú, la única placa es la principal: "Menú" va como texto suelto con su ícono. */
+#ui .hud-result-actions .secondary {
+  min-width: 0;
+  border: none;
+  background: none;
+  text-transform: none;
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  text-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.9),
+    0 0 6px rgba(0, 0, 0, 0.8);
+}
+
+#ui .hud-result-actions .secondary:active:not(:disabled) {
+  background: none;
+  color: var(--gold-bright);
+}
+
 /* Alguien ya pidió revancha: el botón late para que se note sin leer. */
 #ui .hud-result-actions .primary.called {
   animation: rematch-call 1.4s ease-in-out infinite;
@@ -3084,17 +3109,26 @@ body {
 .hud-result-player {
   min-width: 0;
   padding: 5px 8px 6px;
-  border: 1px solid rgba(216, 191, 138, 0.2);
-  border-top: 2px solid var(--team);
-  border-radius: 6px;
-  background: rgba(14, 12, 20, 0.8);
+  border: none;
+  border-radius: 0;
+  /* Sin cuadro, como el menú: un hilo del color del equipo arriba y una sombra que se desvanece. */
+  background:
+    linear-gradient(90deg, transparent, var(--team), transparent) top / 100% 1px no-repeat,
+    linear-gradient(180deg, rgba(7, 7, 12, 0.7), rgba(7, 7, 12, 0.25));
+  text-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.9),
+    0 0 6px rgba(0, 0, 0, 0.8);
   text-align: left;
 }
 
 .hud-result-player.own {
-  border-color: rgba(243, 223, 176, 0.45);
-  border-top-color: var(--team);
-  background: linear-gradient(180deg, rgba(216, 191, 138, 0.12), rgba(14, 12, 20, 0.85) 60%);
+  background:
+    linear-gradient(90deg, transparent, var(--team), transparent) top / 100% 1px no-repeat,
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--team) 14%, rgba(7, 7, 12, 0.7)),
+      rgba(7, 7, 12, 0.25)
+    );
 }
 
 .hud-result-player-head {
@@ -3116,8 +3150,8 @@ body {
   color: var(--team);
 }
 
-.hud-result-player.winner {
-  box-shadow: 0 0 14px color-mix(in srgb, var(--team) 28%, transparent);
+.hud-result-player.winner .hud-result-player-name {
+  text-shadow: 0 0 10px color-mix(in srgb, var(--team) 60%, transparent);
 }
 
 .hud-result-player-head .hud-result-pips {
@@ -3237,32 +3271,30 @@ body {
 
 /* ---------- Tu perfil ---------- */
 
-.profile-card {
-  width: min(680px, 100%);
+/* Como la sala: encima del menú, a la derecha de tu mago, sin cuadros. */
+.profile-sheet {
+  z-index: 30;
 }
 
-.profile-card .home-invite-head h2 {
-  padding-bottom: 8px;
-  text-transform: uppercase;
-  max-width: calc(100% - 64px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.profile-main {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  gap: 2px;
 }
 
 .profile-lineage {
-  margin: 2px 0 6px;
+  margin: 4px 0 6px;
   font-size: 11px;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.14em;
   text-align: center;
   text-transform: uppercase;
   color: var(--linaje, var(--gold));
 }
 
+/* Las cuatro cifras grandes, sueltas, separadas por hilos. */
 .profile-tiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
   margin-bottom: 8px;
 }
 
@@ -3271,15 +3303,19 @@ body {
   flex-direction: column;
   align-items: center;
   min-width: 0;
-  padding: 5px 4px;
-  border: 1px solid rgba(216, 191, 138, 0.22);
-  border-radius: 6px;
-  background: rgba(7, 7, 12, 0.55);
+  padding: 2px 4px;
+}
+
+.profile-tile + .profile-tile {
+  background:
+    linear-gradient(180deg, transparent, rgba(216, 191, 138, 0.3), transparent) left / 1px 100%
+    no-repeat;
 }
 
 .profile-tile-value {
   font-family: var(--display);
-  font-size: 22px;
+  font-weight: 700;
+  font-size: 26px;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
   color: var(--gold-bright);
@@ -3291,30 +3327,26 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 10px;
-  letter-spacing: 0.06em;
+  font-size: 12px;
+  font-style: italic;
   color: var(--ink-quiet);
 }
 
-.profile-tile-label {
-  text-transform: uppercase;
-}
-
 .profile-tile-note {
-  font-style: italic;
-  letter-spacing: 0.02em;
+  font-size: 11px;
 }
 
 .profile-empty {
   margin: 0 0 8px;
+  font-style: italic;
   text-align: center;
-  color: var(--ink-quiet);
+  color: var(--ink);
 }
 
 .profile-columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 22px;
 }
 
 .profile-block {
@@ -3322,17 +3354,16 @@ body {
 }
 
 .profile-block h3 {
-  margin: 0 0 3px;
+  margin: 0 0 2px;
   font-family: var(--display);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
   color: var(--gold);
 }
 
 .profile-block h3:not(:first-child) {
-  margin-top: 8px;
+  margin-top: 10px;
 }
 
 .profile-list {
@@ -3345,9 +3376,11 @@ body {
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
-  font-size: 12px;
-  line-height: 1.5;
-  border-bottom: 1px dashed rgba(216, 191, 138, 0.1);
+  font-size: 13px;
+  line-height: 1.65;
+  background:
+    linear-gradient(90deg, transparent, rgba(216, 191, 138, 0.18), transparent) center bottom / 100%
+    1px no-repeat;
 }
 
 .profile-row dt {
@@ -3355,12 +3388,14 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-style: italic;
   color: var(--ink-quiet);
 }
 
 .profile-row dd {
   flex: none;
   margin: 0;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
@@ -3379,8 +3414,8 @@ body {
   align-items: center;
   gap: 6px;
   min-width: 0;
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 1.6;
   color: var(--ink);
 }
 
@@ -3415,31 +3450,37 @@ body {
   color: var(--ink-quiet);
 }
 
-/* Celulares bajos (740×360): el perfil entra entero sin deslizar. */
-@media (max-height: 400px) {
-  .profile-lineage {
-    margin-bottom: 4px;
-  }
+.profile-sheet.enter .profile-main > * {
+  animation: enter-rise 440ms cubic-bezier(0.2, 0.7, 0.2, 1) 120ms backwards;
+}
 
-  .profile-tile {
-    padding: 3px 4px;
-  }
+.profile-sheet.enter .profile-main > :nth-child(n + 3) {
+  animation-delay: 200ms;
+}
 
+.profile-sheet.enter .profile-main > :nth-child(n + 5) {
+  animation-delay: 280ms;
+}
+
+@media (max-height: 380px) {
   .profile-tile-value {
-    font-size: 19px;
+    font-size: 22px;
   }
 
-  .profile-empty {
-    margin-bottom: 4px;
+  .profile-row {
+    line-height: 1.42;
   }
 
-  .profile-row,
-  .profile-favorite,
-  .profile-favorite-none {
-    line-height: 1.32;
+  .profile-block h3:not(:first-child) {
+    margin-top: 6px;
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .profile-sheet.enter .profile-main > * {
+    animation: none;
+  }
+}
 /* ---------- Etiquetas sobre los magos ---------- */
 
 .world-labels {
@@ -4300,6 +4341,10 @@ body {
  * salta al tocar una pestaña y el mago (encuadrado por GameScene en la franja libre de la
  * izquierda) nunca queda debajo. Cada ajuste es una fila con un desplegable.
  */
+/*
+ * El Vestidor, como el menú: tu mago grande en el Crisol a la izquierda y, a la derecha, texto
+ * suelto sobre un velo oscuro, sin cuadro. Una sola placa: "Listo".
+ */
 .wardrobe {
   position: absolute;
   inset: 0;
@@ -4308,25 +4353,29 @@ body {
   align-items: stretch;
   padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   pointer-events: none;
-  background: linear-gradient(90deg, transparent 40%, rgba(7, 7, 12, 0.55));
+  --accent: var(--linaje, var(--gold));
+  --menu-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.9), 0 0 4px rgba(0, 0, 0, 0.9), 0 0 16px rgba(0, 0, 0, 0.8);
+  background: linear-gradient(
+    90deg,
+    transparent 36%,
+    rgba(7, 7, 12, 0.72) 56%,
+    rgba(7, 7, 12, 0.82)
+  );
 }
 
 .wardrobe-panel {
   position: relative;
-  width: min(370px, 50vw);
+  width: min(390px, 52vw);
   height: 100%;
   overflow: hidden;
   pointer-events: auto;
-  padding: 10px 12px;
-  border-radius: 16px;
-  border: 1px solid var(--panel-edge);
-  background: linear-gradient(180deg, rgba(20, 17, 28, 0.9), rgba(10, 9, 14, 0.94));
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(6px);
+  padding: 0;
+  text-shadow: var(--menu-shadow);
   display: flex;
   flex-direction: column;
   gap: 8px;
-  animation: fade-in 0.4s ease both;
+  animation: enter-rise 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
 /* Si algo no cabe (pantallas muy bajas), solo el cuerpo se desliza; los botones quedan fijos. */
@@ -4342,31 +4391,63 @@ body {
   touch-action: pan-y;
 }
 
+/* Las pestañas como los modos del menú: texto, y la elegida con su hilo y su nudo. */
 .wardrobe-tabs {
   flex: none;
   display: flex;
   gap: 4px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 4px;
+  background:
+    linear-gradient(90deg, transparent, rgba(216, 191, 138, 0.2), transparent) center bottom / 100%
+    1px no-repeat;
 }
 
 #ui .wardrobe-tab {
+  position: relative;
   flex: 1;
-  padding: 7px 4px;
-  border-radius: 10px;
+  padding: 7px 4px 10px;
+  border: none;
+  border-radius: 0;
+  background: none;
   font-family: var(--display);
-  font-size: 13px;
-  letter-spacing: 0.06em;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.05em;
   color: var(--ink-quiet);
-  border: 1px solid transparent;
-  background: transparent;
   touch-action: manipulation;
+  transition: color 160ms ease;
+}
+
+#ui .wardrobe-tab::after {
+  content: "";
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: 3px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  scale: 0 1;
+  transition: scale 240ms ease;
 }
 
 #ui .wardrobe-tab.selected {
   color: var(--gold-bright);
-  border-color: var(--panel-edge);
-  background: linear-gradient(180deg, rgba(216, 191, 138, 0.18), rgba(216, 191, 138, 0.04));
+}
+
+#ui .wardrobe-tab.selected::after {
+  scale: 1 1;
+}
+
+#ui .wardrobe-tab.selected::before {
+  content: "";
+  position: absolute;
+  left: calc(50% - 3px);
+  bottom: 1px;
+  width: 5px;
+  height: 5px;
+  rotate: 45deg;
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
 }
 
 .wardrobe-page {
@@ -4388,11 +4469,34 @@ body {
 }
 
 .wardrobe-line-title {
-  font-family: var(--display);
-  font-size: 10.5px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--gold);
+  font-size: 13px;
+  font-style: italic;
+  color: var(--ink-quiet);
+}
+
+/* Los desplegables del Vestidor, como los ajustes de la sala: texto con su flecha, sin caja. */
+#ui .wardrobe .dropdown-value,
+#ui .wardrobe .dropdown-arrow {
+  border: none;
+  border-radius: 0;
+  background:
+    linear-gradient(90deg, transparent, rgba(216, 191, 138, 0.22), transparent) center bottom / 100%
+    1px no-repeat;
+  text-shadow: var(--menu-shadow);
+}
+
+#ui .wardrobe .dropdown-value {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+#ui .wardrobe .dropdown-arrow {
+  background: none;
+  color: var(--accent);
+}
+
+#ui .wardrobe .dropdown-caret {
+  color: var(--accent);
 }
 
 .wardrobe-name input {
@@ -4402,12 +4506,15 @@ body {
   user-select: text;
   -webkit-user-select: text;
   height: 36px;
-  padding: 0 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(0, 0, 0, 0.35);
-  color: var(--ink);
+  padding: 0 4px;
+  border: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 70%, var(--gold));
+  border-radius: 0;
+  background: linear-gradient(0deg, rgba(7, 7, 12, 0.5), transparent);
+  color: var(--gold-bright);
+  text-shadow: var(--menu-shadow);
   font-family: var(--display);
+  font-weight: 700;
   /* 16 px o más: Safari no agranda la página al escribir. */
   font-size: 16px;
   letter-spacing: 0.04em;
@@ -4415,8 +4522,7 @@ body {
 }
 
 .wardrobe-name input:focus {
-  border-color: var(--gold);
-  box-shadow: 0 0 14px rgba(216, 191, 138, 0.25);
+  border-bottom-color: var(--gold-bright);
 }
 
 .wardrobe-name input.missing {
@@ -4464,8 +4570,34 @@ body {
   padding: 8px 14px;
 }
 
+/* "Al azar" va suelto, como texto; "Listo" es la placa. */
 #ui .wardrobe-random {
+  border: none;
+  background: none;
+  padding-left: 4px;
+  text-transform: none;
+  font-size: 15px;
+  letter-spacing: 0.05em;
   color: var(--gold-bright);
+  text-shadow: var(--menu-shadow);
+}
+
+#ui .wardrobe-random:active:not(:disabled) {
+  background: none;
+}
+
+#ui .wardrobe-done {
+  min-height: 50px;
+  border-width: 10px 30px;
+  border-image-width: 10px 30px;
+  text-transform: none;
+  font-size: 17px;
+  letter-spacing: 0.07em;
+}
+
+#ui .wardrobe-done:active:not(:disabled) {
+  scale: 0.965;
+  translate: 0 1px;
 }
 
 /* ---------- Desplegables ---------- */
@@ -5936,137 +6068,215 @@ body {
   right: var(--safe-right);
 }
 
+/*
+ * La Pausa, como el menú: la partida queda detrás a oscuras y encima va texto suelto, sin cuadro.
+ * A la izquierda los ajustes con su nudo; a la derecha Grimorio y Salir colgando de su hilo, y
+ * abajo Continuar, la única placa, al alcance del pulgar.
+ */
 .pause {
   position: absolute;
   inset: 0;
   z-index: 40;
-  display: grid;
-  place-items: center;
-  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
-  background: rgba(7, 7, 12, 0.72);
+  --accent: var(--linaje, var(--gold));
+  --menu-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.9), 0 0 4px rgba(0, 0, 0, 0.9), 0 0 16px rgba(0, 0, 0, 0.8);
+  background:
+    linear-gradient(180deg, rgba(7, 7, 12, 0.94), transparent 26%),
+    radial-gradient(ellipse at 50% 45%, rgba(7, 7, 12, 0.62), rgba(7, 7, 12, 0.9) 75%),
+    rgba(7, 7, 12, 0.35);
   pointer-events: auto;
   animation: fade-in 0.18s ease both;
 }
 
 .pause-panel {
-  width: min(560px, 92vw);
-  max-height: 100%;
-  overflow: auto;
-  padding: 14px 18px 16px;
-  border-radius: 8px;
-  border: 1px solid rgba(216, 191, 138, 0.42);
-  background: linear-gradient(180deg, rgba(20, 17, 28, 0.95), rgba(10, 9, 14, 0.97));
-  box-shadow:
-    inset 0 0 0 3px rgba(7, 7, 12, 0.6),
-    0 20px 60px rgba(0, 0, 0, 0.6);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  text-align: center;
+  position: absolute;
+  top: var(--safe-top);
+  bottom: var(--safe-bottom);
+  left: var(--safe-left);
+  right: var(--safe-right);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  column-gap: 28px;
+  text-shadow: var(--menu-shadow);
+  animation: enter-rise 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
 
-.pause-panel h2 {
+.pause-title {
+  grid-column: 1 / -1;
+  justify-self: center;
   margin: 0;
+  padding: 0 28px 11px;
+  background: url("/ui/separador.webp") center bottom / min(200px, 80%) auto no-repeat;
   font-family: var(--display);
-  font-size: 20px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: 0.08em;
+  line-height: 1.15;
   color: var(--gold-bright);
 }
 
 .pause-note {
-  margin: 0;
-  font-size: 12px;
+  grid-column: 1 / -1;
+  justify-self: center;
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  font-style: italic;
   color: var(--ink-quiet);
 }
 
 .pause-settings {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px 18px;
-  padding: 10px 0;
-  border-top: 1px solid var(--bronze);
-  border-bottom: 1px solid var(--bronze);
+  grid-row: 3;
+  grid-column: 1;
+  align-self: center;
+  justify-self: start;
+  width: min(100%, 440px);
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   text-align: left;
 }
 
-.pause-column {
+.pause-sound-line {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-height: 40px;
 }
 
 .pause-label {
-  font-size: 10px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--gold);
+  font-size: 13px;
+  font-style: italic;
+  color: var(--ink-quiet);
 }
 
-/*
- * Los tres botones de sonido en fila, con su ícono. Antes usaban las reglas del sonido del menú
- * viejo y, al quitarlas, el ícono crecía sin tope y tapaba Continuar y Salir.
- */
 .pause-sound {
   display: flex;
-  gap: 6px;
+  gap: 2px;
 }
 
+/* Los tres sonidos son íconos sueltos: el elegido se enciende y lleva su nudo debajo. */
 #ui .pause-sound-option {
-  flex: 1;
-  min-width: 0;
-  min-height: 38px;
-  border-radius: 6px;
-  border: 1px solid rgba(216, 191, 138, 0.3);
-  background: rgba(14, 12, 20, 0.9);
+  position: relative;
+  width: 42px;
+  height: 38px;
+  border: none;
+  background: none;
+  padding: 0;
   display: grid;
   place-items: center;
   touch-action: manipulation;
-  --icon-size: 20px;
+  filter: drop-shadow(0 1px 3px #000);
+  --icon-size: 21px;
   --icon-color: var(--ink-quiet);
 }
 
 #ui .pause-sound-option.selected {
-  border-color: var(--gold-bright);
-  background: linear-gradient(180deg, #4a341f, #1f1812);
   --icon-color: var(--gold-bright);
 }
 
+#ui .pause-sound-option.selected::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 3px);
+  bottom: 1px;
+  width: 5px;
+  height: 5px;
+  rotate: 45deg;
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+}
+
+.pause-sound-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Cada ajuste se marca con un nudo: hueco apagado, lleno y encendido cuando está activo. */
 .pause-toggle {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 13px;
+  gap: 12px;
+  min-height: 36px;
+  font-size: 14px;
+  line-height: 1.3;
   color: var(--ink);
   pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
 .pause-toggle input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--gold);
+  flex: none;
+  appearance: none;
+  width: 9px;
+  height: 9px;
+  margin: 0 5px;
+  rotate: 45deg;
+  border: 1px solid color-mix(in srgb, var(--accent) 80%, var(--gold));
+  background: rgba(7, 7, 12, 0.8);
+  transition:
+    background 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.pause-toggle input:checked {
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
 }
 
 .pause-toggle small {
+  font-size: 12px;
+  font-style: italic;
   color: var(--ink-quiet);
 }
 
-/*
- * Salir y Continuar lado a lado al pie: con los dos en filas aparte, en un celular bajo
- * (740×360) Salir quedaba fuera y había que deslizar.
- */
 .pause-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  grid-row: 3;
+  grid-column: 2;
+  width: min(340px, 42vw);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
 }
 
-#ui .pause-actions .primary,
-#ui .pause-actions .secondary {
-  min-width: 0;
-  padding-left: 12px;
-  padding-right: 12px;
+#ui .pause-resume {
+  align-self: stretch;
+  margin-top: 10px;
+  min-height: 54px;
+  border-width: 10px 34px;
+  border-image-width: 10px 34px;
+  padding: 4px 8px;
+  font-size: clamp(16px, 2.4vw, 19px);
+  letter-spacing: 0.07em;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+#ui .pause-resume:active:not(:disabled) {
+  scale: 0.965;
+  translate: 0 1px;
+}
+
+@media (max-height: 380px) {
+  .pause-toggle {
+    min-height: 32px;
+  }
+
+  #ui .pause-resume {
+    min-height: 50px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pause-panel {
+    animation: none;
+  }
 }
 
 /* El nombre de un combo del catálogo: más grande que el de una reacción. */
@@ -7351,8 +7561,6 @@ body {
  * borde (marco.webp, 9 cortes con border-image). La línea cae justo en el borde del cuadro y
  * las puntas de la estrella salen un poco hacia afuera.
  */
-.pause-panel,
-.wardrobe-panel,
 .school-picker-card,
 .training-chooser-card,
 .home-invite-card,
@@ -7364,15 +7572,12 @@ body {
 }
 
 /* El marco ya dibuja el filete: se quitan los dobles bordes interiores de antes. */
-.pause-panel,
 .school-picker-card,
 .training-chooser-card,
 .home-invite-card {
   box-shadow: 0 16px 50px rgba(0, 0, 0, 0.6);
 }
 
-.pause-panel,
-.wardrobe-panel,
 .school-picker-card,
 .training-chooser-card,
 .home-invite-card {
@@ -7380,11 +7585,6 @@ body {
     linear-gradient(180deg, rgba(26, 22, 34, 0.55), rgba(7, 7, 12, 0.35)),
     url("/ui/textura.webp") 0 0 / 192px repeat,
     #0e0c14;
-}
-
-/* Ya es opaco: el desenfoque de lo que hay detrás solo calentaba el celular. */
-.wardrobe-panel {
-  backdrop-filter: none;
 }
 
 .grimoire-list {
@@ -7403,12 +7603,7 @@ body {
   padding-right: 18px;
 }
 
-.wardrobe-panel {
-  padding: 12px 16px 14px;
-}
-
 /* Separador bajo los títulos de los cuadros. */
-.pause-panel h2,
 .school-picker-card h2,
 .training-chooser-card h2,
 .home-invite-card h2 {
@@ -8051,17 +8246,6 @@ body {
   background: rgba(7, 7, 12, 0.94);
 }
 
-/* La Pausa con tres botones en una fila: Salir, Grimorio y Continuar. */
-.pause-actions {
-  grid-template-columns: none;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-}
-
-#ui .pause-actions > [hidden] {
-  display: none;
-}
-
 /* Probando desde el Grimorio: el bolsillo cambia de color para que se note. */
 .pocket-strip.practice .pocket-strip-head {
   color: var(--trama);
@@ -8113,9 +8297,11 @@ body {
   min-height: 40px;
   max-width: 190px;
   padding: 4px 11px 4px 9px;
-  border-radius: 8px;
-  border: 1px solid rgba(216, 191, 138, 0.3);
-  background: rgba(14, 12, 20, 0.88);
+  /* Sin cuadro: un hilo a la izquierda y una sombra que se desvanece hacia la derecha. */
+  border: none;
+  border-left: 1px solid color-mix(in srgb, var(--linaje, var(--gold)) 70%, var(--gold));
+  border-radius: 0;
+  background: linear-gradient(90deg, rgba(7, 7, 12, 0.75), rgba(7, 7, 12, 0.2));
   font: inherit;
   color: var(--ink);
   text-align: left;
@@ -8123,11 +8309,12 @@ body {
 }
 
 #ui .hud-result-grimoire-chip:active {
-  border-color: var(--gold-bright);
+  border-left-color: var(--gold-bright);
+  translate: 0 1px;
 }
 
 #ui .hud-result-grimoire-chip.defeat {
-  border-color: rgba(214, 92, 92, 0.5);
+  border-left-color: rgba(214, 92, 92, 0.8);
 }
 
 #ui .hud-result-grimoire-chip.more {

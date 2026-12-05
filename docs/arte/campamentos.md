@@ -129,3 +129,16 @@ mago va la sala en el mismo idioma: el título con su separador, texto suelto y 
   corren y encienden su nudo. En iPhone hace falta escuchar `touchstart` para que se vea.
 - **Vibración**: un toque corto al tocar cualquier botón de los menús (más firme en las placas).
   Solo en Android: el iPhone no deja vibrar desde una página.
+
+## Las demás pantallas, en el mismo idioma
+
+- **Perfil**: como la sala, encima del menú con tu mago a la izquierda. Las cuatro cifras
+  sueltas separadas por hilos, y el combate, favoritos y victorias como líneas de texto.
+- **Pausa**: la partida a oscuras detrás y texto suelto encima. Los ajustes se marcan con un nudo
+  (lleno y encendido cuando están activos), Grimorio y Salir cuelgan de su hilo como las opciones
+  del menú, y Continuar es la única placa.
+- **Resultado**: "Menú" pasa a texto suelto junto a la placa de Revancha; las columnas de cada
+  jugador y el acceso al Grimorio pierden la caja y quedan con un hilo del color del equipo.
+- **Vestidor**: tu mago grande a la izquierda; a la derecha, sin cuadro, las pestañas como los
+  modos del menú (hilo y nudo en la elegida), los ajustes como texto con su flecha y "Listo" como
+  placa.
