@@ -12,6 +12,7 @@ import type { Profile } from '../game/Profile';
 import { type CampBackdrop, CampLife } from './camp/CampLife';
 import { Dropdown } from './Dropdown';
 import { el, query } from './dom';
+import { replayEntrance } from './entrance';
 import { HomeScreenInvite } from './HomeScreenInvite';
 import { elementIcon } from './icons';
 import { MENU_ICONS } from './menuIcons';
@@ -146,7 +147,7 @@ export class Menu {
     onProfile: () => void,
   ) {
     this.restore();
-    this.root = el('div', 'menu');
+    this.root = el('div', 'menu enter');
     this.root.innerHTML = `
       <div class="menu-camp"></div>
       <div class="menu-veil"></div>
@@ -345,8 +346,10 @@ export class Menu {
     this.grimoireEntry.setAttribute('aria-label', `Grimorio, ${known} de ${total}`);
     this.showCamp(profile.school);
     const linaje = ELEMENTS.find((e) => e.id === profile.school);
-    if (linaje) this.root.style.setProperty('--linaje', linaje.color);
-    else this.root.style.removeProperty('--linaje');
+    // En el contenedor de toda la interfaz: la sala y las otras pantallas también lo usan.
+    const host = this.root.parentElement ?? this.root;
+    if (linaje) host.style.setProperty('--linaje', linaje.color);
+    else host.style.removeProperty('--linaje');
   }
 
   /** Celulares modestos (calidad Liviana): el campamento se mueve menos. */
@@ -356,9 +359,23 @@ export class Menu {
 
   set visible(value: boolean) {
     if (!value) Dropdown.closeAll();
+    const arriving = value && this.root.hidden;
     this.root.hidden = !value;
+    this.root.classList.remove('behind');
     this.life.setRunning(value && this.campFor !== null);
     if (value) this.fitCampWindow();
+    // Al llegar de otra pantalla, el logo y la lista entran de a poco (no al volver de la sala).
+    if (arriving) replayEntrance(this.root);
+  }
+
+  /**
+   * La sala con amigos va encima: del menú quedan el campamento (con su sonido) y tu mago, y lo
+   * demás se apaga suave. Así no hay corte al entrar ni al volver.
+   */
+  showBehind(): void {
+    Dropdown.closeAll();
+    this.visible = true;
+    this.root.classList.add('behind');
   }
 
   /**

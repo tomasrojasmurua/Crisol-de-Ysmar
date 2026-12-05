@@ -489,7 +489,11 @@ uiRoot.addEventListener('click', (event) => {
   if (button.closest('.menu-play')) audio.enterCrisol();
   else if (school && button.closest('.menu-entry, .menu-tab, .menu-link')) audio.menuTouch(school);
   else audio.click();
+  // Y un toque corto en la mano (Android; el iPhone no deja): las placas, un poco más firme.
+  navigator.vibrate?.(button.classList.contains('primary') ? 12 : 6);
 });
+// Safari en iPhone solo pinta `:active` (los botones que se hunden) si alguien escucha el toque.
+document.addEventListener('touchstart', () => {}, { passive: true });
 // Si el celular cambia de app en plena partida contra la IA, queda en pausa.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && match && match !== net) pauseMenu.open();
@@ -736,7 +740,7 @@ function chooseSchool(school: ElementId): void {
 
 function openLobby(): void {
   enterImmersive();
-  menu.visible = false;
+  menu.showBehind();
   lobby.showChoice(recentRoomCode());
 }
 
@@ -939,7 +943,7 @@ function rematch(): void {
  */
 async function quickMatch(): Promise<void> {
   enterImmersive();
-  menu.visible = false;
+  menu.showBehind();
   lobby.showRoom('', true);
   lobby.setStatus('Buscando partida…');
   try {
@@ -988,7 +992,7 @@ let joinAttempt = 0;
 function joinRoom(code: string, quick = false): void {
   net?.close();
   net = null;
-  menu.visible = false;
+  menu.showBehind();
   lobby.showRoom(code, quick);
   history.replaceState(null, '', `?sala=${code}`);
   backGuard.arm();

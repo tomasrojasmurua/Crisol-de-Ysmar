@@ -1,121 +1,15 @@
-import { BOT_LEVEL_NAMES } from '@crisol/content';
-import { BOT_LEVELS, type GameMode, playerCount } from '@crisol/core';
+import { playerCount } from '@crisol/core';
 import {
-  BEST_OF,
   isValidRoomCode,
-  livesAllowed,
   type PlayerInfo,
   ROOM_CODE_LENGTH,
-  ROOM_MODES,
-  ROUND_MINUTES,
   type RoomSettings,
-  sameMode,
 } from '@crisol/protocol';
 import { Dropdown } from './Dropdown';
 import { el, query } from './dom';
-import { MENU_ICONS } from './menuIcons';
-
-/** Cómo se llama un modo en la sala de espera. */
-function modeLabel(mode: GameMode): string {
-  switch (mode.kind) {
-    case 'duel':
-      return 'Duelo 1 contra 1';
-    case 'teams':
-      return `${mode.size} contra ${mode.size}`;
-    case 'ffa':
-      return 'Todos contra todos';
-  }
-}
-
-/** Nombre corto de un modo, para los botones de la sala. */
-function modeChip(mode: GameMode): string {
-  switch (mode.kind) {
-    case 'duel':
-      return '1 vs 1';
-    case 'teams':
-      return `${mode.size} vs ${mode.size}`;
-    case 'ffa':
-      return `Libre de ${mode.players}`;
-  }
-}
-
-/** Un ajuste de la sala: su título y sus alternativas, que van en un desplegable. */
-interface SettingRow {
-  readonly title: string;
-  readonly options: readonly {
-    readonly label: string;
-    readonly pick: (s: RoomSettings) => RoomSettings;
-    readonly chosen: (s: RoomSettings) => boolean;
-    /** Si no se puede elegir con la gente que ya está (un modo con menos puestos). */
-    readonly fits?: (people: number) => boolean;
-  }[];
-  /** Si el ajuste se muestra con estos ajustes y esta gente (las Vidas no salen en el 1v1). */
-  readonly shown?: (s: RoomSettings, people: number) => boolean;
-}
-
-const SETTING_ROWS: readonly SettingRow[] = [
-  {
-    // Un solo desplegable para todos los modos: el todos contra todos ya dice cuántos magos.
-    title: 'Modo',
-    options: ROOM_MODES.map((mode) => ({
-      label: modeChip(mode),
-      pick: (s: RoomSettings) => ({ ...s, mode, lives: s.lives && livesAllowed(mode) }),
-      chosen: (s: RoomSettings) => sameMode(s.mode, mode),
-      fits: (people: number) => playerCount(mode) >= people,
-    })),
-  },
-  {
-    title: 'La zona se cierra en',
-    options: ROUND_MINUTES.map((minutes) => ({
-      label: `${minutes} min`,
-      pick: (s) => ({ ...s, minutes }),
-      chosen: (s) => s.minutes === minutes,
-    })),
-  },
-  {
-    title: 'Rondas',
-    options: BEST_OF.map((bestOf) => ({
-      label: bestOf === 1 ? 'A 1' : `Mejor de ${bestOf}`,
-      pick: (s) => ({ ...s, bestOf }),
-      chosen: (s) => s.bestOf === bestOf,
-    })),
-  },
-  {
-    title: 'Glifos',
-    options: [true, false].map((glyphs) => ({
-      label: glyphs ? 'Sí' : 'No',
-      pick: (s) => ({ ...s, glyphs }),
-      chosen: (s) => s.glyphs === glyphs,
-    })),
-  },
-  {
-    title: 'Presagio',
-    options: [true, false].map((omen) => ({
-      label: omen ? 'Sí' : 'No',
-      pick: (s) => ({ ...s, omen }),
-      chosen: (s) => s.omen === omen,
-    })),
-  },
-  {
-    title: 'Al caer',
-    options: [false, true].map((lives) => ({
-      label: lives ? '3 vidas' : 'Fuera',
-      pick: (s) => ({ ...s, lives }),
-      chosen: (s) => s.lives === lives,
-    })),
-    shown: (s) => livesAllowed(s.mode),
-  },
-  {
-    title: 'IA en puestos libres',
-    options: BOT_LEVELS.map((botLevel) => ({
-      label: BOT_LEVEL_NAMES[botLevel],
-      pick: (s) => ({ ...s, botLevel }),
-      chosen: (s) => s.botLevel === botLevel,
-    })),
-    // Con la sala llena no hay puestos para la IA: la fila sobra.
-    shown: (s, people) => playerCount(s.mode) > people,
-  },
-];
+import { replayEntrance } from './entrance';
+import { LOBBY_HTML, playerItem } from './lobbyMarkup';
+import { modeLabel, SETTING_ROWS, type SettingRow } from './lobbySettings';
 
 /**
  * Jugar con amigos: creas una sala y los invitas por WhatsApp, o entras con su código. En la sala
@@ -143,6 +37,7 @@ export class Lobby {
   private readonly roster: HTMLElement;
   private readonly modeTitle: HTMLElement;
   private readonly beginButton: HTMLButtonElement;
+  private readonly beginLabel: HTMLElement;
   private link = '';
   /** Partida rápida: sala pública, sin invitar ni ajustes, que empieza sola. */
   private quick = false;
@@ -163,40 +58,7 @@ export class Lobby {
   ) {
     this.root = el('div', 'lobby');
     this.root.hidden = true;
-    this.root.innerHTML = `
-      <div class="lobby-panel">
-        <h2 class="lobby-title">Jugar con amigos</h2>
-        <div class="lobby-choose">
-          <p class="lobby-hint">Crea una sala e invita a tus amigos: el modo, el tiempo y las rondas se eligen adentro, a la vista de todos.</p>
-          <button type="button" class="primary lobby-create">Crear sala</button>
-          <div class="lobby-join">
-            <input class="lobby-code-input" maxlength="${ROOM_CODE_LENGTH}" autocapitalize="characters"
-              autocomplete="off" spellcheck="false" placeholder="CÓDIGO" aria-label="Código de la sala" />
-            <button type="button" class="secondary lobby-join-button">Unirme</button>
-          </div>
-          <p class="lobby-error" hidden></p>
-        </div>
-        <div class="lobby-waiting" hidden>
-          <div class="lobby-invite">
-            <p class="lobby-code-label">Código de sala</p>
-            <p class="lobby-code"></p>
-            <div class="lobby-invite-buttons">
-              <a class="primary lobby-share" target="_blank" rel="noopener">WhatsApp</a>
-              <button type="button" class="secondary lobby-copy" aria-label="Copiar enlace">${MENU_ICONS.copy}<span class="lobby-copy-text">Copiar</span></button>
-            </div>
-            <p class="lobby-mode"></p>
-            <ul class="lobby-roster"></ul>
-            <button type="button" class="secondary lobby-leave">${MENU_ICONS.leave}<span>Salir de la sala</span></button>
-            <button type="button" class="secondary lobby-grimoire">${MENU_ICONS.grimoire}<span>Grimorio</span></button>
-          </div>
-          <div class="lobby-people">
-            <div class="lobby-settings"></div>
-            <p class="lobby-status">Conectando…</p>
-            <button type="button" class="primary lobby-begin" hidden>Empezar</button>
-          </div>
-        </div>
-        <button type="button" class="secondary lobby-cancel">${MENU_ICONS.back}<span>Volver</span></button>
-      </div>`;
+    this.root.innerHTML = LOBBY_HTML;
     parent.append(this.root);
     this.choose = query(this.root, '.lobby-choose');
     this.waiting = query(this.root, '.lobby-waiting');
@@ -210,18 +72,19 @@ export class Lobby {
     this.roster = query(this.root, '.lobby-roster');
     this.modeTitle = query(this.root, '.lobby-mode');
     this.beginButton = query(this.root, '.lobby-begin') as HTMLButtonElement;
+    this.beginLabel = query(this.beginButton, 'span');
     this.beginButton.addEventListener('click', () => {
       this.beginButton.disabled = true;
       this.onBegin();
     });
     const settingsBox = query(this.root, '.lobby-settings');
-    const panel = query(this.root, '.lobby-panel');
     for (const row of SETTING_ROWS) {
       const line = el('div', 'lobby-setting');
       line.append(el('span', 'lobby-setting-title', row.title));
+      // La lista se abre en un cuadro propio sobre la columna de los ajustes, como en el menú.
       const picker = new Dropdown({
         title: row.title,
-        host: panel,
+        host: this.root,
         options: row.options.map((option, index) => ({ id: String(index), label: option.label })),
         onPick: (id) => {
           const option = row.options[Number(id)];
@@ -262,9 +125,7 @@ export class Lobby {
   /** La pantalla para crear o unirse. `recentCode`, la última sala, queda escrita para volver. */
   showChoice(recentCode = ''): void {
     this.applyQuick(false);
-    this.root.hidden = false;
-    this.choose.hidden = false;
-    this.waiting.hidden = true;
+    this.open(false);
     this.joinError.hidden = true;
     this.codeInput.value = recentCode;
   }
@@ -276,13 +137,11 @@ export class Lobby {
   showRoom(code: string, quick = false): void {
     this.applyQuick(quick);
     this.startsAt = null;
-    this.root.hidden = false;
-    this.choose.hidden = true;
-    this.waiting.hidden = false;
+    this.open(true);
     this.codeLabel.textContent = code;
     this.link = `${location.origin}${location.pathname}?sala=${code}`;
     this.updateShare();
-    this.copyText.textContent = 'Copiar';
+    this.copyText.textContent = 'Copiar enlace';
     this.status.textContent = 'Conectando…';
     this.roster.replaceChildren();
     this.modeTitle.textContent = '';
@@ -290,13 +149,25 @@ export class Lobby {
     this.beginButton.disabled = false;
   }
 
+  /** Muestra la sala (al elegir o esperando); si venía de afuera, entra con su animación. */
+  private open(waiting: boolean): void {
+    const fresh = this.root.hidden || this.waiting.hidden === waiting;
+    this.root.hidden = false;
+    this.choose.hidden = waiting;
+    this.waiting.hidden = !waiting;
+    // Abajo a la izquierda: al elegir, Volver; en la sala, Salir y el Grimorio.
+    query(this.root, '.lobby-cancel').hidden = waiting;
+    query(this.root, '.lobby-leave').hidden = !waiting;
+    query(this.root, '.lobby-grimoire').hidden = !waiting;
+    if (fresh) replayEntrance(this.root);
+  }
+
   /** La Partida rápida no invita ni deja elegir ajustes: solo quién llegó y cuánto falta. */
   private applyQuick(quick: boolean): void {
     this.quick = quick;
-    query(this.root, '.lobby-title').textContent = quick ? 'Partida rápida' : 'Jugar con amigos';
-    for (const selector of ['.lobby-code-label', '.lobby-code', '.lobby-invite-buttons']) {
-      query(this.root, selector).hidden = quick;
-    }
+    this.root.classList.toggle('quick', quick);
+    query(this.root, '.lobby-title').textContent = quick ? 'Partida rápida' : 'Con amigos';
+    query(this.root, '.lobby-code-box').hidden = quick;
     query(this.root, '.lobby-settings').hidden = quick;
   }
 
@@ -341,36 +212,16 @@ export class Lobby {
     this.roster.replaceChildren(
       ...[...players]
         .sort((a, b) => (teams ? a.team - b.team : 0) || a.id - b.id)
-        .map((p) => {
-          const item = el('li', `lobby-player${p.id === me ? ' me' : ''}`);
-          const tag = teams ? `Equipo ${p.team + 1}` : '';
-          item.append(
-            el('span', 'lobby-player-name', `${p.name}${p.id === me ? ' (tú)' : ''}`),
-            el(
-              'span',
-              'lobby-player-tag',
-              [tag, p.id === hostId ? 'Anfitrión' : '', p.connected ? '' : 'reconectando…']
-                .filter(Boolean)
-                .join(' · '),
-            ),
-          );
-          item.classList.toggle('away', !p.connected);
-          if (teams) item.dataset.team = String(p.team);
-          return item;
-        }),
+        .map((p) => playerItem(p, me, hostId, teams)),
     );
     const free = total - players.length;
     this.beginButton.hidden = !isHost;
     this.beginButton.disabled = false;
-    this.beginButton.textContent =
-      free <= 0
-        ? 'Empezar'
-        : free === 1
-          ? 'Empezar (la IA ocupa 1 puesto)'
-          : `Empezar (la IA ocupa ${free} puestos)`;
+    // La placa dice solo "Empezar": cuántos puestos ocupa la IA va en la línea de arriba.
+    this.beginLabel.textContent = 'Empezar';
     if (this.quick) {
       // Cualquiera de los que esperan puede no querer esperar: quien llegó primero empieza ya.
-      this.beginButton.textContent = 'Empezar ya';
+      this.beginLabel.textContent = 'Empezar ya';
       this.tickCountdown();
       this.countdown ??= setInterval(() => this.tickCountdown(), 250);
       return;
@@ -380,7 +231,9 @@ export class Lobby {
       this.status.textContent =
         free <= 0
           ? 'Sala llena. Empieza cuando quieras.'
-          : `Faltan ${free}. Empieza cuando quieras.`;
+          : free === 1
+            ? 'Falta 1: si empiezas, la IA ocupa su puesto.'
+            : `Faltan ${free}: si empiezas, la IA ocupa sus puestos.`;
     } else {
       this.status.textContent = `Esperando al anfitrión: ${who} elige los ajustes y empieza la partida.`;
     }

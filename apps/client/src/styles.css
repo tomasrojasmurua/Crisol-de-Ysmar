@@ -1487,107 +1487,684 @@ body {
 
 /* ---------- Jugar con amigos ---------- */
 
+/*
+ * La sala va encima del menú, que queda detrás con su campamento y tu mago (ver `.menu.behind`).
+ * Sin cuadros: texto suelto sobre la pintura, con un velo más oscuro a la derecha del mago para
+ * que se lea. Una sola placa: "Crear sala" o "Empezar".
+ */
 .lobby {
+  --wizard-w: clamp(150px, 28vw, 260px);
+  --accent: var(--linaje, var(--gold));
+  --menu-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.9), 0 0 4px rgba(0, 0, 0, 0.9), 0 0 16px rgba(0, 0, 0, 0.8);
   position: absolute;
   inset: 0;
+  pointer-events: auto;
+  background: linear-gradient(
+    90deg,
+    transparent calc(var(--safe-left) + var(--wizard-w) - 50px),
+    rgba(7, 7, 12, 0.58) calc(var(--safe-left) + var(--wizard-w) + 70px),
+    rgba(7, 7, 12, 0.72)
+  );
+}
+
+.lobby-main {
+  position: absolute;
+  top: var(--safe-top);
+  bottom: var(--safe-bottom);
+  left: calc(var(--safe-left) + var(--wizard-w) + 10px);
+  right: var(--safe-right);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  text-shadow: var(--menu-shadow);
+}
+
+/* El título lleva debajo el separador labrado, como tu nombre en el menú. */
+.lobby-title {
+  flex: none;
+  align-self: center;
+  margin: 0;
+  padding: 0 28px 11px;
+  background: url("/ui/separador.webp") center bottom / min(200px, 80%) auto no-repeat;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: 0.08em;
+  line-height: 1.15;
+  color: var(--gold-bright);
+}
+
+/* ----- Crear o unirse ----- */
+
+.lobby-choose:not([hidden]) {
+  flex: 1;
+  align-self: center;
+  width: min(100%, 420px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.lobby-hint {
+  margin: 0;
+  font-size: 14px;
+  font-style: italic;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+/* Las placas de la sala: del mismo tamaño que "Entrar al Crisol". */
+#ui .lobby-create,
+#ui .lobby-begin {
+  position: relative;
+  min-height: 54px;
+  border-width: 10px 34px;
+  border-image-width: 10px 34px;
+  padding: 4px 8px;
+  font-size: clamp(16px, 2.4vw, 19px);
+  letter-spacing: 0.07em;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+#ui .lobby-create {
+  align-self: stretch;
+}
+
+/* "o entra con el código de un amigo", entre dos hilos. */
+.lobby-or {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  font-style: italic;
+  color: var(--ink-quiet);
+}
+
+.lobby-or::before,
+.lobby-or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--accent) 60%, transparent)
+  );
+}
+
+.lobby-or::after {
+  background: linear-gradient(
+    270deg,
+    transparent,
+    color-mix(in srgb, var(--accent) 60%, transparent)
+  );
+}
+
+/* El código se escribe sobre un hilo, y "Unirme" cuelga de su nudo como las opciones del menú. */
+.lobby-join {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
-  background: radial-gradient(ellipse at center, rgba(12, 10, 22, 0.75), rgba(7, 7, 12, 0.95));
-  pointer-events: auto;
-  animation: fade-in 0.3s ease both;
-}
-
-.lobby-panel {
-  position: relative;
-  width: min(640px, 94vw);
-  max-height: 100%;
-  overflow: auto;
-  padding: 12px 16px;
-  border-radius: 8px;
-  border: 1px solid rgba(216, 191, 138, 0.42);
-  background: linear-gradient(180deg, rgba(20, 17, 28, 0.9), rgba(10, 9, 14, 0.94));
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  text-align: center;
-}
-
-.lobby-panel h2 {
-  margin: 0;
-  font-family: var(--display);
-  font-size: 18px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--gold);
-}
-
-.lobby-choose,
-.lobby-waiting {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.lobby-hint,
-.lobby-status,
-.lobby-error {
-  margin: 0;
-  font-size: 13px;
-  color: rgba(240, 230, 210, 0.75);
-}
-
-.lobby-error {
-  color: #ff9a8a;
-}
-
-.lobby-join {
-  display: flex;
-  gap: 8px;
 }
 
 .lobby-code-input {
-  flex: 1;
-  min-width: 0;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--panel-edge);
-  background: rgba(0, 0, 0, 0.35);
-  color: #f3e6c8;
+  width: 168px;
+  padding: 4px 0 4px 0.35em;
+  border: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 70%, var(--gold));
+  border-radius: 0;
+  background: linear-gradient(0deg, rgba(7, 7, 12, 0.55), transparent);
+  outline: none;
   font-family: var(--display);
-  font-size: 20px;
+  font-weight: 700;
+  font-size: 22px;
   letter-spacing: 0.35em;
   text-align: center;
   text-transform: uppercase;
+  color: var(--gold-bright);
+  text-shadow: var(--menu-shadow);
+  transition: border-color 160ms ease;
+}
+
+.lobby-code-input:focus {
+  border-bottom-color: var(--gold-bright);
+}
+
+.lobby-code-input::placeholder {
+  font-size: 15px;
+  color: var(--ink-quiet);
+  opacity: 0.7;
+}
+
+#ui .lobby-join-button {
+  padding-left: 46px;
+}
+
+.lobby-error {
+  margin: 0;
+  font-size: 13px;
+  color: #ff9a8a;
+}
+
+/* ----- Esperando: el código y quiénes están a la izquierda, los ajustes a la derecha ----- */
+
+.lobby-waiting:not([hidden]) {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 0 22px;
+  padding-top: 6px;
+}
+
+.lobby-invite,
+.lobby-people {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.lobby-invite {
+  align-items: center;
+  text-align: center;
+}
+
+.lobby-code-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .lobby-code-label {
   margin: 0;
-  font-size: 10px;
+  font-size: 10.5px;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--ink-quiet);
 }
 
-/* El código en un recuadro de bronce, fácil de dictar. */
+/* El código, grande y encendido para dictarlo, con el separador debajo. */
 .lobby-code {
   margin: 0;
-  padding: 2px 0 4px;
-  border: 1px solid rgba(216, 191, 138, 0.42);
-  border-radius: 6px;
-  background: rgba(7, 7, 12, 0.7);
-  box-shadow: inset 0 0 0 3px rgba(7, 7, 12, 0.6);
+  padding: 0 0 9px 0.3em;
+  background: url("/ui/separador.webp") center bottom / min(170px, 90%) auto no-repeat;
   font-family: var(--display);
-  font-size: clamp(40px, 12vw, 60px);
+  font-weight: 700;
+  font-size: clamp(32px, 10vh, 44px);
+  line-height: 1.1;
   letter-spacing: 0.3em;
-  color: #f3dfb0;
-  text-shadow: 0 0 24px rgba(243, 223, 176, 0.35);
+  color: var(--gold-bright);
+  text-shadow:
+    0 0 22px color-mix(in srgb, var(--accent) 45%, transparent),
+    var(--menu-shadow);
+  user-select: all;
 }
 
-.lobby-share {
+.lobby-invite-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 14px;
+}
+
+#ui .lobby-invite-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  border: none;
+  background: none;
+  padding: 7px 2px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  color: var(--ink);
   text-decoration: none;
+  --icon-size: 15px;
+  --icon-color: var(--accent);
+  touch-action: manipulation;
+  transition:
+    color 160ms ease,
+    translate 90ms ease-out;
+}
+
+#ui .lobby-invite-link:active {
+  color: var(--gold-bright);
+  translate: 0 1px;
+}
+
+/* Si el celular no deja copiar, se escribe el enlace: que no empuje lo demás. */
+.lobby-copy-text {
+  max-width: 10em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lobby-mode {
+  margin: 8px 0 3px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--gold);
+}
+
+.lobby-roster {
+  align-self: stretch;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+
+/* Con más de 3, en dos columnas. */
+.lobby-roster.many {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 10px;
+}
+
+/*
+ * Cada uno cuelga de su nudo (del color de su equipo, y encendido el tuyo), con lo suyo debajo:
+ * equipo, anfitrión. Así el nombre nunca se corta por la etiqueta.
+ */
+.lobby-player {
+  --knot: color-mix(in srgb, var(--accent) 80%, var(--gold));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 3px 0 3px 16px;
+}
+
+.lobby-player[data-team="0"] {
+  --knot: #e8c26a;
+}
+
+.lobby-player[data-team="1"] {
+  --knot: #8fb4ff;
+}
+
+.lobby-player::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 10px;
+  width: 5px;
+  height: 5px;
+  rotate: 45deg;
+  border: 1px solid var(--knot);
+  background: rgba(7, 7, 12, 0.8);
+}
+
+.lobby-player.me::before {
+  background: var(--knot);
+  box-shadow: 0 0 6px var(--knot);
+}
+
+.lobby-player-name {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+}
+
+.lobby-player.me .lobby-player-name {
+  color: var(--gold-bright);
+}
+
+.lobby-player-tag {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-style: italic;
+  line-height: 1.2;
+  color: var(--ink-quiet);
+}
+
+.lobby-player-tag:empty {
+  display: none;
+}
+
+/* Quien se cortó conserva su lugar un minuto: se ve tenue. */
+.lobby-player.away {
+  opacity: 0.5;
+}
+
+/* Los ajustes: una línea de texto cada uno, el valor a la derecha con su flecha. */
+.lobby-people {
+  gap: 6px;
+}
+
+.lobby-settings {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.lobby-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 30px;
+  background:
+    linear-gradient(90deg, transparent, rgba(216, 191, 138, 0.2), transparent) center bottom / 100%
+    1px no-repeat;
+}
+
+.lobby-setting-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-style: italic;
+  color: var(--ink-quiet);
+}
+
+#ui .lobby-setting .dropdown {
+  flex: none;
+  max-width: 60%;
+}
+
+#ui .lobby-setting .dropdown .dropdown-value,
+#ui .lobby-setting .dropdown.locked .dropdown-value {
+  height: 29px;
+  gap: 5px;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  text-shadow: var(--menu-shadow);
+}
+
+#ui .lobby-setting .dropdown-caret {
+  color: var(--accent);
+}
+
+.lobby-status {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-style: italic;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--ink);
+}
+
+/* "Empezar" siempre abajo, al alcance del pulgar: lo de arriba se desliza si no cabe. */
+#ui .lobby-begin {
+  flex: none;
+  margin-top: auto;
+}
+
+/* Partida rápida: sin código ni ajustes, todo en una columna al centro. */
+.lobby.quick .lobby-waiting:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.lobby.quick .lobby-roster {
+  align-self: center;
+}
+
+.lobby.quick .lobby-people {
+  width: min(100%, 380px);
+}
+
+.lobby.quick .lobby-status {
+  font-size: 14px;
+}
+
+#ui .lobby.quick .lobby-begin {
+  margin-top: 6px;
+}
+
+/* La lista de un desplegable se abre en un cuadro sobre la columna de los ajustes. */
+.lobby > .dropdown-sheet {
+  inset: var(--safe-top) var(--safe-right) var(--safe-bottom) auto;
+  width: min(52%, 420px);
+  border: 1px solid var(--panel-edge);
+  border-radius: 4px;
+  box-shadow: 0 16px 50px rgba(0, 0, 0, 0.7);
+}
+
+/* Abajo a la izquierda, bajo tu mago (donde el menú tiene Perfil y Vestidor). */
+.lobby-links {
+  position: absolute;
+  left: var(--safe-left);
+  bottom: calc(var(--safe-bottom) + 6px);
+  width: var(--wizard-w);
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  text-shadow: var(--menu-shadow);
+}
+
+#ui .lobby-links .menu-link {
+  color: var(--ink);
+}
+
+#ui .lobby-links .lobby-leave::before {
+  content: none;
+}
+
+.lobby-links,
+.lobby-links * {
+  touch-action: manipulation;
+}
+
+/* Celulares bajos (360 px): menos aire, para que los siete ajustes quepan sin deslizar. */
+@media (max-height: 380px) {
+  .lobby-title {
+    font-size: 18px;
+    padding-bottom: 9px;
+  }
+
+  .lobby-setting {
+    min-height: 27px;
+  }
+
+  #ui .lobby-setting .dropdown .dropdown-value,
+  #ui .lobby-setting .dropdown.locked .dropdown-value {
+    height: 26px;
+  }
+
+  #ui .lobby-create,
+  #ui .lobby-begin {
+    min-height: 50px;
+  }
+}
+
+/* ----- El menú detrás de la sala, y las entradas ----- */
+
+/* Con la sala encima, del menú quedan el campamento y tu mago: lo demás se apaga sin cortes. */
+.menu > .menu-title,
+.menu > .menu-tools,
+.menu > .menu-nav,
+.menu > .menu-center,
+.menu > .menu-version,
+.menu-wizard-links {
+  transition:
+    opacity 260ms ease,
+    visibility 0s linear 0s;
+}
+
+.menu.behind > .menu-title,
+.menu.behind > .menu-tools,
+.menu.behind > .menu-nav,
+.menu.behind > .menu-center,
+.menu.behind > .menu-version,
+.menu.behind .menu-wizard-links {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 220ms ease,
+    visibility 0s linear 220ms;
+}
+
+.menu.behind .menu-wizard {
+  pointer-events: none;
+}
+
+/*
+ * Al llegar al menú: el logo aparece, la lista entra de a una opción y abajo sube el modo. Solo
+ * opacidad y `transform` (lo barato para el celular), y `backwards`: al terminar no queda pegado
+ * nada que pise el hundirse de los botones.
+ */
+@keyframes enter-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes enter-logo {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes enter-slide {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+@keyframes enter-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.menu.enter .menu-title h1 {
+  animation: enter-logo 900ms cubic-bezier(0.2, 0.7, 0.2, 1) 120ms backwards;
+}
+
+.menu.enter .menu-entry {
+  animation: enter-slide 460ms cubic-bezier(0.2, 0.7, 0.2, 1) 320ms backwards;
+}
+
+.menu.enter .menu-entry:nth-child(2) {
+  animation-delay: 380ms;
+}
+
+.menu.enter .menu-entry:nth-child(3) {
+  animation-delay: 440ms;
+}
+
+.menu.enter .menu-entry:nth-child(4) {
+  animation-delay: 500ms;
+}
+
+.menu.enter .menu-entry:nth-child(5) {
+  animation-delay: 560ms;
+}
+
+.menu.enter .menu-center {
+  animation: enter-rise 520ms cubic-bezier(0.2, 0.7, 0.2, 1) 600ms backwards;
+}
+
+.menu.enter .menu-nameplate {
+  animation: enter-fade 600ms ease 380ms backwards;
+}
+
+.menu.enter .menu-tools {
+  animation: enter-fade 400ms ease 760ms backwards;
+}
+
+/* La sala entra igual: el velo, el título y después lo demás, de a poco. */
+.lobby.enter {
+  animation: enter-fade 280ms ease backwards;
+}
+
+.lobby.enter .lobby-title {
+  animation: enter-fade 420ms ease 100ms backwards;
+}
+
+.lobby.enter .lobby-choose > *,
+.lobby.enter .lobby-invite,
+.lobby.enter .lobby-people {
+  animation: enter-rise 440ms cubic-bezier(0.2, 0.7, 0.2, 1) 160ms backwards;
+}
+
+.lobby.enter .lobby-choose > :nth-child(2),
+.lobby.enter .lobby-people {
+  animation-delay: 230ms;
+}
+
+.lobby.enter .lobby-choose > :nth-child(3) {
+  animation-delay: 300ms;
+}
+
+.lobby.enter .lobby-choose > :nth-child(n + 4) {
+  animation-delay: 350ms;
+}
+
+.lobby.enter .lobby-links {
+  animation: enter-fade 400ms ease 260ms backwards;
+}
+
+/* Las placas se hunden al tocarlas: más chicas, un pelo más abajo y más claras. */
+#ui .menu-play:active:not(:disabled),
+#ui .lobby-create:active:not(:disabled),
+#ui .lobby-begin:active:not(:disabled) {
+  scale: 0.965;
+  translate: 0 1px;
+}
+
+#ui .menu-play,
+#ui .lobby-create,
+#ui .lobby-begin {
+  transition:
+    scale 90ms ease-out,
+    translate 90ms ease-out,
+    filter 120ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu.enter .menu-title h1,
+  .menu.enter .menu-entry,
+  .menu.enter .menu-center,
+  .menu.enter .menu-nameplate,
+  .menu.enter .menu-tools,
+  .lobby.enter,
+  .lobby.enter .lobby-title,
+  .lobby.enter .lobby-choose > *,
+  .lobby.enter .lobby-invite,
+  .lobby.enter .lobby-people,
+  .lobby.enter .lobby-links {
+    animation: none;
+  }
 }
 
 .watch-badge {
@@ -5332,178 +5909,6 @@ body {
   will-change: transform, opacity;
 }
 
-/* Sala de espera en horizontal: el código a la izquierda, quiénes están a la derecha. */
-.lobby-waiting:not([hidden]) {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  align-items: start;
-}
-
-.lobby-invite,
-.lobby-people {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.lobby-mode {
-  margin: 0;
-  font-family: var(--display);
-  font-size: 13px;
-  letter-spacing: 0.12em;
-  color: var(--gold);
-}
-
-.lobby-roster {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  text-align: left;
-}
-
-.lobby-roster.many {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.lobby-player-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lobby-player {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 13px;
-}
-
-.lobby-player.me {
-  border-color: var(--panel-edge);
-}
-
-.lobby-player[data-team="0"] {
-  box-shadow: inset 3px 0 0 #e8c26a;
-}
-
-.lobby-player[data-team="1"] {
-  box-shadow: inset 3px 0 0 #8fb4ff;
-}
-
-.lobby-player-tag {
-  font-size: 11px;
-  color: var(--ink-quiet);
-  white-space: nowrap;
-}
-
-/* Ajustes de la sala: a la vista de todos; solo quien la creó los toca. */
-.lobby-waiting:not([hidden]) {
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-}
-
-.lobby-invite .lobby-code {
-  font-size: clamp(32px, 9vh, 46px);
-}
-
-.lobby-invite-buttons {
-  display: flex;
-  gap: 6px;
-}
-
-/* En la sala de espera todo tiene que caber en un celular horizontal: botones bajos. */
-/* Dentro de la sala, "Salir" va en la columna izquierda: el botón de abajo sobra. */
-#ui .lobby-waiting:not([hidden]) ~ .lobby-cancel {
-  display: none;
-}
-
-#ui .lobby-waiting .primary,
-#ui .lobby-waiting .secondary {
-  padding: 8px 12px;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.lobby-invite-buttons > * {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.lobby-copy-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Cada ajuste es un desplegable: caben de a dos por fila y la sala no se desliza. */
-.lobby-settings {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 10px;
-  text-align: left;
-}
-
-.lobby-setting {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.lobby-setting[hidden] {
-  display: none;
-}
-
-.lobby-setting-title {
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--gold);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-#ui .lobby-setting .dropdown .dropdown-value {
-  height: 34px;
-  font-size: 13px;
-}
-
-/* Si la sala no cabe (más ajustes, barras del navegador), el panel se desliza con el dedo y
-   "Empezar" queda pegado abajo: nunca se esconde. */
-.lobby-panel,
-.lobby-panel * {
-  touch-action: pan-y;
-}
-
-/* Celulares bajos (360 px): menos aire para que los ajustes quepan sin deslizar. */
-@media (max-height: 370px) {
-  .lobby-panel {
-    padding: 8px 14px;
-    gap: 6px;
-  }
-
-  .lobby-panel h2 {
-    font-size: 16px;
-  }
-}
-
-#ui .lobby-begin {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  box-shadow: 0 -8px 12px rgba(10, 9, 14, 0.9);
-}
-
 /* ---------- Pausa ---------- */
 
 /* A la izquierda del minimapa: lejos de los pulgares, no se toca sin querer. */
@@ -5662,11 +6067,6 @@ body {
   min-width: 0;
   padding-left: 12px;
   padding-right: 12px;
-}
-
-/* En la sala de espera, quien se cortó conserva su lugar un minuto: se ve tenue. */
-.lobby-player.away {
-  opacity: 0.5;
 }
 
 /* El nombre de un combo del catálogo: más grande que el de una reacción. */
@@ -6951,7 +7351,6 @@ body {
  * borde (marco.webp, 9 cortes con border-image). La línea cae justo en el borde del cuadro y
  * las puntas de la estrella salen un poco hacia afuera.
  */
-.lobby-panel,
 .pause-panel,
 .wardrobe-panel,
 .school-picker-card,
@@ -6972,7 +7371,6 @@ body {
   box-shadow: 0 16px 50px rgba(0, 0, 0, 0.6);
 }
 
-.lobby-panel,
 .pause-panel,
 .wardrobe-panel,
 .school-picker-card,
@@ -7009,12 +7407,7 @@ body {
   padding: 12px 16px 14px;
 }
 
-.lobby-panel {
-  padding: 12px 20px 16px;
-}
-
 /* Separador bajo los títulos de los cuadros. */
-.lobby-panel h2,
 .pause-panel h2,
 .school-picker-card h2,
 .training-chooser-card h2,
@@ -7893,15 +8286,6 @@ body {
 /* La ficha de un paso que no descubres: solo la receta. */
 .grimoire-card.unknown .spell-card-name {
   color: var(--ink-quiet);
-}
-
-/* Sala de espera: el Grimorio para leer mientras llegan los demás. */
-#ui .lobby-grimoire {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  --icon-size: 16px;
 }
 
 /* Al caer: el libro junto a las flechas de a quién miras. */

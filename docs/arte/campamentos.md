@@ -104,3 +104,28 @@ Historia, Grimorio, Entrenamiento) como texto suelto con un nudo de hilo; abajo 
 modos, la IA y un solo botón grande, "Entrar al Crisol". Sonido y respaldo son íconos chicos
 arriba a la derecha. Sin bajadas ni contadores: el Grimorio solo avisa cuando hay páginas nuevas
 y la Historia brilla cuando hay un capítulo por empezar.
+
+## La sala con amigos, encima del campamento
+
+La sala no tapa el menú con un cuadro: el menú queda detrás (`Menu.showBehind`), con el
+campamento, su sonido y tu mago, y lo demás (logo, lista, modos) se apaga suave. A la derecha del
+mago va la sala en el mismo idioma: el título con su separador, texto suelto y una sola placa.
+
+- **Al elegir**: "Crear sala" en placa; debajo, entre dos hilos, el código de un amigo escrito
+  sobre un hilo y "Unirme" colgando de su nudo.
+- **Esperando**: a la izquierda el código grande (para dictarlo), WhatsApp y Copiar enlace, el
+  modo y quiénes están, cada uno con un nudo del color de su equipo (el tuyo encendido). A la
+  derecha los ajustes, uno por línea con el valor y su flecha, y "Empezar" abajo, al alcance del
+  pulgar. Cuántos puestos ocupa la IA va en la línea de arriba, no en la placa.
+- **Partida rápida**: una sola columna al centro, con quién llegó y la cuenta regresiva.
+- Abajo a la izquierda, donde el menú tiene Perfil y Vestidor: Volver, o Salir y Grimorio.
+
+## Entradas y toques
+
+- **Al llegar al menú** desde otra pantalla (o al abrir el juego) el logo aparece, la lista entra
+  de a una opción y abajo sube el modo. La sala entra igual. Solo opacidad y `transform`, para que
+  no le cueste al celular; con "reducir movimiento" no hay animación.
+- **Botones que se hunden**: las placas se achican y bajan un pelo al tocarlas, y las entradas se
+  corren y encienden su nudo. En iPhone hace falta escuchar `touchstart` para que se vea.
+- **Vibración**: un toque corto al tocar cualquier botón de los menús (más firme en las placas).
+  Solo en Android: el iPhone no deja vibrar desde una página.
