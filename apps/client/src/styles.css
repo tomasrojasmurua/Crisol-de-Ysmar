@@ -290,6 +290,12 @@ body {
   background: var(--camp-image) center / 100% 100% no-repeat;
   transform-origin: 72% 14%;
   animation: camp-breathe 34s ease-in-out infinite alternate;
+  /*
+   * Una sola capa fija: sin esto, Safari en iPhone vuelve a pintar la pintura en mosaicos de
+   * distinta nitidez mientras la cámara respira, y se ven rectángulos corridos.
+   */
+  will-change: transform;
+  backface-visibility: hidden;
   pointer-events: none;
 }
 
@@ -483,6 +489,8 @@ body {
 }
 
 .camp-strip {
+  /* Cada franja va en su lugar exacto de la pintura (sin esto se apilaban en la esquina). */
+  position: absolute;
   background-image: var(--camp-image);
   background-repeat: no-repeat;
   animation: camp-sway-x 5s ease-in-out infinite alternate;
@@ -1092,7 +1100,6 @@ body {
 /* El botón principal: la placa de bronce, con un brillo que la cruza de vez en cuando. */
 #ui .menu-play {
   position: relative;
-  overflow: hidden;
   min-height: 58px;
   border-width: 10px 34px;
   border-image-width: 10px 34px;
@@ -1103,17 +1110,24 @@ body {
   white-space: nowrap;
 }
 
+/*
+ * El brillo se mueve con la posición del fondo, sin recortar el botón ni crear una capa aparte:
+ * con `overflow: hidden` y una capa animada adentro, Safari en iPhone dejaba de pintar la placa
+ * al cambiar de modo.
+ */
 #ui .menu-play::before {
   content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(
-    105deg,
-    transparent 35%,
-    rgba(255, 236, 190, 0.26) 50%,
-    transparent 65%
-  );
-  translate: -120% 0;
+      105deg,
+      transparent 42%,
+      rgba(255, 236, 190, 0.26) 50%,
+      transparent 58%
+    )
+    no-repeat;
+  background-size: 300% 100%;
+  background-position: 120% 0;
   animation: play-sheen 8s ease-in-out infinite 3s;
   pointer-events: none;
 }
@@ -1125,12 +1139,12 @@ body {
 @keyframes play-sheen {
   0%,
   76% {
-    translate: -120% 0;
+    background-position: 120% 0;
   }
 
   94%,
   100% {
-    translate: 120% 0;
+    background-position: -20% 0;
   }
 }
 
