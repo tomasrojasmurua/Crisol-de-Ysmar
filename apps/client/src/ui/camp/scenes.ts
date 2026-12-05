@@ -26,6 +26,10 @@ export interface CampGlow {
 /**
  * Una tela (bandera, cinta, vela rota) que ondea: se corta en franjas de la misma pintura y cada
  * franja se mece un poco más que la anterior, como si el viento la tomara desde su amarre.
+ *
+ * Solo sirve para telas que llenan su rectángulo (banderas rectas): todo lo que queda dentro del
+ * rectángulo se mueve con la tela, así que una cinta en diagonal o un velo rasgado arrastraría el
+ * cielo y las montañas de atrás. Esas necesitan una capa recortada aparte para moverse.
  */
 export interface CampCloth {
   readonly x: number;
@@ -121,11 +125,7 @@ export const CAMP_SCENES: Readonly<Record<ElementId, CampScene>> = {
       { x: 91.5, y: 71, w: 4, h: 6, kind: 'lantern', color: '#ffb35a', delay: 0.7 },
       { x: 7, y: 66, w: 6, h: 28, kind: 'lantern', color: '#3a9dff', delay: 2 },
     ],
-    cloth: [
-      { x: 7, y: 0, w: 11, h: 50, pin: 'top', sway: 1.65, period: 3.6 },
-      { x: 22, y: 0, w: 20, h: 16, pin: 'left', sway: 1.8, period: 2.8 },
-      { x: 69, y: 28, w: 26, h: 23, pin: 'right', sway: 1.8, period: 3.1 },
-    ],
+    cloth: [{ x: 7, y: 0, w: 11, h: 38, pin: 'top', sway: 1.65, period: 3.6 }],
     particles: { kind: 'rain', count: 90 },
     mist: [
       { y: 32, h: 26, color: 'rgba(150, 170, 200, 0.12)' },
@@ -198,11 +198,7 @@ export const CAMP_SCENES: Readonly<Record<ElementId, CampScene>> = {
       { x: 63.8, y: 63.2, w: 2.2, h: 2.4, kind: 'blink', color: '#d79bff' },
       { x: 81.4, y: 76.8, w: 2.2, h: 2.4, kind: 'blink', color: '#d79bff', delay: 3.3 },
     ],
-    cloth: [
-      { x: 18, y: 0, w: 32, h: 26, pin: 'left', sway: 1.5, period: 4.4 },
-      { x: 86, y: 28, w: 14, h: 44, pin: 'top', sway: 1.05, period: 5.2 },
-      { x: 13, y: 7, w: 2.6, h: 9, pin: 'top', sway: 0.36, period: 3.8 },
-    ],
+    cloth: [{ x: 13, y: 7, w: 2.6, h: 9, pin: 'top', sway: 0.36, period: 3.8 }],
     particles: { kind: 'motes', count: 40 },
     mist: [
       { y: 42, h: 26, color: 'rgba(140, 100, 190, 0.14)' },
