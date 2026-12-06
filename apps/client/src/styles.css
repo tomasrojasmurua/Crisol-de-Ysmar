@@ -4247,6 +4247,35 @@ body {
   gap: 6px;
 }
 
+/* Cambiar de plan entre rondas: un número por plan, el que llevas encendido. */
+.glyph-plans {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.glyph-plans[hidden] {
+  display: none;
+}
+
+#ui .glyph-plan {
+  min-width: 36px;
+  min-height: 36px;
+  border: 1px solid rgba(243, 223, 176, 0.3);
+  border-radius: 999px;
+  background: rgba(7, 7, 12, 0.5);
+  color: var(--ink-quiet);
+  font: inherit;
+  font-family: var(--display);
+  font-size: 13px;
+  touch-action: manipulation;
+}
+
+#ui .glyph-plan.chosen {
+  border-color: var(--gold-bright);
+  color: var(--gold-bright);
+}
+
 .glyph-owned:empty {
   display: none;
 }
@@ -7464,6 +7493,29 @@ body {
   --icon-size: 11px;
 }
 
+/* Entre rondas "Plan N ⇄" se toca: el único pedazo del plan que recibe el dedo. */
+#ui button.pocket-strip-head.switch {
+  min-height: 32px;
+  padding: 0 10px 0 6px;
+  border: 1px solid rgba(243, 223, 176, 0.45);
+  border-radius: 999px;
+  background: rgba(7, 7, 12, 0.6);
+  color: var(--gold-bright);
+  font: inherit;
+  font-family: var(--display);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.pocket-strip-switch {
+  margin-left: 2px;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
 .pocket-strip-row {
   display: flex;
   align-items: center;
@@ -8333,8 +8385,17 @@ body {
   translate: 0 1px;
 }
 
-#ui .hud-result-grimoire-chip.defeat {
+/* La lección de la partida: va primero, con hilo de lacre y un poco más de ancho. */
+#ui .hud-result-grimoire-chip.lesson {
+  max-width: 250px;
   border-left-color: rgba(214, 92, 92, 0.8);
+}
+
+.hud-result-grimoire-lesson {
+  display: inline-flex;
+  flex: none;
+  color: #e08a7f;
+  --icon-size: 16px;
 }
 
 #ui .hud-result-grimoire-chip.more {
@@ -8362,7 +8423,7 @@ body {
   color: var(--ink-quiet);
 }
 
-.hud-result-grimoire-chip.defeat .hud-result-grimoire-kicker {
+.hud-result-grimoire-chip.lesson .hud-result-grimoire-kicker {
   color: #e08a7f;
 }
 

@@ -42,20 +42,34 @@ export class PocketStrip {
     this.lastKey = undefined;
   }
 
-  /** Null lo esconde (caíste, o la pantalla está tapada). */
-  render(wizard: Wizard | null): void {
+  /**
+   * Null lo esconde (caíste, o la pantalla está tapada). Con `between` (la pausa entre rondas),
+   * "Plan N" se toca para pasar al siguiente plan que tenga algo: un toque, sin salir.
+   */
+  render(wizard: Wizard | null, between = false): void {
     if (this.practice) {
       this.renderPractice(this.practice, wizard);
       return;
     }
     const filled = this.plans.filled;
-    const key = `${this.plans.activeIndex}:${filled.map((f) => `${f.moment}=${slotKey(f.slot)}`).join(',')}`;
+    const key = `${between ? 'b' : ''}${this.plans.activeIndex}:${filled.map((f) => `${f.moment}=${slotKey(f.slot)}`).join(',')}`;
     if (key !== this.lastKey) {
       this.lastKey = key;
       this.lastTired = '';
-      const head = el('span', 'pocket-strip-head');
+      const others = this.otherPlans();
+      const head = el(between && others.length > 0 ? 'button' : 'span', 'pocket-strip-head');
       head.innerHTML = BOOKMARK_ICON;
       head.append(el('span', '', `Plan ${this.plans.activeIndex + 1}`));
+      if (head instanceof HTMLButtonElement) {
+        head.type = 'button';
+        head.classList.add('switch');
+        head.setAttribute('aria-label', `Cambiar al plan ${(others[0] ?? 0) + 1}`);
+        head.append(el('span', 'pocket-strip-switch', '⇄'));
+        head.addEventListener('click', () => {
+          const next = this.otherPlans()[0];
+          if (next !== undefined) this.plans.choose(next);
+        });
+      }
       const rows = filled.map(({ moment, slot }) => {
         const row = el('div', 'pocket-strip-row');
         row.append(el('span', 'pocket-strip-moment', MOMENT_NAMES[moment]));
@@ -87,6 +101,18 @@ export class PocketStrip {
     this.root.querySelectorAll('.pocket-strip-row').forEach((row, i) => {
       row.classList.toggle('tired', tired[i] === '1');
     });
+  }
+
+  /** Los otros planes con algo puesto, empezando por el que sigue al de ahora. */
+  private otherPlans(): number[] {
+    const count = this.plans.plans.length;
+    const out: number[] = [];
+    for (let step = 1; step < count; step++) {
+      const i = (this.plans.activeIndex + step) % count;
+      const plan = this.plans.plans[i];
+      if (plan && (plan.attack || plan.defense || plan.finish)) out.push(i);
+    }
+    return out;
   }
 
   /** "Probando" con la receta del hechizo o los pasos del combo, siempre a la vista. */

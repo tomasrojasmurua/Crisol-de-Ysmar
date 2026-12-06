@@ -20,6 +20,7 @@ import {
   type Intent,
   roundPhase,
   SeededRng,
+  SPELL_WEAVES,
 } from '@crisol/core';
 import {
   isValidRoomCode,
@@ -262,6 +263,7 @@ grimoireBook.onTry = (practice) => tryFromGrimoire(practice);
 grimoireBook.stats = () => playerStats.record;
 refreshGrimoireBadge();
 const glyphPicker = new GlyphPicker(uiRoot, (glyph) => match?.chooseGlyph(glyph));
+glyphPicker.plans = plans;
 const trainingPanel = new TrainingPanel(
   uiRoot,
   hud.playerColumn,
@@ -332,6 +334,7 @@ const flow = new MatchFlow({
   glyphPicker,
   grimoire,
   comboLog,
+  plans,
   comboCallouts,
   renderer: matchRenderer,
   diagnostics,
@@ -349,7 +352,17 @@ let lastReplay: { readonly clip: ReplayClip; readonly card: HighlightView | null
 const replayOverlay = new ReplayOverlay(uiRoot, () => stopReplay(true));
 hud.onGrimoire = (page) =>
   openGrimoireOver(
-    page.kind === 'spell' ? { spell: page.weave } : page.kind === 'combo' ? { tab: 'combos' } : {},
+    page.kind === 'spell'
+      ? { spell: page.weave }
+      : page.kind === 'combo'
+        ? { tab: 'combos' }
+        : page.kind === 'rival'
+          ? { rival: SPELL_WEAVES[page.spell] }
+          : page.kind === 'status'
+            ? { status: { status: page.status, element: page.element } }
+            : page.kind === 'plan'
+              ? { tab: 'plan' }
+              : {},
   );
 hud.onReplay = () => {
   if (lastReplay) playReplay(lastReplay.clip, lastReplay.card);

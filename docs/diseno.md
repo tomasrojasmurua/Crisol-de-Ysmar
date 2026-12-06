@@ -86,8 +86,17 @@ es lo vigente.
     pestaña de Combos va primero, bajo "Huellas", con lo que lleva. Su página muestra los pasos
     según las pistas: primero solo el elemento de cada paso ("Algo de Tormenta"), después un
     hechizo justo, después todos. Las pistas se abren solas con cada acierto o con "Otra pista"
-    (`crisol.pistas`). Al completarla, la celebración dice su nombre. Lo que sigue: la lección de
-    la partida y cambiar de plan entre rondas.
+    (`crisol.pistas`). Al completarla, la celebración dice su nombre.
+  - **La partida te devuelve al libro** (`game/matchLesson.ts`): el resultado trae una sola
+    lección, primera en "Para tu Grimorio" (reemplaza a "Te derribó"). En orden: **lo que más te
+    dolió** (un hechizo rival con más de un tercio del daño que recibiste; abre su página con
+    "Cómo responderle" y, si no lo descubriste, sin su tejido), **un momento de tu plan que no
+    usaste**, **el estado que más te duró** (8 s o más; abre su página con "Cómo salir") y, si no,
+    **lo que te salió bien** ("Tu Ataque salió 9 veces"). Sin resultado (te saliste antes) o en
+    Entrenamiento no hay lección.
+  - **Cambiar de plan entre rondas:** en la pantalla del Glifo, "Tu plan: 1 · 2" (los planes con
+    algo puesto); en la pausa de 4 s, si sigues en pie, "Plan 1 ⇄" bajo tu vida se toca para pasar
+    al siguiente. El plan es del celular: cambiarlo no va por la red.
   - **La receta de dos elementos** (`packages/content/src/recipes.ts`): el primer elemento dice de
     qué está hecho y el segundo, qué hace. Brasa golpea, Tormenta te mueve, Marea protege o
     estorba, Raíz se queda en el campo y Umbra engaña o maldice. El Grimorio muestra siempre los
