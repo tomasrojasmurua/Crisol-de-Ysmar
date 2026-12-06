@@ -258,6 +258,64 @@
   text-shadow: 0 0 0.6px rgba(43, 25, 11, 0.45);
 }
 
+/* Los sellos de uso al pie de la lista: cinco signos en tinta; el elegido, en un círculo. */
+#ui .grimoire .grimoire-uses {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px 0 10px;
+  border-top: 1px solid var(--quill-faint);
+  mix-blend-mode: multiply;
+}
+
+#ui .grimoire .grimoire-use {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  min-height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  box-shadow: none;
+  color: color-mix(in srgb, var(--intent) 45%, #2b190b);
+  touch-action: manipulation;
+  --icon-size: 18px;
+}
+
+#ui .grimoire .grimoire-use .icon-intent {
+  filter: none;
+}
+
+#ui .grimoire .grimoire-use.selected {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--intent) 30%, #2b190b);
+}
+
+#ui .grimoire .grimoire-use:disabled {
+  opacity: 0.3;
+}
+
+/* Lo que no sirve para el uso elegido se apaga, sin irse. */
+#ui .grimoire .grimoire-list {
+  position: relative;
+}
+
+#ui .grimoire .grimoire-line,
+#ui .grimoire .grimoire-group-title,
+#ui .grimoire .grimoire-group-note,
+#ui .grimoire .grimoire-missing {
+  transition: opacity 0.2s ease;
+}
+
+#ui .grimoire .grimoire-line.off,
+#ui .grimoire .grimoire-list[data-use] .grimoire-missing,
+#ui .grimoire .grimoire-list[data-use] .grimoire-group-note,
+#ui .grimoire .grimoire-group.off .grimoire-group-title {
+  opacity: 0.22;
+}
+
 /* La cabecera de la hoja: el sello de cera (va sobre el papel) y el elemento escrito. */
 #ui .grimoire .grimoire-leaf-head {
   display: flex;

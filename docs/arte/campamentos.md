@@ -163,13 +163,18 @@ y lo pinta `src/grimoire-book.css`, que se carga después de `styles.css`.
 - **Un libro, no una pantalla.** La hoja izquierda es la lista de nombres del elemento (Tu linaje,
   Básico, Dos elementos, Grandes hechizos; en combos, Reacciones, Seguidillas y Mis combos). La
   derecha es la página del que tocaste, escrita en la misma hoja: su tejido, el nombre, para qué
-  sirve, qué hace, sus datos en una línea y la nota del maestro al margen. No hay fichas encima, ni
-  filtros, ni índice aparte: tocas un nombre y se lee al lado. Al abrir una pestaña, la página
+  sirve, qué hace, sus datos en una línea y la nota del maestro al margen. No hay fichas encima ni
+  índice aparte: tocas un nombre y se lee al lado. Al abrir una pestaña, la página
   muestra lo nuevo, o si no lo primero de la lista.
 - **Solo lo que sirve.** Cada renglón lleva el tejido, el nombre y, en una columna al margen
   derecho, para qué sirve. Lo nuevo lleva una estrella de lacre y su nombre se escribe al abrir.
   El total del libro, los conteos por grupo, la guía de la primera vez y el bolsillo como sección
   se quitaron: el bolsillo se usa desde la página ("Al bolsillo (1 de 3)") y se marca en el renglón.
+- **Sellos de uso.** Al pie de la lista van los cinco signos de para qué sirve (Daño, Control,
+  Cura, Apoyo, Movimiento), sin palabras, como los íconos de las colecciones de cartas. Tocar uno
+  lo encierra en un círculo de tinta y apaga los renglones que no sirven para eso, sin sacarlos: el
+  libro no cambia de forma y se sigue viendo qué falta. La lista va al primero que sirve y su
+  página se escribe a la derecha. Se probó un filtro con palabras y conteos, y era demasiado texto.
 - **Tinta de la hoja.** Todo lo escrito va en IM Fell English (OFL, en `public/fonts/`) y se
   multiplica con el pergamino (`mix-blend-mode: multiply`): la fibra y las manchas del papel se ven
   a través de las letras. Los signos van en el pigmento de su elemento mezclado con tinta, sin

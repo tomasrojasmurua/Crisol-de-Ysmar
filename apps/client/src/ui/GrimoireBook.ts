@@ -11,6 +11,7 @@ import {
   SPELL_DESCRIPTIONS,
   SPELL_INTENTS,
   SPELL_LORE,
+  type SpellIntent,
   spellName,
 } from '@crisol/content';
 import {
@@ -145,6 +146,10 @@ export class GrimoireBook {
   private closeHandler: () => void;
   /** Lo que se lee en la hoja derecha. */
   private reading: Reading | null = null;
+  /** Los sellos de uso al pie de la hoja izquierda. */
+  private readonly uses: HTMLElement;
+  /** El uso elegido (Daño, Control…): lo demás se apaga en la lista. Null: todo encendido. */
+  private use: SpellIntent | null = null;
   /** Lo que se ofrece leer en esta pestaña, en orden (para elegir la primera página). */
   private readable: Reading[] = [];
   /** Tocar un paso de un combo escribe ese hechizo en la hoja derecha. */
@@ -178,6 +183,7 @@ export class GrimoireBook {
         <div class="grimoire-leaf">
           <header class="grimoire-leaf-head"></header>
           <div class="grimoire-list"></div>
+          <nav class="grimoire-uses" aria-label="Para qué sirve"></nav>
         </div>
         <article class="grimoire-page" aria-live="polite"></article>
       </section>`;
@@ -187,6 +193,7 @@ export class GrimoireBook {
     this.leafHead = query(this.root, '.grimoire-leaf-head');
     this.list = query(this.root, '.grimoire-list');
     this.page = query(this.root, '.grimoire-page');
+    this.uses = query(this.root, '.grimoire-uses');
     query(this.root, '.grimoire-close').addEventListener('click', () => this.closeHandler());
 
     for (const element of ELEMENTS) {
@@ -211,6 +218,7 @@ export class GrimoireBook {
     if (opening.tab) this.tab = opening.tab;
     else if (spell?.[0]) this.tab = spell[0];
     this.canTry = opening.canTry ?? false;
+    this.use = null;
     this.closeHandler = opening.onClose ?? this.onCloseDefault;
     this.root.classList.toggle('over', opening.over ?? false);
     this.reading = spell ? { kind: 'spell', weave: spell } : null;
@@ -273,11 +281,80 @@ export class GrimoireBook {
     else this.renderElement(this.tab, grimoire);
     this.list.scrollTop = keep ? scroll : 0;
     this.list.classList.toggle('first-draw', !keep);
+    this.renderUses();
+    this.applyUse(false);
 
     // La primera página: la que se pidió, si no lo nuevo, si no la primera de la lista.
     const reading =
       this.reading ?? this.readable.find((r) => this.isFresh(r)) ?? this.readable[0] ?? null;
     this.writePage(reading, !keep);
+  }
+
+  /**
+   * Los sellos de uso al pie de la lista: los cinco signos en tinta, sin palabras. El elegido
+   * queda encerrado en un círculo de tinta; los que no tienen ningún hechizo descubierto
+   * en esta pestaña quedan apagados. En combos no van.
+   */
+  private renderUses(): void {
+    this.uses.replaceChildren();
+    this.uses.hidden = this.tab === 'combos';
+    if (this.uses.hidden) return;
+    const counts = new Map<string, number>();
+    for (const line of this.list.querySelectorAll<HTMLElement>('.grimoire-line[data-intent]')) {
+      const intent = line.dataset.intent ?? '';
+      counts.set(intent, (counts.get(intent) ?? 0) + 1);
+    }
+    for (const intent of Object.keys(INTENT_NAMES) as SpellIntent[]) {
+      const button = el('button', `grimoire-use intent-${intent}`);
+      button.type = 'button';
+      const selected = this.use === intent;
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+      button.setAttribute('aria-label', INTENT_NAMES[intent]);
+      button.title = INTENT_NAMES[intent];
+      button.innerHTML = intentIcon(intent);
+      button.disabled = !counts.get(intent) && !selected;
+      button.addEventListener('click', () => {
+        this.use = selected ? null : intent;
+        this.renderUses();
+        this.applyUse(true);
+      });
+      this.uses.append(button);
+    }
+  }
+
+  /**
+   * Apaga en la lista lo que no sirve para el uso elegido, sin sacarlo: el libro no cambia de
+   * forma y se sigue viendo qué falta. Al elegir un uso, la lista va al primero que sirve y su
+   * página se escribe a la derecha.
+   */
+  private applyUse(chosen: boolean): void {
+    const use = this.tab === 'combos' ? null : this.use;
+    if (use) this.list.dataset.use = use;
+    else delete this.list.dataset.use;
+    let first: HTMLElement | null = null;
+    for (const line of this.list.querySelectorAll<HTMLElement>('.grimoire-line')) {
+      const on = use === null || line.dataset.intent === use;
+      line.classList.toggle('off', !on);
+      if (on && !first && line.dataset.reading) first = line;
+    }
+    for (const section of this.list.querySelectorAll<HTMLElement>('.grimoire-group')) {
+      section.classList.toggle(
+        'off',
+        use !== null && !section.querySelector('.grimoire-line:not(.off)'),
+      );
+    }
+    if (!chosen || !use || !first) return;
+    this.list.scrollTo({ top: Math.max(0, first.offsetTop - 28), behavior: 'smooth' });
+    const current = this.reading;
+    const reading = this.readable.find((r) => readingKey(r) === first.dataset.reading);
+    const fits =
+      current?.kind === 'spell' &&
+      (() => {
+        const id = spellOf(current.weave);
+        return id !== null && SPELL_INTENTS[id] === use;
+      })();
+    if (reading && !fits) this.writePage(reading, true);
   }
 
   private isFresh(reading: Reading): boolean {
@@ -470,7 +547,10 @@ export class GrimoireBook {
     const id = spellOf(weave);
     const name = el('span', 'grimoire-line-name', spellName(weave));
     line.append(weaveGlyphs(weave), name);
-    if (id) line.append(intentMark(id));
+    if (id) {
+      line.dataset.intent = SPELL_INTENTS[id];
+      line.append(intentMark(id));
+    }
     if (this.pocket.has(weave)) line.append(pocketMark());
     if (this.isFresh(reading)) line.classList.add('fresh');
     line.addEventListener('click', () => this.read(reading));
