@@ -16,7 +16,7 @@ export function sealHtml(element: ElementId): string {
 }
 
 /** La cinta de una pestaña: la de cada elemento y la dorada de los combos. */
-export function ribbonUrl(tab: ElementId | 'combos'): string {
+export function ribbonUrl(tab: ElementId | 'combos' | 'plan'): string {
   return `url("/grimorio/cinta-${tab}.webp")`;
 }
 

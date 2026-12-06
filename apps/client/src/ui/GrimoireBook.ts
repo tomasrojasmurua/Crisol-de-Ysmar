@@ -27,10 +27,19 @@ import {
   spellOf,
   type Weave,
 } from '@crisol/core';
+import {
+  type BattlePlans,
+  MOMENT_HINTS,
+  MOMENT_INTENTS,
+  MOMENT_NAMES,
+  PLAN_COUNT,
+  PLAN_MOMENTS,
+  type PlanMoment,
+  type PlanSlot,
+} from '../game/BattlePlan';
 import type { ComboLog, OwnCombo } from '../game/ComboLog';
 import type { Grimoire } from '../game/Grimoire';
 import { comboPage, type GrimoireSeen, spellPage } from '../game/GrimoireSeen';
-import { POCKET_SIZE, type Pocket } from '../game/Pocket';
 import { spellStepsView } from './comboSteps';
 import { el, query } from './dom';
 import { escapeFrom, spellAnswer, statusesLeftBy } from './grimoireAnswers';
@@ -76,12 +85,15 @@ export const PAPER_INK: Record<ElementId, string> = {
   umbra: '#61309f',
 };
 
+/** La tinta de la cinta de tu plan: un rojo de cuero, hondo. */
+const PLAN_INK = '#6b2418';
+
 /** La tinta de la pestaña de combos: un ocre hondo, que se lea sobre el pergamino. */
 const COMBO_INK = '#5a3a06';
 
 const colorOf = (id: ElementId): string => ELEMENTS.find((e) => e.id === id)?.color ?? '#fff';
 
-export type GrimoireTab = ElementId | 'combos';
+export type GrimoireTab = ElementId | 'combos' | 'plan';
 type Tab = GrimoireTab;
 
 /** Dónde y cómo se abre el Grimorio. */
@@ -103,7 +115,10 @@ type Reading =
   | { readonly kind: 'spell'; readonly weave: Weave; readonly anonymous?: boolean }
   | { readonly kind: 'combo'; readonly combo: Combo }
   | { readonly kind: 'idea'; readonly element: ElementId }
-  | { readonly kind: 'status'; readonly element: ElementId; readonly status: StatusId };
+  | { readonly kind: 'status'; readonly element: ElementId; readonly status: StatusId }
+  /** El plan entero, o elegir qué va en uno de sus momentos. */
+  | { readonly kind: 'plan' }
+  | { readonly kind: 'moment'; readonly moment: PlanMoment };
 
 /** Las bolitas de un tejido, en orden: así se lee cómo se teje cada conjuro. */
 export function weaveOrbs(weave: Weave): HTMLElement {
@@ -181,7 +196,7 @@ export class GrimoireBook {
     parent: HTMLElement,
     private readonly onCloseDefault: () => void,
     private readonly rules: () => GameRules,
-    private readonly pocket: Pocket,
+    private readonly plans: BattlePlans,
     private readonly seen: GrimoireSeen,
   ) {
     this.closeHandler = onCloseDefault;
@@ -213,6 +228,7 @@ export class GrimoireBook {
     this.uses = query(this.root, '.grimoire-uses');
     query(this.root, '.grimoire-close').addEventListener('click', () => this.closeHandler());
 
+    this.tabs.append(this.tabButton('plan', 'Tu plan', '#e8c9a0', BOOKMARK_ICON));
     for (const element of ELEMENTS) {
       const id = element.id as ElementId;
       this.tabs.append(this.tabButton(id, ELEMENT_NAMES[id], element.color, sealHtml(id)));
@@ -230,6 +246,7 @@ export class GrimoireBook {
     this.grimoire = grimoire;
     this.comboLog = comboLog;
     if (school && school !== this.school) this.tab = school.element;
+    if (school) this.plans.seed(school, (combo) => comboLog.isUnlocked(combo));
     this.school = school;
     const spell = opening.spell;
     if (opening.tab) this.tab = opening.tab;
@@ -280,7 +297,7 @@ export class GrimoireBook {
       tab.setAttribute('aria-pressed', String(id === this.tab));
       const log = this.comboLog;
       const fresh =
-        id === this.tab
+        id === this.tab || id === 'plan'
           ? false
           : id === 'combos'
             ? COMBOS.some(
@@ -301,6 +318,7 @@ export class GrimoireBook {
     this.index.replaceChildren();
     this.readable = [];
     if (this.tab === 'combos') this.renderCombos(grimoire);
+    else if (this.tab === 'plan') this.renderPlan(grimoire);
     else this.renderElement(this.tab, grimoire);
     this.list.scrollTop = keep ? scroll : 0;
     this.list.classList.toggle('first-draw', !keep);
@@ -322,7 +340,7 @@ export class GrimoireBook {
    */
   private renderUses(): void {
     this.uses.replaceChildren();
-    this.uses.hidden = this.tab === 'combos';
+    this.uses.hidden = this.tab === 'combos' || this.tab === 'plan';
     if (this.uses.hidden) return;
     const counts = new Map<string, number>();
     for (const line of this.list.querySelectorAll<HTMLElement>('.grimoire-line[data-intent]')) {
@@ -355,7 +373,7 @@ export class GrimoireBook {
    * primero que sí.
    */
   private applyUse(chosen: boolean): void {
-    const use = this.tab === 'combos' ? null : this.use;
+    const use = this.tab === 'combos' || this.tab === 'plan' ? null : this.use;
     if (use) this.list.dataset.use = use;
     else delete this.list.dataset.use;
     let first: HTMLElement | null = null;
@@ -415,6 +433,8 @@ export class GrimoireBook {
     else if (reading.kind === 'combo') entry = this.comboEntry(reading.combo);
     else if (reading.kind === 'idea') entry = this.ideaEntry(reading.element);
     else if (reading.kind === 'status') entry = this.statusEntry(reading.element, reading.status);
+    else if (reading.kind === 'plan') entry = this.planEntry();
+    else if (reading.kind === 'moment') entry = this.momentEntry(reading.moment);
     else entry = this.spellEntry(reading.weave, reading.anonymous ?? false);
     if (animate) entry.classList.add('writing');
     this.page.replaceChildren(entry);
@@ -425,6 +445,7 @@ export class GrimoireBook {
   private emptyPage(): HTMLElement {
     const entry = el('div', 'grimoire-entry empty');
     const tab = this.tab;
+    if (tab === 'plan') return entry;
     const text =
       tab === 'combos'
         ? this.comboLog?.tutorialDone
@@ -483,7 +504,7 @@ export class GrimoireBook {
       entry.append(note);
     }
     const actions = el('div', 'grimoire-entry-actions');
-    if (known) actions.append(this.pocketButton(weave));
+    if (known) entry.append(this.planButtons(weave));
     else {
       entry.append(
         el('p', 'grimoire-entry-foreign', 'Aún no lo descubres: lánzalo y quedará en tu Grimorio.'),
@@ -571,34 +592,30 @@ export class GrimoireBook {
   }
 
   /**
-   * Meter o sacar el hechizo del bolsillo (su receta a la vista en partida). Con el bolsillo
-   * lleno avisa que primero hay que sacar otro.
+   * Ponerlo en tu plan: tres palabras, una por momento (Ataque, Defensa, Remate). La que ya lo
+   * tiene va marcada y tocarla lo saca.
    */
-  private pocketButton(weave: Weave): HTMLButtonElement {
-    const button = el('button', 'grimoire-ink-button');
-    button.type = 'button';
-    const inside = this.pocket.has(weave);
-    const blocked = !inside && this.pocket.full;
-    button.classList.toggle('inside', inside);
-    button.disabled = blocked;
-    button.innerHTML = BOOKMARK_ICON;
-    button.append(
-      el(
-        'span',
-        '',
-        inside
-          ? 'En tu bolsillo · sacar'
-          : blocked
-            ? `Bolsillo lleno (${POCKET_SIZE} de ${POCKET_SIZE})`
-            : `Al bolsillo (${this.pocket.weaves.length} de ${POCKET_SIZE})`,
-      ),
-    );
-    button.title = 'Los del bolsillo muestran su receta en partida';
-    button.addEventListener('click', () => {
-      this.pocket.toggle(weave);
-      this.render(true);
-    });
-    return button;
+  private planButtons(weave: Weave): HTMLElement {
+    const row = el('div', 'grimoire-plan-put');
+    row.append(el('span', 'grimoire-entry-facts', 'A tu plan:'));
+    const current = this.plans.momentOf(weave);
+    for (const moment of PLAN_MOMENTS) {
+      const button = el('button', 'grimoire-ink-button grimoire-plan-word', MOMENT_NAMES[moment]);
+      button.type = 'button';
+      const inside = current === moment;
+      button.classList.toggle('inside', inside);
+      button.setAttribute('aria-pressed', String(inside));
+      button.addEventListener('click', () => {
+        if (inside) this.plans.set(moment, null);
+        else {
+          if (current) this.plans.set(current, null);
+          this.plans.set(moment, { kind: 'spell', weave });
+        }
+        this.render(true);
+      });
+      row.append(button);
+    }
+    return row;
   }
 
   /** La cabecera de la hoja izquierda: el sello, el nombre y cuántos llevas. */
@@ -633,7 +650,7 @@ export class GrimoireBook {
       line.dataset.intent = SPELL_INTENTS[id];
       line.append(intentMark(id));
     }
-    if (this.pocket.has(weave)) line.append(pocketMark());
+    if (this.plans.momentOf(weave)) line.append(pocketMark());
     if (this.isFresh(reading)) line.classList.add('fresh');
     line.addEventListener('click', () => this.read(reading));
     this.readable.push(reading);
@@ -921,6 +938,169 @@ export class GrimoireBook {
     entry.append(el('h4', 'grimoire-entry-label', 'Cómo salir'), ...lines);
   }
 
+  /**
+   * La cinta de tu plan: arriba, cuál de los tres llevas; abajo, sus tres momentos (Ataque,
+   * Defensa, Remate). Tocar un momento escribe a la derecha qué puedes poner ahí.
+   */
+  private renderPlan(grimoire: Grimoire): void {
+    this.root.style.setProperty('--element', '#b9783e');
+    this.root.style.setProperty('--pigment', PLAN_INK);
+    this.leafHeading(BOOKMARK_ICON, 'Tu plan', 'lo que llevas a la partida');
+    for (let i = 0; i < PLAN_COUNT; i++) {
+      const item = el('button', 'grimoire-index-item', `Plan ${i + 1}`);
+      item.type = 'button';
+      item.classList.toggle('chosen', i === this.plans.activeIndex);
+      item.setAttribute('aria-pressed', String(i === this.plans.activeIndex));
+      item.addEventListener('click', () => {
+        this.plans.choose(i);
+        this.reading = { kind: 'plan' };
+        this.render(true);
+      });
+      this.index.append(item);
+    }
+    // La página del plan entero va primero: es la que se escribe al abrir la cinta.
+    this.readable.push({ kind: 'plan' });
+    const plan = this.plans.active;
+    for (const moment of PLAN_MOMENTS) {
+      const section = this.group(MOMENT_NAMES[moment], undefined, '');
+      const reading: Reading = { kind: 'moment', moment };
+      const line = el('button', 'grimoire-line page-moment');
+      line.type = 'button';
+      line.dataset.reading = readingKey(reading);
+      line.append(...this.slotView(plan[moment], grimoire));
+      line.addEventListener('click', () => this.read(reading));
+      this.readable.push(reading);
+      section.append(line);
+    }
+  }
+
+  /** Lo que hay en un momento del plan, como se lee en un renglón. */
+  private slotView(slot: PlanSlot | null, grimoire: Grimoire): HTMLElement[] {
+    if (!slot) return [el('span', 'grimoire-line-name empty', 'Elige qué va aquí')];
+    if (slot.kind === 'combo') {
+      return [el('span', 'grimoire-line-name', slot.combo.name), comboTrail(slot.combo)];
+    }
+    const id = spellOf(slot.weave);
+    const known = grimoire.has(slot.weave);
+    const out: HTMLElement[] = [
+      weaveGlyphs(slot.weave),
+      el('span', 'grimoire-line-name', known ? spellName(slot.weave) : 'Por descubrir'),
+    ];
+    if (id) out.push(intentMark(id));
+    return out;
+  }
+
+  /** La página del plan: lo que llevas, momento por momento, y cómo se usa. */
+  private planEntry(): HTMLElement {
+    const entry = el('div', 'grimoire-entry plan');
+    entry.append(
+      el('h3', 'grimoire-entry-name', `Plan ${this.plans.activeIndex + 1}`),
+      el('p', 'grimoire-entry-intent', 'Lo que llevas a la partida'),
+      el(
+        'p',
+        'grimoire-entry-text',
+        'Se ve en partida bajo tu vida: la receta de cada momento, para tejerla sin pensar.',
+      ),
+    );
+    const plan = this.plans.active;
+    for (const moment of PLAN_MOMENTS) {
+      entry.append(el('h4', 'grimoire-entry-label', MOMENT_NAMES[moment]));
+      const slot = plan[moment];
+      if (!slot) {
+        entry.append(el('p', 'grimoire-entry-facts', MOMENT_HINTS[moment]));
+        continue;
+      }
+      const link = el('button', 'grimoire-ink-button grimoire-entry-link');
+      link.type = 'button';
+      if (slot.kind === 'spell') {
+        link.append(weaveGlyphs(slot.weave), el('span', '', spellName(slot.weave)));
+        link.addEventListener('click', () => this.read({ kind: 'spell', weave: slot.weave }));
+      } else {
+        link.append(el('span', '', slot.combo.name), comboTrail(slot.combo));
+        link.addEventListener('click', () => this.read({ kind: 'combo', combo: slot.combo }));
+      }
+      entry.append(link);
+    }
+    return entry;
+  }
+
+  /**
+   * Elegir qué va en un momento: para qué es, lo que hay ahora y lo tuyo que calza (los
+   * hechizos de esos usos y, en Ataque y Remate, tus seguidillas). Tocar uno lo pone.
+   */
+  private momentEntry(moment: PlanMoment): HTMLElement {
+    const entry = el('div', 'grimoire-entry moment');
+    entry.append(
+      el('h3', 'grimoire-entry-name', MOMENT_NAMES[moment]),
+      el('p', 'grimoire-entry-text', MOMENT_HINTS[moment]),
+    );
+    const current = this.plans.active[moment];
+    if (current) {
+      const clear = el('button', 'grimoire-ink-button', 'Dejarlo vacío');
+      clear.type = 'button';
+      clear.addEventListener('click', () => this.putInPlan(moment, null));
+      entry.append(clear);
+    }
+    const intents = MOMENT_INTENTS[moment];
+    const fits = ALL_WEAVES.filter((w) => {
+      const id = spellOf(w);
+      return id !== null && this.grimoire?.has(w) && intents.includes(SPELL_INTENTS[id]);
+    });
+    entry.append(
+      el(
+        'h4',
+        'grimoire-entry-label',
+        `Tus hechizos de ${intents.map((i) => INTENT_NAMES[i]).join(', ')}`,
+      ),
+    );
+    if (fits.length === 0) {
+      entry.append(el('p', 'grimoire-entry-facts', 'Todavía ninguno: descúbrelos en partida.'));
+    }
+    const list = el('div', 'grimoire-entry-links');
+    for (const weave of fits) {
+      const link = el('button', 'grimoire-ink-button grimoire-entry-link');
+      link.type = 'button';
+      const chosen = current?.kind === 'spell' && sameWeave(current.weave, weave);
+      link.classList.toggle('inside', chosen);
+      link.append(weaveGlyphs(weave), el('span', '', spellName(weave)));
+      link.addEventListener('click', () => this.putInPlan(moment, { kind: 'spell', weave }));
+      list.append(link);
+    }
+    entry.append(list);
+    const log = this.comboLog;
+    const chains =
+      moment === 'defense' || !log ? [] : COMBOS.filter((c) => !c.reaction && log.isUnlocked(c));
+    if (chains.length > 0) {
+      entry.append(el('h4', 'grimoire-entry-label', 'Tus seguidillas'));
+      const combos = el('div', 'grimoire-entry-links');
+      for (const combo of chains) {
+        const link = el('button', 'grimoire-ink-button grimoire-entry-link');
+        link.type = 'button';
+        link.classList.toggle('inside', current?.kind === 'combo' && current.combo.id === combo.id);
+        link.append(el('span', '', combo.name), comboTrail(combo));
+        link.addEventListener('click', () => this.putInPlan(moment, { kind: 'combo', combo }));
+        combos.append(link);
+      }
+      entry.append(combos);
+    }
+    entry.append(
+      el('p', 'grimoire-entry-facts', 'Cualquier hechizo se pone desde su página: "A tu plan".'),
+    );
+    return entry;
+  }
+
+  /** Pone algo en un momento del plan y vuelve a la página del plan. */
+  private putInPlan(moment: PlanMoment, slot: PlanSlot | null): void {
+    // Un mismo hechizo no va en dos momentos: se mueve al nuevo.
+    if (slot?.kind === 'spell') {
+      const before = this.plans.momentOf(slot.weave);
+      if (before && before !== moment) this.plans.set(before, null);
+    }
+    this.plans.set(moment, slot);
+    this.reading = { kind: 'plan' };
+    this.render(true);
+  }
+
   /** Hechizos que se tocan para leerlos, detrás de una palabra ("Te sacan:"). */
   private spellLinks(label: string, weaves: readonly Weave[]): HTMLElement {
     const links = el('div', 'grimoire-entry-links');
@@ -1030,6 +1210,10 @@ function readingKey(reading: Reading): string {
       return `i:${reading.element}`;
     case 'status':
       return `e:${reading.status}`;
+    case 'plan':
+      return 'p:';
+    case 'moment':
+      return `m:${reading.moment}`;
     default:
       return `s:${reading.weave.join('-')}`;
   }
@@ -1059,6 +1243,6 @@ function comboTrail(combo: Combo): HTMLElement {
 function pocketMark(): HTMLElement {
   const mark = el('span', 'grimoire-pocket-mark');
   mark.innerHTML = BOOKMARK_ICON;
-  mark.setAttribute('aria-label', 'En tu bolsillo');
+  mark.setAttribute('aria-label', 'En tu plan');
   return mark;
 }

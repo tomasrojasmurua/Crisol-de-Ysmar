@@ -1071,3 +1071,42 @@
 #ui .grimoire .grimoire-entry-links .grimoire-entry-facts {
   margin: 0;
 }
+
+/*
+ * Tu plan: la cinta de cuero rojo (la primera), cuál de los tres planes llevas y sus tres
+ * momentos. Lo elegido se subraya en tinta, como el índice.
+ */
+#ui .grimoire .grimoire-tab[data-id="plan"] {
+  color: #f3dfb0;
+}
+
+#ui .grimoire .grimoire-index-item.chosen {
+  color: color-mix(in srgb, var(--pigment, #6b4512) 74%, #140a02);
+  font-style: normal;
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 1.5px;
+}
+
+#ui .grimoire .grimoire-line-name.empty {
+  font-style: italic;
+  color: var(--quill-soft);
+}
+
+#ui .grimoire .grimoire-plan-put {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  margin-top: 8px;
+}
+
+#ui .grimoire .grimoire-plan-put .grimoire-entry-facts {
+  margin: 0;
+}
+
+#ui .grimoire .grimoire-plan-word.inside,
+#ui .grimoire .grimoire-entry-link.inside {
+  color: color-mix(in srgb, var(--pigment, #6b4512) 74%, #140a02);
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
+}

@@ -1,6 +1,6 @@
 import { type Combo, spellName } from '@crisol/content';
-import { type Weave, type Wizard, weaveKey } from '@crisol/core';
-import type { Pocket } from '../game/Pocket';
+import { SPELL_WEAVES, type Weave, type Wizard, weaveKey } from '@crisol/core';
+import { type BattlePlans, MOMENT_NAMES, type PlanSlot } from '../game/BattlePlan';
 import { comboStepsView } from './comboSteps';
 import { el, setHidden } from './dom';
 import { weaveGlyphs } from './GrimoireBook';
@@ -12,9 +12,10 @@ export type Practice =
   | { readonly kind: 'combo'; readonly combo: Combo };
 
 /**
- * El grimorio de bolsillo en partida: debajo de tu vida, la receta de los hechizos que marcaste
- * en el Grimorio. Es solo para leer (no se toca: el hechizo se teje con los botones) y se apaga
- * un poco el que tiene un elemento cansado. Sin nada marcado no aparece.
+ * Tu plan en partida: debajo de tu vida, los tres momentos (Ataque, Defensa, Remate) con la
+ * receta de lo que pusiste en cada uno, o los pasos de la seguidilla. Es solo para leer (no se
+ * toca: el hechizo se teje con los botones) y se apaga un poco lo que tiene un elemento
+ * cansado. Sin nada en el plan no aparece.
  */
 export class PocketStrip {
   private readonly root: HTMLElement;
@@ -28,7 +29,7 @@ export class PocketStrip {
 
   constructor(
     parent: HTMLElement,
-    private readonly pocket: Pocket,
+    private readonly plans: BattlePlans,
   ) {
     this.root = el('div', 'pocket-strip');
     this.root.hidden = true;
@@ -47,26 +48,39 @@ export class PocketStrip {
       this.renderPractice(this.practice, wizard);
       return;
     }
-    const weaves = this.pocket.weaves;
-    const key = weaves.map(weaveKey).join(',');
+    const filled = this.plans.filled;
+    const key = `${this.plans.activeIndex}:${filled.map((f) => `${f.moment}=${slotKey(f.slot)}`).join(',')}`;
     if (key !== this.lastKey) {
       this.lastKey = key;
       this.lastTired = '';
       const head = el('span', 'pocket-strip-head');
       head.innerHTML = BOOKMARK_ICON;
-      head.append(el('span', '', 'Tu bolsillo'));
-      const rows = weaves.map((weave) => {
+      head.append(el('span', '', `Plan ${this.plans.activeIndex + 1}`));
+      const rows = filled.map(({ moment, slot }) => {
         const row = el('div', 'pocket-strip-row');
-        row.append(weaveGlyphs(weave), el('span', 'pocket-strip-name', spellName(weave)));
+        row.append(el('span', 'pocket-strip-moment', MOMENT_NAMES[moment]));
+        if (slot.kind === 'spell') {
+          row.append(
+            weaveGlyphs(slot.weave),
+            el('span', 'pocket-strip-name', spellName(slot.weave)),
+          );
+        } else {
+          row.classList.add('combo');
+          row.append(el('span', 'pocket-strip-name', slot.combo.name), comboStepsView(slot.combo));
+        }
         return row;
       });
       this.root.replaceChildren(head, ...rows);
       this.root.classList.remove('practice');
     }
-    setHidden(this.root, wizard === null || wizard.hp <= 0 || weaves.length === 0);
+    setHidden(this.root, wizard === null || wizard.hp <= 0 || filled.length === 0);
     if (!wizard || this.root.hidden) return;
-    const tired = weaves
-      .map((weave) => (weave.some((e) => wizard.fatigue[e] > 0) ? '1' : '0'))
+    // Un hechizo con un elemento cansado todavía no sale; una seguidilla, por su primer paso.
+    const tired = filled
+      .map(({ slot }) => {
+        const weave = firstWeave(slot);
+        return weave?.some((e) => wizard.fatigue[e] > 0) ? '1' : '0';
+      })
       .join('');
     if (tired === this.lastTired) return;
     this.lastTired = tired;
@@ -103,4 +117,14 @@ export class PocketStrip {
     }
     setHidden(this.root, wizard === null || wizard.hp <= 0);
   }
+}
+
+function slotKey(slot: PlanSlot): string {
+  return slot.kind === 'spell' ? weaveKey(slot.weave) : `c:${slot.combo.id}`;
+}
+
+function firstWeave(slot: PlanSlot): Weave | null {
+  if (slot.kind === 'spell') return slot.weave;
+  const first = slot.combo.steps[0];
+  return first && 'spell' in first ? SPELL_WEAVES[first.spell] : null;
 }

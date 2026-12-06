@@ -28,6 +28,7 @@ import {
   randomRoomCode,
 } from '@crisol/protocol';
 import { GameAudio } from './audio/GameAudio';
+import { BattlePlans } from './game/BattlePlan';
 import { ComboLog } from './game/ComboLog';
 import { castOf, type OtherWizard, ownLook } from './game/cast';
 import { Diagnostics } from './game/Diagnostics';
@@ -41,7 +42,6 @@ import type { QualityName } from './game/MatchPerfLog';
 import { MatchRenderer } from './game/MatchRenderer';
 import type { MatchView } from './game/MatchView';
 import { PlayerStats } from './game/PlayerStats';
-import { Pocket } from './game/Pocket';
 import { loadProfile, randomAppearance, saveProfile } from './game/Profile';
 import type { ReplayClip } from './game/ReplayRecorder';
 import { ReplayView } from './game/ReplayView';
@@ -171,7 +171,9 @@ const audio = new GameAudio();
 const grimoire = new Grimoire();
 const comboLog = new ComboLog();
 const playerStats = new PlayerStats();
-const pocket = new Pocket();
+const plans = new BattlePlans();
+// Quien ya eligió linaje y nunca armó un plan parte con el de su linaje.
+if (profile.school) plans.seed(schoolOf(profile.school), (combo) => comboLog.isUnlocked(combo));
 const grimoireSeen = new GrimoireSeen(() => writtenPages(grimoire, comboLog));
 // El modo Camino ya no existe (lo reemplazó la Historia): su avance guardado se borra, también
 // del respaldo, que se sube sin él la próxima vez.
@@ -212,7 +214,7 @@ const cameraDrag = new CameraDrag(canvas, (radians) => rig.rotate(radians), star
 const screenAwake = new ScreenAwake();
 const hud = new Hud(uiRoot, rematch, () => showMenu());
 const weaveName = new WeaveName(hud.layer, (weave) => grimoire.has(weave));
-const pocketStrip = new PocketStrip(hud.playerColumn, pocket);
+const pocketStrip = new PocketStrip(hud.playerColumn, plans);
 preloadTitleArt();
 const menu = new Menu(
   uiRoot,
@@ -252,7 +254,7 @@ const grimoireBook = new GrimoireBook(
   uiRoot,
   () => closeOverlays(),
   () => rules,
-  pocket,
+  plans,
   grimoireSeen,
 );
 grimoireBook.onRead = () => refreshGrimoireBadge();
