@@ -149,7 +149,7 @@ export class MatchRenderer {
   setWizards(looks: ReadonlyMap<number, WizardLook>, rules: GameRules): void {
     this.clearWizards();
     for (const [id, look] of looks) {
-      const view = new WizardView(look, rules, this.view.particles);
+      const view = new WizardView(look, rules);
       this.view.scene.add(view.group);
       this.wizardViews.set(id, view);
     }
@@ -306,6 +306,7 @@ export class MatchRenderer {
     ui.controls.dueling = duel;
     const forward = rig.forward();
     WizardView.viewYaw = Math.atan2(-forward.x, -forward.z);
+    WizardView.viewFrom.copy(camera.position);
     audio.setListener(playerPos, forward, current.playerId);
     view.follow(playerPos);
     view.targetMarker.update(

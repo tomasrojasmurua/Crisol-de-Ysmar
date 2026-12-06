@@ -56,7 +56,7 @@ export class MenuPortrait {
       this.rules,
     );
     this.wizard = state.wizards[0] ?? null;
-    this.view = new WizardView(look, this.rules, null, PORTRAIT_RIM_STRENGTH);
+    this.view = new WizardView(look, this.rules, PORTRAIT_RIM_STRENGTH);
     this.view.showRing = false;
     this.scene.add(this.view.group);
   }

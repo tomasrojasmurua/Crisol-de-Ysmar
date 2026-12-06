@@ -51,10 +51,13 @@ const NO_SPELL_WORLD: SpellWorld = {
   wizardPos: () => undefined,
 };
 
-/** Lo que mide el mago del Vestidor con su foco (alto y ancho, en metros) y la altura de su centro. */
-const PREVIEW_HEIGHT = 3.0;
-const PREVIEW_WIDTH = 1.8;
-const PREVIEW_MIDDLE = 1.35;
+/**
+ * Lo que mide el mago del Vestidor (alto y ancho, en metros, con aire para el anillo del suelo) y
+ * la altura de su centro. Los hechiceros de Meshy miden unos 2 m y no llevan foco en alto.
+ */
+const PREVIEW_HEIGHT = 2.7;
+const PREVIEW_WIDTH = 1.3;
+const PREVIEW_MIDDLE = 1.12;
 /** Qué parte de la franja ocupa el mago: el resto queda de aire alrededor. */
 const PREVIEW_FILL = 0.86;
 
@@ -120,7 +123,11 @@ export class GameScene {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.3;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // PCF a secas: three.js ya no tiene la variante "suave" y la cambiaba por esta recién al dibujar
+    // la primera sombra. Si la partida empezaba en Liviana (sin sombras), los sombreadores quedaban
+    // armados para la variante vieja y, al pasar a Alta, leían mal el mapa de sombras: el suelo y
+    // los magos se veían negros o rotos.
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     // Las llamadas de dibujo se cuentan por cuadro completo (sombras y resplandor incluidos).
     this.renderer.info.autoReset = false;
     this.warmup = new ShaderWarmup(this.renderer, rules, () => this.post.sceneTarget);
@@ -148,7 +155,7 @@ export class GameScene {
     this.post = new PostProcessing(this.renderer, this.scene, this.camera);
     this.spells = new SpellViews(this.scene, rules, this.particles, (ownerId) => {
       const look = this.wizardLooks.get(ownerId);
-      return look ? new WizardView({ ...look, isPlayer: false }, rules, this.particles) : null;
+      return look ? new WizardView({ ...look, isPlayer: false }, rules) : null;
     });
     this.creatures = new CreatureViews(this.scene, rules);
     this.effects = new EffectsView(this.scene, this.particles, playerId);
@@ -252,7 +259,7 @@ export class GameScene {
     );
     const wizard = state.wizards[0];
     if (!wizard) return;
-    const view = new WizardView(look, rules, this.particles, PORTRAIT_RIM_STRENGTH);
+    const view = new WizardView(look, rules, PORTRAIT_RIM_STRENGTH);
     this.scene.add(view.group);
     this.preview = { view, wizard };
     this.previewKey.intensity = 8;

@@ -831,7 +831,7 @@ function startTraining(lesson?: { readonly chapter: number; readonly onlyOne: bo
   useRules(current.rules);
   beginMatch(current, (id) => ({
     name: id === SECOND_DUMMY_ID ? 'Otro muñeco' : 'Muñeco',
-    look: { ...DEFAULT_LOOK, robe: 'hueso', headwear: 'ninguno', face: 'automata' },
+    look: { ...DEFAULT_LOOK, robe: 'hueso' },
   }));
   trainingPanel.visible = true;
   if (lesson) {

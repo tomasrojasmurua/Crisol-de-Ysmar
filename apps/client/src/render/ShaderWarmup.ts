@@ -1,14 +1,4 @@
-import {
-  CAPES,
-  DEFAULT_LOOK,
-  FACES,
-  FOCI,
-  HEADWEAR,
-  type LookIds,
-  type LookOption,
-  MASKS,
-  OUTFITS,
-} from '@crisol/content';
+import { OUTFITS } from '@crisol/content';
 import {
   createMatch,
   type GameEvent,
@@ -151,7 +141,7 @@ export class ShaderWarmup {
     effects.onEvents(events, state, () => RIVAL_AT);
     effects.update(1 / 30);
     particles.update(1 / 30);
-    this.buildCreatures(state, particles);
+    this.buildCreatures(state);
     // Todo a la vista de la cámara de compilación (se compila lo visible, no se dibuja nunca).
     // También lo escondido: los anillos de estado, el bloque de hielo o la tumba de un mago se
     // muestran recién cuando pasa algo, y compilarlos ahí era un tirón en plena pelea.
@@ -164,10 +154,10 @@ export class ShaderWarmup {
   /**
    * Magos, bestias y santuarios. Antes se compilaban al empezar cada partida (y la primera vez
    * que alguien quedaba con Velo, congelado o caído): unos cuatro sombreadores en el primer
-   * cuadro. Un mago por cada pieza del Vestidor y cada Afinidad, propio y rival, y uno con Velo
-   * (su túnica pasa a un material de humo).
+   * cuadro. Un mago por cada hechicero del Vestidor, propio y rival, y uno con Velo (su ropa
+   * pasa a un material de humo).
    */
-  private buildCreatures(state: MatchState, particles: Particles): void {
+  private buildCreatures(state: MatchState): void {
     const wizard = state.wizards[0];
     if (!wizard) return;
     const veiled = {
@@ -175,7 +165,7 @@ export class ShaderWarmup {
       statuses: { ...wizard.statuses, veiled: wizard.statuses.veiled ?? { ticks: 30 } },
     } as typeof wizard;
     sampleLooks().forEach((look, i) => {
-      const view = new WizardView(look, this.rules, particles);
+      const view = new WizardView(look, this.rules);
       view.update(i === 0 ? veiled : wizard, 0, 0, 1, 1 / 30, this.rules);
       this.samples.add(view.group);
     });
@@ -304,35 +294,19 @@ function programKey(renderer: THREE.WebGLRenderer, material: THREE.Material): st
 
 const ELEMENTS = ['brasa', 'tormenta', 'marea', 'raiz', 'umbra'] as const;
 
-/** Un aspecto por cada pieza del Vestidor y cada Afinidad (los colores no cambian el sombreador). */
+/**
+ * Un mago de cada hechicero, como jugador y como rival (los colores no cambian el sombreador). El
+ * primero se muestra con Velo, para compilar también el humo.
+ */
 function sampleLooks(): WizardLook[] {
-  const base = (ids: LookIds, isPlayer: boolean, affinity: WizardLook['affinity']): WizardLook => ({
-    ...ids,
-    teamColor: '#e8d7a8',
-    isPlayer,
-    robe: '#5a4a6a',
-    trim: '#c8a050',
-    skin: '#c89878',
-    affinity,
-  });
-  const looks = [base(DEFAULT_LOOK, true, null), base(DEFAULT_LOOK, false, null)];
-  const slots: readonly [keyof LookIds, readonly LookOption[]][] = [
-    ['face', FACES],
-    ['outfit', OUTFITS],
-    ['headwear', HEADWEAR],
-    ['mask', MASKS],
-    ['cape', CAPES],
-    ['focus', FOCI],
-  ];
-  for (const [slot, options] of slots) {
-    for (const option of options) {
-      if (option.id !== DEFAULT_LOOK[slot]) {
-        looks.push(base({ ...DEFAULT_LOOK, [slot]: option.id }, false, null));
-      }
-    }
-  }
-  for (const element of ELEMENTS) looks.push(base(DEFAULT_LOOK, false, element));
-  return looks;
+  return OUTFITS.flatMap((outfit, i) =>
+    [i === 0, false].map((isPlayer) => ({
+      teamColor: '#e8d7a8',
+      isPlayer,
+      robe: '#5a4a6a',
+      outfit: outfit.id,
+    })),
+  );
 }
 
 interface Deadline {
