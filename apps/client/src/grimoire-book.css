@@ -258,43 +258,77 @@
   text-shadow: 0 0 0.6px rgba(43, 25, 11, 0.45);
 }
 
-/* Los sellos de uso al pie de la lista: cinco signos en tinta; el elegido, en un círculo. */
+/*
+ * Los marcadores de uso: cintas de tela teñida que asoman entre las hojas por el borde izquierdo
+ * del libro, con el signo de para qué sirve. Se meten bajo las hojas (la sombra de la derecha) y
+ * la elegida sale un poco más, como las cintas de los elementos arriba.
+ */
 #ui .grimoire .grimoire-uses {
-  flex: none;
+  --edge: calc(50vw - var(--book-w) * 0.424);
+  position: absolute;
+  top: calc(var(--page-top) + 92px);
+  left: max(var(--safe-left), calc(var(--edge) - 20px));
+  width: calc(var(--edge) - max(var(--safe-left), calc(var(--edge) - 20px)) + var(--book-w) * 0.05);
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 2px 6px 0 10px;
-  border-top: 1px solid var(--quill-faint);
-  mix-blend-mode: multiply;
+  flex-direction: column;
+  gap: 7px;
+}
+
+/* Cada cinta un poco torcida, como metidas a mano entre las hojas. */
+#ui .grimoire .grimoire-use:nth-child(odd) {
+  rotate: -1.2deg;
+}
+
+#ui .grimoire .grimoire-use:nth-child(even) {
+  rotate: 0.9deg;
 }
 
 #ui .grimoire .grimoire-use {
-  display: inline-flex;
+  position: relative;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  width: 40px;
-  min-height: 38px;
-  padding: 0;
+  width: 100%;
+  height: 32px;
+  min-height: 0;
+  padding: 0 0 0 12px;
   border: 0;
-  border-radius: 999px;
-  background: none;
+  border-radius: 0;
+  background:
+    linear-gradient(90deg, transparent 40%, rgba(18, 9, 3, 0.5)),
+    repeating-linear-gradient(0deg, rgba(255, 240, 210, 0.06) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, rgba(255, 235, 200, 0.16), transparent 45%, rgba(0, 0, 0, 0.2)),
+    color-mix(in srgb, var(--intent) 38%, #3a2213);
+  /* Se mete bajo las hojas: el extremo derecho se pierde en el canto. */
+  -webkit-mask-image: linear-gradient(90deg, #000 72%, transparent);
+  mask-image: linear-gradient(90deg, #000 72%, transparent);
   box-shadow: none;
-  color: color-mix(in srgb, var(--intent) 45%, #2b190b);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 9px 50%);
+  color: #f3e2bb;
+  filter: drop-shadow(0 2px 2px rgba(10, 5, 2, 0.55));
   touch-action: manipulation;
-  --icon-size: 18px;
+  transition:
+    transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1),
+    filter 0.2s ease;
+  --icon-size: 16px;
 }
 
 #ui .grimoire .grimoire-use .icon-intent {
-  filter: none;
+  filter: drop-shadow(0 1px 0 rgba(20, 10, 3, 0.7));
 }
 
 #ui .grimoire .grimoire-use.selected {
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--intent) 30%, #2b190b);
+  transform: translateX(-9px);
+  background:
+    linear-gradient(90deg, transparent 45%, rgba(18, 9, 3, 0.55)),
+    repeating-linear-gradient(0deg, rgba(255, 240, 210, 0.07) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, rgba(255, 235, 200, 0.22), transparent 45%, rgba(0, 0, 0, 0.18)),
+    color-mix(in srgb, var(--intent) 60%, #3a2213);
+  color: #fff3d6;
 }
 
 #ui .grimoire .grimoire-use:disabled {
-  opacity: 0.3;
+  filter: saturate(0.35) brightness(0.75) drop-shadow(0 2px 2px rgba(10, 5, 2, 0.4));
+  color: rgba(243, 226, 187, 0.5);
 }
 
 /* Lo que no sirve para el uso elegido se apaga, sin irse. */

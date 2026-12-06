@@ -170,11 +170,14 @@ y lo pinta `src/grimoire-book.css`, que se carga después de `styles.css`.
   derecho, para qué sirve. Lo nuevo lleva una estrella de lacre y su nombre se escribe al abrir.
   El total del libro, los conteos por grupo, la guía de la primera vez y el bolsillo como sección
   se quitaron: el bolsillo se usa desde la página ("Al bolsillo (1 de 3)") y se marca en el renglón.
-- **Sellos de uso.** Al pie de la lista van los cinco signos de para qué sirve (Daño, Control,
-  Cura, Apoyo, Movimiento), sin palabras, como los íconos de las colecciones de cartas. Tocar uno
-  lo encierra en un círculo de tinta y apaga los renglones que no sirven para eso, sin sacarlos: el
-  libro no cambia de forma y se sigue viendo qué falta. La lista va al primero que sirve y su
-  página se escribe a la derecha. Se probó un filtro con palabras y conteos, y era demasiado texto.
+- **Marcadores de uso.** Por el borde izquierdo del libro asoman cinco cintas de tela teñida,
+  metidas entre las hojas, con el signo de para qué sirve (Daño, Control, Cura, Apoyo,
+  Movimiento), sin palabras. Hacen juego con las cintas de los elementos arriba. Tocar una la saca
+  un poco más y apaga los renglones que no sirven para eso, sin sacarlos: el libro no cambia de
+  forma y se sigue viendo qué falta. La lista va al primero que sirve y su página se escribe a la
+  derecha. Se probaron un filtro con palabras y conteos (demasiado texto) y sellos al pie de la
+  hoja (se leían como botones). Si se pinta una lámina de cintas, reemplaza el CSS de
+  `.grimoire-use`.
 - **Tinta de la hoja.** Todo lo escrito va en IM Fell English (OFL, en `public/fonts/`) y se
   multiplica con el pergamino (`mix-blend-mode: multiply`): la fibra y las manchas del papel se ven
   a través de las letras. Los signos van en el pigmento de su elemento mezclado con tinta, sin

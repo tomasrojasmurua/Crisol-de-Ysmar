@@ -146,7 +146,7 @@ export class GrimoireBook {
   private closeHandler: () => void;
   /** Lo que se lee en la hoja derecha. */
   private reading: Reading | null = null;
-  /** Los sellos de uso al pie de la hoja izquierda. */
+  /** Los marcadores de uso que asoman por el borde izquierdo del libro. */
   private readonly uses: HTMLElement;
   /** El uso elegido (Daño, Control…): lo demás se apaga en la lista. Null: todo encendido. */
   private use: SpellIntent | null = null;
@@ -183,8 +183,8 @@ export class GrimoireBook {
         <div class="grimoire-leaf">
           <header class="grimoire-leaf-head"></header>
           <div class="grimoire-list"></div>
-          <nav class="grimoire-uses" aria-label="Para qué sirve"></nav>
         </div>
+        <nav class="grimoire-uses" aria-label="Para qué sirve"></nav>
         <article class="grimoire-page" aria-live="polite"></article>
       </section>`;
     applyTitleArt(this.root);
@@ -291,9 +291,10 @@ export class GrimoireBook {
   }
 
   /**
-   * Los sellos de uso al pie de la lista: los cinco signos en tinta, sin palabras. El elegido
-   * queda encerrado en un círculo de tinta; los que no tienen ningún hechizo descubierto
-   * en esta pestaña quedan apagados. En combos no van.
+   * Los marcadores de uso: cinco cintas que asoman entre las hojas por el borde izquierdo del
+   * libro, cada una con su signo (Daño, Control, Cura, Apoyo, Movimiento). La elegida sale un
+   * poco más; las que no tienen ningún hechizo descubierto en esta pestaña quedan apagadas. En
+   * combos no van.
    */
   private renderUses(): void {
     this.uses.replaceChildren();
