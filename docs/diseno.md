@@ -79,14 +79,13 @@ es lo vigente.
     en la cinta del plan. Una seguidilla que ya conoces y no está en el plan se propone para el
     Remate ("Ponerla en Remate"); las de equipo no, porque piden un aliado. Desde la página de una
     seguidilla: "A tu plan: Ataque · Remate".
-  - **Huellas de seguidillas** (`game/ComboLog.ts`, `game/comboHints.ts`): una seguidilla aparece
-    en el Grimorio con **2 aciertos** en partidas (3 las más poderosas; está en `needed` del
-    catálogo). Desde el primer acierto deja una **huella**: en partida se lee "Huella · 1 de 2"
-    sobre el rival, sin el nombre (en Entrenamiento solo "Huella", porque no cuenta), y en la
-    pestaña de Combos va primero, bajo "Huellas", con lo que lleva. Su página muestra los pasos
-    según las pistas: primero solo el elemento de cada paso ("Algo de Tormenta"), después un
-    hechizo justo, después todos. Las pistas se abren solas con cada acierto o con "Otra pista"
-    (`crisol.pistas`). Al completarla, la celebración dice su nombre.
+  - **Huellas de seguidillas** (`game/ComboLog.ts`): una seguidilla aparece en el Grimorio con
+    **2 aciertos** en partidas (`needed` del catálogo). Con el primero deja una **huella**: en
+    partida se lee "Huella · 1 de 2" sobre el rival, sin el nombre (en Entrenamiento solo
+    "Huella", porque no cuenta), y en la pestaña de Combos va primero, bajo "Huellas", con **los
+    pasos que hiciste**, para repetirlos (y Probar frente al muñeco). Sin pistas: el libro te dice
+    lo que hiciste, no te lo esconde. Con el segundo acierto se celebra con su nombre y recién ahí
+    se puede llevar en el plan.
   - **La partida te devuelve al libro** (`game/matchLesson.ts`): el resultado trae una sola
     lección, primera en "Para tu Grimorio" (reemplaza a "Te derribó"). En orden: **lo que más te
     dolió** (un hechizo rival con más de un tercio del daño que recibiste; abre su página con

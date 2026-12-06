@@ -1171,3 +1171,80 @@
   font-style: italic;
   opacity: 0.8;
 }
+
+/*
+ * Elegir qué va en un momento: un filtro por uso (Todo, Daño, Control… con cuántos hay) y la
+ * lista en renglones con lo justo para comparar (daño o alcance, y cuánto tarda en salir).
+ */
+#ui .grimoire .grimoire-plan-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 6px 0 2px;
+}
+
+#ui .grimoire .grimoire-plan-filter-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--pigment) 35%, transparent);
+  border-radius: 999px;
+  background: none;
+  color: #3a2410;
+  font: inherit;
+  font-size: 13.5px;
+  --icon-size: 14px;
+}
+
+#ui .grimoire .grimoire-plan-filter-item.chosen {
+  border-color: var(--pigment);
+  background: color-mix(in srgb, var(--pigment) 14%, transparent);
+  color: #1e1006;
+  font-weight: 600;
+}
+
+#ui .grimoire .grimoire-plan-filter-count {
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+#ui .grimoire .grimoire-plan-options {
+  display: flex;
+  flex-direction: column;
+}
+
+#ui .grimoire .grimoire-plan-option {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  min-height: 38px;
+  padding: 5px 4px;
+  border: 0;
+  border-bottom: 1px solid rgba(90, 58, 6, 0.15);
+  background: none;
+  color: #1e1006;
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+}
+
+#ui .grimoire .grimoire-plan-option .weave-glyphs {
+  --icon-size: 15px;
+  align-self: center;
+}
+
+#ui .grimoire .grimoire-plan-option.inside .grimoire-plan-option-name {
+  text-decoration: underline;
+  text-decoration-color: var(--pigment);
+  text-decoration-thickness: 2px;
+}
+
+#ui .grimoire .grimoire-plan-option-facts {
+  flex-basis: 100%;
+  font-size: 13px;
+  font-style: italic;
+  color: #5b3d1c;
+}
