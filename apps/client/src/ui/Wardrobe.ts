@@ -1,20 +1,10 @@
 import {
-  AFFINITY_LOOKS,
   AFFINITY_RULES,
-  ARCHETYPES,
-  CAPES,
   ELEMENTS,
-  FACES,
-  FOCI,
-  fitsFace,
-  HEADWEAR,
   type LookIds,
   type LookOption,
-  MASKS,
   OUTFITS,
   ROBE_COLORS,
-  SKIN_TONES,
-  TRIM_COLORS,
 } from '@crisol/content';
 import { type ElementId, isElementId, opposingOf, SeededRng } from '@crisol/core';
 import { cleanName, NAME_MAX_LENGTH, type Profile, randomAppearance } from '../game/Profile';
@@ -24,12 +14,11 @@ import { applyTitleArt } from './titleArt';
 
 const elementName = (id: ElementId): string => ELEMENTS.find((e) => e.id === id)?.name ?? id;
 
-type TabId = 'mago' | 'aspecto' | 'ropa';
+type TabId = 'mago' | 'aspecto';
 
 const TABS: readonly { readonly id: TabId; readonly name: string }[] = [
   { id: 'mago', name: 'Mago' },
   { id: 'aspecto', name: 'Aspecto' },
-  { id: 'ropa', name: 'Ropa' },
 ];
 
 /** Un ajuste del aspecto: una fila con su desplegable. */
@@ -41,29 +30,16 @@ interface Row {
 
 const ROWS: Readonly<Record<Exclude<TabId, 'mago'>, readonly Row[]>> = {
   aspecto: [
-    { key: 'face', title: 'Linaje', options: FACES },
-    { key: 'skin', title: 'Piel', options: SKIN_TONES },
-    { key: 'mask', title: 'Rostro', options: MASKS },
-    { key: 'headwear', title: 'Cabeza', options: HEADWEAR },
-  ],
-  ropa: [
-    { key: 'outfit', title: 'Ropa', options: OUTFITS },
+    { key: 'outfit', title: 'Hechicero', options: OUTFITS },
     { key: 'robe', title: 'Color', options: ROBE_COLORS },
-    { key: 'trim', title: 'Adornos', options: TRIM_COLORS },
-    { key: 'cape', title: 'Capa', options: CAPES },
-    { key: 'focus', title: 'Foco', options: FOCI },
   ],
 };
 
-/** El valor del desplegable de arquetipos cuando el aspecto ya no es ninguno de ellos. */
-const OWN_LOOK = 'A tu medida';
-
 /**
- * El Vestidor: nombre, Afinidad y todas las piezas del hechicero, en tres pestañas. Cada ajuste es
- * una sola fila con un desplegable (y flechas para probar uno por uno), así todo cabe sin
- * deslizar y el mago en 3D queda a la vista en el espacio libre. Todo es cosmético salvo la
- * Afinidad. Los arquetipos arman un hechicero de una vez y "Al azar" sortea uno que respete las
- * combinaciones.
+ * El Vestidor: nombre y Afinidad en una pestaña; el hechicero (un modelo de Meshy) y el color de
+ * su ropa en la otra. Cada ajuste es una sola fila con un desplegable (y flechas para probar uno
+ * por uno), así todo cabe sin deslizar y el mago en 3D queda a la vista en el espacio libre. Todo
+ * es cosmético salvo la Afinidad. "Al azar" sortea hechicero y color.
  */
 export class Wardrobe {
   private readonly root: HTMLElement;
@@ -73,7 +49,6 @@ export class Wardrobe {
   private readonly pages = new Map<TabId, HTMLElement>();
   private readonly tabButtons = new Map<TabId, HTMLElement>();
   private readonly lookPickers: { readonly row: Row; readonly picker: Dropdown }[] = [];
-  private readonly archetypePicker: Dropdown;
   private readonly affinityPicker: Dropdown;
   private profile: Profile;
   private tab: TabId = 'mago';
@@ -109,9 +84,6 @@ export class Wardrobe {
               <span class="wardrobe-line-title">Afinidad</span>
             </div>
             <p class="wardrobe-affinity-detail"></p>
-            <div class="wardrobe-line wardrobe-archetype-line">
-              <span class="wardrobe-line-title">Arquetipo</span>
-            </div>
             <button type="button" class="wardrobe-restore"></button>
           </div>
         </div>
@@ -156,18 +128,6 @@ export class Wardrobe {
       onPick: (id) => this.update({ ...this.profile, affinity: id && isElementId(id) ? id : null }),
     });
     query(this.root, '.wardrobe-affinity-line').append(this.affinityPicker.root);
-    this.archetypePicker = new Dropdown({
-      title: 'Arquetipo',
-      host: this.panel,
-      arrows: true,
-      placeholder: OWN_LOOK,
-      options: ARCHETYPES.map((a) => ({ id: a.id, label: a.name })),
-      onPick: (id) => {
-        const archetype = ARCHETYPES.find((a) => a.id === id);
-        if (archetype) this.update({ ...this.profile, look: archetype.look });
-      },
-    });
-    query(this.root, '.wardrobe-archetype-line').append(this.archetypePicker.root);
 
     const body = query(this.root, '.wardrobe-body');
     for (const [tab, rows] of Object.entries(ROWS) as [Exclude<TabId, 'mago'>, readonly Row[]][]) {
@@ -199,7 +159,7 @@ export class Wardrobe {
       profile.name === ''
         ? '¿Ya tienes un hechicero? Tráelo con tu código'
         : 'Tu código de respaldo';
-    // La primera vez se parte por el nombre; después, por los arquetipos y el resto.
+    // Se parte por el nombre (la primera vez es obligatorio).
     this.tab = 'mago';
     this.refresh();
     this.root.hidden = false;
@@ -245,11 +205,7 @@ export class Wardrobe {
   }
 
   private setLook(key: keyof LookIds, id: string): void {
-    const look = { ...this.profile.look, [key]: id };
-    // Si cambias de linaje y la máscara no le calza (barba en un lobo), se saca.
-    const mask = MASKS.find((m) => m.id === look.mask);
-    if (mask && !fitsFace(mask, look.face)) look.mask = 'ninguno';
-    this.update({ ...this.profile, look });
+    this.update({ ...this.profile, look: { ...this.profile.look, [key]: id } });
   }
 
   private buildTabs(): void {
@@ -290,14 +246,7 @@ export class Wardrobe {
     for (const [id, page] of this.pages) page.hidden = id !== this.tab;
     for (const [id, button] of this.tabButtons)
       button.classList.toggle('selected', id === this.tab);
-    for (const { row, picker } of this.lookPickers) {
-      picker.value = look[row.key];
-      picker.setDisabled((id) => {
-        const option = row.options.find((o) => o.id === id);
-        return option ? !fitsFace(option, look.face) : false;
-      });
-    }
-    this.archetypePicker.value = ARCHETYPES.find((a) => sameLook(a.look, look))?.id ?? '';
+    for (const { row, picker } of this.lookPickers) picker.value = look[row.key];
     this.affinityPicker.value = affinity ?? '';
     if (affinity) {
       const own = Math.round((1 - AFFINITY_RULES.ownFatigueMultiplier) * 100);
@@ -310,15 +259,10 @@ export class Wardrobe {
           'wardrobe-affinity-rule',
           `${elementName(affinity)} descansa ${own}% más rápido; ${a} y ${b}, ${opposing}% más lento.`,
         ),
-        el('span', 'wardrobe-affinity-look', AFFINITY_LOOKS[affinity]),
       );
     } else {
       this.affinityDetail.textContent =
         'Sin Afinidad todos tus elementos descansan igual. Elige un hilo para unirte a él.';
     }
   }
-}
-
-function sameLook(a: LookIds, b: LookIds): boolean {
-  return (Object.keys(a) as (keyof LookIds)[]).every((key) => a[key] === b[key]);
 }

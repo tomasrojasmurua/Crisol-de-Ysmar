@@ -173,23 +173,23 @@ describe('piezas en pausa', () => {
 });
 
 describe('Vestidor', () => {
-  it('cada arquetipo usa piezas que existen y combinan', () => {
+  it('cada arquetipo usa piezas que existen', () => {
     for (const archetype of ARCHETYPES) {
       expect(cleanLook(archetype.look)).toEqual(archetype.look);
     }
   });
 
-  it('un perfil viejo, sin rostro ni ropa, queda con las piezas de siempre', () => {
-    const old = { robe: 'vino', trim: 'jade', skin: 'canela', headwear: 'sombrero', focus: 'orbe' };
-    expect(cleanLook(old)).toEqual({ ...DEFAULT_LOOK, ...old });
+  it('un perfil de antes, con piezas armadas en código, pasa a un hechicero de Meshy', () => {
+    const old = { robe: 'vino', trim: 'jade', face: 'lobo', outfit: 'tunica', focus: 'orbe' };
+    expect(cleanLook(old)).toEqual({ robe: 'vino', outfit: 'errante' });
+    expect(cleanLook({ robe: 'musgo', outfit: 'chaman' })).toEqual({
+      robe: 'musgo',
+      outfit: 'chaman-3d',
+    });
   });
 
-  it('lo que no existe o no calza vuelve al valor por defecto', () => {
-    const look = cleanLook({ face: 'lobo', mask: 'barba', robe: 'inventado', cape: 42 });
-    expect(look.mask).toBe(DEFAULT_LOOK.mask);
-    expect(look.robe).toBe(DEFAULT_LOOK.robe);
-    expect(look.cape).toBe(DEFAULT_LOOK.cape);
-    expect(look.face).toBe('lobo');
+  it('lo que no existe vuelve al valor por defecto', () => {
+    expect(cleanLook({ robe: 'inventado', outfit: 42 })).toEqual(DEFAULT_LOOK);
     expect(cleanLook(null)).toEqual(DEFAULT_LOOK);
   });
 });

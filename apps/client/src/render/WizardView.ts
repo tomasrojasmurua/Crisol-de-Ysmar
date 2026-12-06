@@ -7,45 +7,25 @@ import {
   type Wizard,
 } from '@crisol/core';
 import * as THREE from 'three';
-import { AffinityLook } from './AffinityLook';
 import { CastSigil } from './CastSigil';
 import { disposeTree, shared } from './dispose';
-import type { Particles } from './Particles';
 import { elementColor, glow } from './palette';
 import { turnToward } from './turn';
 import { WeaveHalo } from './WeaveHalo';
-import { SHOULDER_Y } from './wizard/arms';
-import { buildWizardModel } from './wizard/build';
-import { FLOATING_FOCI } from './wizard/foci';
-import { ModelKit } from './wizard/kit';
-import { addCapeWave } from './wizard/rim';
-import { type CastGesture, SKINNED_OUTFITS, SkinnedWizard } from './wizard/SkinnedWizard';
+import { type CastGesture, preloadSkinnedWizard, SkinnedWizard } from './wizard/SkinnedWizard';
 
 const REVIVE_SEGMENTS = 48;
 
 export interface WizardLook {
-  /** Color del bando: anillo, ojos y cristal del báculo. */
+  /** Color del bando: anillo y contorno del mago. */
   readonly teamColor: string;
   readonly isPlayer: boolean;
-  /** Colores del Vestidor, en hexadecimal. */
+  /** Color de la ropa, en hexadecimal. */
   readonly robe: string;
-  readonly trim: string;
-  readonly skin: string;
-  /** Ids de las piezas del Vestidor (ver `content/appearance.ts`). */
-  readonly face: string;
+  /** El hechicero de Meshy (ver `content/appearance.ts`). */
   readonly outfit: string;
-  readonly headwear: string;
-  readonly mask: string;
-  readonly cape: string;
-  readonly focus: string;
-  readonly affinity: ElementId | null;
 }
 
-/**
- * Un mago en pantalla: túnica, capucha con ojos que brillan, báculo con cristal,
- * anillo de bando, orbes del tejido y señales de estado. Formas simples y bien iluminadas
- * hasta que lleguen los modelos del Hito 5.
- */
 /** Cuánto se enciende el contorno del mago con el color de su bando (en partida). */
 const RIM_STRENGTH = 0.75;
 /**
@@ -54,23 +34,36 @@ const RIM_STRENGTH = 0.75;
  */
 export const PORTRAIT_RIM_STRENGTH = 0.3;
 
+/** Con Velo y demás sigilos, los tuyos te ven como humo: un solo material para todos los magos. */
+let ghostMaterial: THREE.MeshStandardMaterial | null = null;
+
+function ghost(): THREE.MeshStandardMaterial {
+  ghostMaterial ??= new THREE.MeshStandardMaterial({
+    color: '#9fb4ff',
+    emissive: new THREE.Color('#6d7fd6'),
+    emissiveIntensity: 0.8,
+    transparent: true,
+    opacity: 0.32,
+    depthWrite: false,
+  });
+  return ghostMaterial;
+}
+
+/**
+ * Un mago en pantalla: su hechicero de Meshy (ver `wizard/SkinnedWizard.ts`), anillo de bando,
+ * orbes del tejido y señales de estado.
+ */
 export class WizardView {
   /**
    * Hacia dónde mira la cámara (ángulo en el suelo), para que el tejido sobre la cabeza quede
    * de frente. Lo fija el bucle de dibujo una vez por cuadro.
    */
   static viewYaw = 0;
+  /** Dónde está la cámara: los magos lejanos se animan con menos detalle. */
+  static readonly viewFrom = new THREE.Vector3();
   readonly group = new THREE.Group();
   /** Todo lo que se mueve con el cuerpo; el anillo del suelo queda fuera. */
   private readonly body = new THREE.Group();
-  private readonly staff = new THREE.Group();
-  private readonly robeMaterial: THREE.MeshStandardMaterial;
-  private readonly crystalMaterial: THREE.MeshBasicMaterial;
-  private readonly eyeMaterial: THREE.MeshBasicMaterial;
-  private readonly affinityLook: AffinityLook | null = null;
-  private readonly floatingFocus: boolean;
-  private readonly ghostMaterial: THREE.MeshStandardMaterial;
-  private readonly solidMeshes: THREE.Mesh[];
   private readonly halo = new WeaveHalo();
   private readonly sigil = new CastSigil();
   private readonly rootRing: THREE.Mesh;
@@ -94,85 +87,29 @@ export class WizardView {
   private lastZ = 0;
   /** Hacia dónde mira el cuerpo, girando suave (ver `turnToward`). */
   private yaw = Number.NaN;
-  private stride = 0;
-  /** Movimiento de la capa, leído por su sombreado. */
-  private readonly capeMotion = { time: { value: 0 }, move: { value: 0 } };
-  /** Retroceso al soltar un conjuro: 1 justo al lanzar y se apaga solo. */
-  private recoil = 0;
-  /** Encogimiento al recibir un golpe: 1 justo al golpe, más fuerte cuanto más daño. */
-  private flinch = 0;
   private wasChanneling = false;
-  /** El tejido que se estaba canalizando: al soltarlo decide el gesto del Errante. */
+  /** El tejido que se estaba canalizando: al soltarlo decide el gesto. */
   private channelWeave: readonly ElementId[] = [];
-  /** El Errante de Meshy, con esqueleto y animaciones; `null` en los magos armados en código. */
-  private readonly skinned: SkinnedWizard | null;
-  /** Segundos desde que cayó: el Errante muestra su caída antes de dejar solo la marca. */
+  /**
+   * El hechicero de Meshy. `null` solo si el modelo todavía no bajó: se vuelve a intentar en
+   * cada cuadro y aparece apenas llega (mientras tanto se ve el anillo y el tejido).
+   */
+  private skinned: SkinnedWizard | null = null;
+  /** Segundos desde que cayó: se ve su caída antes de dejar solo la marca. */
   private fallenFor = 0;
   private ghostly = false;
   /** El anillo de equipo en el suelo; el retrato del menú lo apaga (ahí va una sombra). */
   showRing = true;
 
   constructor(
-    look: WizardLook,
+    private readonly look: WizardLook,
     rules: GameRules,
-    private readonly particles: Particles | null = null,
-    rimStrength = RIM_STRENGTH,
+    private readonly rimStrength = RIM_STRENGTH,
   ) {
     this.teamColor = new THREE.Color(look.teamColor);
     const radius = rules.wizard.radius;
-    this.skinned = SKINNED_OUTFITS.has(look.outfit)
-      ? SkinnedWizard.create(look, this.teamColor, rimStrength)
-      : null;
-
-    this.crystalMaterial = new THREE.MeshBasicMaterial({ color: glow(this.teamColor, 2.2) });
-    this.eyeMaterial = new THREE.MeshBasicMaterial({ color: glow(this.teamColor, 2.2) });
-    this.floatingFocus = !this.skinned && FLOATING_FOCI.has(look.focus);
-    this.ghostMaterial = new THREE.MeshStandardMaterial({
-      color: '#9fb4ff',
-      emissive: new THREE.Color('#6d7fd6'),
-      emissiveIntensity: 0.8,
-      transparent: true,
-      opacity: 0.32,
-      depthWrite: false,
-    });
-
-    if (this.skinned) {
-      // Las Ropas de Meshy son un modelo completo (con su foco y su sombrero, si los traen): del
-      // Vestidor solo toman el color de la ropa.
-      this.robeMaterial = this.skinned.material;
-      this.solidMeshes = this.skinned.meshes;
-      this.body.add(this.skinned.root, this.staff);
-      this.group.add(this.body);
-    } else {
-      const kit = new ModelKit(
-        this.body,
-        this.staff,
-        look,
-        this.crystalMaterial,
-        this.eyeMaterial,
-        radius,
-      );
-      kit.applyRim(this.teamColor, rimStrength);
-      addCapeWave(kit.cape, this.capeMotion);
-      this.robeMaterial = kit.robe;
-      const model = buildWizardModel(kit, look);
-      this.solidMeshes = kit.merge();
-      this.body.add(this.staff);
-      this.group.add(this.body);
-
-      if (look.affinity) {
-        this.affinityLook = new AffinityLook(look.affinity, {
-          body: this.body,
-          robe: model.robe,
-          robeMaterial: this.robeMaterial,
-          eyeMaterial: this.eyeMaterial,
-          headY: model.headTop,
-          mouthY: model.mouthY,
-          radius,
-        });
-        this.affinityLook.attach(this.group);
-      }
-    }
+    this.group.add(this.body);
+    this.attachModel();
 
     this.teamRing = new THREE.Mesh(
       new THREE.RingGeometry(radius + 0.12, radius + 0.26, 40),
@@ -286,8 +223,9 @@ export class WizardView {
     this.lastX = x;
     this.lastZ = z;
     this.yaw = turnToward(this.yaw, Math.atan2(wizard.facing.x, wizard.facing.z), deltaSeconds);
-    const facing = this.yaw;
-    this.body.rotation.y = facing;
+    this.body.rotation.y = this.yaw;
+    if (!this.skinned) this.attachModel();
+    const skinned = this.skinned;
 
     const alive = wizard.hp > 0;
     const fallen = wizard.fallen;
@@ -298,8 +236,8 @@ export class WizardView {
       st.veiled !== undefined || st.shrouded !== undefined || st.shadowed !== undefined,
     );
     this.fallenFor = alive ? 0 : this.fallenFor + deltaSeconds;
-    // El Errante cae con su animación antes de desaparecer; los demás se van al instante.
-    this.body.visible = alive || (this.skinned !== null && this.fallenFor < SKINNED_FALL_SECONDS);
+    // Cae con su animación antes de desaparecer.
+    this.body.visible = alive || this.fallenFor < FALL_SECONDS;
     this.grave.visible = !alive;
     this.teamRing.visible = alive && this.showRing;
     if (this.grave.visible) {
@@ -313,59 +251,34 @@ export class WizardView {
       this.reviveRing.geometry.setDrawRange(0, Math.ceil(revive * REVIVE_SEGMENTS) * 6);
     }
 
-    // Paso: balanceo al caminar y una leve inclinación hacia adelante.
     const moving = Math.min(1, speed / rules.wizard.moveSpeed);
-    this.capeMotion.time.value = timeSeconds;
-    // La capa sigue al paso con algo de inercia: no salta de quieta a flameando.
-    this.capeMotion.move.value +=
-      (moving - this.capeMotion.move.value) * Math.min(1, deltaSeconds * 6);
-    this.stride += deltaSeconds * (4 + moving * 8);
     let float = 0;
     // Por los aires: un arco de subida y caída mientras dura el Géiser.
-    const airborne = wizard.statuses.airborne;
+    const airborne = st.airborne;
     if (airborne) {
       const t = 1 - airborne.ticks / rules.statuses.airborne.ticks;
       float += Math.sin(Math.PI * Math.min(1, Math.max(0, t))) * 1.6;
     }
     // Raíces profundas: hundido en el suelo hasta las rodillas.
     if (st.deepRooted) float -= 0.35;
-    // El Errante ya rebota e inclina el cuerpo en su animación de correr.
-    const bounce = this.skinned ? 0 : Math.abs(Math.sin(this.stride)) * 0.06 * moving;
-    this.body.position.y = float + bounce;
+    this.body.position.y = float;
     // Dormido, se inclina hacia adelante; en Surf y como pantera, va casi echado.
-    const lean = st.surfing || st.panther ? 0.7 : this.skinned ? 0 : moving * 0.12;
-    this.body.rotation.x = st.asleep ? 0.45 : lean;
+    this.body.rotation.x = st.asleep ? 0.45 : st.surfing || st.panther ? 0.7 : 0;
     // La pantera es baja y larga.
     if (st.panther) this.body.scale.set(1.15, 0.65, 1.3);
     else this.body.scale.set(1, 1, 1);
-    this.staff.rotation.z = Math.sin(this.stride) * 0.06 * moving;
-    const bob = this.floatingFocus ? Math.sin(timeSeconds * 2.2) * 0.05 : 0;
 
-    // Al canalizar, el báculo se levanta.
     const channel = wizard.channel;
     const total = rules.weave.castTicksByLength[(channel?.weave.length ?? 1) - 1] ?? 1;
     const progress = channel ? 1 - channel.ticksLeft / total : 0;
-    // Al soltar el conjuro: el báculo empuja hacia adelante y el cuerpo retrocede apenas.
+    // Al soltar el conjuro, el gesto que le corresponde.
     if (this.wasChanneling && !channel && alive) {
-      this.recoil = 1;
-      this.skinned?.release(castGesture(this.channelWeave));
+      skinned?.release(castGesture(this.channelWeave));
     }
     this.wasChanneling = channel !== null;
     if (channel) this.channelWeave = channel.weave;
-    this.recoil = Math.max(0, this.recoil - deltaSeconds * 4);
-    const kick = this.recoil * this.recoil;
-    // El foco gira desde el hombro (ver `wizard/arms.ts`): al canalizar, el brazo lo sube y lo
-    // echa un poco atrás; al soltar, lo empuja hacia adelante.
-    const raise = channel ? Math.min(1, progress * 3) : 0;
-    this.staff.rotation.x = channel ? -0.3 * raise : 0.55 * kick;
-    this.staff.position.y = SHOULDER_Y + bob + 0.28 * raise;
-    if (!this.skinned) this.body.rotation.x -= 0.18 * kick;
 
     const weave: readonly ElementId[] = channel ? channel.weave : wizard.weave;
-    const first = weave[0];
-    this.crystalMaterial.color.copy(
-      first ? glow(elementColor(first), 2.6) : glow(this.teamColor, 2),
-    );
     this.halo.update(weave, progress, channel !== null, alive, timeSeconds, WizardView.viewYaw);
     const aim =
       channel && (channel.aim.x !== 0 || channel.aim.z !== 0) ? channel.aim : wizard.facing;
@@ -377,71 +290,36 @@ export class WizardView {
       deltaSeconds,
     );
 
-    // Golpe recibido: un destello breve en la túnica y el cuerpo se encoge y echa atrás.
+    // Golpe recibido: un destello breve en la ropa y, si fue un golpe de verdad, se encoge.
     const drop = this.lastHp >= 0 ? this.lastHp - wizard.hp : 0;
     if (drop > 0.9) this.flash = 1;
-    // El goteo (quemadura, zonas) solo destella; los golpes de verdad además sacuden el cuerpo.
-    if (drop >= 3 && alive) {
-      if (this.skinned) this.skinned.hit();
-      else this.flinch = Math.max(this.flinch, 0.5 + Math.min(0.5, drop / 40));
-    }
+    // El goteo (quemadura, zonas) solo destella.
+    if (drop >= 3 && alive) skinned?.hit();
     this.lastHp = wizard.hp;
-    this.flinch = Math.max(0, this.flinch - deltaSeconds * 5);
-    if (this.flinch > 0) {
-      const hit = this.flinch * this.flinch;
-      this.body.rotation.x -= 0.32 * hit;
-      // Aplastado un instante: más ancho y más bajo, sin cambiar su volumen a la vista.
-      this.body.scale.x *= 1 + 0.1 * hit;
-      this.body.scale.z *= 1 + 0.1 * hit;
-      this.body.scale.y *= 1 - 0.12 * hit;
-    }
     this.flash = Math.max(0, this.flash - deltaSeconds * 6);
-    const emissive = this.robeMaterial.emissive;
-    emissive.setRGB(this.flash * 0.9, this.flash * 0.8, this.flash * 0.75);
-    if (wizard.statuses.burn) {
-      emissive.add(
-        elementColor('brasa')
-          .clone()
-          .multiplyScalar(0.1 + 0.06 * Math.sin(timeSeconds * 20)),
-      );
-    }
-    if (wizard.statuses.curse) {
-      emissive.add(elementColor('umbra').clone().multiplyScalar(0.06));
-    }
-    // Forma de magma: la túnica brilla como roca fundida.
-    if (wizard.statuses.magma) {
-      emissive.add(
-        new THREE.Color('#ff5a1f').multiplyScalar(0.18 + 0.06 * Math.sin(timeSeconds * 6)),
-      );
-    }
-    if (wizard.statuses.panther) {
-      emissive.add(elementColor('umbra').clone().multiplyScalar(0.08));
-    }
-    this.frost.visible =
-      (wizard.statuses.slow !== undefined || wizard.statuses.soaked !== undefined) && alive;
-    this.rootRing.visible =
-      (wizard.statuses.root !== undefined || wizard.statuses.deepRooted !== undefined) && alive;
+    if (skinned) this.tint(skinned.material.emissive, wizard, timeSeconds);
+
+    this.frost.visible = (st.slow !== undefined || st.soaked !== undefined) && alive;
+    this.rootRing.visible = (st.root !== undefined || st.deepRooted !== undefined) && alive;
     this.rootRing.rotation.z = -timeSeconds;
-    this.curseRing.visible = wizard.statuses.curse !== undefined && alive;
+    this.curseRing.visible = st.curse !== undefined && alive;
     this.curseRing.rotation.z = timeSeconds * 2;
     // El Ataúd helado y la Era de hielo dejan al mago dentro de un bloque.
     // Dentro de la Planta carnívora (una quietud que le puso otro) no se ve.
-    const stasis = wizard.statuses.stasis;
+    const stasis = st.stasis;
     const swallowed = stasis !== undefined && stasis.sourceId !== wizard.id;
     if (swallowed) this.body.visible = false;
     this.iceBlock.visible =
-      ((stasis !== undefined && !swallowed) || wizard.statuses.frozen !== undefined) && alive;
+      ((stasis !== undefined && !swallowed) || st.frozen !== undefined) && alive;
     this.iceBlock.rotation.y = timeSeconds * 0.3;
     for (const mark of this.marks) {
-      mark.mesh.visible = wizard.statuses[mark.status] !== undefined && alive;
+      mark.mesh.visible = st[mark.status] !== undefined && alive;
       if (mark.mesh.visible) mark.mesh.rotation.z = timeSeconds * mark.spin;
     }
-    // Detenido en el tiempo: la túnica queda pálida, sin color.
-    if (wizard.statuses.halted) emissive.add(new THREE.Color('#9aa6c0').multiplyScalar(0.35));
 
-    this.affinityLook?.update(x, z, facing, timeSeconds, deltaSeconds, alive, this.particles);
-    if (this.body.visible) {
-      this.skinned?.update(deltaSeconds, { moving, channeling: channel !== null, alive });
+    if (skinned && this.body.visible && this.group.visible) {
+      const distance = WizardView.viewFrom.distanceTo(this.group.position);
+      skinned.update(deltaSeconds, { moving, channeling: channel !== null, alive }, distance);
     }
   }
 
@@ -451,26 +329,61 @@ export class WizardView {
     disposeTree(this.group);
   }
 
-  /** Con Velo y demás sigilos, los tuyos te ven como humo translúcido y sin báculo. */
+  /** Arma el hechicero de Meshy si ya bajó (si no, se reintenta en el próximo cuadro). */
+  private attachModel(): void {
+    this.skinned = SkinnedWizard.create(this.look, this.teamColor, this.rimStrength);
+    if (!this.skinned) {
+      // Si la descarga falló, se reintenta (cada pocos segundos, no en cada cuadro).
+      void preloadSkinnedWizard();
+      return;
+    }
+    this.body.add(this.skinned.root);
+    // Si estaba con Velo antes de que llegara el modelo, que también se vea como humo.
+    if (this.ghostly) {
+      this.ghostly = false;
+      this.setGhostly(true);
+    }
+  }
+
+  /** El brillo de la ropa: golpes, quemadura, maldición, magma, pantera y tiempo detenido. */
+  private tint(emissive: THREE.Color, wizard: Wizard, timeSeconds: number): void {
+    const st = wizard.statuses;
+    emissive.setRGB(this.flash * 0.9, this.flash * 0.8, this.flash * 0.75);
+    if (st.burn) {
+      emissive.add(TMP.copy(BRASA).multiplyScalar(0.1 + 0.06 * Math.sin(timeSeconds * 20)));
+    }
+    if (st.curse) emissive.add(TMP.copy(UMBRA).multiplyScalar(0.06));
+    // Forma de magma: la ropa brilla como roca fundida.
+    if (st.magma)
+      emissive.add(TMP.copy(MAGMA).multiplyScalar(0.18 + 0.06 * Math.sin(timeSeconds * 6)));
+    if (st.panther) emissive.add(TMP.copy(UMBRA).multiplyScalar(0.08));
+    // Detenido en el tiempo: la ropa queda pálida, sin color.
+    if (st.halted) emissive.add(TMP.copy(HALTED).multiplyScalar(0.35));
+  }
+
+  /** Con Velo y demás sigilos, los tuyos te ven como humo translúcido. */
   private setGhostly(ghostly: boolean): void {
     if (ghostly === this.ghostly) return;
     this.ghostly = ghostly;
-    for (const mesh of this.solidMeshes) {
-      if (!mesh.userData.solidMaterial) mesh.userData.solidMaterial = mesh.material;
-      mesh.material = ghostly
-        ? this.ghostMaterial
-        : (mesh.userData.solidMaterial as THREE.Material);
-      mesh.castShadow = !ghostly;
-    }
-    this.staff.visible = !ghostly;
+    const skinned = this.skinned;
+    if (!skinned) return;
+    skinned.mesh.material = ghostly ? ghost() : skinned.material;
+    skinned.mesh.castShadow = !ghostly;
   }
 }
 
-/** Lo que dura en pantalla la caída del Errante antes de quedar solo la marca en el suelo. */
-const SKINNED_FALL_SECONDS = 2.6;
+/** Colores del brillo de la ropa, armados una vez (antes se creaban en cada cuadro). */
+const TMP = new THREE.Color();
+const BRASA = elementColor('brasa');
+const UMBRA = elementColor('umbra');
+const MAGMA = new THREE.Color('#ff5a1f');
+const HALTED = new THREE.Color('#9aa6c0');
+
+/** Lo que dura en pantalla la caída del mago antes de quedar solo la marca en el suelo. */
+const FALL_SECONDS = 2.6;
 
 /**
- * Cómo suelta el Errante cada hechizo: los que caen en un punto del suelo, con un golpe hacia
+ * Cómo suelta cada hechizo: los que caen en un punto del suelo, con un golpe hacia
  * abajo; los demás Grandes hechizos, con los brazos al cielo; el resto, con un empujón al frente.
  */
 function castGesture(weave: readonly ElementId[]): CastGesture {

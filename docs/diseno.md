@@ -131,8 +131,8 @@ es lo vigente.
   (ninguna se queda quieta). Se eligen en el menú y en la sala; el Entrenamiento usa Aprendiz.
 - **Bestias neutrales** dan Esencia (los familiares quedan para después de probar con gente). **Glifos** entre rondas y
   **Presagios** por partida.
-- **Afinidad:** el elemento elegido se cansa 25% más lento y sus opuestos 15% más rápido; además
-  transforma la apariencia del hechicero.
+- **Afinidad:** el elemento elegido se cansa 25% más lento y sus opuestos 15% más rápido. (Ya no
+  transforma la apariencia: los hechiceros son modelos de Meshy y solo cambian de color de ropa.)
 - **Progresión:** variedad, no poder. Grimorio, maestría, desafíos y rivalidades entre amigos.
 - **Arte:** fantasía oscura estilizada; la magia es lo único con color intenso.
 - **Audio:** cada elemento es una nota y un tejido suena como un acorde.

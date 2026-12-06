@@ -1,23 +1,14 @@
 export { AFFINITY_RULES } from './affinity';
 export {
-  AFFINITY_LOOKS,
   ARCHETYPES,
   type Archetype,
-  CAPES,
   cleanLook,
   DEFAULT_LOOK,
-  FACES,
-  FOCI,
-  fitsFace,
-  HEADWEAR,
   type LookIds,
   type LookOption,
-  MASKS,
   OUTFITS,
   ROBE_COLORS,
   randomLook,
-  SKIN_TONES,
-  TRIM_COLORS,
 } from './appearance';
 export { BOT_COMBOS } from './botCombos';
 export { BOT_LEVEL_NAMES, BOT_PROFILES } from './bots';

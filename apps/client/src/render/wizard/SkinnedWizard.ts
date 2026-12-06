@@ -8,8 +8,9 @@ import { addRimLight } from './rim';
 
 /**
  * Los hechiceros hechos en Meshy, con esqueleto y animaciones de verdad (ver
- * `scripts/mago-3d.py`). Cada uno es una Ropa completa del Vestidor; las demás siguen armándose
- * en código. Todos comparten el esqueleto y las animaciones del Errante, el primero.
+ * `scripts/mago-3d.py`). Cada uno es una Ropa completa del Vestidor (`OUTFITS` en
+ * `content/appearance.ts`) y todos comparten el esqueleto y las animaciones del Errante, el
+ * primero. Para sumar uno: su archivo aquí y su entrada en `OUTFITS`.
  *
  * Presupuesto por mago para que no baje la fluidez: unos 4.500 triángulos, una sola malla y un
  * solo material (una llamada de dibujo, más su sombra), una textura de 1024 y 50 huesos.
@@ -19,8 +20,15 @@ const MODELS: Readonly<Record<string, string>> = {
   'chaman-3d': chamanUrl,
 };
 
-/** Las Ropas que son un modelo de Meshy. */
-export const SKINNED_OUTFITS: ReadonlySet<string> = new Set(Object.keys(MODELS));
+/** El modelo que se usa si una Ropa no tiene el suyo (por ejemplo, uno nuevo que este celular no conoce). */
+const FALLBACK_OUTFIT = 'errante';
+
+/**
+ * Más allá de esta distancia a la cámara (en metros) las animaciones se calculan un cuadro sí y
+ * otro no: a esa distancia no se nota y en los todos contra todos de 6 ahorra la mitad del
+ * trabajo de los esqueletos lejanos.
+ */
+const FAR_ANIMATION_DISTANCE = 16;
 
 /** Lo del Vestidor que usa un modelo de Meshy. */
 export interface SkinnedLook {
@@ -63,23 +71,36 @@ const UPPER_BONES = /Spine|Neck|Head|Shoulder|Arm|Hand/;
 let clips: Clips | null = null;
 const scenes = new Map<string, THREE.Object3D>();
 let loading: Promise<boolean> | null = null;
+/** Cuándo falló la última descarga, y cuánto esperar antes de reintentar. */
+let failedAt = Number.NEGATIVE_INFINITY;
+const RETRY_MS = 5000;
 
 /**
  * Empieza a bajar los modelos (el Errante, con las animaciones, pesa unos 730 kB; cada Ropa más,
  * unos 420 kB). Se llama al abrir el juego: cuando alguien entra a una partida o al Vestidor ya
- * están listos. Si uno no llega, ese mago se arma en código como antes.
+ * están listos. Si uno no llega, ese mago usa el Errante; mientras ninguno baja, se ve solo su
+ * anillo y el modelo aparece apenas llega (ver `WizardView`).
  */
 export function preloadSkinnedWizard(): Promise<boolean> {
+  if (!loading && performance.now() - failedAt < RETRY_MS) return Promise.resolve(false);
   loading ??= (async () => {
     const loader = new GLTFLoader();
     const results = await Promise.allSettled(
-      Object.entries(MODELS).map(async ([outfit, url]) => {
-        const gltf = await loader.loadAsync(url);
-        if (gltf.animations.length > 0) clips = prepareClips(gltf.animations);
-        scenes.set(outfit, shareResources(gltf.scene));
-      }),
+      Object.entries(MODELS)
+        .filter(([outfit]) => !scenes.has(outfit))
+        .map(async ([outfit, url]) => {
+          const gltf = await loader.loadAsync(url);
+          if (gltf.animations.length > 0) clips = prepareClips(gltf.animations);
+          scenes.set(outfit, shareResources(gltf.scene));
+        }),
     );
-    return results.every((result) => result.status === 'fulfilled');
+    const ok = results.every((result) => result.status === 'fulfilled');
+    // Si alguno no bajó (sin señal), se vuelve a pedir más tarde: lo pide `WizardView`.
+    if (!ok) {
+      loading = null;
+      failedAt = performance.now();
+    }
+    return ok;
   })();
   return loading;
 }
@@ -138,7 +159,12 @@ function prepareClips(source: readonly THREE.AnimationClip[]): Clips {
   };
 }
 
-/** Los magos con la misma Ropa comparten malla y textura: al quitar uno no se liberan. */
+/**
+ * Los magos con la misma Ropa comparten malla y textura: al quitar uno no se liberan. La esfera
+ * que decide si el mago está en pantalla se calcula una sola vez, sobre la pose de reposo y con
+ * holgura para los brazos en alto y la caída (calcularla con los huesos, como haría three.js,
+ * recorre todos los vértices de cada mago nuevo).
+ */
 function shareResources(scene: THREE.Object3D): THREE.Object3D {
   scene.traverse((object) => {
     const mesh = object as THREE.Mesh;
@@ -146,6 +172,12 @@ function shareResources(scene: THREE.Object3D): THREE.Object3D {
     shared(mesh.geometry);
     const material = mesh.material as THREE.MeshStandardMaterial;
     if (material.map) shared(material.map);
+    if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
+      mesh.geometry.computeBoundingSphere();
+      const sphere = mesh.geometry.boundingSphere?.clone() ?? new THREE.Sphere();
+      sphere.radius *= 1.8;
+      (mesh as THREE.SkinnedMesh).boundingSphere = sphere;
+    }
   });
   return scene;
 }
@@ -200,13 +232,18 @@ export class SkinnedWizard {
   private wasChanneling = false;
   private dying = false;
 
-  /** `null` si el modelo todavía no bajó: el mago se arma en código. */
+  /** Cuadros seguidos lejos de la cámara; los impares no se anima (ver `FAR_ANIMATION_DISTANCE`). */
+  private farFrames = 0;
+  /** El tiempo que se saltó en el cuadro sin animar, para no atrasarse. */
+  private skipped = 0;
+
+  /** `null` si todavía no bajó ningún modelo: `WizardView` vuelve a intentarlo cada cuadro. */
   static create(
     look: SkinnedLook,
     teamColor: THREE.Color,
     rimStrength: number,
   ): SkinnedWizard | null {
-    const scene = scenes.get(look.outfit);
+    const scene = scenes.get(look.outfit) ?? scenes.get(FALLBACK_OUTFIT);
     return clips && scene ? new SkinnedWizard(scene, clips, look, teamColor, rimStrength) : null;
   }
 
@@ -231,8 +268,8 @@ export class SkinnedWizard {
     addRobeTint(this.material, robe);
     this.mesh.material = this.material;
     this.mesh.castShadow = true;
-    // Al caer se aleja de su caja de reposo: sin esto desaparecería cerca del borde de la pantalla.
-    this.mesh.frustumCulled = false;
+    // La esfera de pantalla viene calculada y holgada en el modelo (ver `shareResources`) y la
+    // copia la trae: fuera de la vista el mago no se dibuja.
     this.meshes = [this.mesh];
 
     this.mixer = new THREE.AnimationMixer(this.root);
@@ -267,7 +304,26 @@ export class SkinnedWizard {
     }
   }
 
-  update(deltaSeconds: number, pose: SkinnedPose): void {
+  /**
+   * `distance` es a la cámara: lejos, la animación avanza de a dos cuadros (ver
+   * `FAR_ANIMATION_DISTANCE`).
+   */
+  update(deltaSeconds: number, pose: SkinnedPose, distance = 0): void {
+    if (distance > FAR_ANIMATION_DISTANCE) {
+      this.farFrames += 1;
+      if (this.farFrames % 2 === 1) {
+        this.skipped += deltaSeconds;
+        return;
+      }
+    } else {
+      this.farFrames = 0;
+    }
+    const delta = deltaSeconds + this.skipped;
+    this.skipped = 0;
+    this.animate(delta, pose);
+  }
+
+  private animate(deltaSeconds: number, pose: SkinnedPose): void {
     moved += 1;
     if (!pose.alive) {
       if (!this.dying) {

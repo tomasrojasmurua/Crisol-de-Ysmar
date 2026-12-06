@@ -20,14 +20,14 @@ export interface MasterLines {
 }
 
 /**
- * El maestro de un Linaje: quien recibe al aprendiz y le comenta cada partida. Su cara es uno
+ * El maestro de un Linaje: quien recibe al aprendiz y le comenta cada partida. Su aspecto es uno
  * de los arquetipos del Vestidor. El tono está en `docs/lore.md`: el mundo es grave, los
  * maestros tienen opinión y humor seco. Frases cortas: caben en una línea a 844×390.
  */
 export interface Master {
   readonly element: ElementId;
   readonly name: string;
-  /** El arquetipo del Vestidor que le da la cara (`ARCHETYPES`). */
+  /** El arquetipo que le da su aspecto (`ARCHETYPES`). */
   readonly archetype: string;
   /** Cómo es, en pocas palabras (para quien escriba más líneas). */
   readonly personality: string;

@@ -40,7 +40,6 @@ describe('castOf', () => {
     expect(ally?.name).toMatch(/^Mago/);
     expect(rival?.color).not.toBe(ally?.color);
     expect([...looks.values()][0]?.isPlayer).toBe(true);
-    expect([...looks.values()][0]?.affinity).toBe('brasa');
     expect([...looks.values()][2]?.teamColor).toBe(rival?.color);
   });
 
