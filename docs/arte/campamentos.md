@@ -197,7 +197,9 @@ y lo pinta `src/grimoire-book.css`, que se carga después de `styles.css`.
   plan"**: hasta tres notas de una línea al margen, con una raya de la tinta del plan (huecos, un
   hechizo en un momento que no le calza, una Defensa que se cansa con el Ataque, una sinergia).
   Las que se arreglan llevan "›" y abren el momento; "Plan listo" va en verde y la sinergia que no
-  descubriste, en cursiva y sin nombrarla.
+  descubriste, en cursiva y sin nombrarla. Debajo, **"El libro propone"** (o "El libro pregunta"
+  tras probar algo): una nota con raya de lacre y dos palabras subrayadas para decidir. Mientras
+  algo está a prueba, la nota va con raya punteada y en cursiva.
 - **Marcadores de uso.** Por el borde izquierdo del libro asoman cinco cintas de tela teñida,
   metidas entre las hojas, con el signo de para qué sirve (Daño, Control, Cura, Apoyo,
   Movimiento), sin palabras. Hacen juego con las cintas de los elementos arriba. Tocar una la saca

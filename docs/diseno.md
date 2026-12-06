@@ -67,8 +67,17 @@ es lo vigente.
     el descanso de ese elemento) o un Remate que espera al Ataque, y una sinergia (un par que es
     seguidilla o reacción, o un Ataque que es el primer paso de la seguidilla del Remate). Si no hay
     nada que arreglar dice "Plan listo". Tocar una nota abre el momento que la arregla; la sinergia
-    que no descubriste se insinúa sin nombrarla. Lo que sigue: propuestas del libro, huellas de
-    seguidillas, la lección de la partida y cambiar de plan entre rondas.
+    que no descubriste se insinúa sin nombrarla. **El libro propone** (`game/planAdvice.ts`), una
+    cosa a la vez: un hechizo que conoces y hace el mismo trabajo que uno de tu plan (mismo uso y
+    misma clase en el campo según la prueba de `probeSpell`: proyectil, carga, muro…), primero los
+    que nunca lanzaste; si repites mucho uno (15 lanzamientos o más), uno del mismo uso que nunca
+    lanzaste. Dice la diferencia concreta y lo que cuesta (daño, alcance, cuánto tarda, cuánto
+    descansa, qué elemento nuevo cansa), nunca "mejor". "Probar en Ataque" lo pone a prueba para
+    la próxima partida (el entrenamiento no cuenta) y después el libro pregunta "¿Te lo quedas?"
+    ("Me lo quedo" o vuelve lo de antes). "No, gracias" la descarta para siempre
+    (`crisol.propuestas`). Una propuesta sin leer o una pregunta pendiente ponen una gota de lacre
+    en la cinta del plan. Lo que sigue: huellas de seguidillas, la lección de la partida y cambiar
+    de plan entre rondas.
   - **La receta de dos elementos** (`packages/content/src/recipes.ts`): el primer elemento dice de
     qué está hecho y el segundo, qué hace. Brasa golpea, Tormenta te mueve, Marea protege o
     estorba, Raíz se queda en el campo y Umbra engaña o maldice. El Grimorio muestra siempre los

@@ -9,31 +9,48 @@ import { type GameRules, SPELL_WEAVES, type SpellId, TICK_RATE, type Weave } fro
 import { el } from './dom';
 import { intentTag } from './intentTag';
 
-const seconds = (ticks: number): string =>
+export const seconds = (ticks: number): string =>
   `${(ticks / TICK_RATE).toLocaleString('es-CL', { maximumFractionDigits: 1 })} s`;
-const meters = (m: number): string =>
+export const meters = (m: number): string =>
   `${m.toLocaleString('es-CL', { maximumFractionDigits: 1 })} m`;
+
+/** Los números de un hechizo que se comparan entre sí (los que tiene). */
+export interface SpellNumbers {
+  readonly damage: number | null;
+  readonly range: number | null;
+  readonly radius: number | null;
+  readonly duration: number | null;
+  /** Cuánto tarda en salir, en ticks. */
+  readonly cast: number | null;
+}
+
+/** Los números de un hechizo leídos de las reglas: nunca quedan desactualizados. */
+export function spellNumbers(spell: SpellId, rules: GameRules): SpellNumbers {
+  const values = (rules.spells as unknown as Record<string, Record<string, unknown>>)[spell] ?? {};
+  const num = (key: string): number | null =>
+    typeof values[key] === 'number' ? (values[key] as number) : null;
+  const radius = num('radius');
+  return {
+    damage: num('damage') || null,
+    range: num('range') ?? num('distance') ?? num('length'),
+    radius: radius && radius >= 1 ? radius : null,
+    duration: num('durationTicks') || null,
+    cast: rules.weave.castTicksByLength[SPELL_WEAVES[spell].length - 1] ?? null,
+  };
+}
 
 /**
  * Los datos de un hechizo leídos de las reglas: así nunca quedan desactualizados si se ajusta el
  * balance. Solo lo que el hechizo tiene: daño, alcance, radio, duración y cuánto tarda en salir.
  */
 export function spellFacts(spell: SpellId, rules: GameRules): string[] {
-  const values = (rules.spells as unknown as Record<string, Record<string, unknown>>)[spell] ?? {};
-  const num = (key: string): number | null =>
-    typeof values[key] === 'number' ? (values[key] as number) : null;
+  const n = spellNumbers(spell, rules);
   const facts: string[] = [];
-  const damage = num('damage');
-  if (damage) facts.push(`Daño ${damage}`);
-  const range = num('range') ?? num('distance') ?? num('length');
-  if (range) facts.push(`Alcance ${meters(range)}`);
-  const radius = num('radius');
-  if (radius && radius >= 1) facts.push(`Radio ${meters(radius)}`);
-  const duration = num('durationTicks');
-  if (duration) facts.push(`Dura ${seconds(duration)}`);
-  const length = SPELL_WEAVES[spell].length;
-  const cast = rules.weave.castTicksByLength[length - 1];
-  if (cast) facts.push(`Sale en ${seconds(cast)}`);
+  if (n.damage) facts.push(`Daño ${n.damage}`);
+  if (n.range) facts.push(`Alcance ${meters(n.range)}`);
+  if (n.radius) facts.push(`Radio ${meters(n.radius)}`);
+  if (n.duration) facts.push(`Dura ${seconds(n.duration)}`);
+  if (n.cast) facts.push(`Sale en ${seconds(n.cast)}`);
   return facts;
 }
 

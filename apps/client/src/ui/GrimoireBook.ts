@@ -27,6 +27,7 @@ import {
   spellOf,
   type Weave,
 } from '@crisol/core';
+import { AdviceMemory } from '../game/AdviceMemory';
 import {
   type BattlePlans,
   MOMENT_HINTS,
@@ -40,10 +41,12 @@ import {
 import type { ComboLog, OwnCombo } from '../game/ComboLog';
 import type { Grimoire } from '../game/Grimoire';
 import { comboPage, type GrimoireSeen, spellPage } from '../game/GrimoireSeen';
+import type { PlayerRecord } from '../game/PlayerStats';
+import { adviseOne, type PlanAdvice } from '../game/planAdvice';
 import { readPlan } from '../game/planNotes';
 import { spellStepsView } from './comboSteps';
 import { el, query } from './dom';
-import { escapeFrom, spellAnswer, statusesLeftBy } from './grimoireAnswers';
+import { escapeFrom, spellAnswer, spellJob, statusesLeftBy } from './grimoireAnswers';
 import { missingLine, ribbonUrl, sealHtml } from './grimoireInk';
 import { BOOKMARK_ICON, elementIcon } from './icons';
 import { intentIcon, intentMark } from './intentTag';
@@ -192,6 +195,9 @@ export class GrimoireBook {
   onTry: ((practice: Practice) => void) | null = null;
   /** Se leyó una página: el menú vuelve a contar las nuevas. */
   onRead: (() => void) | null = null;
+  /** Tu historial (partidas jugadas y hechizos lanzados): de ahí salen las propuestas. */
+  stats: (() => PlayerRecord) | null = null;
+  private readonly advice = new AdviceMemory();
 
   constructor(
     parent: HTMLElement,
@@ -298,18 +304,20 @@ export class GrimoireBook {
       tab.setAttribute('aria-pressed', String(id === this.tab));
       const log = this.comboLog;
       const fresh =
-        id === this.tab || id === 'plan'
+        id === this.tab
           ? false
-          : id === 'combos'
-            ? COMBOS.some(
-                (c) => !c.reaction && log?.isUnlocked(c) && this.seen.isNew(comboPage(c.id)),
-              )
-            : ALL_WEAVES.some(
-                (w) => w[0] === id && grimoire.has(w) && this.seen.isNew(spellPage(w)),
-              ) ||
-              this.reactionsOf(id).some(
-                (c) => log?.isUnlocked(c) && this.seen.isNew(comboPage(c.id)),
-              );
+          : id === 'plan'
+            ? this.planWaiting()
+            : id === 'combos'
+              ? COMBOS.some(
+                  (c) => !c.reaction && log?.isUnlocked(c) && this.seen.isNew(comboPage(c.id)),
+                )
+              : ALL_WEAVES.some(
+                  (w) => w[0] === id && grimoire.has(w) && this.seen.isNew(spellPage(w)),
+                ) ||
+                this.reactionsOf(id).some(
+                  (c) => log?.isUnlocked(c) && this.seen.isNew(comboPage(c.id)),
+                );
       tab.classList.toggle('fresh', fresh);
     }
 
@@ -999,6 +1007,7 @@ export class GrimoireBook {
       el('p', 'grimoire-entry-intent', 'Lo que llevas a la partida'),
     );
     this.planNotes(entry);
+    this.planProposal(entry);
     const plan = this.plans.active;
     for (const moment of PLAN_MOMENTS) {
       entry.append(el('h4', 'grimoire-entry-label', MOMENT_NAMES[moment]));
@@ -1052,6 +1061,103 @@ export class GrimoireBook {
       list.append(line);
     }
     entry.append(list);
+  }
+
+  /** Cuántas partidas llevas (el entrenamiento no cuenta). */
+  private played(): number {
+    return this.stats?.().played ?? 0;
+  }
+
+  /** Lo que hiciste a prueba ya pasó por una partida: toca preguntar. */
+  private trialDue(): boolean {
+    const trial = this.plans.trial;
+    return trial !== null && this.played() > trial.played;
+  }
+
+  /** La propuesta de ahora, si hay una (y nada a prueba). */
+  private proposal(): PlanAdvice | null {
+    const grimoire = this.grimoire;
+    if (!grimoire || this.plans.trial) return null;
+    const rules = this.rules();
+    return adviseOne({
+      plan: this.plans.active,
+      known: ALL_WEAVES.filter((w) => grimoire.has(w)),
+      jobOf: (w) => spellJob(rules, w),
+      casts: this.stats?.().spells ?? {},
+      dismissed: (key) => this.advice.isDismissed(key),
+      rules,
+    });
+  }
+
+  /** La gota de lacre en la cinta del plan: una pregunta pendiente o una propuesta sin leer. */
+  private planWaiting(): boolean {
+    if (this.trialDue()) return true;
+    const advice = this.proposal();
+    return advice !== null && !this.advice.isSeen(advice.key);
+  }
+
+  /**
+   * Lo que el libro propone, una cosa a la vez: probar un hechizo en tu plan. Si ya lo probaste
+   * en una partida, pregunta si te lo quedas; mientras no, dice qué está a prueba.
+   */
+  private planProposal(entry: HTMLElement): void {
+    const trial = this.plans.trial;
+    const buttons = el('div', 'grimoire-entry-links');
+    const button = (label: string, act: () => void): void => {
+      const b = el('button', 'grimoire-ink-button grimoire-entry-link', label);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        act();
+        this.reading = { kind: 'plan' };
+        this.render(true);
+      });
+      buttons.append(b);
+    };
+    const before = (): string => {
+      const slot = trial?.before;
+      if (!slot) return 'Dejarlo vacío';
+      return `Vuelve ${slot.kind === 'spell' ? spellName(slot.weave) : slot.combo.name}`;
+    };
+    if (trial && this.trialDue()) {
+      entry.append(
+        el('h4', 'grimoire-entry-label', 'El libro pregunta'),
+        el(
+          'p',
+          'grimoire-plan-note advice',
+          `Probaste ${spellName(trial.weave)} en ${MOMENT_NAMES[trial.moment]}. ¿Te lo quedas?`,
+        ),
+      );
+      button('Me lo quedo', () => this.plans.keepTrial());
+      button(before(), () => this.plans.undoTrial());
+      entry.append(buttons);
+      return;
+    }
+    if (trial) {
+      entry.append(
+        el(
+          'p',
+          'grimoire-plan-note trial',
+          `A prueba en tu próxima partida: ${spellName(trial.weave)} en ${MOMENT_NAMES[trial.moment]}.`,
+        ),
+      );
+      button('Dejarlo como estaba', () => this.plans.undoTrial());
+      entry.append(buttons);
+      return;
+    }
+    const advice = this.proposal();
+    if (!advice) return;
+    this.advice.markSeen(advice.key);
+    const read = el('button', 'grimoire-plan-note advice', advice.text);
+    read.type = 'button';
+    read.addEventListener('click', () => this.read({ kind: 'spell', weave: advice.weave }));
+    entry.append(el('h4', 'grimoire-entry-label', 'El libro propone'), read);
+    button(`Probar en ${MOMENT_NAMES[advice.moment]}`, () => {
+      // Probada, no vuelve a proponerse: después de la partida se decide si queda.
+      this.advice.dismiss(advice.key);
+      this.plans.startTrial(advice.moment, advice.weave, this.played());
+    });
+    button('No, gracias', () => this.advice.dismiss(advice.key));
+    entry.append(buttons);
   }
 
   /**

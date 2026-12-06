@@ -72,6 +72,11 @@ export function answerKind(result: SpellProbe): SpellAnswer | null {
 
 const elementName = (id: string): string => ELEMENTS.find((e) => e.id === id)?.name ?? id;
 
+/** Qué trabajo hace un hechizo en el campo (proyectil, carga, muro…), según la prueba. */
+export function spellJob(rules: GameRules, weave: Weave): string | null {
+  return answerKind(probe(rules, weave, null));
+}
+
 /** Cómo responderle a un hechizo, en una frase (o nada si no hay qué esquivar). */
 export function spellAnswer(rules: GameRules, weave: Weave): string | null {
   const first = weave[0];

@@ -66,4 +66,23 @@ describe('BattlePlans', () => {
     expect(plans.activeIndex).toBe(2);
     expect(plans.plans[0]?.attack).toBeNull();
   });
+
+  it('a prueba: tras la próxima partida, te lo quedas o vuelve lo de antes', () => {
+    const plans = new BattlePlans();
+    plans.set('defense', { kind: 'spell', weave: SPELL_WEAVES.step });
+    plans.startTrial('defense', SPELL_WEAVES.comet, 4);
+    const again = new BattlePlans();
+    expect(again.trial?.played).toBe(4);
+    expect(again.active.defense).toEqual({ kind: 'spell', weave: SPELL_WEAVES.comet });
+    again.undoTrial();
+    expect(again.trial).toBeNull();
+    expect(new BattlePlans().active.defense).toEqual({ kind: 'spell', weave: SPELL_WEAVES.step });
+
+    again.startTrial('defense', SPELL_WEAVES.comet, 5);
+    again.keepTrial();
+    expect(new BattlePlans().active.defense).toEqual({ kind: 'spell', weave: SPELL_WEAVES.comet });
+    again.startTrial('attack', SPELL_WEAVES.spark, 5);
+    again.set('attack', null);
+    expect(again.trial).toBeNull();
+  });
 });

@@ -259,6 +259,7 @@ const grimoireBook = new GrimoireBook(
 );
 grimoireBook.onRead = () => refreshGrimoireBadge();
 grimoireBook.onTry = (practice) => tryFromGrimoire(practice);
+grimoireBook.stats = () => playerStats.record;
 refreshGrimoireBadge();
 const glyphPicker = new GlyphPicker(uiRoot, (glyph) => match?.chooseGlyph(glyph));
 const trainingPanel = new TrainingPanel(
