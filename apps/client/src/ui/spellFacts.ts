@@ -18,7 +18,7 @@ const meters = (m: number): string =>
  * Los datos de un hechizo leídos de las reglas: así nunca quedan desactualizados si se ajusta el
  * balance. Solo lo que el hechizo tiene: daño, alcance, radio, duración y cuánto tarda en salir.
  */
-function spellFacts(spell: SpellId, rules: GameRules): string[] {
+export function spellFacts(spell: SpellId, rules: GameRules): string[] {
   const values = (rules.spells as unknown as Record<string, Record<string, unknown>>)[spell] ?? {};
   const num = (key: string): number | null =>
     typeof values[key] === 'number' ? (values[key] as number) : null;

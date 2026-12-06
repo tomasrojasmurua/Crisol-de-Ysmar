@@ -4,8 +4,12 @@
  * Es el libro que el maestro abre en la Historia, donde los nombres se borran. Abierto sobre la
  * mesa, ocupa la pantalla entera: lo descubierto está escrito en tinta, lo que falta son nombres
  * borrados, las pestañas son cintas que cuelgan del libro y cada elemento tiene su sello de cera.
- * La hoja izquierda es el índice (el elemento, el filtro, los grupos y tu bolsillo) y la derecha
- * se lee de arriba abajo, grupo tras grupo (ui/grimoireIndex.ts).
+ * La hoja izquierda es la lista de nombres y la derecha, la página del que tocaste.
+ *
+ * Todo lo escrito es tinta de la hoja: se multiplica con el pergamino (la fibra se ve a través
+ * de las letras), los signos van en pigmento mezclado con tinta y sin brillo, y la página que
+ * se lee pasa por un filtro de tinta corrida (#grimoire-ink en ui/GrimoireBook.ts). Lo único que
+ * va encima del papel son los objetos: las cintas y los sellos de cera.
  *
  * Va en su propio archivo, cargado después de styles.css: pisa el estilo de panel oscuro que el
  * Grimorio comparte con el resto de la interfaz.
@@ -115,18 +119,6 @@
   filter: drop-shadow(0 1px 0.5px rgba(40, 20, 5, 0.95)) drop-shadow(0 0 3px rgba(40, 20, 5, 0.55));
 }
 
-#ui .grimoire .grimoire-progress {
-  margin-top: 0;
-  font-family: var(--pen);
-  font-style: italic;
-  font-size: 13.5px;
-  color: var(--quill-soft);
-}
-
-#ui .grimoire .grimoire-progress-track {
-  display: none;
-}
-
 /* Las cintas cuelgan del borde de arriba; la abierta baja un poco más. */
 #ui .grimoire .grimoire-tabs {
   position: absolute;
@@ -181,37 +173,57 @@
   pointer-events: none;
 }
 
-#ui .grimoire .grimoire-tab-count {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-/* Algo nuevo en otra cinta: una gota de luz de la Trama. */
+/* Algo nuevo en otra cinta: una gota de lacre. */
 #ui .grimoire .grimoire-tab.fresh::after {
   content: "";
   position: absolute;
   top: 6px;
-  right: 3px;
+  right: 2px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--trama);
-  box-shadow: 0 0 6px var(--trama);
+  background: radial-gradient(circle at 35% 35%, #c2482a, #7a1d0c);
+  box-shadow: 0 1px 1px rgba(30, 10, 3, 0.6);
 }
 
 /* ----- Las hojas ----- */
 
-#ui .grimoire .grimoire-index,
-#ui .grimoire .grimoire-list {
+#ui .grimoire .grimoire-ink-defs {
   position: absolute;
-  top: calc(var(--page-top) + 66px);
-  bottom: calc(var(--page-bottom) + 8px);
-  flex: none;
-  padding: 0 4px 0 0;
+  width: 0;
+  height: 0;
+}
+
+#ui .grimoire .grimoire-leaf {
+  position: absolute;
+  top: calc(var(--page-top) + 40px);
+  bottom: calc(var(--page-bottom) + 6px);
+  left: var(--page-side);
+  right: calc(50% + var(--gutter) / 2);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#ui .grimoire .grimoire-page {
+  position: absolute;
+  top: calc(var(--page-top) + 58px);
+  bottom: calc(var(--page-bottom) + 6px);
+  left: calc(50% + var(--gutter) / 2);
+  right: var(--page-side);
+  padding: 0 4px 16px 6px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+#ui .grimoire .grimoire-list {
+  flex: 1;
+  min-height: 0;
+  padding: 2px 4px 22px 0;
   border: 0;
+  border-image: none;
   border-radius: 0;
   background: none;
   box-shadow: none;
@@ -220,438 +232,450 @@
   overscroll-behavior: contain;
   scrollbar-width: none;
   touch-action: pan-y;
-  font-family: var(--pen);
-  color: var(--quill);
-  /* Los bordes se desvanecen: se nota que la hoja sigue más abajo. */
+  /* Los bordes se desvanecen: se nota que la lista sigue más abajo. */
   -webkit-mask-image: linear-gradient(
     180deg,
     transparent,
-    #000 10px,
-    #000 calc(100% - 26px),
+    #000 8px,
+    #000 calc(100% - 24px),
     transparent
   );
-  mask-image: linear-gradient(180deg, transparent, #000 10px, #000 calc(100% - 26px), transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 8px, #000 calc(100% - 24px), transparent);
 }
 
-#ui .grimoire .grimoire-index {
-  left: var(--page-side);
-  right: calc(50% + var(--gutter) / 2);
-  padding-top: 2px;
-}
-
-#ui .grimoire .grimoire-list {
-  left: calc(50% + var(--gutter) / 2);
-  right: var(--page-side);
-  padding-bottom: 24px;
-}
-
-#ui .grimoire .grimoire-index::-webkit-scrollbar,
-#ui .grimoire .grimoire-list::-webkit-scrollbar {
+#ui .grimoire .grimoire-list::-webkit-scrollbar,
+#ui .grimoire .grimoire-page::-webkit-scrollbar {
   display: none;
 }
 
-#ui .grimoire .grimoire-list * {
-  touch-action: pan-y;
-}
-
-/* El índice: un renglón por grupo, con puntos hasta la cuenta, como el de un libro. */
-#ui .grimoire .grimoire-toc {
-  display: flex;
-  flex-direction: column;
-  margin: 6px 0 2px;
-}
-
-#ui .grimoire .grimoire-toc-item {
-  position: relative;
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-height: 30px;
-  padding: 3px 2px 1px 16px;
-  border: 0;
-  background: none;
-  box-shadow: none;
+/* Lo escrito se multiplica con el papel: la tinta toma su fibra y sus manchas. */
+#ui .grimoire .grimoire-leaf-name,
+#ui .grimoire .grimoire-list,
+#ui .grimoire .grimoire-page {
+  mix-blend-mode: multiply;
   font-family: var(--pen);
-  font-size: 17px;
-  color: var(--quill-soft);
-  text-align: left;
-  touch-action: manipulation;
-}
-
-#ui .grimoire .grimoire-toc-item:active {
-  background: rgba(130, 80, 25, 0.12);
-}
-
-#ui .grimoire .grimoire-toc-leader {
-  flex: 1;
-  min-width: 12px;
-  border-bottom: 1.5px dotted var(--quill-faint);
-  transform: translateY(-4px);
-}
-
-#ui .grimoire .grimoire-toc-count {
-  font-style: italic;
-  font-size: 14px;
-}
-
-/* El grupo que estás leyendo: tinta llena y el nudo de su elemento al margen. */
-#ui .grimoire .grimoire-toc-item.current {
   color: var(--quill);
+  text-shadow: 0 0 0.6px rgba(43, 25, 11, 0.45);
 }
 
-#ui .grimoire .grimoire-toc-item.current::before {
-  content: "";
-  position: absolute;
-  left: 3px;
-  top: calc(50% + 2px);
-  width: 6px;
-  height: 6px;
-  border: 1.5px solid color-mix(in srgb, var(--element) 55%, #2b190b);
-  background: color-mix(in srgb, var(--element) 45%, transparent);
-  transform: translateY(-50%) rotate(45deg);
-}
-
-#ui .grimoire .grimoire-toc-item.fresh .grimoire-toc-name::after {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-left: 6px;
-  vertical-align: 0.3em;
-  border-radius: 50%;
-  background: var(--trama);
-  box-shadow: 0 0 5px var(--trama);
-}
-
-#ui .grimoire .grimoire-section-head {
+/* La cabecera de la hoja: el sello de cera (va sobre el papel) y el elemento escrito. */
+#ui .grimoire .grimoire-leaf-head {
+  display: flex;
+  align-items: center;
   gap: 8px;
-  padding-bottom: 6px;
+  padding: 0 0 4px;
   margin-bottom: 2px;
   border-bottom: 1px solid var(--quill-faint);
-  break-inside: avoid;
-  break-after: avoid;
 }
 
-#ui .grimoire .grimoire-section-sigil {
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 0;
-  background: none;
+#ui .grimoire .grimoire-leaf-sigil {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
   color: var(--quill);
+  --icon-size: 22px;
 }
 
-#ui .grimoire .grimoire-section-sigil .grimoire-seal {
-  width: 36px;
-  height: 36px;
+#ui .grimoire .grimoire-leaf-sigil .grimoire-seal {
+  width: 32px;
+  height: 32px;
 }
 
-#ui .grimoire .grimoire-section-text h3 {
-  font-family: var(--pen);
-  font-size: 21px;
+#ui .grimoire .grimoire-leaf-name {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.1;
   letter-spacing: 0.01em;
-  color: var(--quill);
 }
 
-#ui .grimoire .grimoire-section-count,
-#ui .grimoire .grimoire-section-text p {
-  font-family: var(--pen);
+#ui .grimoire .grimoire-leaf-count {
+  margin-left: 8px;
   font-style: italic;
   font-size: 13.5px;
   color: var(--quill-soft);
 }
 
+/* Cada grupo, un rótulo chico en el pigmento del elemento. */
 #ui .grimoire .grimoire-group {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
-#ui .grimoire .grimoire-group-title,
-#ui .grimoire .grimoire-school .grimoire-group-title,
-#ui .grimoire .grimoire-pocket .grimoire-group-title {
-  margin: 0 0 2px;
+#ui .grimoire .grimoire-group-title {
+  margin: 0 0 1px 16px;
   font-family: var(--display);
   font-size: 10.5px;
   font-weight: 700;
-  color: color-mix(in srgb, var(--element, #8a5a12) 32%, #2b190b);
-  break-after: avoid;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--element, #8a5a12) 38%, #2b190b);
+  text-shadow: none;
 }
 
-#ui .grimoire .grimoire-group-count {
-  font-family: var(--pen);
+#ui .grimoire .grimoire-group-note {
+  margin: 0 0 2px 16px;
   font-style: italic;
-  font-weight: 400;
   font-size: 12.5px;
-  letter-spacing: 0.02em;
-  text-transform: none;
+  line-height: 1.25;
   color: var(--quill-soft);
 }
 
-#ui .grimoire .grimoire-grid,
-#ui .grimoire .grimoire-grid.wide {
-  display: block;
-}
-
-/* Cada hechizo, una línea escrita en la hoja: sin caja, con un renglón tenue debajo. */
-#ui .grimoire .grimoire-spell {
+/* Un renglón: los signos, el nombre y para qué sirve. Sin caja: tinta y un renglón tenue. */
+#ui .grimoire .grimoire-line {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
   width: 100%;
-  min-height: 34px;
-  gap: 8px;
-  padding: 3px 4px;
+  min-height: 32px;
+  margin: 0;
+  padding: 2px 4px 2px 16px;
   border: 0;
-  border-bottom: 1px solid rgba(60, 36, 15, 0.12);
+  border-bottom: 1px solid rgba(60, 36, 15, 0.1);
   border-radius: 0;
   background: none;
   box-shadow: none;
   font-family: var(--pen);
   font-size: 17px;
+  line-height: 1.1;
   color: var(--quill);
-  break-inside: avoid;
+  text-align: left;
+  touch-action: pan-y;
 }
 
-#ui .grimoire button.grimoire-spell:active {
-  border-color: rgba(60, 36, 15, 0.12);
-  background: rgba(130, 80, 25, 0.14);
+#ui .grimoire button.grimoire-line:active {
+  background: rgba(130, 80, 25, 0.12);
 }
 
-/* Tu linaje: una raya del color de su elemento al margen, como subrayado a pluma. */
-#ui .grimoire .grimoire-spell.school {
-  border-color: rgba(60, 36, 15, 0.12);
-  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--element) 70%, #3a2210);
-  padding-left: 10px;
+#ui .grimoire .grimoire-line-name {
+  min-width: 0;
 }
 
-#ui .grimoire .grimoire-school-role,
-#ui .grimoire .grimoire-recipe-rule,
-#ui .grimoire .grimoire-filter-empty {
-  font-family: var(--pen);
-  font-style: italic;
-  font-size: 13px;
-  color: var(--quill-soft);
-}
-
-#ui .grimoire .grimoire-recipe-role {
-  font-family: var(--pen);
-  font-style: italic;
-  font-size: 13px;
-  color: color-mix(in srgb, var(--second) 42%, #2b190b);
-}
-
-#ui .grimoire .grimoire-recipe-spell.unknown {
-  border-style: solid;
-  border-color: rgba(60, 36, 15, 0.12);
-}
-
-/* Los signos de cada tejido llevan un filo de tinta para leerse sobre el pergamino. */
-#ui .grimoire .weave-glyph .icon,
-#ui .grimoire .intent-mark .icon-intent {
-  filter: drop-shadow(0 0 0.8px #2b190b) drop-shadow(0 0 0.8px #2b190b)
-    drop-shadow(0 0 0.5px #2b190b);
-}
-
-/* Lo que falta: nombres borrados, tinta que ya no se lee, y al pie cuántos son. */
-#ui .grimoire .grimoire-erased {
-  --h: 30px;
-  display: block;
-  width: calc(var(--h) * 3.125);
-  height: var(--h);
-  margin: 2px 0 0 4px;
-  background:
-    url("/grimorio/nombres-borrados.webp") 0 calc(var(--erased) * var(--h) * -1) /
-    calc(var(--h) * 3.125) calc(var(--h) * 8) no-repeat;
-  opacity: 0.8;
-  break-inside: avoid;
-}
-
-#ui .grimoire .grimoire-erased:nth-of-type(even) {
-  margin-left: 22px;
-  opacity: 0.62;
-}
-
-#ui .grimoire .grimoire-recipe-spell .grimoire-erased {
-  --h: 24px;
-  margin: 0;
-}
-
-#ui .grimoire .grimoire-spell.missing {
-  min-height: 26px;
-  justify-content: flex-start;
-  border: 0;
-  background: none;
-  font-family: var(--pen);
-  font-style: italic;
-  font-size: 13.5px;
-  color: var(--quill-soft);
-}
-
-#ui .grimoire .grimoire-add {
-  min-height: 34px;
-  font-style: italic;
-  color: var(--quill);
-  text-decoration: underline;
-  text-decoration-color: var(--quill-faint);
-  text-underline-offset: 3px;
-}
-
-/* Recién descubierto: el nombre vuelve a escribirse, de izquierda a derecha, sobre la mancha. */
-#ui .grimoire .grimoire-spell.fresh {
-  border-color: rgba(60, 36, 15, 0.12);
-  box-shadow: none;
-}
-
-#ui .grimoire .grimoire-spell.fresh::before {
+/* El renglón que se está leyendo: el nudo del elemento al margen, como en los menús. */
+#ui .grimoire .grimoire-line.reading::before {
   content: "";
   position: absolute;
-  left: 30px;
+  left: 3px;
   top: 50%;
-  width: 94px;
-  height: 30px;
-  margin-top: -15px;
-  background: url("/grimorio/nombres-borrados.webp") 0 -60px / 94px 240px no-repeat;
-  opacity: 0;
-  animation: ink-ghost 1.8s ease-out both;
-  pointer-events: none;
+  width: 6px;
+  height: 6px;
+  border: 1.5px solid color-mix(in srgb, var(--element) 55%, #2b190b);
+  background: color-mix(in srgb, var(--element) 50%, #2b190b);
+  transform: translateY(-50%) rotate(45deg);
 }
 
-#ui .grimoire .grimoire-spell.fresh .grimoire-spell-name {
-  animation: ink-write 1.5s cubic-bezier(0.4, 0, 0.3, 1) 0.35s both;
+#ui .grimoire .grimoire-line.reading .grimoire-line-name {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--element) 45%, #2b190b);
+  text-underline-offset: 4px;
 }
 
-@keyframes ink-ghost {
-  0%,
-  20% {
-    opacity: 0.75;
-  }
+/* Recién descubierto: una estrella de lacre y el nombre que vuelve a escribirse. */
+#ui .grimoire .grimoire-line.fresh .grimoire-line-name::after {
+  content: "✦";
+  display: inline-block;
+  margin-left: 5px;
+  font-size: 11px;
+  vertical-align: 0.35em;
+  color: #8c2a12;
+}
 
-  to {
-    opacity: 0;
-  }
+/* Solo al abrir la pestaña: al volver a dibujarla (el bolsillo, por ejemplo) no se reescribe. */
+#ui .grimoire .grimoire-list.first-draw .grimoire-line.fresh .grimoire-line-name {
+  animation: ink-write 1.4s cubic-bezier(0.4, 0, 0.3, 1) 0.3s both;
 }
 
 @keyframes ink-write {
   from {
-    clip-path: inset(0 100% 0 0);
-    filter: blur(0.6px);
+    clip-path: inset(-20% 100% -20% 0);
   }
 
   to {
-    clip-path: inset(0 0 0 0);
-    filter: blur(0);
+    clip-path: inset(-20% 0 -20% 0);
   }
 }
 
-#ui .grimoire .grimoire-fresh-mark {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  font-family: var(--pen);
-  font-style: italic;
-  font-weight: 400;
-  font-size: 13px;
-  letter-spacing: 0.02em;
-  text-transform: none;
-  color: #8c2a12;
-}
-
 #ui .grimoire .grimoire-pocket-mark {
+  margin-left: auto;
   color: #8c2a12;
+  --icon-size: 15px;
 }
 
-/* Combos: el nombre en tinta, sus pasos y qué pasa, como una receta anotada. */
-#ui .grimoire .grimoire-combo {
-  padding: 6px 4px 8px;
+/* De dos elementos sin descubrir: el tejido apagado y qué hace, sin nombre. */
+#ui .grimoire .grimoire-line.unknown .weave-glyphs {
+  opacity: 0.45;
 }
 
-#ui .grimoire .grimoire-combo .grimoire-spell-name {
-  font-family: var(--pen);
-  font-size: 18px;
-  color: var(--quill);
+#ui .grimoire .grimoire-line-role {
+  font-style: italic;
+  font-size: 14px;
+  color: color-mix(in srgb, var(--second) 40%, #2b190b);
+  opacity: 0.8;
 }
 
-#ui .grimoire .grimoire-combo-level {
-  color: #8a5a12;
-}
-
-#ui .grimoire .grimoire-combo-detail {
-  font-family: var(--pen);
+/* Lo que falta: un nombre borrado y cuántos son. */
+#ui .grimoire .grimoire-missing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  margin: 0;
+  padding-left: 16px;
   font-style: italic;
   font-size: 13.5px;
   color: var(--quill-soft);
 }
 
-#ui .grimoire .grimoire-combo-tag {
-  border-color: var(--quill-faint);
-  font-family: var(--pen);
+#ui .grimoire .grimoire-erased {
+  --h: 22px;
+  flex: none;
+  display: block;
+  width: calc(var(--h) * 3.125);
+  height: var(--h);
+  background:
+    url("/grimorio/nombres-borrados.webp") 0 calc(var(--erased) * var(--h) * -1) /
+    calc(var(--h) * 3.125) calc(var(--h) * 8) no-repeat;
+  opacity: 0.6;
+}
+
+#ui .grimoire .grimoire-add {
+  font-style: italic;
+  font-size: 15px;
   color: var(--quill-soft);
+}
+
+#ui .grimoire .grimoire-line.combo .grimoire-line-level {
+  margin-left: auto;
+}
+
+#ui .grimoire .grimoire-line.combo .grimoire-line-level,
+#ui .grimoire .grimoire-entry-level {
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  color: #8a5a12;
+}
+
+#ui .grimoire .grimoire-line.own {
+  justify-content: space-between;
+}
+
+/* Los signos de un tejido: pigmento del elemento mezclado con tinta, sin brillo. */
+#ui .grimoire .weave-glyphs {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+}
+
+#ui .grimoire .weave-glyph {
+  color: color-mix(in srgb, var(--element) 60%, #2b190b);
+  --icon-size: 17px;
+}
+
+#ui .grimoire .weave-glyph .icon,
+#ui .grimoire .intent-mark .icon-intent,
+#ui .grimoire .combo-free .icon {
+  filter: none;
+}
+
+/* Para qué sirve, en una columna al margen derecho: se recorre con la vista de arriba abajo. */
+#ui .grimoire .grimoire-line > .intent-mark {
+  margin-left: auto;
+}
+
+#ui .grimoire .grimoire-line > .intent-mark + .grimoire-pocket-mark {
+  margin-left: 0;
+}
+
+#ui .grimoire .intent-mark {
+  flex: none;
+  color: color-mix(in srgb, var(--intent) 50%, #2b190b);
+  --icon-size: 14px;
+}
+
+/* ----- La página que se lee (hoja derecha) ----- */
+
+#ui .grimoire .grimoire-entry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  filter: url("#grimoire-ink");
+}
+
+#ui .grimoire .grimoire-entry-weave {
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+#ui .grimoire .grimoire-entry-weave .weave-glyph {
+  --icon-size: 28px;
+}
+
+#ui .grimoire .grimoire-entry-name {
+  margin: 0;
+  font-family: var(--pen);
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  color: var(--quill);
+}
+
+#ui .grimoire .grimoire-entry-name.unknown {
+  font-style: italic;
+  color: var(--quill-soft);
+}
+
+#ui .grimoire .grimoire-entry-intent {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 2px 0 6px;
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--intent, #8a5a12) 45%, #2b190b);
+  text-shadow: none;
+  --icon-size: 14px;
+}
+
+#ui .grimoire .grimoire-entry-text {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.28;
+}
+
+#ui .grimoire .grimoire-entry-facts {
+  margin: 5px 0 0;
+  font-style: italic;
+  font-size: 14px;
+  color: var(--quill-soft);
+}
+
+/* La nota del maestro: otra mano, al margen y un poco torcida, en tinta más roja. */
+#ui .grimoire .grimoire-entry-lore {
+  margin: 10px 0 0 12px;
+  font-style: italic;
+  font-size: 15px;
+  line-height: 1.25;
+  color: #5b2512;
+  transform: rotate(-0.8deg);
+  transform-origin: left center;
+}
+
+#ui .grimoire .grimoire-entry-lore q {
+  quotes: "«" "»";
+}
+
+#ui .grimoire .grimoire-entry-lore-author {
+  margin-left: 6px;
+  font-family: var(--display);
+  font-style: normal;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+#ui .grimoire .grimoire-entry-foreign {
+  margin: 8px 0 0;
+  font-style: italic;
+  font-size: 15px;
+  color: #5a2a6e;
+}
+
+#ui .grimoire .grimoire-entry.empty .grimoire-entry-text {
+  margin-top: 30px;
+  font-style: italic;
+  color: var(--quill-soft);
+}
+
+#ui .grimoire .grimoire-entry .combo-steps {
+  margin: 4px 0 8px;
+}
+
+#ui .grimoire .grimoire-entry .combo-step {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  padding: 2px;
+  min-height: 0;
+}
+
+#ui .grimoire .grimoire-entry .combo-step .weave-glyph {
+  --icon-size: 24px;
 }
 
 #ui .grimoire .combo-arrow {
   color: var(--quill-soft);
 }
 
-/* Filtro por para qué sirve: palabras al margen, la elegida subrayada. */
-#ui .grimoire .grimoire-filter {
-  gap: 2px 4px;
-  margin: 6px 0 4px;
-  break-inside: avoid;
+/* Las acciones, palabras escritas y subrayadas: nada de botones encima del papel. */
+#ui .grimoire .grimoire-entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin-top: 10px;
 }
 
-#ui .grimoire .grimoire-filter-chip {
-  min-height: 30px;
-  padding: 2px 5px;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  font-family: var(--pen);
-  font-size: 14px;
-  color: var(--quill);
-}
-
-#ui .grimoire .grimoire-filter-chip.selected {
-  background: none;
-  color: var(--quill);
-  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--intent, #8a5a12) 60%, #2b190b);
-}
-
-#ui .grimoire .grimoire-filter-chip .icon-intent {
-  filter: drop-shadow(0 0 0.6px #2b190b) drop-shadow(0 0 0.6px #2b190b);
-}
-
-/* La guía de la primera vez: una nota al margen, con su Entendido. */
-#ui .grimoire .grimoire-guide {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  margin: 0 0 6px;
-  padding: 0 0 6px;
-  border: 0;
-  border-bottom: 1px solid var(--quill-faint);
-  border-radius: 0;
-  background: none;
-  break-inside: avoid;
-}
-
-#ui .grimoire .grimoire-guide p {
-  font-family: var(--pen);
-  font-style: italic;
-  font-size: 14px;
-  color: var(--quill);
-}
-
-#ui .grimoire .grimoire-guide strong {
-  font-style: normal;
-  color: var(--quill);
-}
-
-#ui .grimoire .grimoire-guide-ok {
-  min-height: 32px;
+#ui .grimoire .grimoire-ink-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
   padding: 0 2px;
   border: 0;
+  border-radius: 0;
   background: none;
   box-shadow: none;
-  font-family: var(--display);
-  font-size: 12px;
+  font-family: var(--pen);
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--quill);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: rgba(43, 25, 11, 0.45);
+  text-underline-offset: 5px;
+  touch-action: manipulation;
+  --icon-size: 17px;
+}
+
+#ui .grimoire .grimoire-ink-button:active {
+  background: rgba(130, 80, 25, 0.12);
+}
+
+#ui .grimoire .grimoire-ink-button.inside {
   color: #8c2a12;
+  text-decoration-color: rgba(140, 42, 18, 0.5);
+}
+
+#ui .grimoire .grimoire-ink-button:disabled {
+  opacity: 0.5;
+  text-decoration: none;
+}
+
+/* Al tocar un nombre, su página se escribe de arriba abajo, línea por línea. */
+#ui .grimoire .grimoire-entry.writing > * {
+  animation: ink-write 0.5s cubic-bezier(0.4, 0, 0.3, 1) both;
+}
+
+#ui .grimoire .grimoire-entry.writing > :nth-child(2) {
+  animation-delay: 0.06s;
+}
+
+#ui .grimoire .grimoire-entry.writing > :nth-child(3) {
+  animation-delay: 0.12s;
+}
+
+#ui .grimoire .grimoire-entry.writing > :nth-child(4) {
+  animation-delay: 0.18s;
+}
+
+#ui .grimoire .grimoire-entry.writing > :nth-child(n + 5) {
+  animation-delay: 0.24s;
 }
 
 /* Celulares bajos: el título y las cintas más chicos para dejarle altura a las hojas. */
@@ -675,147 +699,34 @@
     height: 23px;
   }
 
-  #ui .grimoire .grimoire-index,
-  #ui .grimoire .grimoire-list {
-    top: calc(var(--page-top) + 58px);
+  #ui .grimoire .grimoire-leaf {
+    top: calc(var(--page-top) + 36px);
   }
 
-  #ui .grimoire .grimoire-section-text p:not(.keep) {
-    display: none;
+  #ui .grimoire .grimoire-page {
+    top: calc(var(--page-top) + 52px);
+  }
+
+  #ui .grimoire .grimoire-entry-name {
+    font-size: 26px;
+  }
+}
+
+/* Hojas angostas: un poco menos de letra para que el nombre quepa en una línea. */
+@media (max-width: 700px) {
+  #ui .grimoire .grimoire-line {
+    font-size: 15.5px;
+  }
+
+  #ui .grimoire .grimoire-entry-text {
+    font-size: 15.5px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   #ui .grimoire .grimoire-book,
-  #ui .grimoire .grimoire-spell.fresh::before,
-  #ui .grimoire .grimoire-spell.fresh .grimoire-spell-name {
+  #ui .grimoire .grimoire-list.first-draw .grimoire-line.fresh .grimoire-line-name,
+  #ui .grimoire .grimoire-entry.writing > * {
     animation: none;
   }
-}
-
-/* ----- La ficha: una hoja suelta del mismo libro, encima del pliego ----- */
-
-#ui .grimoire .grimoire-detail {
-  background: rgba(20, 10, 4, 0.55);
-}
-
-#ui .grimoire .grimoire-card.spell-card {
-  border: 0;
-  border-radius: 3px;
-  background:
-    radial-gradient(ellipse at 50% 40%, rgba(255, 236, 196, 0.35), transparent 70%),
-    #d9b77f url("/grimorio/libro.webp") 25% 45% / 1600px auto;
-  box-shadow:
-    inset 0 0 30px rgba(90, 50, 15, 0.45),
-    0 14px 40px rgba(0, 0, 0, 0.6);
-  color: var(--quill);
-  font-family: var(--pen);
-}
-
-#ui .grimoire .grimoire-card .spell-card-name {
-  font-family: var(--pen);
-  font-size: 26px;
-  letter-spacing: 0.01em;
-  color: var(--quill);
-}
-
-#ui .grimoire .grimoire-card .spell-card-weave,
-#ui .grimoire .grimoire-card .spell-card-lore {
-  font-family: var(--pen);
-  font-size: 14px;
-  color: var(--quill-soft);
-}
-
-#ui .grimoire .grimoire-card .spell-card-text {
-  font-family: var(--pen);
-  font-size: 17px;
-  color: var(--quill);
-}
-
-#ui .grimoire .grimoire-card .spell-card-lore-author {
-  color: #8c2a12;
-}
-
-#ui .grimoire .grimoire-card .spell-card-facts span {
-  border-color: var(--quill-faint);
-  font-family: var(--pen);
-  font-size: 14px;
-  color: var(--quill);
-}
-
-#ui .grimoire .grimoire-card .weave-glyphs.large .weave-glyph {
-  border-color: color-mix(in srgb, var(--element) 50%, #2b190b);
-  background: rgba(43, 25, 11, 0.82);
-}
-
-#ui .grimoire .grimoire-card .intent-tag {
-  filter: drop-shadow(0 0 0.6px #2b190b) drop-shadow(0 0 0.6px #2b190b);
-}
-
-#ui .grimoire .grimoire-card-close {
-  color: var(--quill-soft);
-}
-
-#ui .grimoire .grimoire-card .grimoire-pocket-button,
-#ui .grimoire .grimoire-card .grimoire-try-button {
-  border-color: rgba(43, 25, 11, 0.55);
-  background: rgba(43, 25, 11, 0.06);
-  font-family: var(--pen);
-  font-size: 15px;
-  font-weight: 400;
-  color: var(--quill);
-}
-
-#ui .grimoire .grimoire-card .grimoire-pocket-button.inside {
-  background: rgba(140, 42, 18, 0.14);
-  border-color: #8c2a12;
-  color: #8c2a12;
-}
-
-#ui .grimoire .grimoire-card .grimoire-card-foreign,
-#ui .grimoire .grimoire-card.unknown .spell-card-text {
-  font-family: var(--pen);
-  font-size: 15px;
-  color: #5a2a6e;
-}
-
-/* "Nuevo" va chico en la esquina del renglón: no empuja el nombre a otra línea. */
-#ui .grimoire .grimoire-spell > .grimoire-fresh-mark {
-  position: absolute;
-  top: 3px;
-  right: 2px;
-  margin: 0;
-  font-size: 10.5px;
-}
-
-/* En celulares angostos el filtro queda en una fila: el signo y la cuenta (el nombre, en el
-   elegido y al tocar). */
-@media (max-width: 760px) {
-  #ui .grimoire .grimoire-filter {
-    flex-wrap: nowrap;
-    gap: 0;
-  }
-
-  #ui .grimoire .grimoire-filter-chip {
-    gap: 3px;
-    padding: 2px 4px;
-  }
-
-  #ui .grimoire .grimoire-filter-chip:not(.selected):not(:first-child) .grimoire-filter-name {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}
-
-#ui .grimoire .grimoire-spell.fresh {
-  padding-right: 34px;
-}
-
-/* En la hoja izquierda la cuenta del bolsillo baja de línea si no cabe. */
-#ui .grimoire .grimoire-index .grimoire-group-title {
-  flex-wrap: wrap;
-  gap: 0 8px;
 }
