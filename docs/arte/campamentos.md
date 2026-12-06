@@ -181,9 +181,13 @@ y lo pinta `src/grimoire-book.css`, que se carga después de `styles.css`.
 - **Tinta de la hoja.** Todo lo escrito va en IM Fell English (OFL, en `public/fonts/`) y se
   multiplica con el pergamino (`mix-blend-mode: multiply`): la fibra y las manchas del papel se ven
   a través de las letras. Los signos van en el pigmento de su elemento mezclado con tinta, sin
-  brillo. La página que se lee pasa además por un filtro SVG de tinta corrida (ruido fino que mueve
-  apenas el borde) y se escribe de arriba abajo al tocar un nombre. Las acciones son palabras
-  subrayadas, no botones. La lista no lleva el filtro: se recorre, y en iPhone saldría caro.
+  brillo. Al tocar un nombre, la página aparece de arriba abajo (solo
+  opacidad y un desliz corto). Las acciones son palabras subrayadas, no botones. Se probó un
+  filtro SVG de tinta corrida y recortes con clip-path: en iPhone se volvían a pintar en cada
+  cuadro y la página quedaba a medio escribir.
+- **Colores sobre papel.** Cada elemento y cada uso tiene su tinta más honda que el color de la
+  interfaz (`PAPER_INK` en `ui/GrimoireBook.ts`, `--ink-intent` en el CSS): el celeste de Tormenta
+  y el verde de Raíz se perdían en el pergamino.
 - **Lo que falta.** Se cuenta con un nombre borrado al lado (`nombres-borrados.webp`). En Dos
   elementos se ven los cinco tejidos: los que faltan muestran qué hace el segundo elemento, sin
   nombre.

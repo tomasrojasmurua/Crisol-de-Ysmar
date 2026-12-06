@@ -7,9 +7,8 @@
  * La hoja izquierda es la lista de nombres y la derecha, la página del que tocaste.
  *
  * Todo lo escrito es tinta de la hoja: se multiplica con el pergamino (la fibra se ve a través
- * de las letras), los signos van en pigmento mezclado con tinta y sin brillo, y la página que
- * se lee pasa por un filtro de tinta corrida (#grimoire-ink en ui/GrimoireBook.ts). Lo único que
- * va encima del papel son los objetos: las cintas y los sellos de cera.
+ * de las letras) y los signos van en la tinta de su elemento (PAPER_INK en ui/GrimoireBook.ts),
+ * sin brillo. Lo único que va encima del papel son los objetos: las cintas y los sellos de cera.
  *
  * Va en su propio archivo, cargado después de styles.css: pisa el estilo de panel oscuro que el
  * Grimorio comparte con el resto de la interfaz.
@@ -187,12 +186,6 @@
 }
 
 /* ----- Las hojas ----- */
-
-#ui .grimoire .grimoire-ink-defs {
-  position: absolute;
-  width: 0;
-  height: 0;
-}
 
 #ui .grimoire .grimoire-leaf {
   position: absolute;
@@ -402,7 +395,7 @@
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--element, #8a5a12) 38%, #2b190b);
+  color: var(--pigment, #6b4512);
   text-shadow: none;
 }
 
@@ -453,15 +446,15 @@
   top: 50%;
   width: 6px;
   height: 6px;
-  border: 1.5px solid color-mix(in srgb, var(--element) 55%, #2b190b);
-  background: color-mix(in srgb, var(--element) 50%, #2b190b);
+  border: 1.5px solid var(--pigment);
+  background: var(--pigment);
   transform: translateY(-50%) rotate(45deg);
 }
 
 #ui .grimoire .grimoire-line.reading .grimoire-line-name {
   text-decoration: underline;
   text-decoration-thickness: 1px;
-  text-decoration-color: color-mix(in srgb, var(--element) 45%, #2b190b);
+  text-decoration-color: var(--pigment);
   text-underline-offset: 4px;
 }
 
@@ -477,16 +470,18 @@
 
 /* Solo al abrir la pestaña: al volver a dibujarla (el bolsillo, por ejemplo) no se reescribe. */
 #ui .grimoire .grimoire-list.first-draw .grimoire-line.fresh .grimoire-line-name {
-  animation: ink-write 1.4s cubic-bezier(0.4, 0, 0.3, 1) 0.3s both;
+  animation: ink-write 0.6s ease-out 0.2s both;
 }
 
+/*
+ * La tinta aparece: solo opacidad y un desliz corto, que el celular anima sin volver a pintar.
+ * Antes se recortaba con clip-path y la página pasaba por un filtro SVG de tinta corrida; en
+ * iPhone eso se volvía a pintar en cada cuadro y la página quedaba a medio escribir.
+ */
 @keyframes ink-write {
   from {
-    clip-path: inset(-20% 100% -20% 0);
-  }
-
-  to {
-    clip-path: inset(-20% 0 -20% 0);
+    opacity: 0;
+    transform: translateX(-6px);
   }
 }
 
@@ -504,7 +499,7 @@
 #ui .grimoire .grimoire-line-role {
   font-style: italic;
   font-size: 14px;
-  color: color-mix(in srgb, var(--second) 40%, #2b190b);
+  color: var(--second);
   opacity: 0.8;
 }
 
@@ -562,7 +557,7 @@
 }
 
 #ui .grimoire .weave-glyph {
-  color: color-mix(in srgb, var(--element) 60%, #2b190b);
+  color: var(--pigment, color-mix(in srgb, var(--element) 60%, #2b190b));
   --icon-size: 17px;
 }
 
@@ -583,7 +578,7 @@
 
 #ui .grimoire .intent-mark {
   flex: none;
-  color: color-mix(in srgb, var(--intent) 50%, #2b190b);
+  color: var(--ink-intent);
   --icon-size: 14px;
 }
 
@@ -593,7 +588,6 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  filter: url("#grimoire-ink");
 }
 
 #ui .grimoire .grimoire-entry-weave {
@@ -630,7 +624,7 @@
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--intent, #8a5a12) 45%, #2b190b);
+  color: var(--ink-intent, #6b4512);
   text-shadow: none;
   --icon-size: 14px;
 }
@@ -749,25 +743,13 @@
   text-decoration: none;
 }
 
-/* Al tocar un nombre, su página se escribe de arriba abajo, línea por línea. */
-#ui .grimoire .grimoire-entry.writing > * {
-  animation: ink-write 0.5s cubic-bezier(0.4, 0, 0.3, 1) both;
-}
-
-#ui .grimoire .grimoire-entry.writing > :nth-child(2) {
-  animation-delay: 0.06s;
-}
-
-#ui .grimoire .grimoire-entry.writing > :nth-child(3) {
-  animation-delay: 0.12s;
-}
-
-#ui .grimoire .grimoire-entry.writing > :nth-child(4) {
-  animation-delay: 0.18s;
-}
-
-#ui .grimoire .grimoire-entry.writing > :nth-child(n + 5) {
-  animation-delay: 0.24s;
+/*
+ * Al tocar un nombre, la página aparece entera de una vez: una sola capa que se aclara, sin
+ * escalonar línea por línea (cada línea animada era una capa más que el iPhone mezclaba con el
+ * papel en cada cuadro, y se veían tirones).
+ */
+#ui .grimoire .grimoire-entry.writing {
+  animation: ink-write 0.22s ease-out both;
 }
 
 /* Celulares bajos: el título y las cintas más chicos para dejarle altura a las hojas. */
@@ -818,7 +800,31 @@
 @media (prefers-reduced-motion: reduce) {
   #ui .grimoire .grimoire-book,
   #ui .grimoire .grimoire-list.first-draw .grimoire-line.fresh .grimoire-line-name,
-  #ui .grimoire .grimoire-entry.writing > * {
+  #ui .grimoire .grimoire-entry.writing {
     animation: none;
   }
+}
+
+/*
+ * Los colores de cada elemento y de cada uso, como tinta sobre pergamino: los de la interfaz
+ * (celeste, verde claro) se pierden en el papel, así que en el libro van más hondos.
+ */
+#ui .grimoire .intent-damage {
+  --ink-intent: #a3301a;
+}
+
+#ui .grimoire .intent-control {
+  --ink-intent: #5f3797;
+}
+
+#ui .grimoire .intent-heal {
+  --ink-intent: #2c6f34;
+}
+
+#ui .grimoire .intent-support {
+  --ink-intent: #7a5410;
+}
+
+#ui .grimoire .intent-movement {
+  --ink-intent: #155f86;
 }
