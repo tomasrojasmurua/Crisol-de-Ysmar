@@ -59,15 +59,16 @@ const COMBO_TAB_ICON =
   '<path d="M11 6L18 13L11 20L4 13Z"/><path d="M21 12L28 19L21 26L14 19Z"/></svg>';
 
 /**
- * La tinta corrida: un ruido fino que mueve apenas el borde de lo escrito, como pluma sobre
- * papel con fibra. Va solo en la hoja de lectura, que cambia poco (no en la lista que se recorre).
+ * El color de cada elemento como tinta sobre el pergamino: los de la interfaz (el celeste de
+ * Tormenta, el verde de Raíz) se pierden en el papel, así que en el libro van más hondos.
  */
-const INK_FILTER =
-  '<svg class="grimoire-ink-defs" width="0" height="0" aria-hidden="true" focusable="false">' +
-  '<filter id="grimoire-ink" x="-2%" y="-2%" width="104%" height="104%">' +
-  '<feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" seed="7" result="n"/>' +
-  '<feDisplacementMap in="SourceGraphic" in2="n" scale="1.1" xChannelSelector="R" ' +
-  'yChannelSelector="G"/></filter></svg>';
+export const PAPER_INK: Record<ElementId, string> = {
+  brasa: '#b13a14',
+  tormenta: '#1a5f9c',
+  marea: '#1c3c96',
+  raiz: '#2f6a22',
+  umbra: '#61309f',
+};
 
 const colorOf = (id: ElementId): string => ELEMENTS.find((e) => e.id === id)?.color ?? '#fff';
 
@@ -110,6 +111,7 @@ export function weaveGlyphs(weave: Weave, className = 'weave-glyphs'): HTMLEleme
   for (const element of weave) {
     const glyph = el('span', 'weave-glyph');
     glyph.style.setProperty('--element', colorOf(element));
+    glyph.style.setProperty('--pigment', PAPER_INK[element]);
     glyph.innerHTML = elementIcon(element);
     glyphs.append(glyph);
   }
@@ -173,7 +175,6 @@ export class GrimoireBook {
     this.root = el('div', 'grimoire');
     this.root.hidden = true;
     this.root.innerHTML = `
-      ${INK_FILTER}
       <section class="grimoire-book">
         <header class="grimoire-head">
           <button type="button" class="secondary grimoire-close" aria-label="Volver">${MENU_ICONS.back}</button>
@@ -561,6 +562,7 @@ export class GrimoireBook {
 
   private renderElement(element: ElementId, grimoire: Grimoire): void {
     this.root.style.setProperty('--element', colorOf(element));
+    this.root.style.setProperty('--pigment', PAPER_INK[element]);
     const weaves = ALL_WEAVES.filter((w) => w[0] === element);
     const known = weaves.filter((w) => grimoire.has(w));
     this.leafHeading(
@@ -624,7 +626,7 @@ export class GrimoireBook {
       const second = weave[1] as ElementId;
       const line = el('p', 'grimoire-line unknown');
       const role = el('span', 'grimoire-line-role', SECOND_ELEMENT_ROLES[second].verb);
-      role.style.setProperty('--second', colorOf(second));
+      role.style.setProperty('--second', PAPER_INK[second]);
       line.append(weaveGlyphs(weave), role);
       section.append(line);
     }
@@ -635,6 +637,7 @@ export class GrimoireBook {
     const log = this.comboLog;
     if (!log) return;
     this.root.style.setProperty('--element', '#c99a3a');
+    this.root.style.setProperty('--pigment', '#7a5410');
     this.leafHeading(COMBO_TAB_ICON, 'Combos', `${log.unlockedCount} de ${log.total}`);
     const unlocked = COMBOS.filter((c) => log.isUnlocked(c));
     // Lo nuevo queda marcado mientras la pestaña siga abierta, y ya cuenta como leído.
