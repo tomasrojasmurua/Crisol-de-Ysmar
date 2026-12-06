@@ -10,9 +10,6 @@ import { el } from './dom';
 /** Cuántos nombres borrados distintos trae la lámina (`public/grimorio/nombres-borrados.webp`). */
 const ERASED_KINDS = 8;
 
-/** Cuántos nombres borrados se dibujan por grupo; el resto se cuenta al pie. */
-const ERASED_SHOWN = 4;
-
 /** El sello de cera de un elemento, para la cinta y el encabezado de su hoja. */
 export function sealHtml(element: ElementId): string {
   return `<img class="grimoire-seal" src="/grimorio/sello-${element}.webp" alt="" draggable="false" />`;
@@ -32,18 +29,14 @@ export function erasedName(seed: number): HTMLElement {
 }
 
 /**
- * Lo que falta en un grupo: unos nombres borrados y, al pie, cuántos son. No dice cuáles: el
- * nombre vuelve a escribirse cuando lanzas el hechizo.
+ * Lo que falta en un grupo: un nombre borrado y, encima, cuántos son. No dice cuáles: el nombre
+ * vuelve a escribirse cuando lanzas el hechizo.
  */
-export function erasedNames(left: number, seed: number): HTMLElement[] {
-  const names: HTMLElement[] = [];
-  for (let i = 0; i < Math.min(left, ERASED_SHOWN); i++) names.push(erasedName(seed + i * 3));
-  names.push(
-    el(
-      'span',
-      'grimoire-spell missing',
-      left === 1 ? 'Un nombre por descubrir' : `${left} nombres por descubrir`,
-    ),
+export function missingLine(left: number, seed: number): HTMLElement {
+  const line = el('p', 'grimoire-missing');
+  line.append(
+    erasedName(seed),
+    el('span', '', left === 1 ? 'Un nombre por descubrir' : `${left} nombres por descubrir`),
   );
-  return names;
+  return line;
 }

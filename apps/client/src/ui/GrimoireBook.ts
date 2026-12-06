@@ -8,9 +8,9 @@ import {
   RECIPE_RULE,
   type School,
   SECOND_ELEMENT_ROLES,
+  SPELL_DESCRIPTIONS,
   SPELL_INTENTS,
   SPELL_LORE,
-  type SpellIntent,
   spellName,
 } from '@crisol/content';
 import {
@@ -27,14 +27,13 @@ import { comboPage, type GrimoireSeen, spellPage } from '../game/GrimoireSeen';
 import { POCKET_SIZE, type Pocket } from '../game/Pocket';
 import { comboStepsView, spellStepsView } from './comboSteps';
 import { el, query } from './dom';
-import { buildBookIndex } from './grimoireIndex';
-import { erasedName, erasedNames, ribbonUrl, sealHtml } from './grimoireInk';
+import { missingLine, ribbonUrl, sealHtml } from './grimoireInk';
 import { BOOKMARK_ICON, elementIcon } from './icons';
 import { intentIcon, intentMark } from './intentTag';
 import { MENU_ICONS } from './menuIcons';
 import { OwnComboEditor } from './OwnComboEditor';
 import type { Practice } from './PocketStrip';
-import { spellCard } from './spellFacts';
+import { spellFacts } from './spellFacts';
 import { applyTitleArt } from './titleArt';
 
 const ELEMENT_NAMES: Record<ElementId, string> = {
@@ -58,6 +57,17 @@ const COMBO_TAB_ICON =
   'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<path d="M11 6L18 13L11 20L4 13Z"/><path d="M21 12L28 19L21 26L14 19Z"/></svg>';
 
+/**
+ * La tinta corrida: un ruido fino que mueve apenas el borde de lo escrito, como pluma sobre
+ * papel con fibra. Va solo en la hoja de lectura, que cambia poco (no en la lista que se recorre).
+ */
+const INK_FILTER =
+  '<svg class="grimoire-ink-defs" width="0" height="0" aria-hidden="true" focusable="false">' +
+  '<filter id="grimoire-ink" x="-2%" y="-2%" width="104%" height="104%">' +
+  '<feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" seed="7" result="n"/>' +
+  '<feDisplacementMap in="SourceGraphic" in2="n" scale="1.1" xChannelSelector="R" ' +
+  'yChannelSelector="G"/></filter></svg>';
+
 const colorOf = (id: ElementId): string => ELEMENTS.find((e) => e.id === id)?.color ?? '#fff';
 
 export type GrimoireTab = ElementId | 'combos';
@@ -67,7 +77,7 @@ type Tab = GrimoireTab;
 export interface GrimoireOpening {
   /** La pestaña con que abre (sin ella: la del linaje, o la última que viste). */
   readonly tab?: Tab | undefined;
-  /** Abre directo la ficha de este hechizo (aunque no lo hayas descubierto: ver `foreign`). */
+  /** Abre directo la página de este hechizo (aunque no lo hayas descubierto). */
   readonly spell?: Weave | undefined;
   /** Si se ofrece Probar (ir a practicarlo frente al muñeco). */
   readonly canTry?: boolean | undefined;
@@ -77,8 +87,10 @@ export interface GrimoireOpening {
   readonly onClose?: (() => void) | undefined;
 }
 
-/** La guía de la primera vez ya se cerró. */
-const GUIDE_KEY = 'crisol.grimorioGuia';
+/** Lo que está escrito en la hoja derecha. */
+type Reading =
+  | { readonly kind: 'spell'; readonly weave: Weave; readonly anonymous?: boolean }
+  | { readonly kind: 'combo'; readonly combo: Combo };
 
 /** Las bolitas de un tejido, en orden: así se lee cómo se teje cada conjuro. */
 export function weaveOrbs(weave: Weave): HTMLElement {
@@ -103,53 +115,42 @@ export function weaveGlyphs(weave: Weave, className = 'weave-glyphs'): HTMLEleme
   return glyphs;
 }
 
-/**
- * El nombre de un hechizo en las listas del Grimorio, con el ícono de para qué sirve a su lado
- * (Daño, Control, Cura, Apoyo o Movimiento): así se elige de un vistazo sin abrir la ficha.
- */
-function spellNameView(weave: Weave): HTMLElement {
-  const text = spellName(weave);
-  const id = spellOf(weave);
-  if (id === null) return el('span', 'grimoire-spell-name', text);
-  // El ícono va pegado a la última palabra: si el nombre no cabe, bajan juntos y nunca queda
-  // el ícono solo en una línea.
-  const cut = text.lastIndexOf(' ') + 1;
-  const name = el('span', 'grimoire-spell-name', text.slice(0, cut));
-  const tail = el('span', 'grimoire-spell-name-tail', text.slice(cut));
-  tail.append(intentMark(id));
-  name.append(tail);
-  return name;
-}
+const sameWeave = (a: Weave, b: Weave): boolean =>
+  a.length === b.length && a.every((element, i) => element === b[i]);
 
 /**
- * El Grimorio: los conjuros que ya descubriste, por su primer elemento y de lo simple a lo
- * grande. Los que faltan no se muestran, solo cuántos quedan en cada grupo: hay que
- * encontrarlos tejiendo. Tocar uno abre su ficha con qué hace y sus datos.
+ * El Grimorio, un libro abierto: en la hoja izquierda la lista de nombres del elemento (o de los
+ * combos) y en la derecha, escrita en la misma hoja, la página del que tocaste: su tejido, para
+ * qué sirve, qué hace y la nota del maestro. No hay fichas encima ni filtros: se lee como un
+ * libro. Lo que falta no se nombra, solo se cuenta: hay que encontrarlo tejiendo.
  */
 export class GrimoireBook {
   private readonly root: HTMLElement;
   private readonly tabs: HTMLElement;
+  /** La cabecera de la hoja izquierda: el sello, el elemento y cuántos llevas. */
+  private readonly leafHead: HTMLElement;
+  /** La lista de la hoja izquierda, que se recorre hacia abajo. */
   private readonly list: HTMLElement;
-  private readonly progressText: HTMLElement;
-  private readonly progressFill: HTMLElement;
-  private readonly detail: HTMLElement;
-  /** La hoja izquierda: el elemento, el filtro, el índice de la derecha y tu bolsillo. */
-  private readonly index: HTMLElement;
+  /** La hoja derecha: la página que se está leyendo. */
+  private readonly page: HTMLElement;
   /** La pestaña abierta: un elemento o los combos. */
   private tab: Tab = 'brasa';
   private grimoire: Grimoire | null = null;
   private comboLog: ComboLog | null = null;
-  /** Tu linaje: sus hechizos van destacados y arriba en la pestaña de su elemento. */
+  /** Tu linaje: sus hechizos van primero en la pestaña de su elemento. */
   private school: School | null = null;
   private readonly editor: OwnComboEditor;
   /** Si en esta apertura se ofrece Probar. */
   private canTry = false;
   private closeHandler: () => void;
-  /** El filtro por para qué sirve (Daño, Control…), o null para ver todo. */
-  private intent: SpellIntent | null = null;
-  /** Tocar un paso de un combo abre la ficha de ese hechizo. */
-  private readonly openStep = (spell: SpellId): void => this.openDetail(SPELL_WEAVES[spell], true);
-  /** Lo nuevo de la pestaña de combos al abrirla: brilla esa vez y queda leído. */
+  /** Lo que se lee en la hoja derecha. */
+  private reading: Reading | null = null;
+  /** Lo que se ofrece leer en esta pestaña, en orden (para elegir la primera página). */
+  private readable: Reading[] = [];
+  /** Tocar un paso de un combo escribe ese hechizo en la hoja derecha. */
+  private readonly openStep = (spell: SpellId): void =>
+    this.read({ kind: 'spell', weave: SPELL_WEAVES[spell], anonymous: true });
+  /** Lo nuevo de la pestaña de combos al abrirla: se marca esa vez y queda leído. */
   private freshCombos = new Set<string>();
   /** Ir a practicar un hechizo o un combo (lo conecta quien arma el juego). */
   onTry: ((practice: Practice) => void) | null = null;
@@ -167,33 +168,25 @@ export class GrimoireBook {
     this.root = el('div', 'grimoire');
     this.root.hidden = true;
     this.root.innerHTML = `
+      ${INK_FILTER}
       <section class="grimoire-book">
         <header class="grimoire-head">
           <button type="button" class="secondary grimoire-close" aria-label="Volver">${MENU_ICONS.back}</button>
-          <div class="grimoire-title">
-            <h2 data-title-art>Grimorio</h2>
-            <div class="grimoire-progress">
-              <span class="grimoire-progress-track"><span class="grimoire-progress-fill"></span></span>
-              <span class="grimoire-progress-text"></span>
-            </div>
-          </div>
+          <div class="grimoire-title"><h2 data-title-art>Grimorio</h2></div>
           <nav class="grimoire-tabs"></nav>
         </header>
-        <div class="grimoire-index"></div>
-        <div class="grimoire-list"></div>
-        <div class="grimoire-detail" hidden></div>
+        <div class="grimoire-leaf">
+          <header class="grimoire-leaf-head"></header>
+          <div class="grimoire-list"></div>
+        </div>
+        <article class="grimoire-page" aria-live="polite"></article>
       </section>`;
     applyTitleArt(this.root);
     parent.append(this.root);
     this.tabs = query(this.root, '.grimoire-tabs');
+    this.leafHead = query(this.root, '.grimoire-leaf-head');
     this.list = query(this.root, '.grimoire-list');
-    this.progressText = query(this.root, '.grimoire-progress-text');
-    this.progressFill = query(this.root, '.grimoire-progress-fill');
-    this.detail = query(this.root, '.grimoire-detail');
-    this.index = query(this.root, '.grimoire-index');
-    this.detail.addEventListener('click', () => {
-      this.detail.hidden = true;
-    });
+    this.page = query(this.root, '.grimoire-page');
     query(this.root, '.grimoire-close').addEventListener('click', () => this.closeHandler());
 
     for (const element of ELEMENTS) {
@@ -201,7 +194,7 @@ export class GrimoireBook {
       this.tabs.append(this.tabButton(id, ELEMENT_NAMES[id], element.color, sealHtml(id)));
     }
     this.tabs.append(this.tabButton('combos', 'Combos', '#f3dfb0', COMBO_TAB_ICON));
-    this.editor = new OwnComboEditor(this.root, () => this.render());
+    this.editor = new OwnComboEditor(this.root, () => this.render(true));
   }
 
   show(
@@ -218,13 +211,11 @@ export class GrimoireBook {
     if (opening.tab) this.tab = opening.tab;
     else if (spell?.[0]) this.tab = spell[0];
     this.canTry = opening.canTry ?? false;
-    this.intent = null;
     this.closeHandler = opening.onClose ?? this.onCloseDefault;
     this.root.classList.toggle('over', opening.over ?? false);
-    this.detail.hidden = true;
+    this.reading = spell ? { kind: 'spell', weave: spell } : null;
     this.render();
     this.root.hidden = false;
-    if (spell) this.openDetail(spell);
   }
 
   get visible(): boolean {
@@ -234,7 +225,6 @@ export class GrimoireBook {
   hide(): void {
     this.root.hidden = true;
     this.freshCombos.clear();
-    this.detail.hidden = true;
     this.editor.hide();
   }
 
@@ -246,436 +236,330 @@ export class GrimoireBook {
     tab.style.setProperty('--element', color);
     tab.style.setProperty('--ribbon', ribbonUrl(id));
     tab.innerHTML = icon;
-    tab.append(el('span', 'grimoire-tab-count'));
     tab.addEventListener('click', () => {
+      if (this.tab === id) return;
       this.tab = id;
+      this.reading = null;
       this.render();
     });
     return tab;
   }
 
-  /**
-   * La ficha de un conjuro. Si todavía no lo descubres (el que te derribó, abierto desde el
-   * resultado), lo dice y no se puede llevar en el bolsillo: queda en tu Grimorio al lanzarlo.
-   */
-  private openDetail(weave: Weave, anonymous = false): void {
-    const spell = spellOf(weave);
-    if (!spell) return;
-    const known = this.grimoire?.has(weave) ?? false;
-    if (anonymous && !known) {
-      this.openUnknown(weave);
-      return;
-    }
-    if (known && this.seen.markRead([spellPage(weave)])) {
-      this.onRead?.();
-      this.render(true);
-    }
-    const card = spellCard(spell, this.rules());
-    card.classList.add('grimoire-card');
-    card.style.setProperty('--element', colorOf(weave[0] ?? 'brasa'));
-    card.prepend(weaveGlyphs(weave, 'weave-glyphs large'));
-    // La nota que dejó en el margen el maestro del primer elemento del tejido.
-    const lore = SPELL_LORE[spell];
-    const first = weave[0];
-    if (lore && first) {
-      const note = el('p', 'spell-card-lore');
-      const author = masterOf(first).name.split(',')[0] ?? '';
-      note.append(el('q', '', lore), el('span', 'spell-card-lore-author', author));
-      note.style.setProperty('--element', colorOf(first));
-      query(card, '.spell-card-text').after(note);
-    }
-    const close = el('button', 'grimoire-card-close');
-    close.type = 'button';
-    close.setAttribute('aria-label', 'Cerrar');
-    close.innerHTML = '×';
-    const actions = el('div', 'grimoire-card-actions');
-    if (known) actions.append(this.pocketButton(weave));
-    else {
-      card.classList.add('foreign');
-      actions.append(
-        el('p', 'grimoire-card-foreign', 'Aún no lo descubres: lánzalo y quedará en tu Grimorio.'),
-      );
-    }
-    if (this.canTry) actions.append(this.tryButton({ kind: 'spell', weave }));
-    card.append(close, actions);
-    this.detail.replaceChildren(card);
-    this.detail.hidden = false;
-  }
-
-  /**
-   * Un paso de combo que todavía no descubres (lo pone un aliado, por ejemplo): solo su receta.
-   * El nombre y lo que hace se ganan lanzándolo, como en las pestañas.
-   */
-  private openUnknown(weave: Weave): void {
-    const card = el('div', 'spell-card grimoire-card unknown');
-    card.style.setProperty('--element', colorOf(weave[0] ?? 'brasa'));
-    const close = el('button', 'grimoire-card-close');
-    close.type = 'button';
-    close.setAttribute('aria-label', 'Cerrar');
-    close.innerHTML = '×';
-    card.append(
-      weaveGlyphs(weave, 'weave-glyphs large'),
-      el('h3', 'spell-card-name', 'Por descubrir'),
-      el('p', 'spell-card-text', 'Tejido así. Lánzalo para conocer su nombre y qué hace.'),
-      close,
-    );
-    this.detail.replaceChildren(card);
-    this.detail.hidden = false;
-  }
-
-  /**
-   * Los botones para filtrar la pestaña por para qué sirve. Cada uno cuenta cuántos de esos
-   * ya descubriste con este elemento; los que no tienen ninguno quedan apagados.
-   */
-  private renderIntentFilter(known: readonly Weave[]): void {
-    const intents = Object.keys(INTENT_NAMES) as SpellIntent[];
-    const counts = new Map<SpellIntent, number>();
-    for (const weave of known) {
-      const id = spellOf(weave);
-      if (id) counts.set(SPELL_INTENTS[id], (counts.get(SPELL_INTENTS[id]) ?? 0) + 1);
-    }
-    const bar = el('div', 'grimoire-filter');
-    bar.setAttribute('role', 'group');
-    bar.setAttribute('aria-label', 'Filtrar por para qué sirve');
-    const chip = (intent: SpellIntent | null): HTMLButtonElement => {
-      const button = el('button', `grimoire-filter-chip${intent ? ` intent-${intent}` : ''}`);
-      button.type = 'button';
-      const selected = this.intent === intent;
-      button.classList.toggle('selected', selected);
-      button.setAttribute('aria-pressed', String(selected));
-      if (intent) {
-        button.innerHTML = intentIcon(intent);
-        button.title = INTENT_NAMES[intent];
-        button.append(
-          el('span', 'grimoire-filter-name', INTENT_NAMES[intent]),
-          el('span', 'grimoire-filter-count', String(counts.get(intent) ?? 0)),
-        );
-        button.disabled = !counts.get(intent) && !selected;
-      } else {
-        button.append(el('span', 'grimoire-filter-name', 'Todos'));
-      }
-      button.addEventListener('click', () => {
-        this.intent = selected ? null : intent;
-        this.render();
-      });
-      return button;
-    };
-    bar.append(chip(null), ...intents.map(chip));
-    this.index.append(bar);
-  }
-
-  /** Dibuja la pestaña abierta; con `keep` se queda en la hoja donde estaba. */
+  /** Dibuja la pestaña abierta; con `keep` la lista se queda donde estaba. */
   private render(keep = false): void {
     const grimoire = this.grimoire;
     if (!grimoire) return;
-    this.progressText.textContent = `${grimoire.count} de ${grimoire.total} nombres`;
-    this.progressFill.style.transform = `scaleX(${grimoire.count / grimoire.total})`;
-
     for (const tab of this.tabs.querySelectorAll<HTMLElement>('.grimoire-tab')) {
       const id = tab.dataset.id as Tab;
       tab.classList.toggle('selected', id === this.tab);
       tab.setAttribute('aria-pressed', String(id === this.tab));
-      const count = query(tab, '.grimoire-tab-count');
-      if (id === 'combos') {
-        const log = this.comboLog;
-        count.textContent = log ? `${log.unlockedCount}/${log.total}` : '';
-        const fresh =
-          id !== this.tab && log
-            ? COMBOS.some((c) => log.isUnlocked(c) && this.seen.isNew(comboPage(c.id)))
-            : false;
-        tab.classList.toggle('fresh', fresh);
-        continue;
-      }
-      const weaves = ALL_WEAVES.filter((w) => w[0] === id);
-      const known = weaves.filter((w) => grimoire.has(w));
-      count.textContent = `${known.length}/${weaves.length}`;
-      tab.classList.toggle(
-        'fresh',
-        known.some((w) => this.seen.isNew(spellPage(w))),
-      );
+      const log = this.comboLog;
+      const fresh =
+        id === this.tab
+          ? false
+          : id === 'combos'
+            ? COMBOS.some((c) => log?.isUnlocked(c) && this.seen.isNew(comboPage(c.id)))
+            : ALL_WEAVES.some(
+                (w) => w[0] === id && grimoire.has(w) && this.seen.isNew(spellPage(w)),
+              );
+      tab.classList.toggle('fresh', fresh);
     }
 
     const scroll = this.list.scrollTop;
     this.list.replaceChildren();
-    this.index.replaceChildren();
+    this.leafHead.replaceChildren();
+    this.readable = [];
     if (this.tab === 'combos') this.renderCombos(grimoire);
     else this.renderElement(this.tab, grimoire);
-    this.renderGuide();
-    // El índice va justo bajo el encabezado de la hoja izquierda, antes del filtro y el bolsillo.
-    const pocket = this.index.querySelector('.grimoire-pocket');
-    const filter = this.index.querySelector('.grimoire-filter');
-    this.index.insertBefore(buildBookIndex(this.list), filter ?? pocket);
     this.list.scrollTop = keep ? scroll : 0;
+    this.list.classList.toggle('first-draw', !keep);
+
+    // La primera página: la que se pidió, si no lo nuevo, si no la primera de la lista.
+    const reading =
+      this.reading ?? this.readable.find((r) => this.isFresh(r)) ?? this.readable[0] ?? null;
+    this.writePage(reading, !keep);
+  }
+
+  private isFresh(reading: Reading): boolean {
+    if (reading.kind === 'combo') return this.freshCombos.has(reading.combo.id);
+    return (
+      (this.grimoire?.has(reading.weave) ?? false) && this.seen.isNew(spellPage(reading.weave))
+    );
+  }
+
+  /** Escribe en la hoja derecha lo que se tocó en la izquierda. */
+  private read(reading: Reading): void {
+    this.writePage(reading, true);
+  }
+
+  private writePage(reading: Reading | null, animate: boolean): void {
+    this.reading = reading;
+    // La lista marca el renglón que se está leyendo.
+    for (const line of this.list.querySelectorAll<HTMLElement>('.grimoire-line')) {
+      const id = line.dataset.reading ?? '';
+      line.classList.toggle('reading', reading !== null && id === readingKey(reading));
+    }
+    let entry: HTMLElement;
+    if (!reading) entry = this.emptyPage();
+    else if (reading.kind === 'combo') entry = this.comboEntry(reading.combo);
+    else entry = this.spellEntry(reading.weave, reading.anonymous ?? false);
+    if (animate) entry.classList.add('writing');
+    this.page.replaceChildren(entry);
+    this.page.scrollTop = 0;
+  }
+
+  /** La hoja derecha sin nada que leer todavía: qué hacer para que se escriba algo. */
+  private emptyPage(): HTMLElement {
+    const entry = el('div', 'grimoire-entry empty');
+    const tab = this.tab;
+    const text =
+      tab === 'combos'
+        ? this.comboLog?.tutorialDone
+          ? 'Encadena hechizos en partida: cada combo que aciertas queda escrito aquí.'
+          : 'El tutorial de Entrenamiento te enseña el combo de tu linaje. Después, cada combo que aciertes queda escrito aquí.'
+        : `Aún no hay nombres de ${ELEMENT_NAMES[tab]}. Teje un hechizo que empiece con ${ELEMENT_NAMES[tab]} y quedará escrito aquí.`;
+    entry.append(el('p', 'grimoire-entry-text', text));
+    return entry;
   }
 
   /**
-   * La primera vez, arriba del libro: para qué sirve el Grimorio. Se va al tocar Entendido y
-   * no vuelve.
+   * La página de un hechizo: su tejido, el nombre, para qué sirve, qué hace, sus datos y la nota
+   * del maestro al margen. Si todavía no lo descubres (el que te derribó, abierto desde el
+   * resultado), lo dice; tocado desde un paso de combo, ni siquiera dice su nombre.
    */
-  private renderGuide(): void {
-    if (loadFlag(GUIDE_KEY)) return;
-    const guide = el('aside', 'grimoire-guide');
-    const text = el('p', '');
-    text.append(
-      el('strong', '', 'Aquí queda todo lo que descubres. '),
-      'Cada hechizo que lanzas y cada combo que aciertas tiene su página: léela para pensar tu ' +
-        'próxima partida. Marca hasta 3 con el marcador y verás su receta mientras juegas.',
+  private spellEntry(weave: Weave, anonymous: boolean): HTMLElement {
+    const entry = el('div', 'grimoire-entry');
+    const spell = spellOf(weave);
+    const first = weave[0] ?? 'brasa';
+    entry.style.setProperty('--element', colorOf(first));
+    entry.append(weaveGlyphs(weave, 'weave-glyphs grimoire-entry-weave'));
+    const known = this.grimoire?.has(weave) ?? false;
+    if (!spell || (anonymous && !known)) {
+      entry.append(
+        el('h3', 'grimoire-entry-name unknown', 'Por descubrir'),
+        el('p', 'grimoire-entry-text', 'Tejido así. Lánzalo para conocer su nombre y qué hace.'),
+      );
+      return entry;
+    }
+    if (known && this.seen.markRead([spellPage(weave)])) {
+      this.onRead?.();
+      // El renglón deja de estar marcado como nuevo; la cinta, cuando se cambie de pestaña.
+      for (const line of this.list.querySelectorAll('.grimoire-line.fresh')) {
+        if ((line as HTMLElement).dataset.reading === readingKey({ kind: 'spell', weave })) {
+          line.classList.remove('fresh');
+        }
+      }
+    }
+    const intent = SPELL_INTENTS[spell];
+    const role = el('p', `grimoire-entry-intent intent-${intent}`);
+    role.innerHTML = intentIcon(intent);
+    role.append(el('span', '', INTENT_NAMES[intent]));
+    entry.append(
+      el('h3', 'grimoire-entry-name', spellName(weave)),
+      role,
+      el('p', 'grimoire-entry-text', SPELL_DESCRIPTIONS[spell]),
+      el('p', 'grimoire-entry-facts', spellFacts(spell, this.rules()).join(' · ')),
     );
-    const ok = el('button', 'secondary grimoire-guide-ok', 'Entendido');
-    ok.type = 'button';
-    ok.addEventListener('click', () => {
-      saveFlag(GUIDE_KEY);
-      guide.remove();
-    });
-    guide.append(text, ok);
-    this.list.prepend(guide);
+    // La nota que dejó al margen el maestro del primer elemento del tejido.
+    const lore = SPELL_LORE[spell];
+    if (lore) {
+      const note = el('p', 'grimoire-entry-lore');
+      const author = masterOf(first).name.split(',')[0] ?? '';
+      note.append(el('q', '', lore), el('span', 'grimoire-entry-lore-author', author));
+      entry.append(note);
+    }
+    const actions = el('div', 'grimoire-entry-actions');
+    if (known) actions.append(this.pocketButton(weave));
+    else {
+      entry.append(
+        el('p', 'grimoire-entry-foreign', 'Aún no lo descubres: lánzalo y quedará en tu Grimorio.'),
+      );
+    }
+    if (this.canTry) actions.append(this.tryButton({ kind: 'spell', weave }));
+    if (actions.childElementCount > 0) entry.append(actions);
+    return entry;
   }
 
-  /** El botón de la ficha para ir a practicarlo frente al muñeco. */
+  /** La página de un combo: su nombre y nivel, los pasos (que se tocan) y qué pasa. */
+  private comboEntry(combo: Combo): HTMLElement {
+    const entry = el('div', 'grimoire-entry combo');
+    const kind = el('p', 'grimoire-entry-intent', combo.reaction ? 'Reacción' : 'Seguidilla');
+    kind.append(el('span', 'grimoire-entry-level', '★'.repeat(combo.level)));
+    entry.append(
+      el('h3', 'grimoire-entry-name', combo.name),
+      kind,
+      comboStepsView(combo, this.openStep),
+      el('p', 'grimoire-entry-text', combo.detail),
+    );
+    if (combo.team)
+      entry.append(el('p', 'grimoire-entry-facts', 'En equipo: un paso lo pone un aliado'));
+    // En equipo no se puede probar: frente al muñeco no hay compañero.
+    if (this.canTry && !combo.team) {
+      const actions = el('div', 'grimoire-entry-actions');
+      actions.append(this.tryButton({ kind: 'combo', combo }));
+      entry.append(actions);
+    }
+    return entry;
+  }
+
+  /** Ir a practicarlo frente al muñeco. */
   private tryButton(practice: Practice): HTMLButtonElement {
-    const button = el('button', 'grimoire-try-button');
+    const button = el('button', 'grimoire-ink-button');
     button.type = 'button';
     button.innerHTML = MENU_ICONS.training;
     button.append(el('span', '', 'Probar'));
     button.setAttribute('aria-label', 'Probar frente al muñeco');
-    button.addEventListener('click', (event) => {
-      event.stopPropagation();
-      this.onTry?.(practice);
+    button.addEventListener('click', () => this.onTry?.(practice));
+    return button;
+  }
+
+  /**
+   * Meter o sacar el hechizo del bolsillo (su receta a la vista en partida). Con el bolsillo
+   * lleno avisa que primero hay que sacar otro.
+   */
+  private pocketButton(weave: Weave): HTMLButtonElement {
+    const button = el('button', 'grimoire-ink-button');
+    button.type = 'button';
+    const inside = this.pocket.has(weave);
+    const blocked = !inside && this.pocket.full;
+    button.classList.toggle('inside', inside);
+    button.disabled = blocked;
+    button.innerHTML = BOOKMARK_ICON;
+    button.append(
+      el(
+        'span',
+        '',
+        inside
+          ? 'En tu bolsillo · sacar'
+          : blocked
+            ? `Bolsillo lleno (${POCKET_SIZE} de ${POCKET_SIZE})`
+            : `Al bolsillo (${this.pocket.weaves.length} de ${POCKET_SIZE})`,
+      ),
+    );
+    button.title = 'Los del bolsillo muestran su receta en partida';
+    button.addEventListener('click', () => {
+      this.pocket.toggle(weave);
+      this.render(true);
     });
     return button;
+  }
+
+  /** La cabecera de la hoja izquierda: el sello, el nombre y cuántos llevas. */
+  private leafHeading(icon: string, name: string, count: string): void {
+    const sigil = el('span', 'grimoire-leaf-sigil');
+    sigil.innerHTML = icon;
+    const title = el('h3', 'grimoire-leaf-name', name);
+    title.append(el('span', 'grimoire-leaf-count', count));
+    this.leafHead.append(sigil, title);
+  }
+
+  private group(name: string, note?: string): HTMLElement {
+    const section = el('section', 'grimoire-group');
+    section.append(el('h4', 'grimoire-group-title', name));
+    if (note) section.append(el('p', 'grimoire-group-note', note));
+    this.list.append(section);
+    return section;
+  }
+
+  /** Un renglón de la lista: los signos del tejido, el nombre y para qué sirve. */
+  private spellLine(weave: Weave): HTMLButtonElement {
+    const line = el('button', 'grimoire-line');
+    line.type = 'button';
+    const reading: Reading = { kind: 'spell', weave };
+    line.dataset.reading = readingKey(reading);
+    const id = spellOf(weave);
+    const name = el('span', 'grimoire-line-name', spellName(weave));
+    line.append(weaveGlyphs(weave), name);
+    if (id) line.append(intentMark(id));
+    if (this.pocket.has(weave)) line.append(pocketMark());
+    if (this.isFresh(reading)) line.classList.add('fresh');
+    line.addEventListener('click', () => this.read(reading));
+    this.readable.push(reading);
+    return line;
   }
 
   private renderElement(element: ElementId, grimoire: Grimoire): void {
     this.root.style.setProperty('--element', colorOf(element));
     const weaves = ALL_WEAVES.filter((w) => w[0] === element);
     const known = weaves.filter((w) => grimoire.has(w));
-    this.index.append(
-      this.heading(
-        sealHtml(element),
-        ELEMENT_NAMES[element],
-        `${known.length} de ${weaves.length}`,
-        known.length === 0
-          ? `Todavía no descubres conjuros que empiecen con ${ELEMENT_NAMES[element]}: ¡a tejer!`
-          : 'Conjuros que empiezan con este elemento',
-      ),
+    this.leafHeading(
+      sealHtml(element),
+      ELEMENT_NAMES[element],
+      `${known.length} de ${weaves.length}`,
     );
-    if (known.length > 0) this.renderIntentFilter(known);
-    this.renderPocket();
-    // Con un filtro puesto se ve solo lo descubierto que sirve para eso, sin el linaje, sin la
-    // receta de dos elementos y sin contar lo que falta (no se adelanta para qué sirve).
-    const intent = this.intent;
-    const fits = (w: Weave): boolean => {
-      const id = spellOf(w);
-      return intent === null || (id !== null && SPELL_INTENTS[id] === intent);
-    };
-    if (intent !== null) {
-      if (!known.some(fits)) {
-        this.list.append(
-          el(
-            'p',
-            'grimoire-filter-empty',
-            `Aún no descubres hechizos de ${INTENT_NAMES[intent]} que empiecen con ${ELEMENT_NAMES[element]}.`,
-          ),
-        );
-        return;
+
+    // Tu linaje primero: sus hechizos y Paso, aunque todavía no los lances (el tutorial los
+    // enseña). Después no se repiten.
+    const school = this.school?.element === element ? this.school : null;
+    const listed: Weave[] = [];
+    if (school) {
+      const section = this.group(school.name);
+      for (const spell of [
+        ...school.spells,
+        ...(school.spells.includes('step') ? [] : ['step' as const]),
+      ]) {
+        const weave = SPELL_WEAVES[spell];
+        listed.push(weave);
+        section.append(this.spellLine(weave));
       }
-    } else if (this.school?.element === element) this.renderSchool(this.school);
-    const highlighted = new Set(this.school?.spells ?? []);
+    }
+    const isListed = (w: Weave): boolean => listed.some((l) => sameWeave(l, w));
+
     for (const group of GROUPS) {
-      if (group.length === 2 && intent === null) {
-        this.renderRecipe(element, grimoire);
+      const inGroup = weaves.filter((w) => w.length === group.length);
+      if (group.length === 2) {
+        this.renderRecipe(element, grimoire, isListed);
         continue;
       }
-      const inGroup = weaves.filter((w) => w.length === group.length);
-      const found = inGroup.filter((w) => grimoire.has(w) && fits(w));
-      if (intent !== null && found.length === 0) continue;
-      const section = el('section', 'grimoire-group');
-      const title = el('h3', 'grimoire-group-title', group.name);
-      title.append(
-        el(
-          'span',
-          'grimoire-group-count',
-          intent === null ? `${found.length}/${inGroup.length}` : String(found.length),
-        ),
-      );
-      const grid = el('div', 'grimoire-grid');
-      for (const weave of found) {
-        const card = el('button', 'grimoire-spell');
-        card.type = 'button';
-        const id = spellOf(weave);
-        card.classList.toggle('school', id !== null && highlighted.has(id));
-        card.append(weaveGlyphs(weave), spellNameView(weave));
-        if (this.pocket.has(weave)) card.append(pocketMark());
-        this.markFresh(card, spellPage(weave));
-        card.addEventListener('click', () => this.openDetail(weave));
-        grid.append(card);
-      }
-      const left = inGroup.length - found.length;
-      if (left > 0 && intent === null) grid.append(...erasedNames(left, group.length * 5));
-      section.append(title, grid);
-      this.list.append(section);
+      const found = inGroup.filter((w) => grimoire.has(w) && !isListed(w));
+      const left = inGroup.filter((w) => !grimoire.has(w)).length;
+      if (found.length === 0 && left === 0) continue;
+      const section = this.group(group.name);
+      for (const weave of found) section.append(this.spellLine(weave));
+      if (left > 0) section.append(missingLine(left, group.length * 5));
     }
   }
 
   /**
-   * Los cinco hechizos de dos elementos que empiezan con este, siempre a la vista con su receta:
-   * el segundo elemento dice qué hace, así eliges cuál tejer según lo que necesitas. Los que no
-   * descubriste no dicen su nombre: el nombre se gana lanzándolo.
+   * Los cinco de dos elementos que empiezan con este, siempre a la vista: el segundo elemento
+   * dice qué hace, así se aprende la regla. Los que no descubriste muestran su tejido y qué hace,
+   * pero no su nombre: el nombre se gana lanzándolo.
    */
-  private renderRecipe(first: ElementId, grimoire: Grimoire): void {
-    const weaves = ELEMENTS.map((e): Weave => [first, e.id as ElementId]);
-    const found = weaves.filter((w) => grimoire.has(w)).length;
-    const section = el('section', 'grimoire-group grimoire-recipe');
-    const title = el('h3', 'grimoire-group-title', 'Dos elementos');
-    title.append(el('span', 'grimoire-group-count', `${found}/${weaves.length}`));
-    const rule = el('p', 'grimoire-recipe-rule', RECIPE_RULE);
-    const grid = el('div', 'grimoire-grid');
-    for (const weave of weaves) {
-      const second = weave[1] as ElementId;
-      const known = grimoire.has(weave);
-      const card = el(known ? 'button' : 'div', 'grimoire-spell grimoire-recipe-spell');
-      card.classList.toggle('unknown', !known);
-      const text = el('span', 'grimoire-school-text');
-      const role = el('span', 'grimoire-recipe-role', SECOND_ELEMENT_ROLES[second].verb);
-      role.style.setProperty('--second', colorOf(second));
-      text.append(
-        known ? spellNameView(weave) : erasedName(ELEMENTS.findIndex((e) => e.id === second)),
-        role,
-      );
-      card.append(weaveGlyphs(weave), text);
-      card.title = SECOND_ELEMENT_ROLES[second].hint;
-      if (known) {
-        (card as HTMLButtonElement).type = 'button';
-        const id = spellOf(weave);
-        card.classList.toggle('school', id !== null && (this.school?.spells ?? []).includes(id));
-        if (this.pocket.has(weave)) card.append(pocketMark());
-        this.markFresh(card, spellPage(weave));
-        card.addEventListener('click', () => this.openDetail(weave));
-      }
-      grid.append(card);
-    }
-    section.append(title, rule, grid);
-    this.list.append(section);
-  }
-
-  /**
-   * El botón de la ficha para meter o sacar el hechizo del bolsillo. Con el bolsillo lleno avisa
-   * que primero hay que sacar otro. Tocarlo no cierra la ficha.
-   */
-  private pocketButton(weave: Weave): HTMLButtonElement {
-    const button = el('button', 'grimoire-pocket-button');
-    button.type = 'button';
-    const paint = (): void => {
-      const inside = this.pocket.has(weave);
-      const blocked = !inside && this.pocket.full;
-      button.classList.toggle('inside', inside);
-      button.disabled = blocked;
-      button.innerHTML = BOOKMARK_ICON;
-      button.append(
-        el(
-          'span',
-          '',
-          inside
-            ? 'En tu bolsillo · sacar'
-            : blocked
-              ? `Bolsillo lleno (${POCKET_SIZE} de ${POCKET_SIZE}): saca uno primero`
-              : 'Llevar en el bolsillo',
-        ),
-      );
-    };
-    button.addEventListener('click', (event) => {
-      event.stopPropagation();
-      this.pocket.toggle(weave);
-      paint();
-      this.render(true);
-    });
-    paint();
-    return button;
-  }
-
-  /**
-   * Tu bolsillo, arriba de cada pestaña: los hechizos que marcaste para ver su receta en
-   * partida, y los huecos que quedan.
-   */
-  private renderPocket(): void {
-    const weaves = this.pocket.weaves;
-    const section = el('section', 'grimoire-group grimoire-pocket');
-    const title = el('h3', 'grimoire-group-title', 'Tu bolsillo');
-    title.append(
-      el('span', 'grimoire-group-count', `${weaves.length}/${POCKET_SIZE} · su receta en partida`),
+  private renderRecipe(
+    first: ElementId,
+    grimoire: Grimoire,
+    isListed: (w: Weave) => boolean,
+  ): void {
+    const weaves = ELEMENTS.map((e): Weave => [first, e.id as ElementId]).filter(
+      (w) => !isListed(w),
     );
-    const grid = el('div', 'grimoire-grid');
+    if (weaves.length === 0) return;
+    const section = this.group('Dos elementos', RECIPE_RULE);
     for (const weave of weaves) {
-      const card = el('button', 'grimoire-spell');
-      card.type = 'button';
-      card.style.setProperty('--element', colorOf(weave[0] ?? 'brasa'));
-      card.append(weaveGlyphs(weave), spellNameView(weave), pocketMark());
-      card.addEventListener('click', () => this.openDetail(weave));
-      grid.append(card);
+      if (grimoire.has(weave)) {
+        section.append(this.spellLine(weave));
+        continue;
+      }
+      const second = weave[1] as ElementId;
+      const line = el('p', 'grimoire-line unknown');
+      const role = el('span', 'grimoire-line-role', SECOND_ELEMENT_ROLES[second].verb);
+      role.style.setProperty('--second', colorOf(second));
+      line.append(weaveGlyphs(weave), role);
+      section.append(line);
     }
-    if (weaves.length < POCKET_SIZE) {
-      grid.append(el('span', 'grimoire-spell missing', 'Toca un hechizo para sumarlo'));
-    }
-    section.append(title, grid);
-    this.index.append(section);
   }
 
-  /**
-   * Tu linaje, arriba de todo: sus 4 hechizos y Paso, con para qué sirve cada uno. Se ven
-   * aunque todavía no los lances: son los que el tutorial te enseña.
-   */
-  private renderSchool(school: School): void {
-    const section = el('section', 'grimoire-group grimoire-school');
-    section.append(el('h3', 'grimoire-group-title', school.name));
-    const grid = el('div', 'grimoire-grid');
-    for (const spell of [
-      ...school.spells,
-      ...(school.spells.includes('step') ? [] : ['step' as const]),
-    ]) {
-      const weave = SPELL_WEAVES[spell];
-      const card = el('button', 'grimoire-spell school');
-      card.type = 'button';
-      const text = el('span', 'grimoire-school-text');
-      text.append(
-        spellNameView(weave),
-        el('span', 'grimoire-school-role', school.roles[spell] ?? 'Para esquivar'),
-      );
-      card.append(weaveGlyphs(weave), text);
-      if (this.grimoire?.has(weave)) this.markFresh(card, spellPage(weave));
-      card.addEventListener('click', () => this.openDetail(weave));
-      grid.append(card);
-    }
-    section.append(grid);
-    this.list.append(section);
-  }
-
-  /**
-   * Los combos del catálogo que ya aparecieron (reacciones y seguidillas), cuántos faltan sin
-   * decir cuáles, y la hoja de Mis combos.
-   */
+  /** Los combos que ya aparecieron (reacciones y seguidillas), cuántos faltan y Mis combos. */
   private renderCombos(grimoire: Grimoire): void {
     const log = this.comboLog;
     if (!log) return;
-    this.root.style.setProperty('--element', '#f3dfb0');
-    const left = log.total - log.unlockedCount;
-    this.index.append(
-      this.heading(
-        COMBO_TAB_ICON,
-        'Combos',
-        `${log.unlockedCount} de ${log.total}`,
-        !log.tutorialDone
-          ? 'El tutorial de Entrenamiento te entrega el de tu linaje'
-          : left > 0
-            ? `Te faltan ${left} por descubrir`
-            : 'Los descubriste todos',
-        true,
-      ),
-    );
+    this.root.style.setProperty('--element', '#c99a3a');
+    this.leafHeading(COMBO_TAB_ICON, 'Combos', `${log.unlockedCount} de ${log.total}`);
     const unlocked = COMBOS.filter((c) => log.isUnlocked(c));
-    // Lo nuevo brilla mientras la pestaña siga abierta y queda leído.
-    const pages = unlocked.map((c) => comboPage(c.id));
+    // Lo nuevo queda marcado mientras la pestaña siga abierta, y ya cuenta como leído.
     for (const c of unlocked) if (this.seen.isNew(comboPage(c.id))) this.freshCombos.add(c.id);
-    if (this.seen.markRead(pages)) this.onRead?.();
+    if (this.seen.markRead(unlocked.map((c) => comboPage(c.id)))) this.onRead?.();
+    const left = log.total - log.unlockedCount;
     this.comboGroup(
       'Reacciones',
       unlocked.filter((c) => c.reaction),
@@ -686,85 +570,46 @@ export class GrimoireBook {
       left,
     );
 
-    const own = el('section', 'grimoire-group');
-    const title = el('h3', 'grimoire-group-title', 'Mis combos');
-    title.append(el('span', 'grimoire-group-count', String(log.ownCombos.length)));
-    const grid = el('div', 'grimoire-grid wide');
-    for (const combo of log.ownCombos) grid.append(this.ownCard(combo, log, grimoire));
-    const add = el('button', 'grimoire-spell missing grimoire-add', '+ Anotar un combo');
+    const own = this.group('Mis combos');
+    for (const combo of log.ownCombos) own.append(this.ownLine(combo, log, grimoire));
+    const add = el('button', 'grimoire-line grimoire-add', '+ Anotar un combo');
     add.type = 'button';
     add.addEventListener('click', () => this.editor.open(log, grimoire, null));
-    grid.append(add);
-    own.append(title, grid);
-    this.list.append(own);
+    own.append(add);
   }
 
   private comboGroup(name: string, combos: readonly Combo[], left = 0): void {
     if (combos.length === 0 && left === 0) return;
-    const section = el('section', 'grimoire-group');
-    const title = el('h3', 'grimoire-group-title', name);
-    title.append(el('span', 'grimoire-group-count', String(combos.length)));
-    const grid = el('div', 'grimoire-grid wide');
+    const section = this.group(name);
     for (const combo of combos) {
-      const card = comboCard(combo, this.openStep);
-      if (this.freshCombos.has(combo.id)) card.append(freshMark());
-      card.classList.toggle('fresh', this.freshCombos.has(combo.id));
-      // En equipo no se puede probar: frente al muñeco no hay compañero.
-      if (this.canTry && !combo.team) card.append(this.tryButton({ kind: 'combo', combo }));
-      grid.append(card);
+      const line = el('button', 'grimoire-line combo');
+      line.type = 'button';
+      const reading: Reading = { kind: 'combo', combo };
+      line.dataset.reading = readingKey(reading);
+      line.append(
+        el('span', 'grimoire-line-name', combo.name),
+        el('span', 'grimoire-line-level', '★'.repeat(combo.level)),
+      );
+      if (this.freshCombos.has(combo.id)) line.classList.add('fresh');
+      line.addEventListener('click', () => this.read(reading));
+      this.readable.push(reading);
+      section.append(line);
     }
-    if (left > 0) grid.append(...erasedNames(left, 2));
-    section.append(title, grid);
-    this.list.append(section);
+    if (left > 0) section.append(missingLine(left, 2));
   }
 
-  private ownCard(combo: OwnCombo, log: ComboLog, grimoire: Grimoire): HTMLElement {
-    const card = el('button', 'grimoire-spell grimoire-combo own');
-    card.type = 'button';
-    const head = el('span', 'grimoire-combo-head');
-    head.append(el('span', 'grimoire-spell-name', combo.name), spellStepsView(combo.steps));
-    card.append(head);
-    if (combo.note) card.append(el('span', 'grimoire-combo-detail', combo.note));
-    card.addEventListener('click', () => this.editor.open(log, grimoire, combo));
-    return card;
-  }
-
-  /** Una página que todavía no lees: brilla y dice "Nuevo". */
-  private markFresh(card: HTMLElement, page: string): void {
-    if (!this.seen.isNew(page)) return;
-    card.classList.add('fresh');
-    card.append(freshMark());
-  }
-
-  private heading(
-    icon: string,
-    name: string,
-    count: string,
-    hint: string,
-    keepHint = false,
-  ): HTMLElement {
-    const head = el('header', 'grimoire-section-head');
-    const sigil = el('span', 'grimoire-section-sigil');
-    sigil.innerHTML = icon;
-    const text = el('div', 'grimoire-section-text');
-    const title = el('h3', '', name);
-    if (count) title.append(el('span', 'grimoire-section-count', count));
-    text.append(title, el('p', keepHint ? 'keep' : '', hint));
-    head.append(sigil, text);
-    return head;
+  /** Un combo tuyo: se abre para editarlo. */
+  private ownLine(combo: OwnCombo, log: ComboLog, grimoire: Grimoire): HTMLElement {
+    const line = el('button', 'grimoire-line own');
+    line.type = 'button';
+    line.append(el('span', 'grimoire-line-name', combo.name), spellStepsView(combo.steps));
+    line.addEventListener('click', () => this.editor.open(log, grimoire, combo));
+    return line;
   }
 }
 
-/** Una ficha de combo: nombre y nivel, los signos de sus pasos y qué pasa. */
-function comboCard(combo: Combo, onSpell: (spell: SpellId) => void): HTMLElement {
-  const card = el('div', 'grimoire-spell grimoire-combo');
-  const head = el('span', 'grimoire-combo-head');
-  const name = el('span', 'grimoire-spell-name', combo.name);
-  name.append(el('span', 'grimoire-combo-level', '★'.repeat(combo.level)));
-  head.append(name, comboStepsView(combo, onSpell));
-  card.append(head, el('span', 'grimoire-combo-detail', combo.detail));
-  if (combo.team) card.append(el('span', 'grimoire-combo-tag', 'En equipo'));
-  return card;
+function readingKey(reading: Reading): string {
+  return reading.kind === 'combo' ? `c:${reading.combo.id}` : `s:${reading.weave.join('-')}`;
 }
 
 /** La marca de un hechizo que va en el bolsillo. */
@@ -773,25 +618,4 @@ function pocketMark(): HTMLElement {
   mark.innerHTML = BOOKMARK_ICON;
   mark.setAttribute('aria-label', 'En tu bolsillo');
   return mark;
-}
-
-/** La marca "Nuevo" de una página sin leer. */
-function freshMark(): HTMLElement {
-  return el('span', 'grimoire-fresh-mark', 'Nuevo');
-}
-
-function loadFlag(key: string): boolean {
-  try {
-    return localStorage.getItem(key) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function saveFlag(key: string): void {
-  try {
-    localStorage.setItem(key, '1');
-  } catch {
-    // Sin almacenamiento: la guía vuelve a salir la próxima vez.
-  }
 }

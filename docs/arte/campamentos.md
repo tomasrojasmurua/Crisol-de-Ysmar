@@ -160,21 +160,31 @@ El Grimorio no sigue la forma del menú: es el libro que el maestro abre en la H
 donde los nombres se borran. Ocupa la pantalla abierto sobre la mesa (`public/grimorio/libro.webp`)
 y lo pinta `src/grimoire-book.css`, que se carga después de `styles.css`.
 
-- **Tinta.** Lo descubierto va escrito en IM Fell English (OFL, en `public/fonts/`), color tinta
-  de hierro. Lo que falta son nombres borrados (`nombres-borrados.webp`, ocho manchas en una
-  lámina): se dibujan hasta cuatro por grupo y al pie se cuenta el resto. Al descubrir uno, su
-  nombre vuelve a escribirse de izquierda a derecha sobre la mancha que se desvanece.
-- **Cintas y sellos.** Cada pestaña es una cinta que cuelga del borde (`cinta-*.webp`) con el sello
-  de cera de su elemento (`sello-*.webp`); la de combos es dorada. La abierta baja un poco más.
-- **Hojas.** La hoja izquierda es el índice: el elemento con su sello y su cuenta, un renglón por
-  grupo (Tu linaje, Básico, Dos elementos, Grandes hechizos; en combos, Reacciones, Seguidillas y
-  Mis combos), el filtro por para qué sirve y tu bolsillo. La derecha se lee de arriba abajo; tocar
-  un renglón del índice la lleva a ese grupo y el renglón del grupo que lees queda marcado
-  (`ui/grimoireIndex.ts`). Se probó pasar hojas de lado y no se entendía: un título quedaba en una
-  hoja y sus hechizos en la otra.
-- **Contraste.** El pergamino va desaturado y un poco más claro que la foto, y los sellos y signos
-  llevan un filo de tinta, para que la tinta y los colores de cada elemento se lean bien.
-- **Ficha.** La ficha de un hechizo es una hoja suelta del mismo pergamino.
+- **Un libro, no una pantalla.** La hoja izquierda es la lista de nombres del elemento (Tu linaje,
+  Básico, Dos elementos, Grandes hechizos; en combos, Reacciones, Seguidillas y Mis combos). La
+  derecha es la página del que tocaste, escrita en la misma hoja: su tejido, el nombre, para qué
+  sirve, qué hace, sus datos en una línea y la nota del maestro al margen. No hay fichas encima, ni
+  filtros, ni índice aparte: tocas un nombre y se lee al lado. Al abrir una pestaña, la página
+  muestra lo nuevo, o si no lo primero de la lista.
+- **Solo lo que sirve.** Cada renglón lleva el tejido, el nombre y, en una columna al margen
+  derecho, para qué sirve. Lo nuevo lleva una estrella de lacre y su nombre se escribe al abrir.
+  El total del libro, los conteos por grupo, la guía de la primera vez y el bolsillo como sección
+  se quitaron: el bolsillo se usa desde la página ("Al bolsillo (1 de 3)") y se marca en el renglón.
+- **Tinta de la hoja.** Todo lo escrito va en IM Fell English (OFL, en `public/fonts/`) y se
+  multiplica con el pergamino (`mix-blend-mode: multiply`): la fibra y las manchas del papel se ven
+  a través de las letras. Los signos van en el pigmento de su elemento mezclado con tinta, sin
+  brillo. La página que se lee pasa además por un filtro SVG de tinta corrida (ruido fino que mueve
+  apenas el borde) y se escribe de arriba abajo al tocar un nombre. Las acciones son palabras
+  subrayadas, no botones. La lista no lleva el filtro: se recorre, y en iPhone saldría caro.
+- **Lo que falta.** Se cuenta con un nombre borrado al lado (`nombres-borrados.webp`). En Dos
+  elementos se ven los cinco tejidos: los que faltan muestran qué hace el segundo elemento, sin
+  nombre.
+- **Cintas y sellos.** Son los únicos objetos sobre el papel. Cada pestaña es una cinta que cuelga
+  del borde (`cinta-*.webp`) con el sello de cera de su elemento (`sello-*.webp`); la de combos es
+  dorada. La abierta baja un poco más y algo nuevo en otra cinta se marca con una gota de lacre.
+- **Contraste.** El pergamino va desaturado y un poco más claro que la foto.
+- **Lo que se probó antes.** Pasar hojas de lado (un título quedaba en una hoja y sus hechizos en
+  la otra) y un índice con filtro y ficha encima (mucho texto, y la ficha flotaba sobre el libro).
 
 ## Entrada con título
 
