@@ -1165,3 +1165,9 @@
   border-left-style: dashed;
   font-style: italic;
 }
+
+/* Las huellas: seguidillas a medio descubrir, con el nombre en cursiva apagada. */
+#ui .grimoire .grimoire-line.trace .grimoire-line-name {
+  font-style: italic;
+  opacity: 0.8;
+}

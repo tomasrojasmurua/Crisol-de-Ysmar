@@ -46,25 +46,42 @@ describe('ComboLog', () => {
     expect(log.unlockedCount).toBe(3);
   });
 
-  it('un combo del tutorial también aparece si se acierta 3 veces en partidas', () => {
+  it('un combo del tutorial también aparece si se acierta 2 veces en partidas', () => {
     const log = new ComboLog();
-    log.record('quiebre');
     log.record('quiebre');
     expect(log.record('quiebre')?.id).toBe('quiebre');
   });
 
-  it('un combo aparece al tercer acierto y queda guardado', () => {
+  it('un combo aparece al segundo acierto y queda guardado', () => {
     const log = new ComboLog();
-    expect(log.record('lena')).toBeNull();
     expect(log.record('lena')).toBeNull();
     expect(log.record('lena')?.name).toBe('Leña');
     expect(new ComboLog().isUnlocked(byId('lena'))).toBe(true);
   });
 
-  it('los más poderosos piden 5 aciertos', () => {
+  it('los más poderosos piden 3 aciertos', () => {
     const log = new ComboLog();
-    for (let i = 0; i < 4; i++) expect(log.record('raiz-y-hoguera')).toBeNull();
+    for (let i = 0; i < 2; i++) expect(log.record('raiz-y-hoguera')).toBeNull();
     expect(log.record('raiz-y-hoguera')?.id).toBe('raiz-y-hoguera');
+  });
+
+  it('el primer acierto deja una huella con pistas que se abren solas o pidiéndolas', () => {
+    const log = new ComboLog();
+    const combo = byId('raiz-y-hoguera');
+    expect(log.traces).toEqual([]);
+    log.record(combo.id);
+    expect(log.traces.map((c) => c.id)).toEqual([combo.id]);
+    expect(log.hintLevel(combo)).toBe(0);
+    log.askHint(combo);
+    expect(new ComboLog().hintLevel(combo)).toBe(1);
+    log.record(combo.id);
+    expect(log.hintLevel(combo)).toBe(1);
+    log.askHint(combo);
+    expect(log.hintLevel(combo)).toBe(2);
+    log.askHint(combo);
+    expect(log.hintLevel(combo)).toBe(2);
+    log.record(combo.id);
+    expect(log.traces).toEqual([]);
   });
 
   it('cada reacción del juego tiene su combo', () => {

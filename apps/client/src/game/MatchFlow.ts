@@ -433,9 +433,21 @@ export class MatchFlow {
     if (this.detector?.playerId !== current.playerId) {
       this.detector = new ComboDetector(current.playerId);
     }
+    const log = this.deps.comboLog;
     for (const hit of this.detector.onStep(events, current.state)) {
-      this.deps.comboCallouts.showCombo(hit.combo.name, hit.targetId);
-      this.countCombo(hit.combo, current);
+      const combo = hit.combo;
+      const known = !!combo.reaction || log.isUnlocked(combo);
+      this.countCombo(combo, current);
+      // Lo que no está en el Grimorio no dice su nombre: deja una huella y cuánto lleva (en
+      // Entrenamiento no cuenta, así que no dice cuánto). Al completarla, la celebración la nombra.
+      if (known || log.isUnlocked(combo))
+        this.deps.comboCallouts.showCombo(combo.name, hit.targetId);
+      else if (current instanceof TrainingMatch)
+        this.deps.comboCallouts.showTrace('Huella', hit.targetId);
+      else {
+        const text = `Huella · ${log.hitsOf(combo)} de ${combo.needed}`;
+        this.deps.comboCallouts.showTrace(text, hit.targetId);
+      }
     }
   }
 

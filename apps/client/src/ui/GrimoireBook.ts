@@ -38,7 +38,8 @@ import {
   type PlanMoment,
   type PlanSlot,
 } from '../game/BattlePlan';
-import type { ComboLog, OwnCombo } from '../game/ComboLog';
+import { type ComboLog, MAX_HINT, type OwnCombo } from '../game/ComboLog';
+import { hintSteps } from '../game/comboHints';
 import type { Grimoire } from '../game/Grimoire';
 import { comboPage, type GrimoireSeen, spellPage } from '../game/GrimoireSeen';
 import type { PlayerRecord } from '../game/PlayerStats';
@@ -118,6 +119,8 @@ export interface GrimoireOpening {
 type Reading =
   | { readonly kind: 'spell'; readonly weave: Weave; readonly anonymous?: boolean }
   | { readonly kind: 'combo'; readonly combo: Combo }
+  /** Una seguidilla que acertaste pero todavía no aparece: su huella, sin nombre. */
+  | { readonly kind: 'trace'; readonly combo: Combo }
   | { readonly kind: 'idea'; readonly element: ElementId }
   | { readonly kind: 'status'; readonly element: ElementId; readonly status: StatusId }
   /** El plan entero, o elegir qué va en uno de sus momentos. */
@@ -440,6 +443,7 @@ export class GrimoireBook {
     let entry: HTMLElement;
     if (!reading) entry = this.emptyPage();
     else if (reading.kind === 'combo') entry = this.comboEntry(reading.combo);
+    else if (reading.kind === 'trace') entry = this.traceEntry(reading.combo);
     else if (reading.kind === 'idea') entry = this.ideaEntry(reading.element);
     else if (reading.kind === 'status') entry = this.statusEntry(reading.element, reading.status);
     else if (reading.kind === 'plan') entry = this.planEntry();
@@ -545,6 +549,10 @@ export class GrimoireBook {
     );
     if (combo.team)
       entry.append(el('p', 'grimoire-entry-facts', 'En equipo: un paso lo pone un aliado'));
+    // Una seguidilla tuya va directo al plan: abre el Ataque o cierra con el Remate.
+    else if (!combo.reaction && this.comboLog?.isUnlocked(combo)) {
+      entry.append(this.comboPlanButtons(combo));
+    }
     // En equipo no se puede probar: frente al muñeco no hay compañero.
     if (this.canTry && !combo.team) {
       const actions = el('div', 'grimoire-entry-actions');
@@ -558,7 +566,7 @@ export class GrimoireBook {
    * Un paso del combo: los signos en la tinta de su elemento y, debajo, qué es. Un hechizo
    * justo se toca para leerlo; "cualquiera de" va en un círculo punteado.
    */
-  private comboStep(step: ComboStep): HTMLElement {
+  private comboStep(step: ComboStep, anyWord = 'Cualquiera de'): HTMLElement {
     const ally = step.ally ? ' (aliado)' : '';
     if ('spell' in step) {
       const weave = SPELL_WEAVES[step.spell];
@@ -583,10 +591,86 @@ export class GrimoireBook {
       el(
         'span',
         'grimoire-combo-caption',
-        ('element' in step ? `Cualquiera de ${ELEMENT_NAMES[step.element]}` : 'Cualquiera') + ally,
+        ('element' in step ? `${anyWord} ${ELEMENT_NAMES[step.element]}` : 'Cualquiera') + ally,
       ),
     );
     return box;
+  }
+
+  /** "A tu plan: Ataque · Remate" para una seguidilla (en Defensa no va una seguidilla). */
+  private comboPlanButtons(combo: Combo): HTMLElement {
+    const row = el('div', 'grimoire-plan-put');
+    row.append(el('span', 'grimoire-entry-facts', 'A tu plan:'));
+    const plan = this.plans.active;
+    for (const moment of ['attack', 'finish'] as const) {
+      const slot = plan[moment];
+      const inside = slot?.kind === 'combo' && slot.combo.id === combo.id;
+      const button = el('button', 'grimoire-ink-button grimoire-plan-word', MOMENT_NAMES[moment]);
+      button.type = 'button';
+      button.classList.toggle('inside', inside);
+      button.setAttribute('aria-pressed', String(inside));
+      button.addEventListener('click', () => {
+        for (const m of PLAN_MOMENTS) {
+          const other = this.plans.active[m];
+          if (other?.kind === 'combo' && other.combo.id === combo.id) this.plans.set(m, null);
+        }
+        if (!inside) this.plans.set(moment, { kind: 'combo', combo });
+        this.render(true);
+      });
+      row.append(button);
+    }
+    return row;
+  }
+
+  /**
+   * La huella de una seguidilla que acertaste y todavía no aparece: sin nombre, cuánto lleva y
+   * sus pasos según las pistas (los elementos; después un hechizo; después todos). Las pistas se
+   * abren solas con cada acierto o tocando "Otra pista".
+   */
+  private traceEntry(combo: Combo): HTMLElement {
+    const log = this.comboLog;
+    const entry = el('div', 'grimoire-entry combo trace');
+    if (!log) return entry;
+    const hits = log.hitsOf(combo);
+    const left = combo.needed - hits;
+    const level = log.hintLevel(combo);
+    const kind = el('p', 'grimoire-entry-intent', `Seguidilla · ${hits} de ${combo.needed}`);
+    kind.append(el('span', 'grimoire-entry-level', '★'.repeat(combo.level)));
+    const steps = el('div', 'grimoire-combo-steps');
+    hintSteps(combo, level).forEach((hint, index) => {
+      if (index > 0) steps.append(el('span', 'grimoire-combo-arrow', '→'));
+      if (hint.kind === 'step') steps.append(this.comboStep(hint.step));
+      else
+        steps.append(
+          this.comboStep(
+            { element: hint.element, ...(hint.ally ? { ally: true } : {}) },
+            'Algo de',
+          ),
+        );
+    });
+    entry.append(
+      el('h3', 'grimoire-entry-name', 'Huella'),
+      kind,
+      steps,
+      el(
+        'p',
+        'grimoire-entry-text',
+        `La dejaste en partida sin saberlo. ${left === 1 ? 'Un acierto más' : `${left} aciertos más`} y el libro la escribe entera, con su nombre.`,
+      ),
+    );
+    if (level < MAX_HINT) {
+      const more = el('button', 'grimoire-ink-button', 'Otra pista');
+      more.type = 'button';
+      more.addEventListener('click', () => {
+        log.askHint(combo);
+        this.reading = { kind: 'trace', combo };
+        this.render(true);
+      });
+      entry.append(more);
+    } else {
+      entry.append(el('p', 'grimoire-entry-facts', 'Ya ves todos los pasos: ahora, acertarla.'));
+    }
+    return entry;
   }
 
   /** Ir a practicarlo frente al muñeco. */
@@ -1089,9 +1173,36 @@ export class GrimoireBook {
     });
   }
 
+  /**
+   * Una seguidilla que ya conoces y no está en tu plan: el libro pregunta si la pones en el
+   * Remate (si el Remate no lleva ya una). Las de equipo no: piden un aliado.
+   */
+  private comboProposal(): Combo | null {
+    const log = this.comboLog;
+    const plan = this.plans.active;
+    if (!log || this.plans.trial || plan.finish?.kind === 'combo') return null;
+    const inPlan = (c: Combo): boolean =>
+      PLAN_MOMENTS.some((m) => {
+        const slot = plan[m];
+        return slot?.kind === 'combo' && slot.combo.id === c.id;
+      });
+    return (
+      COMBOS.filter(
+        (c) =>
+          !c.reaction &&
+          !c.team &&
+          log.isUnlocked(c) &&
+          !inPlan(c) &&
+          !this.advice.isDismissed(`combo:${c.id}`),
+      ).sort((a, b) => a.level - b.level)[0] ?? null
+    );
+  }
+
   /** La gota de lacre en la cinta del plan: una pregunta pendiente o una propuesta sin leer. */
   private planWaiting(): boolean {
     if (this.trialDue()) return true;
+    const combo = this.comboProposal();
+    if (combo) return !this.advice.isSeen(`combo:${combo.id}`);
     const advice = this.proposal();
     return advice !== null && !this.advice.isSeen(advice.key);
   }
@@ -1141,6 +1252,23 @@ export class GrimoireBook {
         ),
       );
       button('Dejarlo como estaba', () => this.plans.undoTrial());
+      entry.append(buttons);
+      return;
+    }
+    const combo = this.comboProposal();
+    if (combo) {
+      const key = `combo:${combo.id}`;
+      this.advice.markSeen(key);
+      const read = el(
+        'button',
+        'grimoire-plan-note advice',
+        `Ya conoces ${combo.name}: ¿la pones en tu Remate?`,
+      );
+      read.type = 'button';
+      read.addEventListener('click', () => this.read({ kind: 'combo', combo }));
+      entry.append(el('h4', 'grimoire-entry-label', 'El libro propone'), read);
+      button('Ponerla en Remate', () => this.plans.set('finish', { kind: 'combo', combo }));
+      button('No, gracias', () => this.advice.dismiss(key));
       entry.append(buttons);
       return;
     }
@@ -1295,6 +1423,12 @@ export class GrimoireBook {
     // Lo nuevo queda marcado mientras la pestaña siga abierta, y ya cuenta como leído.
     for (const c of unlocked) if (this.seen.isNew(comboPage(c.id))) this.freshCombos.add(c.id);
     if (this.seen.markRead(unlocked.map((c) => comboPage(c.id)))) this.onRead?.();
+    // Las huellas van primero: es lo que falta por descubrir y ya empezaste.
+    const traces = log.traces;
+    if (traces.length > 0) {
+      const section = this.group('Huellas', 'Seguidillas que acertaste sin saberlo');
+      for (const combo of traces) section.append(this.traceLine(combo, log));
+    }
     this.comboGroup(
       'Seguidillas',
       [...unlocked].sort((a, b) => a.level - b.level),
@@ -1314,6 +1448,20 @@ export class GrimoireBook {
     const section = this.group(name);
     for (const combo of combos) section.append(this.comboLine(combo));
     if (left > 0) section.append(missingLine(left, 2));
+  }
+
+  private traceLine(combo: Combo, log: ComboLog): HTMLButtonElement {
+    const line = el('button', 'grimoire-line combo trace');
+    line.type = 'button';
+    const reading: Reading = { kind: 'trace', combo };
+    line.dataset.reading = readingKey(reading);
+    line.append(
+      el('span', 'grimoire-line-name', `Huella · ${log.hitsOf(combo)} de ${combo.needed}`),
+      comboTrail(combo),
+    );
+    line.addEventListener('click', () => this.read(reading));
+    this.readable.push(reading);
+    return line;
   }
 
   private comboLine(combo: Combo): HTMLButtonElement {
@@ -1342,6 +1490,8 @@ function readingKey(reading: Reading): string {
   switch (reading.kind) {
     case 'combo':
       return `c:${reading.combo.id}`;
+    case 'trace':
+      return `t:${reading.combo.id}`;
     case 'idea':
       return `i:${reading.element}`;
     case 'status':
