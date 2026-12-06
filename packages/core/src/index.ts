@@ -43,6 +43,7 @@ export {
   teamCount,
 } from './match/modes';
 export { lineBlocked, obstacleAt, placeInArena } from './match/obstacles';
+export { probeSpell, type SpellProbe } from './match/probe';
 export {
   type AimTarget,
   autoTarget,

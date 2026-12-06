@@ -178,6 +178,13 @@ y lo pinta `src/grimoire-book.css`, que se carga después de `styles.css`.
   el descubrimiento; por eso la pestaña de Combos ya no las repite y guarda solo las Seguidillas
   y Mis combos. Los textos viven en `packages/content/src/compendium.ts`, con una prueba
   que revisa que cada estado exista en las reglas y que cada hechizo sea de su elemento.
+- **Cómo responderle y cómo salir.** La página de cada hechizo dice cómo responderle cuando te
+  lo lanzan (esquivar de lado, salir del círculo, desarmarlo con un elemento opuesto…) y qué
+  estados deja; la de cada estado dice qué te deja hacer y cuáles de tus hechizos te sacan o te
+  curan. Nada de eso se escribe a mano: el libro prueba cada hechizo con las reglas reales
+  (`probeSpell` en el núcleo: un campo vacío, 2 s simulados, con el estado encima si se pide) y
+  de lo que pasó elige la frase (`ui/grimoireAnswers.ts`, textos en `compendium.ts`). Si cambia
+  un hechizo, el libro no miente.
 - **Solo lo que sirve.** Cada renglón lleva el tejido, el nombre y, en una columna al margen
   derecho, para qué sirve. Lo nuevo lleva una estrella de lacre y su nombre se escribe al abrir.
   El total del libro, los conteos por grupo, la guía de la primera vez y el bolsillo como sección

@@ -36,7 +36,11 @@ export {
   ELEMENT_GUIDES,
   type ElementGuide,
   type ElementStatus,
+  ESCAPE_TEXT,
+  SPELL_ANSWERS,
+  type SpellAnswer,
   STATUS_GUIDE,
+  type StatusGuide,
 } from './compendium';
 export { SPELL_DESCRIPTIONS } from './descriptions';
 export { ELEMENTS } from './elements';
