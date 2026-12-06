@@ -209,6 +209,18 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
+  /* Si la página no cabe, el pie se desvanece: se nota que sigue más abajo. */
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent);
+}
+
+/*
+ * En todo el juego `* { touch-action: none }` bloquea el desplazamiento: sin esto, la página
+ * derecha no se podía bajar con el dedo cuando no cabía (Cómo se le gana quedaba fuera).
+ */
+#ui .grimoire .grimoire-page,
+#ui .grimoire .grimoire-page * {
+  touch-action: pan-y;
 }
 
 #ui .grimoire .grimoire-list {
@@ -290,7 +302,7 @@
     linear-gradient(90deg, transparent 40%, rgba(18, 9, 3, 0.5)),
     repeating-linear-gradient(0deg, rgba(255, 240, 210, 0.06) 0 1px, transparent 1px 3px),
     linear-gradient(180deg, rgba(255, 235, 200, 0.16), transparent 45%, rgba(0, 0, 0, 0.2)),
-    color-mix(in srgb, var(--intent) 38%, #3a2213);
+    color-mix(in srgb, var(--intent) 34%, #2e1a0e);
   /* Se mete bajo las hojas: el extremo derecho se pierde en el canto. */
   -webkit-mask-image: linear-gradient(90deg, #000 72%, transparent);
   mask-image: linear-gradient(90deg, #000 72%, transparent);
@@ -302,11 +314,12 @@
   transition:
     transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1),
     filter 0.2s ease;
-  --icon-size: 16px;
+  --icon-size: 18px;
 }
 
 #ui .grimoire .grimoire-use .icon-intent {
-  filter: drop-shadow(0 1px 0 rgba(20, 10, 3, 0.7));
+  stroke-width: 3.6;
+  filter: drop-shadow(0 1px 1px rgba(20, 10, 3, 0.9));
 }
 
 #ui .grimoire .grimoire-use.selected {
@@ -336,11 +349,12 @@
   transition: opacity 0.2s ease;
 }
 
+/* Con un uso elegido, la lista se filtra: quedan juntos solo los hechizos que sirven. */
 #ui .grimoire .grimoire-line.off,
+#ui .grimoire .grimoire-group.off,
 #ui .grimoire .grimoire-list[data-use] .grimoire-missing,
-#ui .grimoire .grimoire-list[data-use] .grimoire-group-note,
-#ui .grimoire .grimoire-group.off .grimoire-group-title {
-  opacity: 0.22;
+#ui .grimoire .grimoire-list[data-use] .grimoire-group-note {
+  display: none;
 }
 
 /* La cabecera de la hoja: el sello de cera (va sobre el papel) y el elemento escrito. */
@@ -391,11 +405,11 @@
 #ui .grimoire .grimoire-group-title {
   margin: 0 0 1px 16px;
   font-family: var(--display);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--pigment, #6b4512);
+  color: color-mix(in srgb, var(--pigment, #6b4512) 74%, #140a02);
   text-shadow: none;
 }
 
@@ -542,7 +556,7 @@
 #ui .grimoire .grimoire-entry-level {
   font-size: 11px;
   letter-spacing: 0.05em;
-  color: #8a5a12;
+  color: #6b4208;
 }
 
 #ui .grimoire .grimoire-line.own {
@@ -579,7 +593,12 @@
 #ui .grimoire .intent-mark {
   flex: none;
   color: var(--ink-intent);
-  --icon-size: 14px;
+  --icon-size: 16px;
+}
+
+/* El signo de uso, con trazo grueso: fino se perdía en la fibra del papel. */
+#ui .grimoire .intent-mark .icon-intent {
+  stroke-width: 3.6;
 }
 
 /* ----- La página que se lee (hoja derecha) ----- */
@@ -810,23 +829,23 @@
  * (celeste, verde claro) se pierden en el papel, así que en el libro van más hondos.
  */
 #ui .grimoire .intent-damage {
-  --ink-intent: #a3301a;
+  --ink-intent: #8f2410;
 }
 
 #ui .grimoire .intent-control {
-  --ink-intent: #5f3797;
+  --ink-intent: #4c2584;
 }
 
 #ui .grimoire .intent-heal {
-  --ink-intent: #2c6f34;
+  --ink-intent: #1c5423;
 }
 
 #ui .grimoire .intent-support {
-  --ink-intent: #7a5410;
+  --ink-intent: #5a3a06;
 }
 
 #ui .grimoire .intent-movement {
-  --ink-intent: #155f86;
+  --ink-intent: #0e4766;
 }
 
 /*
@@ -834,35 +853,56 @@
  * líneas, separados por un punto. Tocar uno lleva la lista hasta esa parte.
  */
 #ui .grimoire .grimoire-index {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 2px;
-  margin: 2px 0 4px 16px;
+  gap: 0 1px;
+  margin: 0 0 3px;
+  padding: 0 0 2px 13px;
+  border-bottom: 1px solid var(--quill-faint);
+  mix-blend-mode: multiply;
+}
+
+#ui .grimoire .grimoire-index:empty {
+  display: none;
 }
 
 #ui .grimoire .grimoire-index-item {
-  min-height: 26px;
-  padding: 0 3px;
+  flex: none;
+  min-height: 24px;
+  padding: 0 2px;
   border: 0;
   border-radius: 0;
   background: none;
   box-shadow: none;
   font-family: var(--pen);
   font-style: italic;
-  font-size: 14px;
+  font-size: 13.5px;
   color: var(--quill-soft);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-decoration-color: rgba(43, 25, 11, 0.25);
-  text-underline-offset: 4px;
+  text-underline-offset: 3px;
   touch-action: manipulation;
+  transition: color 0.15s ease;
+}
+
+#ui .grimoire .grimoire-index-item[hidden] {
+  display: none;
+}
+
+/* La parte en que vas: en el pigmento del elemento, subrayada con tinta. */
+#ui .grimoire .grimoire-index-item.current {
+  color: color-mix(in srgb, var(--pigment, #6b4512) 74%, #140a02);
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 1.5px;
 }
 
 #ui .grimoire .grimoire-index-item:not(:last-child)::after {
   content: "·";
   display: inline-block;
-  margin-left: 4px;
+  margin-left: 3px;
   color: var(--quill-faint);
   text-decoration: none;
 }
@@ -890,27 +930,27 @@
 }
 
 /* La página de la idea y de un estado: rótulos chicos y puntos escritos a mano. */
-#ui .grimoire .grimoire-entry-sigil {
-  color: var(--pigment);
-  --icon-size: 30px;
-}
-
 #ui .grimoire .grimoire-entry-label {
-  margin: 10px 0 2px;
+  margin: 8px 0 1px;
   font-family: var(--display);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--pigment, #6b4512);
+  color: color-mix(in srgb, var(--pigment, #6b4512) 74%, #140a02);
   text-shadow: none;
 }
 
 #ui .grimoire .grimoire-entry-points {
   margin: 0;
   padding: 0 0 0 16px;
+  font-size: 15.5px;
+  line-height: 1.24;
+}
+
+#ui .grimoire .grimoire-entry.idea .grimoire-entry-text {
   font-size: 16px;
-  line-height: 1.28;
+  line-height: 1.24;
 }
 
 #ui .grimoire .grimoire-entry-points li::marker {
@@ -938,4 +978,85 @@
 
 #ui .grimoire .grimoire-entry-link .weave-glyph {
   --icon-size: 15px;
+}
+
+/*
+ * Los combos: en el renglón, el primer elemento de cada paso en chico; en la página, cada paso
+ * en tinta con su nombre debajo. Nada de brillos: los colores son los mismos del papel.
+ */
+#ui .grimoire .grimoire-combo-trail {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  margin-left: auto;
+  --icon-size: 14px;
+}
+
+#ui .grimoire .grimoire-combo-trail .weave-glyph.any {
+  width: 12px;
+  height: 12px;
+  margin: 0 1px;
+  border: 1.5px dashed var(--quill-soft);
+  border-radius: 50%;
+}
+
+#ui .grimoire .grimoire-combo-arrow {
+  color: var(--quill-soft);
+  font-size: 13px;
+}
+
+#ui .grimoire .grimoire-combo-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px 8px;
+  margin: 4px 0 8px;
+}
+
+#ui .grimoire .grimoire-combo-steps > .grimoire-combo-arrow {
+  margin-top: 6px;
+  font-size: 18px;
+}
+
+#ui .grimoire .grimoire-combo-step {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 0;
+  max-width: 108px;
+  padding: 2px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-family: var(--pen);
+  color: var(--quill);
+  touch-action: manipulation;
+  --icon-size: 24px;
+}
+
+#ui .grimoire button.grimoire-combo-step .grimoire-combo-caption {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: rgba(43, 25, 11, 0.3);
+  text-underline-offset: 3px;
+}
+
+#ui .grimoire .grimoire-combo-caption {
+  font-size: 13.5px;
+  font-style: italic;
+  line-height: 1.15;
+  text-align: center;
+}
+
+#ui .grimoire .grimoire-combo-any {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1.5px dashed color-mix(in srgb, var(--pigment, #6b4512) 70%, transparent);
+  border-radius: 50%;
+  color: var(--pigment, var(--quill-soft));
+  --icon-size: 18px;
 }
