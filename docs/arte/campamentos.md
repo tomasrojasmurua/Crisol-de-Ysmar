@@ -166,6 +166,15 @@ y lo pinta `src/grimoire-book.css`, que se carga después de `styles.css`.
   sirve, qué hace, sus datos en una línea y la nota del maestro al margen. No hay fichas encima ni
   índice aparte: tocas un nombre y se lee al lado. Al abrir una pestaña, la página
   muestra lo nuevo, o si no lo primero de la lista.
+- **Un compendio por elemento.** Cada cinta de elemento junta todo lo que existe de ese elemento,
+  con un índice escrito arriba de la hoja (La idea · Tu linaje · Básico · Dos elementos · Grandes
+  hechizos · Estados · Reacciones): tocar una palabra lleva la lista a esa sección. **La idea**
+  dice qué es el elemento, cómo se juega y cómo se le gana. **Estados** lista lo que sus hechizos
+  dejan en los rivales; cada página dice qué hace el estado, qué hechizos lo dejan (tocarlos abre
+  su página; los que faltan solo se cuentan) y si otro elemento encima reacciona. **Reacciones**
+  muestra las que tocan a este elemento, ya descubiertas; las demás se cuentan para no arruinar
+  el descubrimiento. Los textos viven en `packages/content/src/compendium.ts`, con una prueba
+  que revisa que cada estado exista en las reglas y que cada hechizo sea de su elemento.
 - **Solo lo que sirve.** Cada renglón lleva el tejido, el nombre y, en una columna al margen
   derecho, para qué sirve. Lo nuevo lleva una estrella de lacre y su nombre se escribe al abrir.
   El total del libro, los conteos por grupo, la guía de la primera vez y el bolsillo como sección

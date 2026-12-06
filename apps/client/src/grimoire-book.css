@@ -828,3 +828,114 @@
 #ui .grimoire .intent-movement {
   --ink-intent: #155f86;
 }
+
+/*
+ * El índice de cada elemento, chico, arriba de la lista: el nombre de cada parte en una o dos
+ * líneas, separados por un punto. Tocar uno lleva la lista hasta esa parte.
+ */
+#ui .grimoire .grimoire-index {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 2px;
+  margin: 2px 0 4px 16px;
+}
+
+#ui .grimoire .grimoire-index-item {
+  min-height: 26px;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-family: var(--pen);
+  font-style: italic;
+  font-size: 14px;
+  color: var(--quill-soft);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: rgba(43, 25, 11, 0.25);
+  text-underline-offset: 4px;
+  touch-action: manipulation;
+}
+
+#ui .grimoire .grimoire-index-item:not(:last-child)::after {
+  content: "·";
+  display: inline-block;
+  margin-left: 4px;
+  color: var(--quill-faint);
+  text-decoration: none;
+}
+
+#ui .grimoire .grimoire-index-item:active {
+  background: rgba(130, 80, 25, 0.12);
+}
+
+/* Los renglones que no son hechizos: un rombo de tinta al margen en vez del tejido. */
+#ui .grimoire .grimoire-line.page-idea .grimoire-line-name {
+  font-style: italic;
+  font-size: 15px;
+}
+
+#ui .grimoire .grimoire-line.page-idea::after,
+#ui .grimoire .grimoire-line.page-status::after {
+  content: "";
+  order: -1;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: 2px;
+  border: 1.5px solid var(--pigment);
+  transform: rotate(45deg);
+}
+
+/* La página de la idea y de un estado: rótulos chicos y puntos escritos a mano. */
+#ui .grimoire .grimoire-entry-sigil {
+  color: var(--pigment);
+  --icon-size: 30px;
+}
+
+#ui .grimoire .grimoire-entry-label {
+  margin: 10px 0 2px;
+  font-family: var(--display);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--pigment, #6b4512);
+  text-shadow: none;
+}
+
+#ui .grimoire .grimoire-entry-points {
+  margin: 0;
+  padding: 0 0 0 16px;
+  font-size: 16px;
+  line-height: 1.28;
+}
+
+#ui .grimoire .grimoire-entry-points li::marker {
+  content: "– ";
+  color: var(--quill-soft);
+}
+
+#ui .grimoire .grimoire-entry.idea .grimoire-entry-facts,
+#ui .grimoire .grimoire-entry.status .grimoire-entry-facts {
+  margin-top: 0;
+  font-size: 15px;
+}
+
+#ui .grimoire .grimoire-entry-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+}
+
+#ui .grimoire .grimoire-entry-link {
+  min-height: 36px;
+  font-size: 16px;
+}
+
+#ui .grimoire .grimoire-entry-link .weave-glyph {
+  --icon-size: 15px;
+}

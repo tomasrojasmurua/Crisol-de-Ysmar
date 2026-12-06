@@ -2,6 +2,7 @@ import {
   ALL_WEAVES,
   COMBOS,
   type Combo,
+  ELEMENT_GUIDES,
   ELEMENTS,
   INTENT_NAMES,
   masterOf,
@@ -12,6 +13,7 @@ import {
   SPELL_INTENTS,
   SPELL_LORE,
   type SpellIntent,
+  STATUS_GUIDE,
   spellName,
 } from '@crisol/content';
 import {
@@ -19,6 +21,7 @@ import {
   type GameRules,
   SPELL_WEAVES,
   type SpellId,
+  type StatusId,
   spellOf,
   type Weave,
 } from '@crisol/core';
@@ -92,7 +95,9 @@ export interface GrimoireOpening {
 /** Lo que está escrito en la hoja derecha. */
 type Reading =
   | { readonly kind: 'spell'; readonly weave: Weave; readonly anonymous?: boolean }
-  | { readonly kind: 'combo'; readonly combo: Combo };
+  | { readonly kind: 'combo'; readonly combo: Combo }
+  | { readonly kind: 'idea'; readonly element: ElementId }
+  | { readonly kind: 'status'; readonly element: ElementId; readonly status: StatusId };
 
 /** Las bolitas de un tejido, en orden: así se lee cómo se teje cada conjuro. */
 export function weaveOrbs(weave: Weave): HTMLElement {
@@ -351,7 +356,8 @@ export class GrimoireBook {
     const current = this.reading;
     const reading = this.readable.find((r) => readingKey(r) === first.dataset.reading);
     const fits =
-      current?.kind === 'spell' &&
+      current !== null &&
+      current.kind === 'spell' &&
       (() => {
         const id = spellOf(current.weave);
         return id !== null && SPELL_INTENTS[id] === use;
@@ -361,6 +367,7 @@ export class GrimoireBook {
 
   private isFresh(reading: Reading): boolean {
     if (reading.kind === 'combo') return this.freshCombos.has(reading.combo.id);
+    if (reading.kind !== 'spell') return false;
     return (
       (this.grimoire?.has(reading.weave) ?? false) && this.seen.isNew(spellPage(reading.weave))
     );
@@ -381,6 +388,8 @@ export class GrimoireBook {
     let entry: HTMLElement;
     if (!reading) entry = this.emptyPage();
     else if (reading.kind === 'combo') entry = this.comboEntry(reading.combo);
+    else if (reading.kind === 'idea') entry = this.ideaEntry(reading.element);
+    else if (reading.kind === 'status') entry = this.statusEntry(reading.element, reading.status);
     else entry = this.spellEntry(reading.weave, reading.anonymous ?? false);
     if (animate) entry.classList.add('writing');
     this.page.replaceChildren(entry);
@@ -532,8 +541,10 @@ export class GrimoireBook {
     this.leafHead.append(sigil, title);
   }
 
-  private group(name: string, note?: string): HTMLElement {
+  /** Un grupo de la lista; `index` es su nombre en el índice (por defecto, el mismo). */
+  private group(name: string, note?: string, index = name): HTMLElement {
     const section = el('section', 'grimoire-group');
+    section.dataset.index = index;
     section.append(el('h4', 'grimoire-group-title', name));
     if (note) section.append(el('p', 'grimoire-group-note', note));
     this.list.append(section);
@@ -571,12 +582,22 @@ export class GrimoireBook {
       `${known.length} de ${weaves.length}`,
     );
 
+    // La idea del elemento abre la hoja: qué es, cómo se juega y cómo se le gana.
+    const guide = ELEMENT_GUIDES[element];
+    const data = ELEMENTS.find((e) => e.id === element);
+    this.group('La idea', undefined, 'La idea').append(
+      this.pageLine(
+        { kind: 'idea', element },
+        el('span', 'grimoire-line-name', data ? `${data.theme}: ${data.role.toLowerCase()}` : ''),
+      ),
+    );
+
     // Tu linaje primero: sus hechizos y Paso, aunque todavía no los lances (el tutorial los
     // enseña). Después no se repiten.
     const school = this.school?.element === element ? this.school : null;
     const listed: Weave[] = [];
     if (school) {
-      const section = this.group(school.name);
+      const section = this.group(school.name, undefined, 'Tu linaje');
       for (const spell of [
         ...school.spells,
         ...(school.spells.includes('step') ? [] : ['step' as const]),
@@ -601,6 +622,160 @@ export class GrimoireBook {
       for (const weave of found) section.append(this.spellLine(weave));
       if (left > 0) section.append(missingLine(left, group.length * 5));
     }
+
+    // Los estados que sus hechizos dejan en los rivales.
+    const states = this.group('Estados');
+    for (const { status } of guide.statuses) {
+      const name = STATUS_GUIDE[status]?.name ?? status;
+      states.append(
+        this.pageLine({ kind: 'status', element, status }, el('span', 'grimoire-line-name', name)),
+      );
+    }
+
+    // Las reacciones donde entra el elemento, las que ya aparecieron.
+    this.renderElementReactions(element);
+    this.list.prepend(this.bookIndex());
+  }
+
+  /** Un renglón que abre una página que no es un hechizo (la idea, un estado). */
+  private pageLine(reading: Reading, ...content: HTMLElement[]): HTMLButtonElement {
+    const line = el('button', `grimoire-line page-${reading.kind}`);
+    line.type = 'button';
+    line.dataset.reading = readingKey(reading);
+    line.append(...content);
+    line.addEventListener('click', () => this.read(reading));
+    this.readable.push(reading);
+    return line;
+  }
+
+  /**
+   * El índice de la hoja, chico, arriba de todo: el nombre de cada parte en una o dos líneas.
+   * Tocar una lleva la lista hasta ella.
+   */
+  private bookIndex(): HTMLElement {
+    const index = el('nav', 'grimoire-index');
+    index.setAttribute('aria-label', 'Índice');
+    for (const section of this.list.querySelectorAll<HTMLElement>(':scope > .grimoire-group')) {
+      const name = section.dataset.index;
+      if (!name) continue;
+      const item = el('button', 'grimoire-index-item', name);
+      item.type = 'button';
+      item.addEventListener('click', () =>
+        this.list.scrollTo({ top: Math.max(0, section.offsetTop - 4), behavior: 'smooth' }),
+      );
+      index.append(item);
+    }
+    return index;
+  }
+
+  /**
+   * Las reacciones del elemento: las que provoca él sobre un estado y las que provocan otros
+   * sobre los estados que él deja. Solo las que ya aparecieron; el resto se cuenta.
+   */
+  private renderElementReactions(element: ElementId): void {
+    const log = this.comboLog;
+    if (!log) return;
+    const mine = new Set<StatusId>(ELEMENT_GUIDES[element].statuses.map((s) => s.status));
+    const rules = this.rules().interactions.combos;
+    const related = COMBOS.filter((combo) => {
+      const rule = rules.find((r) => r.id === combo.reaction);
+      return rule !== undefined && (rule.element === element || mine.has(rule.status));
+    });
+    if (related.length === 0) return;
+    const found = related.filter((c) => log.isUnlocked(c));
+    const section = this.group('Reacciones');
+    for (const combo of found) section.append(this.comboLine(combo));
+    const left = related.length - found.length;
+    if (left > 0) section.append(missingLine(left, 3));
+  }
+
+  /**
+   * La idea de un elemento: qué es, cómo se juega, cómo se le gana y lo que dice su maestro.
+   */
+  private ideaEntry(element: ElementId): HTMLElement {
+    const entry = el('div', 'grimoire-entry idea');
+    const guide = ELEMENT_GUIDES[element];
+    const data = ELEMENTS.find((e) => e.id === element);
+    const sigil = el('span', 'grimoire-entry-sigil');
+    sigil.innerHTML = elementIcon(element);
+    sigil.style.setProperty('--pigment', PAPER_INK[element]);
+    entry.append(
+      sigil,
+      el('h3', 'grimoire-entry-name', ELEMENT_NAMES[element]),
+      el('p', 'grimoire-entry-intent', data?.theme ?? ''),
+      el('p', 'grimoire-entry-text', guide.idea),
+      el('h4', 'grimoire-entry-label', 'Cómo se juega'),
+    );
+    const play = el('ul', 'grimoire-entry-points');
+    for (const point of guide.play) play.append(el('li', '', point));
+    entry.append(
+      play,
+      el('h4', 'grimoire-entry-label', 'Cómo se le gana'),
+      el('p', 'grimoire-entry-facts', guide.counter),
+    );
+    const master = masterOf(element);
+    const note = el('p', 'grimoire-entry-lore');
+    note.append(
+      el('q', '', master.lines.welcome),
+      el('span', 'grimoire-entry-lore-author', master.name.split(',')[0] ?? ''),
+    );
+    entry.append(note);
+    return entry;
+  }
+
+  /**
+   * Un estado: qué le pasa al rival, qué hechizos del elemento lo dejan (los descubiertos se
+   * tocan y se leen) y si algo reacciona sobre él.
+   */
+  private statusEntry(element: ElementId, status: StatusId): HTMLElement {
+    const entry = el('div', 'grimoire-entry status');
+    const info = STATUS_GUIDE[status];
+    entry.append(
+      el('h3', 'grimoire-entry-name', info?.name ?? status),
+      el('p', 'grimoire-entry-intent', 'Estado'),
+      el('p', 'grimoire-entry-text', info?.text ?? ''),
+    );
+    const spells = ELEMENT_GUIDES[element].statuses.find((s) => s.status === status)?.spells ?? [];
+    const known = spells.filter((spell) => this.grimoire?.has(SPELL_WEAVES[spell]));
+    entry.append(el('h4', 'grimoire-entry-label', 'Lo dejan'));
+    const list = el('div', 'grimoire-entry-links');
+    for (const spell of known) {
+      const weave = SPELL_WEAVES[spell];
+      const link = el('button', 'grimoire-ink-button grimoire-entry-link');
+      link.type = 'button';
+      link.append(weaveGlyphs(weave), el('span', '', spellName(weave)));
+      link.addEventListener('click', () => this.read({ kind: 'spell', weave }));
+      list.append(link);
+    }
+    const left = spells.length - known.length;
+    if (left > 0) {
+      list.append(
+        el(
+          'span',
+          'grimoire-entry-facts',
+          left === 1 ? 'Un hechizo por descubrir' : `${left} hechizos por descubrir`,
+        ),
+      );
+    }
+    entry.append(list);
+    // Lo que reacciona sobre este estado: con nombre si ya apareció, si no solo que existe.
+    const reactions = this.rules().interactions.combos.filter((r) => r.status === status);
+    if (reactions.length > 0) {
+      const log = this.comboLog;
+      const names = COMBOS.filter(
+        (c) => c.reaction && reactions.some((r) => r.id === c.reaction) && log?.isUnlocked(c),
+      ).map((c) => c.name);
+      entry.append(
+        el(
+          'p',
+          'grimoire-entry-facts',
+          names.length > 0
+            ? `Reacciona: ${names.join(', ')}.`
+            : 'Otro elemento encima reacciona. Descúbrelo en partida.',
+        ),
+      );
+    }
+    return entry;
   }
 
   /**
@@ -665,21 +840,23 @@ export class GrimoireBook {
   private comboGroup(name: string, combos: readonly Combo[], left = 0): void {
     if (combos.length === 0 && left === 0) return;
     const section = this.group(name);
-    for (const combo of combos) {
-      const line = el('button', 'grimoire-line combo');
-      line.type = 'button';
-      const reading: Reading = { kind: 'combo', combo };
-      line.dataset.reading = readingKey(reading);
-      line.append(
-        el('span', 'grimoire-line-name', combo.name),
-        el('span', 'grimoire-line-level', '★'.repeat(combo.level)),
-      );
-      if (this.freshCombos.has(combo.id)) line.classList.add('fresh');
-      line.addEventListener('click', () => this.read(reading));
-      this.readable.push(reading);
-      section.append(line);
-    }
+    for (const combo of combos) section.append(this.comboLine(combo));
     if (left > 0) section.append(missingLine(left, 2));
+  }
+
+  private comboLine(combo: Combo): HTMLButtonElement {
+    const line = el('button', 'grimoire-line combo');
+    line.type = 'button';
+    const reading: Reading = { kind: 'combo', combo };
+    line.dataset.reading = readingKey(reading);
+    line.append(
+      el('span', 'grimoire-line-name', combo.name),
+      el('span', 'grimoire-line-level', '★'.repeat(combo.level)),
+    );
+    if (this.freshCombos.has(combo.id)) line.classList.add('fresh');
+    line.addEventListener('click', () => this.read(reading));
+    this.readable.push(reading);
+    return line;
   }
 
   /** Un combo tuyo: se abre para editarlo. */
@@ -693,7 +870,16 @@ export class GrimoireBook {
 }
 
 function readingKey(reading: Reading): string {
-  return reading.kind === 'combo' ? `c:${reading.combo.id}` : `s:${reading.weave.join('-')}`;
+  switch (reading.kind) {
+    case 'combo':
+      return `c:${reading.combo.id}`;
+    case 'idea':
+      return `i:${reading.element}`;
+    case 'status':
+      return `e:${reading.status}`;
+    default:
+      return `s:${reading.weave.join('-')}`;
+  }
 }
 
 /** La marca de un hechizo que va en el bolsillo. */
