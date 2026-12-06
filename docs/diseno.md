@@ -54,8 +54,15 @@ es lo vigente.
   - **Lo que tejes:** en partida, abajo al centro y solo en tu pantalla, el nombre del hechizo que
     vas a lanzar, para corregir con ✕ antes de lanzar. Si todavía no lo descubres cambia al color
     de la Trama y dice "Nuevo", sin nombre: el nombre se gana lanzándolo.
-  - **Tu bolsillo:** desde la ficha del Grimorio se marcan hasta 3 hechizos; en partida su receta se
-    ve bajo tu vida. Es solo un recordatorio: se teje igual, con los botones.
+  - **Tu plan** (reemplazó al bolsillo): tres momentos del duelo, **Ataque, Defensa y Remate**,
+    cada uno con un hechizo o una seguidilla que ya conoces. Se guardan tres planes y se elige cuál
+    llevar, en la primera cinta del Grimorio ("Tu plan"); un hechizo se pone desde su página ("A tu
+    plan: Ataque · Defensa · Remate"). En partida, bajo tu vida, se ve la receta de cada momento.
+    Es solo un recordatorio: se teje igual, con los botones. La primera vez, el plan 1 se arma con
+    lo del linaje (un golpe, Paso y el combo del linaje), y quien tenía bolsillo lo ve pasar al
+    plan 1, cada hechizo al momento que calza con su uso (`game/BattlePlan.ts`, `crisol.planes`).
+    Sin cambios en la red. Lo que sigue: notas y propuestas del libro sobre tu plan, huellas de
+    seguidillas, la lección de la partida y cambiar de plan entre rondas.
   - **La receta de dos elementos** (`packages/content/src/recipes.ts`): el primer elemento dice de
     qué está hecho y el segundo, qué hace. Brasa golpea, Tormenta te mueve, Marea protege o
     estorba, Raíz se queda en el campo y Umbra engaña o maldice. El Grimorio muestra siempre los
