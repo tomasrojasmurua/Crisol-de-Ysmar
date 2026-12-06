@@ -743,25 +743,13 @@
   text-decoration: none;
 }
 
-/* Al tocar un nombre, su página se escribe de arriba abajo, línea por línea. */
-#ui .grimoire .grimoire-entry.writing > * {
-  animation: ink-write 0.32s ease-out both;
-}
-
-#ui .grimoire .grimoire-entry.writing > :nth-child(2) {
-  animation-delay: 0.04s;
-}
-
-#ui .grimoire .grimoire-entry.writing > :nth-child(3) {
-  animation-delay: 0.08s;
-}
-
-#ui .grimoire .grimoire-entry.writing > :nth-child(4) {
-  animation-delay: 0.12s;
-}
-
-#ui .grimoire .grimoire-entry.writing > :nth-child(n + 5) {
-  animation-delay: 0.16s;
+/*
+ * Al tocar un nombre, la página aparece entera de una vez: una sola capa que se aclara, sin
+ * escalonar línea por línea (cada línea animada era una capa más que el iPhone mezclaba con el
+ * papel en cada cuadro, y se veían tirones).
+ */
+#ui .grimoire .grimoire-entry.writing {
+  animation: ink-write 0.22s ease-out both;
 }
 
 /* Celulares bajos: el título y las cintas más chicos para dejarle altura a las hojas. */
@@ -812,7 +800,7 @@
 @media (prefers-reduced-motion: reduce) {
   #ui .grimoire .grimoire-book,
   #ui .grimoire .grimoire-list.first-draw .grimoire-line.fresh .grimoire-line-name,
-  #ui .grimoire .grimoire-entry.writing > * {
+  #ui .grimoire .grimoire-entry.writing {
     animation: none;
   }
 }
