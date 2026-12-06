@@ -17,6 +17,7 @@ import {
   type SpellIntent,
   STATUS_GUIDE,
   spellName,
+  weaveKey,
 } from '@crisol/content';
 import {
   type ElementId,
@@ -38,8 +39,7 @@ import {
   type PlanMoment,
   type PlanSlot,
 } from '../game/BattlePlan';
-import { type ComboLog, MAX_HINT, type OwnCombo } from '../game/ComboLog';
-import { hintSteps } from '../game/comboHints';
+import type { ComboLog, OwnCombo } from '../game/ComboLog';
 import type { Grimoire } from '../game/Grimoire';
 import { comboPage, type GrimoireSeen, spellPage } from '../game/GrimoireSeen';
 import type { PlayerRecord } from '../game/PlayerStats';
@@ -214,6 +214,11 @@ export class GrimoireBook {
   /** Tu historial (partidas jugadas y hechizos lanzados): de ahí salen las propuestas. */
   stats: (() => PlayerRecord) | null = null;
   private readonly advice = new AdviceMemory();
+  /** El filtro de la página de elegir: qué uso se ve (null, todos) en qué momento. */
+  private momentFilter: { moment: PlanMoment; use: SpellIntent | 'combo' | null } = {
+    moment: 'attack',
+    use: null,
+  };
 
   constructor(
     parent: HTMLElement,
@@ -597,7 +602,7 @@ export class GrimoireBook {
    * Un paso del combo: los signos en la tinta de su elemento y, debajo, qué es. Un hechizo
    * justo se toca para leerlo; "cualquiera de" va en un círculo punteado.
    */
-  private comboStep(step: ComboStep, anyWord = 'Cualquiera de'): HTMLElement {
+  private comboStep(step: ComboStep): HTMLElement {
     const ally = step.ally ? ' (aliado)' : '';
     if ('spell' in step) {
       const weave = SPELL_WEAVES[step.spell];
@@ -622,7 +627,7 @@ export class GrimoireBook {
       el(
         'span',
         'grimoire-combo-caption',
-        ('element' in step ? `${anyWord} ${ELEMENT_NAMES[step.element]}` : 'Cualquiera') + ally,
+        ('element' in step ? `Cualquiera de ${ELEMENT_NAMES[step.element]}` : 'Cualquiera') + ally,
       ),
     );
     return box;
@@ -654,9 +659,8 @@ export class GrimoireBook {
   }
 
   /**
-   * La huella de una seguidilla que acertaste y todavía no aparece: sin nombre, cuánto lleva y
-   * sus pasos según las pistas (los elementos; después un hechizo; después todos). Las pistas se
-   * abren solas con cada acierto o tocando "Otra pista".
+   * La huella de una seguidilla que acertaste una vez: los pasos que hiciste, sin su nombre, para
+   * repetirlos. Con el segundo acierto en partida aparece entera y se puede llevar en el plan.
    */
   private traceEntry(combo: Combo): HTMLElement {
     const log = this.comboLog;
@@ -664,21 +668,14 @@ export class GrimoireBook {
     if (!log) return entry;
     const hits = log.hitsOf(combo);
     const left = combo.needed - hits;
-    const level = log.hintLevel(combo);
     const kind = el('p', 'grimoire-entry-intent', `Seguidilla · ${hits} de ${combo.needed}`);
     kind.append(el('span', 'grimoire-entry-level', '★'.repeat(combo.level)));
     const steps = el('div', 'grimoire-combo-steps');
-    hintSteps(combo, level).forEach((hint, index) => {
+    combo.steps.forEach((step, index) => {
       if (index > 0) steps.append(el('span', 'grimoire-combo-arrow', '→'));
-      if (hint.kind === 'step') steps.append(this.comboStep(hint.step));
-      else
-        steps.append(
-          this.comboStep(
-            { element: hint.element, ...(hint.ally ? { ally: true } : {}) },
-            'Algo de',
-          ),
-        );
+      steps.append(this.comboStep(step));
     });
+    const again = left === 1 ? 'Hazla una vez más' : `Hazla ${left} veces más`;
     entry.append(
       el('h3', 'grimoire-entry-name', 'Huella'),
       kind,
@@ -686,20 +683,15 @@ export class GrimoireBook {
       el(
         'p',
         'grimoire-entry-text',
-        `La dejaste en partida sin saberlo. ${left === 1 ? 'Un acierto más' : `${left} aciertos más`} y el libro la escribe entera, con su nombre.`,
+        `Esto hiciste en partida. ${again} y el libro le pone nombre: ahí la puedes llevar en tu plan.`,
       ),
     );
-    if (level < MAX_HINT) {
-      const more = el('button', 'grimoire-ink-button', 'Otra pista');
-      more.type = 'button';
-      more.addEventListener('click', () => {
-        log.askHint(combo);
-        this.reading = { kind: 'trace', combo };
-        this.render(true);
-      });
-      entry.append(more);
-    } else {
-      entry.append(el('p', 'grimoire-entry-facts', 'Ya ves todos los pasos: ahora, acertarla.'));
+    if (combo.team) {
+      entry.append(el('p', 'grimoire-entry-facts', 'En equipo: un paso lo pone un aliado'));
+    } else if (this.canTry) {
+      const actions = el('div', 'grimoire-entry-actions');
+      actions.append(this.tryButton({ kind: 'combo', combo }));
+      entry.append(actions);
     }
     return entry;
   }
@@ -1337,34 +1329,93 @@ export class GrimoireBook {
       entry.append(clear);
     }
     const intents = MOMENT_INTENTS[moment];
+    const log = this.comboLog;
+    const chains =
+      moment === 'defense' || !log
+        ? []
+        : COMBOS.filter((c) => !c.reaction && !c.team && log.isUnlocked(c));
+    // De lo simple a lo grande: primero los de un elemento, al final los de tres.
+    const order = new Map(ALL_WEAVES.map((w, i) => [weaveKey(w), i]));
     const fits = ALL_WEAVES.filter((w) => {
       const id = spellOf(w);
       return id !== null && this.grimoire?.has(w) && intents.includes(SPELL_INTENTS[id]);
-    });
-    entry.append(
-      el(
-        'h4',
-        'grimoire-entry-label',
-        `Tus hechizos de ${intents.map((i) => INTENT_NAMES[i]).join(', ')}`,
-      ),
+    }).sort(
+      (a, b) =>
+        a.length - b.length || (order.get(weaveKey(a)) ?? 0) - (order.get(weaveKey(b)) ?? 0),
     );
-    if (fits.length === 0) {
+    const of = (intent: SpellIntent): Weave[] =>
+      fits.filter((w) => {
+        const id = spellOf(w);
+        return id !== null && SPELL_INTENTS[id] === intent;
+      });
+
+    // El filtro: Todo, cada uso del momento y tus seguidillas, con cuántos hay de cada uno.
+    if (this.momentFilter.moment !== moment) this.momentFilter = { moment, use: null };
+    const use = this.momentFilter.use;
+    const filters = el('div', 'grimoire-plan-filter');
+    const filter = (value: SpellIntent | 'combo' | null, label: string, count: number): void => {
+      if (value !== null && count === 0) return;
+      const b = el('button', 'grimoire-plan-filter-item');
+      b.type = 'button';
+      if (value && value !== 'combo') {
+        b.classList.add(`intent-${value}`);
+        b.innerHTML = intentIcon(value);
+      }
+      b.append(el('span', '', label), el('span', 'grimoire-plan-filter-count', String(count)));
+      const on = use === value;
+      b.classList.toggle('chosen', on);
+      b.setAttribute('aria-pressed', String(on));
+      b.addEventListener('click', () => {
+        this.momentFilter = { moment, use: value };
+        this.writePage({ kind: 'moment', moment }, false);
+      });
+      filters.append(b);
+    };
+    filter(null, 'Todo', fits.length + chains.length);
+    for (const intent of intents) filter(intent, INTENT_NAMES[intent], of(intent).length);
+    filter('combo', 'Seguidillas', chains.length);
+    entry.append(filters);
+
+    if (fits.length === 0 && chains.length === 0) {
       entry.append(el('p', 'grimoire-entry-facts', 'Todavía ninguno: descúbrelos en partida.'));
     }
-    const list = el('div', 'grimoire-entry-links');
-    for (const weave of fits) {
-      const link = el('button', 'grimoire-ink-button grimoire-entry-link');
-      link.type = 'button';
-      const chosen = current?.kind === 'spell' && sameWeave(current.weave, weave);
-      link.classList.toggle('inside', chosen);
-      link.append(weaveGlyphs(weave), el('span', '', spellName(weave)));
-      link.addEventListener('click', () => this.putInPlan(moment, { kind: 'spell', weave }));
-      list.append(link);
+    const rules = this.rules();
+    for (const intent of intents) {
+      if (use !== null && use !== intent) continue;
+      const weaves = of(intent);
+      if (weaves.length === 0) continue;
+      entry.append(el('h4', 'grimoire-entry-label', INTENT_NAMES[intent]));
+      const list = el('div', 'grimoire-plan-options');
+      for (const weave of weaves) {
+        const id = spellOf(weave);
+        if (!id) continue;
+        const option = el('button', 'grimoire-plan-option');
+        option.type = 'button';
+        option.classList.toggle(
+          'inside',
+          current?.kind === 'spell' && sameWeave(current.weave, weave),
+        );
+        // Lo justo para comparar: daño o alcance y cuánto tarda en salir.
+        const facts = spellFacts(id, rules)
+          .filter((f) => !f.startsWith('Dura'))
+          .slice(-3)
+          .join(' · ');
+        option.append(
+          weaveGlyphs(weave),
+          el('span', 'grimoire-plan-option-name', spellName(weave)),
+          el('span', 'grimoire-plan-option-facts', facts),
+        );
+        option.addEventListener('click', () => this.putInPlan(moment, { kind: 'spell', weave }));
+        list.append(option);
+      }
+      entry.append(list);
     }
-    entry.append(list);
-    const log = this.comboLog;
-    const chains =
-      moment === 'defense' || !log ? [] : COMBOS.filter((c) => !c.reaction && log.isUnlocked(c));
+    if (use !== null && use !== 'combo') {
+      entry.append(
+        el('p', 'grimoire-entry-facts', 'Cualquier hechizo se pone desde su página: "A tu plan".'),
+      );
+      return entry;
+    }
     if (chains.length > 0) {
       entry.append(el('h4', 'grimoire-entry-label', 'Tus seguidillas'));
       const combos = el('div', 'grimoire-entry-links');
@@ -1457,7 +1508,7 @@ export class GrimoireBook {
     // Las huellas van primero: es lo que falta por descubrir y ya empezaste.
     const traces = log.traces;
     if (traces.length > 0) {
-      const section = this.group('Huellas', 'Seguidillas que acertaste sin saberlo');
+      const section = this.group('Huellas', 'Seguidillas que te salieron una vez: repítelas');
       for (const combo of traces) section.append(this.traceLine(combo, log));
     }
     this.comboGroup(
