@@ -167,13 +167,16 @@ y lo pinta `src/grimoire-book.css`, que se carga después de `styles.css`.
   índice aparte: tocas un nombre y se lee al lado. Al abrir una pestaña, la página
   muestra lo nuevo, o si no lo primero de la lista.
 - **Un compendio por elemento.** Cada cinta de elemento junta todo lo que existe de ese elemento,
-  con un índice escrito arriba de la hoja (La idea · Tu linaje · Básico · Dos elementos · Grandes
-  hechizos · Estados · Reacciones): tocar una palabra lleva la lista a esa sección. **La idea**
-  dice qué es el elemento, cómo se juega y cómo se le gana. **Estados** lista lo que sus hechizos
+  con un índice escrito arriba de la hoja (Idea · Linaje · Básico · Dos elementos · Grandes ·
+  Estados · Reacciones). El índice queda fijo mientras la lista corre debajo y marca la parte en
+  que vas; tocar una palabra lleva la lista a esa sección. **La idea**
+  dice qué es el elemento, cómo se juega y cómo se le gana; cabe en la hoja a 844×390 y, si no
+  cabe, la página se baja con el dedo (`* { touch-action: none }` lo bloqueaba). **Estados** lista lo que sus hechizos
   dejan en los rivales; cada página dice qué hace el estado, qué hechizos lo dejan (tocarlos abre
   su página; los que faltan solo se cuentan) y si otro elemento encima reacciona. **Reacciones**
   muestra las que tocan a este elemento, ya descubiertas; las demás se cuentan para no arruinar
-  el descubrimiento. Los textos viven en `packages/content/src/compendium.ts`, con una prueba
+  el descubrimiento; por eso la pestaña de Combos ya no las repite y guarda solo las Seguidillas
+  y Mis combos. Los textos viven en `packages/content/src/compendium.ts`, con una prueba
   que revisa que cada estado exista en las reglas y que cada hechizo sea de su elemento.
 - **Solo lo que sirve.** Cada renglón lleva el tejido, el nombre y, en una columna al margen
   derecho, para qué sirve. Lo nuevo lleva una estrella de lacre y su nombre se escribe al abrir.
@@ -182,9 +185,9 @@ y lo pinta `src/grimoire-book.css`, que se carga después de `styles.css`.
 - **Marcadores de uso.** Por el borde izquierdo del libro asoman cinco cintas de tela teñida,
   metidas entre las hojas, con el signo de para qué sirve (Daño, Control, Cura, Apoyo,
   Movimiento), sin palabras. Hacen juego con las cintas de los elementos arriba. Tocar una la saca
-  un poco más y apaga los renglones que no sirven para eso, sin sacarlos: el libro no cambia de
-  forma y se sigue viendo qué falta. La lista va al primero que sirve y su página se escribe a la
-  derecha. Se probaron un filtro con palabras y conteos (demasiado texto) y sellos al pie de la
+  un poco más y filtra la lista: quedan juntos solo los hechizos que sirven para eso, en su grupo,
+  y la página del primero se escribe a la derecha. Antes solo se apagaban los demás, y había que
+  bajar buscando los encendidos. Se probaron un filtro con palabras y conteos (demasiado texto) y sellos al pie de la
   hoja (se leían como botones). Si se pinta una lámina de cintas, reemplaza el CSS de
   `.grimoire-use`.
 - **Tinta de la hoja.** Todo lo escrito va en IM Fell English (OFL, en `public/fonts/`) y se
@@ -196,7 +199,11 @@ y lo pinta `src/grimoire-book.css`, que se carga después de `styles.css`.
   cuadro y la página quedaba a medio escribir.
 - **Colores sobre papel.** Cada elemento y cada uso tiene su tinta más honda que el color de la
   interfaz (`PAPER_INK` en `ui/GrimoireBook.ts`, `--ink-intent` en el CSS): el celeste de Tormenta
-  y el verde de Raíz se perdían en el pergamino.
+  y el verde de Raíz se perdían en el pergamino. Los rótulos mezclan ese pigmento con tinta negra,
+  y los signos de uso van con trazo grueso (el escudo de Apoyo casi no se veía).
+- **Combos en tinta.** El renglón muestra el primer elemento de cada paso en chico; la página,
+  cada paso en la tinta de su elemento con su nombre debajo ("Chispa", "Cualquiera de Umbra"),
+  sin los brillos de la interfaz. Tocar un hechizo abre su página.
 - **Lo que falta.** Se cuenta con un nombre borrado al lado (`nombres-borrados.webp`). En Dos
   elementos se ven los cinco tejidos: los que faltan muestran qué hace el segundo elemento, sin
   nombre.
