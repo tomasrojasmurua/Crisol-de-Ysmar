@@ -80,6 +80,8 @@ export const OUTFITS: readonly LookOption[] = [
   { id: 'armadura', name: 'Coraza arcana' },
   { id: 'harapos', name: 'Harapos de ermitaño' },
   { id: 'gala', name: 'Cuello alto' },
+  // Modelo de Meshy con animaciones (en prueba): solo toma el color de la ropa, sin las demás piezas.
+  { id: 'errante', name: 'Errante (3D, en prueba)' },
 ];
 
 export const HEADWEAR: readonly LookOption[] = [

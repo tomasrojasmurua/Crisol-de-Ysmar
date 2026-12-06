@@ -1,0 +1,321 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import modelUrl from '../../assets/modelos/errante.glb?url';
+import { shared } from '../dispose';
+import { addRimLight } from './rim';
+
+/**
+ * El Errante: el primer hechicero hecho en Meshy, con esqueleto y animaciones de verdad (ver
+ * `scripts/mago-3d.py`). Es una pieza de Ropa del Vestidor; las demás siguen armándose en código.
+ *
+ * Presupuesto para que no baje la fluidez: unos 4.100 triángulos, una sola malla y un solo
+ * material (una llamada de dibujo, más su sombra), una textura de 1024 y 50 huesos.
+ */
+export const SKINNED_OUTFIT = 'errante';
+
+/** El modelo de Meshy mide 1,9 m; los magos del juego, unos 2 m con la cabeza. */
+const MODEL_SCALE = 1.05;
+
+/** Cómo suelta el hechizo: empujón al frente, golpe al suelo o brazos al cielo. */
+export type CastGesture = 'soltar' | 'suelo' | 'alzar';
+
+/** Lo que dice la partida en cada cuadro; el modelo elige y mezcla sus animaciones con esto. */
+export interface SkinnedPose {
+  /** 0 quieto, 1 a toda velocidad. */
+  readonly moving: number;
+  readonly channeling: boolean;
+  readonly alive: boolean;
+}
+
+interface Template {
+  readonly scene: THREE.Object3D;
+  /** Las de caminar, divididas en piernas y torso para lanzar mientras se camina. */
+  readonly lower: Readonly<Record<BaseClip, THREE.AnimationClip>>;
+  readonly upper: Readonly<Record<BaseClip, THREE.AnimationClip>>;
+  /** Torso solo: tejer, soltar y recibir golpes no frenan las piernas. */
+  readonly overlays: Readonly<Record<OverlayClip, THREE.AnimationClip>>;
+  readonly death: THREE.AnimationClip;
+}
+
+type BaseClip = 'quieto' | 'caminar' | 'correr';
+type OverlayClip = 'canalizar' | CastGesture | 'golpe';
+const BASE_CLIPS: readonly BaseClip[] = ['quieto', 'caminar', 'correr'];
+const OVERLAY_CLIPS: readonly OverlayClip[] = ['canalizar', 'soltar', 'suelo', 'alzar', 'golpe'];
+
+/** Huesos del torso para arriba (los nombres de Mixamo pierden los dos puntos al cargarse). */
+const UPPER_BONES = /Spine|Neck|Head|Shoulder|Arm|Hand/;
+
+let template: Template | null = null;
+let loading: Promise<boolean> | null = null;
+
+/**
+ * Empieza a bajar el modelo (unos 730 kB). Se llama al abrir el juego: cuando alguien entra a
+ * una partida o al Vestidor ya está listo. Si no llega, ese mago se arma en código como antes.
+ */
+export function preloadSkinnedWizard(): Promise<boolean> {
+  loading ??= new GLTFLoader()
+    .loadAsync(modelUrl)
+    .then((gltf) => {
+      template = prepare(gltf.scene, gltf.animations);
+      return true;
+    })
+    .catch(() => false);
+  return loading;
+}
+
+/**
+ * Cuántos Errantes se movieron en el último cuadro y el máximo desde `resetSkinnedPeak`: va al
+ * informe de cuadros de la partida, para comparar la fluidez con y sin ellos.
+ */
+let moved = 0;
+let peak = 0;
+
+export function resetSkinnedPeak(): void {
+  moved = 0;
+  peak = 0;
+}
+
+/** Cierra un cuadro de partida (lo llama `Diagnostics`). */
+export function countSkinnedFrame(): void {
+  peak = Math.max(peak, moved);
+  moved = 0;
+}
+
+export function skinnedPeak(): number {
+  return peak;
+}
+
+export function skinnedWizardReady(): boolean {
+  return template !== null;
+}
+
+function prepare(scene: THREE.Object3D, clips: readonly THREE.AnimationClip[]): Template {
+  const byName = new Map(clips.map((clip) => [clip.name, clip]));
+  const get = (name: string): THREE.AnimationClip => {
+    const clip = byName.get(name);
+    if (!clip) throw new Error(`Falta la animación ${name} en errante.glb`);
+    return clip;
+  };
+  const part = (clip: THREE.AnimationClip, upper: boolean): THREE.AnimationClip =>
+    new THREE.AnimationClip(
+      `${clip.name}-${upper ? 'torso' : 'piernas'}`,
+      clip.duration,
+      clip.tracks.filter((track) => UPPER_BONES.test(track.name) === upper),
+    );
+  const record = <K extends string>(
+    keys: readonly K[],
+    make: (key: K) => THREE.AnimationClip,
+  ): Record<K, THREE.AnimationClip> =>
+    Object.fromEntries(keys.map((key) => [key, make(key)])) as Record<K, THREE.AnimationClip>;
+
+  scene.traverse((object) => {
+    const mesh = object as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh) return;
+    // Todos los Errantes comparten malla y textura: al quitar uno no se liberan.
+    shared(mesh.geometry);
+    const material = mesh.material as THREE.MeshStandardMaterial;
+    if (material.map) shared(material.map);
+  });
+  return {
+    scene,
+    lower: record(BASE_CLIPS, (name) => part(get(name), false)),
+    upper: record(BASE_CLIPS, (name) => part(get(name), true)),
+    overlays: record(OVERLAY_CLIPS, (name) => part(get(name), true)),
+    death: get('caer'),
+  };
+}
+
+/**
+ * Tiñe la túnica con el color elegido en el Vestidor. La textura de Meshy trae la tela en gris
+ * beige: lo poco saturado y claro es tela y toma el color; la piel, el cuero y el pelo quedan
+ * como vienen. Se calcula en el sombreado, sin una segunda textura.
+ */
+function addRobeTint(material: THREE.MeshStandardMaterial, robe: THREE.Color): void {
+  const previous = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    previous.call(material, shader, renderer);
+    shader.uniforms.robeTint = { value: robe };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 robeTint;')
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        {
+          vec3 base = diffuseColor.rgb;
+          float high = max(base.r, max(base.g, base.b));
+          float chroma = (high - min(base.r, min(base.g, base.b))) / max(high, 0.001);
+          float cloth = clamp((0.62 - chroma) / 0.1, 0.0, 1.0) * clamp((high - 0.07) / 0.06, 0.0, 1.0);
+          float shade = dot(base, vec3(0.299, 0.587, 0.114)) / 0.21;
+          diffuseColor.rgb = mix(base, robeTint * shade, cloth);
+        }`,
+      );
+  };
+  // Un solo programa para todos los Errantes: solo cambian los valores.
+  material.customProgramCacheKey = () => 'wizard-skinned';
+}
+
+export class SkinnedWizard {
+  readonly root: THREE.Object3D;
+  readonly mesh: THREE.SkinnedMesh;
+  readonly material: THREE.MeshStandardMaterial;
+  private readonly mixer: THREE.AnimationMixer;
+  private readonly lower: Record<BaseClip, THREE.AnimationAction>;
+  private readonly upper: Record<BaseClip, THREE.AnimationAction>;
+  private readonly overlays: Record<OverlayClip, THREE.AnimationAction>;
+  private readonly death: THREE.AnimationAction;
+  /** El gesto del torso que manda ahora (tejer, soltar o un golpe) y el que se va apagando. */
+  private overlay: THREE.AnimationAction | null = null;
+  private fading: THREE.AnimationAction | null = null;
+  /** De 0 (todo el gesto anterior) a 1 (todo el nuevo). */
+  private overlayMix = 1;
+  /** Cuánto manda el gesto sobre el torso de caminar. */
+  private overlayWeight = 0;
+  private wasChanneling = false;
+  private dying = false;
+
+  /** `null` si el modelo todavía no bajó: el mago se arma en código. */
+  static create(robe: string, teamColor: THREE.Color, rimStrength: number): SkinnedWizard | null {
+    return template ? new SkinnedWizard(template, robe, teamColor, rimStrength) : null;
+  }
+
+  private constructor(model: Template, robe: string, teamColor: THREE.Color, rimStrength: number) {
+    this.root = cloneSkinned(model.scene);
+    this.root.scale.setScalar(MODEL_SCALE);
+    let found: THREE.SkinnedMesh | null = null;
+    this.root.traverse((object) => {
+      if ((object as THREE.SkinnedMesh).isSkinnedMesh) found = object as THREE.SkinnedMesh;
+    });
+    if (!found) throw new Error('errante.glb no trae una malla con esqueleto');
+    this.mesh = found;
+    this.material = (this.mesh.material as THREE.MeshStandardMaterial).clone();
+    addRimLight(this.material, teamColor, rimStrength);
+    addRobeTint(this.material, new THREE.Color(robe));
+    this.mesh.material = this.material;
+    this.mesh.castShadow = true;
+    // Al caer se aleja de su caja de reposo: sin esto desaparecería cerca del borde de la pantalla.
+    this.mesh.frustumCulled = false;
+
+    this.mixer = new THREE.AnimationMixer(this.root);
+    const start = (clip: THREE.AnimationClip): THREE.AnimationAction => {
+      const action = this.mixer.clipAction(clip);
+      action.play();
+      action.setEffectiveWeight(0);
+      return action;
+    };
+    this.lower = mapRecord(model.lower, start);
+    this.upper = mapRecord(model.upper, start);
+    this.overlays = mapRecord(model.overlays, (clip) => this.mixer.clipAction(clip));
+    this.overlays.canalizar.setLoop(THREE.LoopPingPong, Infinity);
+    for (const name of ['soltar', 'suelo', 'alzar', 'golpe'] as const) {
+      this.overlays[name].setLoop(THREE.LoopOnce, 1);
+      this.overlays[name].clampWhenFinished = true;
+    }
+    this.death = this.mixer.clipAction(model.death);
+    this.death.setLoop(THREE.LoopOnce, 1);
+    this.death.clampWhenFinished = true;
+  }
+
+  /** Suelta el hechizo con el gesto que le corresponde. */
+  release(gesture: CastGesture): void {
+    if (!this.dying) this.show(gesture);
+  }
+
+  /** Un golpe de verdad: se encoge, salvo que esté tejiendo o soltando (eso no se interrumpe). */
+  hit(): void {
+    if (!this.dying && (this.overlay === null || this.overlay === this.overlays.golpe)) {
+      this.show('golpe');
+    }
+  }
+
+  update(deltaSeconds: number, pose: SkinnedPose): void {
+    moved += 1;
+    if (!pose.alive) {
+      if (!this.dying) {
+        this.dying = true;
+        this.death.reset().play();
+      }
+      this.setBase(0, 0);
+      this.setOverlay(0);
+      this.death.setEffectiveWeight(1);
+      this.mixer.update(deltaSeconds);
+      return;
+    }
+    if (this.dying) {
+      this.dying = false;
+      this.death.stop();
+      this.overlay = null;
+      this.fading = null;
+    }
+
+    if (pose.channeling && !this.wasChanneling) this.show('canalizar');
+    this.wasChanneling = pose.channeling;
+
+    // El gesto se apaga solo al terminar; tejer dura lo que dure el tejido.
+    const current = this.overlay;
+    const finished =
+      current !== null &&
+      (current === this.overlays.canalizar ? !pose.channeling : current.paused || !current.enabled);
+    const target = current && !finished ? 1 : 0;
+    const rate = target > this.overlayWeight ? 12 : 4;
+    this.overlayWeight += (target - this.overlayWeight) * Math.min(1, deltaSeconds * rate);
+    this.overlayMix = Math.min(1, this.overlayMix + deltaSeconds * 10);
+    if (this.overlayMix >= 1 && this.fading) {
+      this.fading.stop();
+      this.fading = null;
+    }
+    if (finished && this.overlayWeight < 0.01) {
+      current.stop();
+      this.overlay = null;
+      this.overlayWeight = 0;
+    }
+
+    // Quieto, caminando (lento, con Lentitud) o corriendo.
+    const idle = Math.max(0, 1 - pose.moving * 2.5);
+    const run = Math.max(0, Math.min(1, pose.moving * 2.5 - 1.2));
+    this.setBase(idle, run);
+    const pace = Math.max(0.7, pose.moving * 1.15);
+    for (const name of ['caminar', 'correr'] as const) {
+      this.lower[name].timeScale = pace;
+      this.upper[name].timeScale = pace;
+    }
+    this.setOverlay(this.overlayWeight);
+    this.death.setEffectiveWeight(0);
+    this.mixer.update(deltaSeconds);
+  }
+
+  private show(name: OverlayClip): void {
+    const next = this.overlays[name];
+    if (this.fading && this.fading !== next) this.fading.stop();
+    this.fading = this.overlay && this.overlay !== next ? this.overlay : null;
+    this.overlayMix = this.fading ? 0 : 1;
+    this.overlay = next;
+    next.reset().play();
+  }
+
+  private setBase(idle: number, run: number): void {
+    const walk = Math.max(0, 1 - idle - run);
+    const torso = 1 - this.overlayWeight;
+    const weights: Record<BaseClip, number> = { quieto: idle, caminar: walk, correr: run };
+    for (const name of BASE_CLIPS) {
+      this.lower[name].setEffectiveWeight(this.dying ? 0 : weights[name]);
+      this.upper[name].setEffectiveWeight(this.dying ? 0 : weights[name] * torso);
+    }
+  }
+
+  private setOverlay(weight: number): void {
+    this.overlay?.setEffectiveWeight(weight * this.overlayMix);
+    this.fading?.setEffectiveWeight(weight * (1 - this.overlayMix));
+  }
+
+  dispose(): void {
+    this.mixer.stopAllAction();
+    this.mixer.uncacheRoot(this.root);
+  }
+}
+
+function mapRecord<K extends string, A, B>(source: Readonly<Record<K, A>>, map: (value: A) => B) {
+  return Object.fromEntries(
+    Object.entries(source).map(([key, value]) => [key, map(value as A)]),
+  ) as Record<K, B>;
+}

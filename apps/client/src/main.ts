@@ -73,6 +73,7 @@ import { GameScene } from './render/GameScene';
 import { MenuPortrait } from './render/MenuPortrait';
 import { readQuality, saveQuality } from './render/Quality';
 import { ScreenCap } from './render/ScreenCap';
+import { preloadSkinnedWizard } from './render/wizard/SkinnedWizard';
 import { BackupSheet } from './ui/BackupSheet';
 import { BlindVeil } from './ui/BlindVeil';
 import { ComboCallouts } from './ui/ComboCallouts';
@@ -217,6 +218,9 @@ const hud = new Hud(uiRoot, rematch, () => showMenu());
 const weaveName = new WeaveName(hud.layer, (weave) => grimoire.has(weave));
 const pocketStrip = new PocketStrip(hud.playerColumn, plans);
 preloadTitleArt();
+// El Errante de Meshy baja en segundo plano: si no llega a tiempo, ese mago se arma en código.
+// Al llegar, el retrato del menú se vuelve a armar por si lo lleva puesto.
+void preloadSkinnedWizard().then(() => menuPortrait.setLook(ownLook(profile)));
 const menu = new Menu(
   uiRoot,
   (options) => startMatch(options),

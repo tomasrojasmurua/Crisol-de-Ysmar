@@ -2,6 +2,7 @@ import { createMatch, type ElementId, type GameRules, type Wizard } from '@criso
 import * as THREE from 'three';
 import { CAMP_LIGHTS, type CampLight, STUDIO_LIGHT } from './campLight';
 import { PORTRAIT_RIM_STRENGTH, type WizardLook, WizardView } from './WizardView';
+import { skinnedWizardReady } from './wizard/SkinnedWizard';
 
 /**
  * Tu mago en el menú: una escena aparte que se dibuja solo en su recuadro. Lo ilumina su
@@ -45,7 +46,8 @@ export class MenuPortrait {
   }
 
   setLook(look: WizardLook): void {
-    const key = JSON.stringify(look);
+    // Si el Errante bajó después de armar el retrato, se vuelve a armar con él.
+    const key = `${JSON.stringify(look)}|${skinnedWizardReady()}`;
     if (key === this.lookKey) return;
     this.lookKey = key;
     this.view?.dispose();

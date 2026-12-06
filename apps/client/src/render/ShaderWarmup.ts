@@ -29,6 +29,7 @@ import { ShrineView } from './ShrineView';
 import { SpellViews } from './SpellViews';
 import { TargetMarker } from './TargetMarker';
 import { type WizardLook, WizardView } from './WizardView';
+import { preloadSkinnedWizard } from './wizard/SkinnedWizard';
 
 /** Pasos que se simula cada hechizo de muestra: alcanza para que salga y se abra entero. */
 const SAMPLE_TICKS = 75;
@@ -103,11 +104,14 @@ export class ShaderWarmup {
       if (next < weaves.length) idle(slice);
       else if (state) {
         const last = state;
-        idle(() => {
-          this.build(spells, events, last);
-          this.ready = true;
-          void this.compile(scene, camera, lights()).then(() => this.prune());
-        });
+        // El Errante (ver `wizard/SkinnedWizard.ts`) se compila con los demás magos cuando bajó.
+        void preloadSkinnedWizard().then(() =>
+          idle(() => {
+            this.build(spells, events, last);
+            this.ready = true;
+            void this.compile(scene, camera, lights()).then(() => this.prune());
+          }),
+        );
       }
     };
     idle(slice);

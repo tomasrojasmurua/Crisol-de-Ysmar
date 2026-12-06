@@ -1,4 +1,11 @@
-import type { ElementId, GameRules, StatusId, Wizard } from '@crisol/core';
+import {
+  type ElementId,
+  type GameRules,
+  PLACED_SPELLS,
+  type StatusId,
+  spellOf,
+  type Wizard,
+} from '@crisol/core';
 import * as THREE from 'three';
 import { AffinityLook } from './AffinityLook';
 import { CastSigil } from './CastSigil';
@@ -12,6 +19,7 @@ import { buildWizardModel } from './wizard/build';
 import { FLOATING_FOCI } from './wizard/foci';
 import { ModelKit } from './wizard/kit';
 import { addCapeWave } from './wizard/rim';
+import { type CastGesture, SKINNED_OUTFIT, SkinnedWizard } from './wizard/SkinnedWizard';
 
 const REVIVE_SEGMENTS = 48;
 
@@ -94,6 +102,12 @@ export class WizardView {
   /** Encogimiento al recibir un golpe: 1 justo al golpe, más fuerte cuanto más daño. */
   private flinch = 0;
   private wasChanneling = false;
+  /** El tejido que se estaba canalizando: al soltarlo decide el gesto del Errante. */
+  private channelWeave: readonly ElementId[] = [];
+  /** El Errante de Meshy, con esqueleto y animaciones; `null` en los magos armados en código. */
+  private readonly skinned: SkinnedWizard | null;
+  /** Segundos desde que cayó: el Errante muestra su caída antes de dejar solo la marca. */
+  private fallenFor = 0;
   private ghostly = false;
   /** El anillo de equipo en el suelo; el retrato del menú lo apaga (ahí va una sombra). */
   showRing = true;
@@ -106,10 +120,14 @@ export class WizardView {
   ) {
     this.teamColor = new THREE.Color(look.teamColor);
     const radius = rules.wizard.radius;
+    this.skinned =
+      look.outfit === SKINNED_OUTFIT
+        ? SkinnedWizard.create(look.robe, this.teamColor, rimStrength)
+        : null;
 
     this.crystalMaterial = new THREE.MeshBasicMaterial({ color: glow(this.teamColor, 2.2) });
     this.eyeMaterial = new THREE.MeshBasicMaterial({ color: glow(this.teamColor, 2.2) });
-    this.floatingFocus = FLOATING_FOCI.has(look.focus);
+    this.floatingFocus = !this.skinned && FLOATING_FOCI.has(look.focus);
     this.ghostMaterial = new THREE.MeshStandardMaterial({
       color: '#9fb4ff',
       emissive: new THREE.Color('#6d7fd6'),
@@ -119,33 +137,42 @@ export class WizardView {
       depthWrite: false,
     });
 
-    const kit = new ModelKit(
-      this.body,
-      this.staff,
-      look,
-      this.crystalMaterial,
-      this.eyeMaterial,
-      radius,
-    );
-    kit.applyRim(this.teamColor, rimStrength);
-    addCapeWave(kit.cape, this.capeMotion);
-    this.robeMaterial = kit.robe;
-    const model = buildWizardModel(kit, look);
-    this.solidMeshes = kit.merge();
-    this.body.add(this.staff);
-    this.group.add(this.body);
-
-    if (look.affinity) {
-      this.affinityLook = new AffinityLook(look.affinity, {
-        body: this.body,
-        robe: model.robe,
-        robeMaterial: this.robeMaterial,
-        eyeMaterial: this.eyeMaterial,
-        headY: model.headTop,
-        mouthY: model.mouthY,
+    if (this.skinned) {
+      // El Errante trae su propio cuerpo; las piezas del Vestidor (salvo el color de la ropa)
+      // todavía no se le ponen encima.
+      this.robeMaterial = this.skinned.material;
+      this.solidMeshes = [this.skinned.mesh];
+      this.body.add(this.skinned.root, this.staff);
+      this.group.add(this.body);
+    } else {
+      const kit = new ModelKit(
+        this.body,
+        this.staff,
+        look,
+        this.crystalMaterial,
+        this.eyeMaterial,
         radius,
-      });
-      this.affinityLook.attach(this.group);
+      );
+      kit.applyRim(this.teamColor, rimStrength);
+      addCapeWave(kit.cape, this.capeMotion);
+      this.robeMaterial = kit.robe;
+      const model = buildWizardModel(kit, look);
+      this.solidMeshes = kit.merge();
+      this.body.add(this.staff);
+      this.group.add(this.body);
+
+      if (look.affinity) {
+        this.affinityLook = new AffinityLook(look.affinity, {
+          body: this.body,
+          robe: model.robe,
+          robeMaterial: this.robeMaterial,
+          eyeMaterial: this.eyeMaterial,
+          headY: model.headTop,
+          mouthY: model.mouthY,
+          radius,
+        });
+        this.affinityLook.attach(this.group);
+      }
     }
 
     this.teamRing = new THREE.Mesh(
@@ -271,7 +298,9 @@ export class WizardView {
     this.setGhostly(
       st.veiled !== undefined || st.shrouded !== undefined || st.shadowed !== undefined,
     );
-    this.body.visible = alive;
+    this.fallenFor = alive ? 0 : this.fallenFor + deltaSeconds;
+    // El Errante cae con su animación antes de desaparecer; los demás se van al instante.
+    this.body.visible = alive || (this.skinned !== null && this.fallenFor < SKINNED_FALL_SECONDS);
     this.grave.visible = !alive;
     this.teamRing.visible = alive && this.showRing;
     if (this.grave.visible) {
@@ -301,9 +330,11 @@ export class WizardView {
     }
     // Raíces profundas: hundido en el suelo hasta las rodillas.
     if (st.deepRooted) float -= 0.35;
-    this.body.position.y = float + Math.abs(Math.sin(this.stride)) * 0.06 * moving;
+    // El Errante ya rebota e inclina el cuerpo en su animación de correr.
+    const bounce = this.skinned ? 0 : Math.abs(Math.sin(this.stride)) * 0.06 * moving;
+    this.body.position.y = float + bounce;
     // Dormido, se inclina hacia adelante; en Surf y como pantera, va casi echado.
-    const lean = st.surfing || st.panther ? 0.7 : moving * 0.12;
+    const lean = st.surfing || st.panther ? 0.7 : this.skinned ? 0 : moving * 0.12;
     this.body.rotation.x = st.asleep ? 0.45 : lean;
     // La pantera es baja y larga.
     if (st.panther) this.body.scale.set(1.15, 0.65, 1.3);
@@ -316,8 +347,12 @@ export class WizardView {
     const total = rules.weave.castTicksByLength[(channel?.weave.length ?? 1) - 1] ?? 1;
     const progress = channel ? 1 - channel.ticksLeft / total : 0;
     // Al soltar el conjuro: el báculo empuja hacia adelante y el cuerpo retrocede apenas.
-    if (this.wasChanneling && !channel && alive) this.recoil = 1;
+    if (this.wasChanneling && !channel && alive) {
+      this.recoil = 1;
+      this.skinned?.release(castGesture(this.channelWeave));
+    }
     this.wasChanneling = channel !== null;
+    if (channel) this.channelWeave = channel.weave;
     this.recoil = Math.max(0, this.recoil - deltaSeconds * 4);
     const kick = this.recoil * this.recoil;
     // El foco gira desde el hombro (ver `wizard/arms.ts`): al canalizar, el brazo lo sube y lo
@@ -325,7 +360,7 @@ export class WizardView {
     const raise = channel ? Math.min(1, progress * 3) : 0;
     this.staff.rotation.x = channel ? -0.3 * raise : 0.55 * kick;
     this.staff.position.y = SHOULDER_Y + bob + 0.28 * raise;
-    this.body.rotation.x -= 0.18 * kick;
+    if (!this.skinned) this.body.rotation.x -= 0.18 * kick;
 
     const weave: readonly ElementId[] = channel ? channel.weave : wizard.weave;
     const first = weave[0];
@@ -347,7 +382,10 @@ export class WizardView {
     const drop = this.lastHp >= 0 ? this.lastHp - wizard.hp : 0;
     if (drop > 0.9) this.flash = 1;
     // El goteo (quemadura, zonas) solo destella; los golpes de verdad además sacuden el cuerpo.
-    if (drop >= 3 && alive) this.flinch = Math.max(this.flinch, 0.5 + Math.min(0.5, drop / 40));
+    if (drop >= 3 && alive) {
+      if (this.skinned) this.skinned.hit();
+      else this.flinch = Math.max(this.flinch, 0.5 + Math.min(0.5, drop / 40));
+    }
     this.lastHp = wizard.hp;
     this.flinch = Math.max(0, this.flinch - deltaSeconds * 5);
     if (this.flinch > 0) {
@@ -403,9 +441,13 @@ export class WizardView {
     if (wizard.statuses.halted) emissive.add(new THREE.Color('#9aa6c0').multiplyScalar(0.35));
 
     this.affinityLook?.update(x, z, facing, timeSeconds, deltaSeconds, alive, this.particles);
+    if (this.body.visible) {
+      this.skinned?.update(deltaSeconds, { moving, channeling: channel !== null, alive });
+    }
   }
 
   dispose(): void {
+    this.skinned?.dispose();
     this.group.removeFromParent();
     disposeTree(this.group);
   }
@@ -423,6 +465,19 @@ export class WizardView {
     }
     this.staff.visible = !ghostly;
   }
+}
+
+/** Lo que dura en pantalla la caída del Errante antes de quedar solo la marca en el suelo. */
+const SKINNED_FALL_SECONDS = 2.6;
+
+/**
+ * Cómo suelta el Errante cada hechizo: los que caen en un punto del suelo, con un golpe hacia
+ * abajo; los demás Grandes hechizos, con los brazos al cielo; el resto, con un empujón al frente.
+ */
+function castGesture(weave: readonly ElementId[]): CastGesture {
+  const spell = spellOf(weave);
+  if (spell && PLACED_SPELLS.has(spell)) return 'suelo';
+  return weave.length === 3 ? 'alzar' : 'soltar';
 }
 
 /**

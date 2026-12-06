@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { AudioEngine } from '../audio/AudioEngine';
 import { DeviceWatch } from '../platform/DeviceWatch';
+import { countSkinnedFrame, resetSkinnedPeak, skinnedPeak } from '../render/wizard/SkinnedWizard';
 import { FpsMeter } from '../ui/FpsMeter';
 import { type FrameWork, MatchPerfLog, type QualityName, type SceneLoad } from './MatchPerfLog';
 
@@ -82,6 +83,7 @@ export class Diagnostics {
   /** `screenCapped`: el celular frena la pantalla a 30 cuadros (ver render/ScreenCap.ts). */
   matchStarted(pixelRatio: number, quality: QualityName, screenCapped = false): void {
     this.perfLog.start(pixelRatio, quality, screenCapped);
+    resetSkinnedPeak();
     this.device.start();
     this.audioCutsSeen = this.audio.interruptions;
   }
@@ -108,6 +110,7 @@ export class Diagnostics {
       programs: info.programs?.length,
     };
     this.perfLog.frame(frameMs, work, moment);
+    countSkinnedFrame();
     this.lastMatchFrameAt = performance.now();
     while (this.audioCutsSeen < this.audio.interruptions) {
       this.audioCutsSeen += 1;
@@ -137,9 +140,15 @@ export class Diagnostics {
   fullReport(): string[] {
     const lines = this.perfLog.summary(this.audio.playing);
     // La línea de tiempo va al final: es la más larga y la que menos importa si se corta.
+    // Cuántos Errantes de Meshy hubo a la vez: para comparar cuadros con y sin ellos.
+    const errantes = skinnedPeak();
+    const extra = [
+      ...this.device.lines(),
+      ...(errantes > 0 ? [`Errantes 3D a la vez: ${errantes}`] : []),
+    ];
     const last = lines.at(-1);
-    if (last?.startsWith('Cada 10 s')) return [...lines.slice(0, -1), ...this.device.lines(), last];
-    return [...lines, ...this.device.lines()];
+    if (last?.startsWith('Cada 10 s')) return [...lines.slice(0, -1), ...extra, last];
+    return [...lines, ...extra];
   }
 
   /** El informe de la partida, si los datos están activados (si no, nada). */
