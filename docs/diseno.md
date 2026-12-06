@@ -303,7 +303,7 @@ siete modos), así ningún menú obliga a deslizar en un celular horizontal.
 | Pieza   | Opciones                                                                                                                                       |
 | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Linaje  | Humano, orejas largas, lagarto, lobo, zorro, cuervo, carnero, sapo, calavera, autómata                                                         |
-| Ropa    | Túnica, hábito de monje, vestido de bruja, manto de secta, pieles de chamán, coraza, harapos, cuello alto                                      |
+| Ropa    | Túnica, hábito de monje, vestido de bruja, manto de secta, pieles de chamán, coraza, harapos, cuello alto, Errante (3D, en prueba)             |
 | Cabeza  | Capucha honda, capucha abierta, sombrero, sombrero torcido, diadema, gorro de cresta, turbante, corona de hueso, yelmo, tocado de plumas, nada |
 | Rostro  | Nada, barba larga, bigote, máscara de hueso, velo, runas pintadas, vendas                                                                      |
 | Capa    | Sin capa, corta, larga, raída                                                                                                                  |
@@ -317,3 +317,8 @@ siete modos), así ningún menú obliga a deslizar en un celular horizontal.
   del abismo, mago lagarto, brujo lobo, chamán carnero, nigromante, autómata errante, cuervo
   vidente, zorro peregrino, sapo alquimista, tejedora de la Trama y el clásico) y un botón Al azar.
 - Los perfiles guardados antes conservan su aspecto: las piezas nuevas toman el valor de siempre.
+- **Errante (3D, en prueba):** el primer hechicero hecho con Meshy, con esqueleto y animaciones
+  (quieto, caminar, correr, tejer, tres gestos de soltar, golpe y caída). Lo arma
+  `scripts/mago-3d.py` desde el GLB de Meshy y lo mueve `render/wizard/SkinnedWizard.ts`. Por
+  ahora solo toma el color de la ropa (las demás piezas no se le ponen encima) y no lleva foco.
+  Presupuesto: ~4.100 triángulos, una malla, una textura de 1024, 50 huesos y 730 kB.
