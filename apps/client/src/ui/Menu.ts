@@ -194,6 +194,10 @@ export class Menu {
     this.grimoireNew = query(this.root, '.menu-grimoire-new');
     this.camp = query(this.root, '.menu-camp');
     this.life = new CampLife(this.camp);
+    // La pintura aparece suave solo cuando recién carga; al volver de otra pantalla ya está ahí.
+    this.camp.addEventListener('animationend', (event) => {
+      if (event.target === this.camp) this.root.classList.remove('camp-fresh');
+    });
     // El mago 3D se dibuja en el lienzo, detrás del menú: la ilustración le deja una ventana.
     new ResizeObserver(() => this.fitCampWindow()).observe(this.portrait);
     window.addEventListener('resize', () => this.fitCampWindow());
@@ -395,7 +399,7 @@ export class Menu {
     image.onload = () => {
       if (this.campFor !== school) return;
       this.life.show(school, image);
-      this.root.classList.add('has-camp');
+      this.root.classList.add('has-camp', 'camp-fresh');
       this.life.setRunning(!this.root.hidden);
       this.fitCampWindow();
     };

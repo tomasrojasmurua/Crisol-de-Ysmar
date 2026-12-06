@@ -267,6 +267,14 @@ body {
 
 .menu.has-camp .menu-camp {
   display: block;
+}
+
+/*
+ * Solo la primera vez que carga. Si se repitiera al volver del Grimorio, el Perfil o el Vestidor,
+ * la pintura partiría transparente y por un rato se vería el Crisol 3D detrás, con el recuadro de
+ * tu mago y sin botones (en iPhone, hasta un par de segundos).
+ */
+.menu.has-camp.camp-fresh .menu-camp {
   animation: camp-in 1.2s ease both;
 }
 
