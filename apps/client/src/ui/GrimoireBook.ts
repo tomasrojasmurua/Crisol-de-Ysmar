@@ -5,6 +5,7 @@ import {
   type ComboStep,
   ELEMENT_GUIDES,
   ELEMENTS,
+  ESCAPE_TEXT,
   INTENT_NAMES,
   masterOf,
   RECIPE_RULE,
@@ -32,6 +33,7 @@ import { comboPage, type GrimoireSeen, spellPage } from '../game/GrimoireSeen';
 import { POCKET_SIZE, type Pocket } from '../game/Pocket';
 import { spellStepsView } from './comboSteps';
 import { el, query } from './dom';
+import { escapeFrom, spellAnswer, statusesLeftBy } from './grimoireAnswers';
 import { missingLine, ribbonUrl, sealHtml } from './grimoireInk';
 import { BOOKMARK_ICON, elementIcon } from './icons';
 import { intentIcon, intentMark } from './intentTag';
@@ -471,6 +473,7 @@ export class GrimoireBook {
       el('p', 'grimoire-entry-text', SPELL_DESCRIPTIONS[spell]),
       el('p', 'grimoire-entry-facts', spellFacts(spell, this.rules()).join(' · ')),
     );
+    this.answerBlock(entry, weave, spell);
     // La nota que dejó al margen el maestro del primer elemento del tejido.
     const lore = SPELL_LORE[spell];
     if (lore) {
@@ -863,7 +866,73 @@ export class GrimoireBook {
         ),
       );
     }
+    this.escapeBlock(entry, status);
     return entry;
+  }
+
+  /**
+   * Cómo responderle a un hechizo: qué hacer cuando te lo lanzan (lo dice la prueba con las
+   * reglas reales) y qué estados deja, que se tocan para leer cómo salir de ellos.
+   */
+  private answerBlock(entry: HTMLElement, weave: Weave, spell: SpellId): void {
+    const answer = spellAnswer(this.rules(), weave);
+    const left = statusesLeftBy(spell);
+    if (!answer && left.length === 0) return;
+    entry.append(el('h4', 'grimoire-entry-label', 'Cómo responderle'));
+    if (answer) entry.append(el('p', 'grimoire-entry-answer', answer));
+    if (left.length === 0) return;
+    const element = weave[0] ?? 'brasa';
+    const links = el('div', 'grimoire-entry-links');
+    links.append(el('span', 'grimoire-entry-facts', 'Deja'));
+    for (const status of left) {
+      const link = el('button', 'grimoire-ink-button grimoire-entry-link');
+      link.type = 'button';
+      link.append(el('span', '', STATUS_GUIDE[status]?.name ?? status));
+      link.addEventListener('click', () => this.read({ kind: 'status', element, status }));
+      links.append(link);
+    }
+    entry.append(links);
+  }
+
+  /**
+   * Cómo salir de un estado con lo que sabes: qué te deja hacer y cuáles de tus hechizos te
+   * sacan o te curan, probados con las reglas reales.
+   */
+  private escapeBlock(entry: HTMLElement, status: StatusId): void {
+    const known = ALL_WEAVES.filter((w) => this.grimoire?.has(w));
+    const way = escapeFrom(this.rules(), status, known);
+    const lines: HTMLElement[] = [];
+    if (way.mode === 'stuck') lines.push(el('p', 'grimoire-entry-answer', ESCAPE_TEXT.stuck));
+    if (way.mode === 'silent') lines.push(el('p', 'grimoire-entry-answer', ESCAPE_TEXT.silent));
+    if (way.mode === 'rooted' || way.mode === 'slowed') {
+      lines.push(el('p', 'grimoire-entry-answer', ESCAPE_TEXT[way.mode]));
+      lines.push(
+        way.escapes.length > 0
+          ? this.spellLinks(ESCAPE_TEXT.escapes, way.escapes)
+          : el('p', 'grimoire-entry-facts', ESCAPE_TEXT.noEscape),
+      );
+    }
+    if (way.blocked.length > 0) {
+      const names = way.blocked.map((w) => spellName(w)).join(', ');
+      lines.push(el('p', 'grimoire-entry-answer', ESCAPE_TEXT.blocked.replace('{spells}', names)));
+    }
+    if (way.heals.length > 0) lines.push(this.spellLinks(ESCAPE_TEXT.heals, way.heals));
+    if (lines.length === 0) return;
+    entry.append(el('h4', 'grimoire-entry-label', 'Cómo salir'), ...lines);
+  }
+
+  /** Hechizos que se tocan para leerlos, detrás de una palabra ("Te sacan:"). */
+  private spellLinks(label: string, weaves: readonly Weave[]): HTMLElement {
+    const links = el('div', 'grimoire-entry-links');
+    links.append(el('span', 'grimoire-entry-facts', label));
+    for (const weave of weaves) {
+      const link = el('button', 'grimoire-ink-button grimoire-entry-link');
+      link.type = 'button';
+      link.append(weaveGlyphs(weave), el('span', '', spellName(weave)));
+      link.addEventListener('click', () => this.read({ kind: 'spell', weave }));
+      links.append(link);
+    }
+    return links;
   }
 
   /**

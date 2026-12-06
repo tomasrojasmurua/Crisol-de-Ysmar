@@ -1060,3 +1060,14 @@
   color: var(--pigment, var(--quill-soft));
   --icon-size: 18px;
 }
+
+/* Cómo responderle y cómo salir: una frase de consejo, en la tinta del texto. */
+#ui .grimoire .grimoire-entry-answer {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.24;
+}
+
+#ui .grimoire .grimoire-entry-links .grimoire-entry-facts {
+  margin: 0;
+}

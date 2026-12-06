@@ -26,13 +26,19 @@ export interface ElementGuide {
   readonly statuses: readonly ElementStatus[];
 }
 
+/** Un estado en el Grimorio: su nombre, qué hace y si quita vida (ahí sirve curarse). */
+export interface StatusGuide {
+  readonly name: string;
+  readonly text: string;
+  readonly hurts?: true;
+}
+
 /** El nombre y qué hace cada estado que se puede dejar en un rival. */
-export const STATUS_GUIDE: Readonly<
-  Partial<Record<StatusId, { readonly name: string; readonly text: string }>>
-> = {
+export const STATUS_GUIDE: Readonly<Partial<Record<StatusId, StatusGuide>>> = {
   burn: {
     name: 'Quemado',
     text: 'Pierde vida de a poco mientras arde. Marea encima apaga el fuego; Umbra lo vuelve maldición.',
+    hurts: true,
   },
   combusting: {
     name: 'Combustión',
@@ -117,6 +123,7 @@ export const STATUS_GUIDE: Readonly<
   plague: {
     name: 'Plaga',
     text: 'Pierde vida cada segundo, y la plaga salta a quien se le acerque.',
+    hurts: true,
   },
   muted: {
     name: 'Réquiem',
@@ -129,6 +136,7 @@ export const STATUS_GUIDE: Readonly<
   curse: {
     name: 'Maldito',
     text: 'Pierde vida de a poco y quien lo maldijo se la roba.',
+    hurts: true,
   },
 };
 
@@ -219,3 +227,59 @@ export const ELEMENT_GUIDES: Readonly<Record<ElementId, ElementGuide>> = {
     ],
   },
 };
+
+/**
+ * Cómo responderle a un hechizo, según lo que deja en el campo. Qué deja cada uno no se escribe
+ * a mano: el Grimorio lo prueba con las reglas reales (`probeSpell` en el núcleo) y elige aquí
+ * la frase. En `projectile`, {a} y {b} son los dos elementos opuestos al suyo.
+ */
+export type SpellAnswer =
+  | 'projectile'
+  | 'charge'
+  | 'strike'
+  | 'sweeper'
+  | 'summon'
+  | 'trap'
+  | 'tether'
+  | 'wall'
+  | 'zone'
+  | 'mobility'
+  | 'close';
+
+export const SPELL_ANSWERS: Readonly<Record<SpellAnswer, string>> = {
+  projectile:
+    'Viene volando: muévete de lado. Si lo tocas con un hechizo tuyo que empiece con {a} o {b}, se desarma.',
+  charge: 'Se lanza contra ti: apártate de lado, no hacia atrás.',
+  strike: 'Marca el suelo antes de caer: sal del círculo.',
+  sweeper: 'Avanza solo por el campo: apártate de su camino.',
+  summon: 'Invoca algo que pelea: tócalo para fijarlo y derribarlo, o aléjate.',
+  trap: 'Deja trampas en el suelo: mira dónde pisas.',
+  tether: 'Te ata a quien lo lanzó por un rato: no te quedes cerca de él.',
+  wall: 'Levanta un muro: rodéalo.',
+  zone: 'Deja una zona en el suelo: no te quedes dentro.',
+  mobility: 'Es para moverse: fíjate a dónde va y no lo persigas a ciegas.',
+  close: 'Golpea al instante, sin nada que esquivar: mantén la distancia.',
+};
+
+/**
+ * Cómo salir de un estado, según lo que deja hacer. Qué te deja hacer y qué hechizos tuyos te
+ * sacan también lo prueba el Grimorio con las reglas reales.
+ */
+export const ESCAPE_TEXT = {
+  /** No deja moverse ni tejer. */
+  stuck: 'No te mueves ni tejes mientras dura: lo que sirve es que no te lo pongan.',
+  /** No deja tejer, sí caminar. */
+  silent: 'No puedes tejer, pero sí caminar: aléjate hasta que pase.',
+  /** No deja caminar, sí tejer. */
+  rooted: 'No caminas, pero sí tejes.',
+  /** Camina más lento. */
+  slowed: 'Caminas más lento.',
+  /** Algunos hechizos de movimiento no salen. */
+  blocked: 'Aquí no te salen {spells}: sal caminando.',
+  /** Hechizos tuyos que te sacan. */
+  escapes: 'Te sacan:',
+  /** Ninguno tuyo te saca. */
+  noEscape: 'Ninguno de tus hechizos te saca: busca uno de Movimiento.',
+  /** Hechizos tuyos que curan, cuando el estado quita vida. */
+  heals: 'Te curan:',
+} as const;
