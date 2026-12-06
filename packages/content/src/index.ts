@@ -32,6 +32,12 @@ export {
   type ComboDetect,
   type ComboStep,
 } from './combos';
+export {
+  ELEMENT_GUIDES,
+  type ElementGuide,
+  type ElementStatus,
+  STATUS_GUIDE,
+} from './compendium';
 export { SPELL_DESCRIPTIONS } from './descriptions';
 export { ELEMENTS } from './elements';
 export { FAMILY_NAMES, SPELL_FAMILIES, type SpellFamily } from './families';
