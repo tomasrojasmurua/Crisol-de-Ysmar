@@ -52,4 +52,14 @@ describe('LastBlow', () => {
     blow.reset();
     expect(blow.spell).toBeNull();
   });
+
+  it('suma el daño que te hizo cada hechizo rival, sin la zona ni los aliados', () => {
+    const blow = new LastBlow(ME);
+    blow.onStep([release(RIVAL, 'spark', 'projectile'), release(RIVAL, 'blink', 'mark')], 0, rival);
+    blow.onStep([hit(RIVAL, 'projectile'), hit(RIVAL, 'mark'), hit(RIVAL, 'projectile')], 5, rival);
+    blow.onStep([hit(ME, 'zone'), hit(ALLY, 'projectile')], 6, rival);
+    expect(blow.taken).toBe(30);
+    expect(blow.hurt.get('spark')).toBe(20);
+    expect(blow.hurt.get('blink')).toBe(10);
+  });
 });

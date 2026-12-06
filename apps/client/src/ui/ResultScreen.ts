@@ -1,4 +1,5 @@
 import type { Weave } from '@crisol/core';
+import type { LessonPage, MatchLesson } from '../game/matchLesson';
 import { comboStepsView } from './comboSteps';
 import { el, query } from './dom';
 import { weaveOrbs } from './GrimoireBook';
@@ -42,12 +43,14 @@ export interface ResultPlayer {
 export type ResultPage =
   | { readonly kind: 'spell'; readonly weave: Weave }
   | { readonly kind: 'combo'; readonly id: string }
-  | { readonly kind: 'book' };
+  | { readonly kind: 'book' }
+  /** La lección: un hechizo rival (Cómo responderle), un estado (Cómo salir) o tu plan. */
+  | LessonPage;
 
 /** Lo que la partida deja para tu Grimorio, en una franja que lleva a cada página. */
 export interface ResultGrimoire {
-  /** El hechizo con que te derribaron la última vez (y si ya lo descubriste). */
-  readonly defeatedBy: { readonly weave: Weave; readonly name: string } | null;
+  /** Lo que la partida te devuelve al libro: una sola lección (ver `chooseLesson`). */
+  readonly lesson: MatchLesson | null;
   /** Los hechizos que descubriste en la partida, en orden. */
   readonly discovered: readonly { readonly weave: Weave; readonly name: string }[];
   /** Los combos que aparecieron en el Grimorio con esta partida. */
@@ -460,14 +463,12 @@ export class ResultScreen {
    */
   private renderGrimoire(grimoire: ResultGrimoire | undefined): void {
     const chips: { kicker: string; signs: HTMLElement; name: string; page: ResultPage }[] = [];
-    if (grimoire?.defeatedBy) {
-      const { weave, name } = grimoire.defeatedBy;
-      chips.push({
-        kicker: 'Te derribó',
-        signs: weaveOrbs(weave),
-        name,
-        page: { kind: 'spell', weave },
-      });
+    const lesson = grimoire?.lesson;
+    if (lesson) {
+      // Sin los signos del tejido: un hechizo rival que no descubriste no regala su receta.
+      const signs = el('span', 'hud-result-grimoire-lesson');
+      signs.innerHTML = MENU_ICONS.grimoire;
+      chips.push({ kicker: lesson.kicker, signs, name: lesson.text, page: lesson.page });
     }
     for (const combo of grimoire?.combos ?? []) {
       chips.push({
@@ -506,7 +507,7 @@ export class ResultScreen {
     const items = shown.map((chip) => {
       const button = el('button', 'hud-result-grimoire-chip') as HTMLButtonElement;
       button.type = 'button';
-      button.classList.toggle('defeat', chip.kicker === 'Te derribó');
+      button.classList.toggle('lesson', chip.page === lesson?.page);
       const text = el('span', 'hud-result-grimoire-text');
       text.append(
         el('span', 'hud-result-grimoire-kicker', chip.kicker),

@@ -342,7 +342,8 @@ export class MatchRenderer {
     // tuyo y se guarda al caer. Si algo tapa la arena, ninguno se muestra.
     const own = watched === null && !covered ? me : null;
     ui.weaveName.render(covered ? null : (own ?? watchedWeave));
-    ui.pocketStrip.render(own);
+    // En la pausa entre rondas se puede cambiar de plan con un toque.
+    ui.pocketStrip.render(own, current.stage.kind === 'intermission');
     // La ficha de vida es de quien miras: tu barra en cero no dice nada mientras miras a otro.
     ui.hud.update(
       state,

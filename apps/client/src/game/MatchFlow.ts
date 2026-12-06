@@ -6,9 +6,11 @@ import {
   type GameRules,
   type Highlight,
   SPELL_WEAVES,
+  type StatusId,
   spellOf,
   TICK_RATE,
   type Weave,
+  weaveKey,
 } from '@crisol/core';
 import type { GameAudio } from '../audio/GameAudio';
 import type { TouchControls } from '../input/TouchControls';
@@ -30,6 +32,7 @@ import type {
   ResultPlayer,
   ResultTeam,
 } from '../ui/ResultScreen';
+import type { BattlePlans } from './BattlePlan';
 import { ComboDetector } from './ComboDetector';
 import { ComboLog } from './ComboLog';
 import type { Diagnostics } from './Diagnostics';
@@ -41,6 +44,7 @@ import { MatchMoments } from './MatchMoments';
 import type { MatchRenderer } from './MatchRenderer';
 import type { MatchView } from './MatchView';
 import { masterQuote } from './masterLine';
+import { chooseLesson, statusElement } from './matchLesson';
 import type { ModeGroup, PlayerStats } from './PlayerStats';
 import type { ReplayClip } from './ReplayRecorder';
 import { TrainingMatch } from './TrainingMatch';
@@ -57,6 +61,8 @@ export interface MatchFlowDeps {
   readonly glyphPicker: GlyphPicker;
   readonly grimoire: Grimoire;
   readonly comboLog: ComboLog;
+  /** Tu plan: la lección del final mira si usaste cada momento. */
+  readonly plans: BattlePlans;
   readonly comboCallouts: ComboCallouts;
   readonly renderer: MatchRenderer;
   readonly diagnostics: Diagnostics;
@@ -99,6 +105,11 @@ export class MatchFlow {
   private discovered: Weave[] = [];
   private newCombos: Combo[] = [];
   private lastBlow: LastBlow | null = null;
+  /** Para la lección del final: estados que te tuvieron, tejidos que lanzaste y seguidillas. */
+  private statusTicks = new Map<StatusId, number>();
+  private statusTick = -1;
+  private casts = new Map<string, number>();
+  private comboHits = new Map<string, number>();
 
   constructor(private readonly deps: MatchFlowDeps) {}
 
@@ -121,6 +132,10 @@ export class MatchFlow {
     this.discovered = [];
     this.newCombos = [];
     this.lastBlow = null;
+    this.statusTicks = new Map();
+    this.statusTick = -1;
+    this.casts = new Map();
+    this.comboHits = new Map();
   }
 
   /** Avisos de la partida según lo que pasó en el paso. */
@@ -144,6 +159,12 @@ export class MatchFlow {
         current.state.tick,
         (id) => id !== me && current.state.wizards.find((w) => w.id === id)?.team !== myTeam,
       );
+      this.countStatuses(current);
+      for (const event of events) {
+        if (event.type !== 'cast' || event.wizardId !== me) continue;
+        const key = weaveKey(event.weave);
+        this.casts.set(key, (this.casts.get(key) ?? 0) + 1);
+      }
       const lines = this.feed.onStep(events, current.state, {
         playerId: me,
         nameOf: (id) => badges.get(id)?.name ?? 'Hechicero',
@@ -366,12 +387,38 @@ export class MatchFlow {
     if (stage.kind === 'finished') this.deps.hud.setRematch(current.rematchStatus?.() ?? null);
   }
 
-  /** Lo que la partida deja para tu Grimorio: quién te derribó, lo descubierto y los combos. */
+  /**
+   * Cuánto llevas bajo cada estado de un rival (solo los que el Grimorio explica): se suma lo
+   * que pasó desde el paso anterior, con tope por si la red trajo varios juntos.
+   */
+  private countStatuses(current: MatchView): void {
+    const tick = current.state.tick;
+    const step = this.statusTick < 0 ? 1 : Math.min(10, Math.max(0, tick - this.statusTick));
+    this.statusTick = tick;
+    if (step === 0 || current.stage.kind !== 'playing') return;
+    const me = current.state.wizards.find((w) => w.id === current.playerId);
+    if (!me) return;
+    for (const status of Object.keys(me.statuses) as StatusId[]) {
+      if (!statusElement(status)) continue;
+      this.statusTicks.set(status, (this.statusTicks.get(status) ?? 0) + step);
+    }
+  }
+
+  /**
+   * Lo que la partida deja para tu Grimorio: la lección (una sola), lo descubierto y los
+   * combos nuevos.
+   */
   private forGrimoire(): ResultGrimoire {
-    const spell = this.lastBlow?.spell ?? null;
-    const weave = spell ? SPELL_WEAVES[spell] : null;
+    const lesson = chooseLesson({
+      hurt: this.lastBlow?.hurt ?? new Map(),
+      taken: this.lastBlow?.taken ?? 0,
+      statusTicks: this.statusTicks,
+      plan: this.deps.plans.active,
+      casts: this.casts,
+      comboHits: this.comboHits,
+    });
     return {
-      defeatedBy: weave ? { weave, name: spellName(weave) } : null,
+      lesson,
       discovered: this.discovered.map((w) => ({ weave: w, name: spellName(w) })),
       combos: this.newCombos.map((c) => ({ id: c.id, name: c.name, steps: c.steps })),
     };
@@ -457,6 +504,7 @@ export class MatchFlow {
    */
   private countCombo(combo: Combo, current: MatchView): void {
     if (current instanceof TrainingMatch) return;
+    this.comboHits.set(combo.id, (this.comboHits.get(combo.id) ?? 0) + 1);
     this.moments.combo();
     const unlocked = this.deps.comboLog.record(combo.id);
     if (!unlocked) return;

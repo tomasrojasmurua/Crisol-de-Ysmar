@@ -1,4 +1,5 @@
 import { ELEMENTS, type Glyph } from '@crisol/content';
+import type { BattlePlans } from '../game/BattlePlan';
 import { el, query } from './dom';
 import { glyphIcon } from './icons';
 
@@ -16,6 +17,9 @@ export class GlyphPicker {
   private readonly cards: HTMLElement;
   private readonly subtitle: HTMLElement;
   private readonly owned: HTMLElement;
+  private readonly plansRow: HTMLElement;
+  /** Tus planes: entre rondas se puede cambiar cuál llevas (lo conecta quien arma el juego). */
+  plans: BattlePlans | null = null;
   private readonly clock: HTMLElement;
   private readonly clockText: HTMLElement;
   private readonly clockFill: HTMLElement;
@@ -39,6 +43,7 @@ export class GlyphPicker {
       <div class="glyph-cards"></div>
       <footer class="glyph-foot">
         <div class="glyph-owned"></div>
+        <div class="glyph-plans" hidden></div>
         <div class="glyph-clock" hidden>
           <span class="glyph-clock-track"><span class="glyph-clock-fill"></span></span>
           <span class="glyph-clock-text"></span>
@@ -48,6 +53,7 @@ export class GlyphPicker {
     this.cards = query(this.root, '.glyph-cards');
     this.subtitle = query(this.root, '.glyph-subtitle');
     this.owned = query(this.root, '.glyph-owned');
+    this.plansRow = query(this.root, '.glyph-plans');
     this.clock = query(this.root, '.glyph-clock');
     this.clockText = query(this.root, '.glyph-clock-text');
     this.clockFill = query(this.root, '.glyph-clock-fill');
@@ -67,6 +73,7 @@ export class GlyphPicker {
       ? 'Perdiste la ronda: tienes una opción extra'
       : 'Te acompaña hasta el final de la partida';
     this.renderOwned(owned);
+    this.renderPlans();
     this.cards.replaceChildren(...options.map((glyph) => this.card(glyph)));
     this.cards.classList.toggle('four', options.length > 3);
     this.clockTotal = secondsLeft ?? 0;
@@ -121,6 +128,30 @@ export class GlyphPicker {
       this.onPick(glyph);
     });
     return card;
+  }
+
+  /** "Tu plan: 1 · 2 · 3": los planes con algo puesto, y cuál llevas a la ronda que viene. */
+  private renderPlans(): void {
+    const plans = this.plans;
+    const usable = plans
+      ? plans.plans.flatMap((plan, i) => (plan.attack || plan.defense || plan.finish ? [i] : []))
+      : [];
+    this.plansRow.hidden = !plans || usable.length < 2;
+    if (!plans || usable.length < 2) return;
+    this.plansRow.replaceChildren(el('span', 'glyph-owned-label', 'Tu plan'));
+    for (const i of usable) {
+      const button = el('button', 'glyph-plan', String(i + 1));
+      button.type = 'button';
+      const chosen = i === plans.activeIndex;
+      button.classList.toggle('chosen', chosen);
+      button.setAttribute('aria-pressed', String(chosen));
+      button.setAttribute('aria-label', `Plan ${i + 1}`);
+      button.addEventListener('click', () => {
+        plans.choose(i);
+        this.renderPlans();
+      });
+      this.plansRow.append(button);
+    }
   }
 
   private renderOwned(owned: readonly Glyph[]): void {

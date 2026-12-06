@@ -107,6 +107,13 @@ export interface GrimoireOpening {
   readonly tab?: Tab | undefined;
   /** Abre directo la página de este hechizo (aunque no lo hayas descubierto). */
   readonly spell?: Weave | undefined;
+  /**
+   * Un hechizo que te lanzó un rival (desde la lección del final): su nombre y cómo responderle,
+   * pero si no lo descubriste, sin su tejido.
+   */
+  readonly rival?: Weave | undefined;
+  /** Abre la página de un estado, con "Cómo salir". */
+  readonly status?: { readonly status: StatusId; readonly element: ElementId } | undefined;
   /** Si se ofrece Probar (ir a practicarlo frente al muñeco). */
   readonly canTry?: boolean | undefined;
   /** Encima de otra pantalla (Pausa, resultado): Volver regresa a ella. */
@@ -117,7 +124,13 @@ export interface GrimoireOpening {
 
 /** Lo que está escrito en la hoja derecha. */
 type Reading =
-  | { readonly kind: 'spell'; readonly weave: Weave; readonly anonymous?: boolean }
+  | {
+      readonly kind: 'spell';
+      readonly weave: Weave;
+      readonly anonymous?: boolean;
+      /** Lo lanzó un rival: sin descubrir, no muestra el tejido. */
+      readonly foreign?: boolean;
+    }
   | { readonly kind: 'combo'; readonly combo: Combo }
   /** Una seguidilla que acertaste pero todavía no aparece: su huella, sin nombre. */
   | { readonly kind: 'trace'; readonly combo: Combo }
@@ -266,6 +279,14 @@ export class GrimoireBook {
     this.closeHandler = opening.onClose ?? this.onCloseDefault;
     this.root.classList.toggle('over', opening.over ?? false);
     this.reading = spell ? { kind: 'spell', weave: spell } : null;
+    const { rival, status } = opening;
+    if (rival?.[0]) {
+      this.tab = rival[0];
+      this.reading = { kind: 'spell', weave: rival, foreign: true };
+    } else if (status) {
+      this.tab = status.element;
+      this.reading = { kind: 'status', element: status.element, status: status.status };
+    }
     this.render();
     this.root.hidden = false;
   }
@@ -448,7 +469,7 @@ export class GrimoireBook {
     else if (reading.kind === 'status') entry = this.statusEntry(reading.element, reading.status);
     else if (reading.kind === 'plan') entry = this.planEntry();
     else if (reading.kind === 'moment') entry = this.momentEntry(reading.moment);
-    else entry = this.spellEntry(reading.weave, reading.anonymous ?? false);
+    else entry = this.spellEntry(reading.weave, reading.anonymous ?? false, reading.foreign);
     if (animate) entry.classList.add('writing');
     this.page.replaceChildren(entry);
     this.page.scrollTop = 0;
@@ -474,13 +495,15 @@ export class GrimoireBook {
    * del maestro al margen. Si todavía no lo descubres (el que te derribó, abierto desde el
    * resultado), lo dice; tocado desde un paso de combo, ni siquiera dice su nombre.
    */
-  private spellEntry(weave: Weave, anonymous: boolean): HTMLElement {
+  private spellEntry(weave: Weave, anonymous: boolean, foreign = false): HTMLElement {
     const entry = el('div', 'grimoire-entry');
     const spell = spellOf(weave);
     const first = weave[0] ?? 'brasa';
     entry.style.setProperty('--element', colorOf(first));
-    entry.append(weaveGlyphs(weave, 'weave-glyphs grimoire-entry-weave'));
     const known = this.grimoire?.has(weave) ?? false;
+    // El de un rival sin descubrir dice su nombre y cómo responderle, no cómo se teje.
+    const hidden = foreign && !known;
+    if (!hidden) entry.append(weaveGlyphs(weave, 'weave-glyphs grimoire-entry-weave'));
     if (!spell || (anonymous && !known)) {
       entry.append(
         el('h3', 'grimoire-entry-name unknown', 'Por descubrir'),
@@ -518,7 +541,15 @@ export class GrimoireBook {
     }
     const actions = el('div', 'grimoire-entry-actions');
     if (known) entry.append(this.planButtons(weave));
-    else {
+    else if (hidden) {
+      entry.append(
+        el(
+          'p',
+          'grimoire-entry-foreign',
+          'Te lo lanzó un rival. Su tejido se escribe aquí cuando lo descubras tú.',
+        ),
+      );
+    } else {
       entry.append(
         el('p', 'grimoire-entry-foreign', 'Aún no lo descubres: lánzalo y quedará en tu Grimorio.'),
       );
