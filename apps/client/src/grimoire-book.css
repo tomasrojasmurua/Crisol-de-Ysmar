@@ -1110,3 +1110,48 @@
   text-decoration-color: currentColor;
   text-decoration-thickness: 2px;
 }
+
+/*
+ * El libro lee tu plan: notas de una línea al margen. Las que se tocan llevan una flecha; la
+ * de "Plan listo" va en verde y la que insinúa una sinergia, en cursiva.
+ */
+#ui .grimoire .grimoire-plan-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#ui .grimoire .grimoire-plan-note {
+  margin: 0;
+  padding: 5px 4px 5px 10px;
+  border: 0;
+  border-left: 2px solid var(--pigment);
+  background: none;
+  color: #2a1606;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.24;
+  text-align: left;
+}
+
+#ui .grimoire button.grimoire-plan-note {
+  min-height: 36px;
+  cursor: pointer;
+}
+
+#ui .grimoire button.grimoire-plan-note::after {
+  content: " ›";
+  color: var(--pigment);
+  font-weight: 700;
+}
+
+#ui .grimoire .grimoire-plan-note.ready {
+  border-left-color: #1c5423;
+  color: #1c5423;
+}
+
+#ui .grimoire .grimoire-plan-note.hidden,
+#ui .grimoire .grimoire-plan-note.synergy {
+  border-left-color: #5a3a06;
+  font-style: italic;
+}

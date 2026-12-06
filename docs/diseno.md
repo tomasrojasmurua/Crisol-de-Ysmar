@@ -61,7 +61,13 @@ es lo vigente.
     Es solo un recordatorio: se teje igual, con los botones. La primera vez, el plan 1 se arma con
     lo del linaje (un golpe, Paso y el combo del linaje), y quien tenía bolsillo lo ve pasar al
     plan 1, cada hechizo al momento que calza con su uso (`game/BattlePlan.ts`, `crisol.planes`).
-    Sin cambios en la red. Lo que sigue: notas y propuestas del libro sobre tu plan, huellas de
+    Sin cambios en la red. **El libro lee tu plan** (`game/planNotes.ts`): hasta tres notas de una
+    línea, de la más urgente a la menos: un momento vacío, un hechizo que no calza con su momento,
+    una Defensa que comparte elemento con el Ataque o el Remate (tras atacar no te defiendes por
+    el descanso de ese elemento) o un Remate que espera al Ataque, y una sinergia (un par que es
+    seguidilla o reacción, o un Ataque que es el primer paso de la seguidilla del Remate). Si no hay
+    nada que arreglar dice "Plan listo". Tocar una nota abre el momento que la arregla; la sinergia
+    que no descubriste se insinúa sin nombrarla. Lo que sigue: propuestas del libro, huellas de
     seguidillas, la lección de la partida y cambiar de plan entre rondas.
   - **La receta de dos elementos** (`packages/content/src/recipes.ts`): el primer elemento dice de
     qué está hecho y el segundo, qué hace. Brasa golpea, Tormenta te mueve, Marea protege o
