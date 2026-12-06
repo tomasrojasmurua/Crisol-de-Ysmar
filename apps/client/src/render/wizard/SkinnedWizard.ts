@@ -1,18 +1,59 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import modelUrl from '../../assets/modelos/errante.glb?url';
+import baculoUrl from '../../assets/modelos/baculo.glb?url';
+import chamanUrl from '../../assets/modelos/chaman.glb?url';
+import erranteUrl from '../../assets/modelos/errante.glb?url';
+import sombreroUrl from '../../assets/modelos/sombrero.glb?url';
 import { shared } from '../dispose';
 import { addRimLight } from './rim';
 
 /**
- * El Errante: el primer hechicero hecho en Meshy, con esqueleto y animaciones de verdad (ver
- * `scripts/mago-3d.py`). Es una pieza de Ropa del Vestidor; las demás siguen armándose en código.
+ * Los hechiceros hechos en Meshy, con esqueleto y animaciones de verdad (ver
+ * `scripts/mago-3d.py`). Cada uno es una Ropa completa del Vestidor; las demás siguen armándose
+ * en código. Todos comparten el esqueleto y las animaciones del Errante, el primero.
  *
- * Presupuesto para que no baje la fluidez: unos 4.100 triángulos, una sola malla y un solo
- * material (una llamada de dibujo, más su sombra), una textura de 1024 y 50 huesos.
+ * Presupuesto por mago para que no baje la fluidez: unos 4.500 triángulos, una sola malla y un
+ * solo material (una llamada de dibujo, más su sombra), una textura de 1024 y 50 huesos.
  */
-export const SKINNED_OUTFIT = 'errante';
+const MODELS: Readonly<Record<string, string>> = {
+  errante: erranteUrl,
+  'chaman-3d': chamanUrl,
+};
+
+/** Las Ropas que son un modelo de Meshy. */
+export const SKINNED_OUTFITS: ReadonlySet<string> = new Set(Object.keys(MODELS));
+
+/**
+ * Los accesorios rígidos de Meshy (un báculo, un sombrero…): Meshy los entrega de 1 m de alto y
+ * aquí se les da su tamaño y su lugar. Van pegados a la cabeza, o junto a la mano y siempre
+ * derechos (un báculo pegado a la mano giraba con la muñeca y quedaba como lanza al lanzar).
+ */
+interface AccessoryPlace {
+  readonly url: string;
+  readonly at: 'cabeza' | 'mano';
+  /** Metros de alto. */
+  readonly size: number;
+  /** Cuánto sube sobre el hueso de la cabeza; en la mano, dónde se toma (0 abajo, 1 arriba). */
+  readonly lift: number;
+  /** Toma el color de la ropa, como la túnica. */
+  readonly tinted: boolean;
+}
+
+/** Por id de pieza del Vestidor (Cabeza o Foco). */
+const ACCESSORIES: Readonly<Record<string, AccessoryPlace>> = {
+  sombrero: { url: sombreroUrl, at: 'cabeza', size: 0.58, lift: 0.3, tinted: true },
+  baculo: { url: baculoUrl, at: 'mano', size: 1.7, lift: 0.4, tinted: false },
+};
+const accessoryMeshes = new Map<string, THREE.Mesh>();
+
+/** Lo del Vestidor que usa un modelo de Meshy. */
+export interface SkinnedLook {
+  readonly outfit: string;
+  readonly robe: string;
+  readonly headwear: string;
+  readonly focus: string;
+}
 
 /** El modelo de Meshy mide 1,9 m; los magos del juego, unos 2 m con la cabeza. */
 const MODEL_SCALE = 1.05;
@@ -28,8 +69,8 @@ export interface SkinnedPose {
   readonly alive: boolean;
 }
 
-interface Template {
-  readonly scene: THREE.Object3D;
+/** Las animaciones del Errante, que usan todas las Ropas de Meshy. */
+interface Clips {
   /** Las de caminar, divididas en piernas y torso para lanzar mientras se camina. */
   readonly lower: Readonly<Record<BaseClip, THREE.AnimationClip>>;
   readonly upper: Readonly<Record<BaseClip, THREE.AnimationClip>>;
@@ -46,21 +87,35 @@ const OVERLAY_CLIPS: readonly OverlayClip[] = ['canalizar', 'soltar', 'suelo', '
 /** Huesos del torso para arriba (los nombres de Mixamo pierden los dos puntos al cargarse). */
 const UPPER_BONES = /Spine|Neck|Head|Shoulder|Arm|Hand/;
 
-let template: Template | null = null;
+let clips: Clips | null = null;
+const scenes = new Map<string, THREE.Object3D>();
 let loading: Promise<boolean> | null = null;
 
 /**
- * Empieza a bajar el modelo (unos 730 kB). Se llama al abrir el juego: cuando alguien entra a
- * una partida o al Vestidor ya está listo. Si no llega, ese mago se arma en código como antes.
+ * Empieza a bajar los modelos (el Errante, con las animaciones, pesa unos 730 kB; cada Ropa más,
+ * unos 420 kB). Se llama al abrir el juego: cuando alguien entra a una partida o al Vestidor ya
+ * están listos. Si uno no llega, ese mago se arma en código como antes.
  */
 export function preloadSkinnedWizard(): Promise<boolean> {
-  loading ??= new GLTFLoader()
-    .loadAsync(modelUrl)
-    .then((gltf) => {
-      template = prepare(gltf.scene, gltf.animations);
-      return true;
-    })
-    .catch(() => false);
+  loading ??= (async () => {
+    const loader = new GLTFLoader();
+    const results = await Promise.allSettled([
+      ...Object.entries(MODELS).map(async ([outfit, url]) => {
+        const gltf = await loader.loadAsync(url);
+        if (gltf.animations.length > 0) clips = prepareClips(gltf.animations);
+        scenes.set(outfit, shareResources(gltf.scene));
+      }),
+      ...Object.entries(ACCESSORIES).map(async ([piece, place]) => {
+        const gltf = await loader.loadAsync(place.url);
+        let mesh: THREE.Mesh | null = null;
+        shareResources(gltf.scene).traverse((object) => {
+          if ((object as THREE.Mesh).isMesh) mesh = object as THREE.Mesh;
+        });
+        if (mesh) accessoryMeshes.set(piece, mesh);
+      }),
+    ]);
+    return results.every((result) => result.status === 'fulfilled');
+  })();
   return loading;
 }
 
@@ -86,12 +141,13 @@ export function skinnedPeak(): number {
   return peak;
 }
 
-export function skinnedWizardReady(): boolean {
-  return template !== null;
+/** Cuántos modelos ya bajaron (el retrato del menú se vuelve a armar cuando cambia). */
+export function skinnedWizardsLoaded(): number {
+  return clips ? scenes.size : 0;
 }
 
-function prepare(scene: THREE.Object3D, clips: readonly THREE.AnimationClip[]): Template {
-  const byName = new Map(clips.map((clip) => [clip.name, clip]));
+function prepareClips(source: readonly THREE.AnimationClip[]): Clips {
+  const byName = new Map(source.map((clip) => [clip.name, clip]));
   const get = (name: string): THREE.AnimationClip => {
     const clip = byName.get(name);
     if (!clip) throw new Error(`Falta la animación ${name} en errante.glb`);
@@ -109,21 +165,24 @@ function prepare(scene: THREE.Object3D, clips: readonly THREE.AnimationClip[]): 
   ): Record<K, THREE.AnimationClip> =>
     Object.fromEntries(keys.map((key) => [key, make(key)])) as Record<K, THREE.AnimationClip>;
 
-  scene.traverse((object) => {
-    const mesh = object as THREE.SkinnedMesh;
-    if (!mesh.isSkinnedMesh) return;
-    // Todos los Errantes comparten malla y textura: al quitar uno no se liberan.
-    shared(mesh.geometry);
-    const material = mesh.material as THREE.MeshStandardMaterial;
-    if (material.map) shared(material.map);
-  });
   return {
-    scene,
     lower: record(BASE_CLIPS, (name) => part(get(name), false)),
     upper: record(BASE_CLIPS, (name) => part(get(name), true)),
     overlays: record(OVERLAY_CLIPS, (name) => part(get(name), true)),
     death: get('caer'),
   };
+}
+
+/** Los magos con la misma Ropa comparten malla y textura: al quitar uno no se liberan. */
+function shareResources(scene: THREE.Object3D): THREE.Object3D {
+  scene.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    shared(mesh.geometry);
+    const material = mesh.material as THREE.MeshStandardMaterial;
+    if (material.map) shared(material.map);
+  });
+  return scene;
 }
 
 /**
@@ -158,6 +217,14 @@ function addRobeTint(material: THREE.MeshStandardMaterial, robe: THREE.Color): v
 export class SkinnedWizard {
   readonly root: THREE.Object3D;
   readonly mesh: THREE.SkinnedMesh;
+  /** El cuerpo y sus accesorios: con Velo todos pasan a humo. */
+  readonly meshes: THREE.Mesh[];
+  /** El báculo va junto a la mano y derecho: se recoloca en cada cuadro. */
+  private held: {
+    readonly mesh: THREE.Mesh;
+    readonly hand: THREE.Object3D;
+    readonly lift: number;
+  } | null = null;
   readonly material: THREE.MeshStandardMaterial;
   private readonly mixer: THREE.AnimationMixer;
   private readonly lower: Record<BaseClip, THREE.AnimationAction>;
@@ -175,26 +242,44 @@ export class SkinnedWizard {
   private dying = false;
 
   /** `null` si el modelo todavía no bajó: el mago se arma en código. */
-  static create(robe: string, teamColor: THREE.Color, rimStrength: number): SkinnedWizard | null {
-    return template ? new SkinnedWizard(template, robe, teamColor, rimStrength) : null;
+  static create(
+    look: SkinnedLook,
+    teamColor: THREE.Color,
+    rimStrength: number,
+  ): SkinnedWizard | null {
+    const scene = scenes.get(look.outfit);
+    return clips && scene ? new SkinnedWizard(scene, clips, look, teamColor, rimStrength) : null;
   }
 
-  private constructor(model: Template, robe: string, teamColor: THREE.Color, rimStrength: number) {
-    this.root = cloneSkinned(model.scene);
+  private constructor(
+    scene: THREE.Object3D,
+    model: Clips,
+    look: SkinnedLook,
+    teamColor: THREE.Color,
+    rimStrength: number,
+  ) {
+    const robe = new THREE.Color(look.robe);
+    this.root = cloneSkinned(scene);
     this.root.scale.setScalar(MODEL_SCALE);
     let found: THREE.SkinnedMesh | null = null;
     this.root.traverse((object) => {
       if ((object as THREE.SkinnedMesh).isSkinnedMesh) found = object as THREE.SkinnedMesh;
     });
-    if (!found) throw new Error('errante.glb no trae una malla con esqueleto');
+    if (!found) throw new Error('Un modelo de Meshy no trae una malla con esqueleto');
     this.mesh = found;
     this.material = (this.mesh.material as THREE.MeshStandardMaterial).clone();
     addRimLight(this.material, teamColor, rimStrength);
-    addRobeTint(this.material, new THREE.Color(robe));
+    addRobeTint(this.material, robe);
     this.mesh.material = this.material;
     this.mesh.castShadow = true;
     // Al caer se aleja de su caja de reposo: sin esto desaparecería cerca del borde de la pantalla.
     this.mesh.frustumCulled = false;
+    this.meshes = [this.mesh];
+    for (const piece of [look.headwear, look.focus]) {
+      const place = ACCESSORIES[piece];
+      const source = accessoryMeshes.get(piece);
+      if (place && source) this.attach(source, place, robe, teamColor, rimStrength);
+    }
 
     this.mixer = new THREE.AnimationMixer(this.root);
     const start = (clip: THREE.AnimationClip): THREE.AnimationAction => {
@@ -214,6 +299,51 @@ export class SkinnedWizard {
     this.death = this.mixer.clipAction(model.death);
     this.death.setLoop(THREE.LoopOnce, 1);
     this.death.clampWhenFinished = true;
+  }
+
+  private attach(
+    source: THREE.Mesh,
+    place: AccessoryPlace,
+    robe: THREE.Color,
+    teamColor: THREE.Color,
+    rimStrength: number,
+  ): void {
+    const material = (source.material as THREE.MeshStandardMaterial).clone();
+    addRimLight(material, teamColor, rimStrength);
+    if (place.tinted) addRobeTint(material, robe);
+    const mesh = new THREE.Mesh(source.geometry, material);
+    mesh.castShadow = true;
+    mesh.frustumCulled = false;
+    this.meshes.push(mesh);
+    const bone = this.root.getObjectByName(
+      place.at === 'cabeza' ? 'mixamorigHead' : 'mixamorigRightHand',
+    );
+    if (!bone) return;
+    if (place.at === 'mano') {
+      mesh.scale.setScalar(place.size / MODEL_SCALE);
+      this.root.add(mesh);
+      this.held = { mesh, hand: bone, lift: (0.5 - place.lift) * (place.size / MODEL_SCALE) };
+      return;
+    }
+    // Pegado a la cabeza: los huesos de Meshy vienen girados, así que se endereza contra la pose
+    // de reposo; después se inclina con la cabeza.
+    this.root.updateMatrixWorld(true);
+    const turn = bone.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const scale = bone.getWorldScale(new THREE.Vector3()).x;
+    mesh.quaternion.copy(turn);
+    mesh.position.set(0, place.lift, 0).applyQuaternion(turn).divideScalar(scale);
+    mesh.scale.setScalar(place.size / scale);
+    bone.add(mesh);
+  }
+
+  /** Lleva el báculo a la mano, derecho, después de mover el esqueleto. */
+  private placeHeld(): void {
+    const held = this.held;
+    if (!held) return;
+    held.hand.updateWorldMatrix(true, false);
+    held.hand.getWorldPosition(held.mesh.position);
+    this.root.worldToLocal(held.mesh.position);
+    held.mesh.position.y += held.lift;
   }
 
   /** Suelta el hechizo con el gesto que le corresponde. */
@@ -239,6 +369,7 @@ export class SkinnedWizard {
       this.setOverlay(0);
       this.death.setEffectiveWeight(1);
       this.mixer.update(deltaSeconds);
+      this.placeHeld();
       return;
     }
     if (this.dying) {
@@ -282,6 +413,7 @@ export class SkinnedWizard {
     this.setOverlay(this.overlayWeight);
     this.death.setEffectiveWeight(0);
     this.mixer.update(deltaSeconds);
+    this.placeHeld();
   }
 
   private show(name: OverlayClip): void {

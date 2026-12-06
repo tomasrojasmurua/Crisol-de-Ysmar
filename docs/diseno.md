@@ -299,15 +299,15 @@ y la cámara encuadra al mago entero en la franja libre de la izquierda según l
 pantalla. La sala de amigos usa los mismos desplegables para sus ajustes (un solo "Modo" con los
 siete modos), así ningún menú obliga a deslizar en un celular horizontal.
 
-| Pieza   | Opciones                                                                                                                                       |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Linaje  | Humano, orejas largas, lagarto, lobo, zorro, cuervo, carnero, sapo, calavera, autómata                                                         |
-| Ropa    | Túnica, hábito de monje, vestido de bruja, manto de secta, pieles de chamán, coraza, harapos, cuello alto, Errante (3D, en prueba)             |
-| Cabeza  | Capucha honda, capucha abierta, sombrero, sombrero torcido, diadema, gorro de cresta, turbante, corona de hueso, yelmo, tocado de plumas, nada |
-| Rostro  | Nada, barba larga, bigote, máscara de hueso, velo, runas pintadas, vendas                                                                      |
-| Capa    | Sin capa, corta, larga, raída                                                                                                                  |
-| Foco    | Báculo, cetro, orbe, grimorio, linterna, hoz, cuenco, varita                                                                                   |
-| Colores | 12 de ropa, 8 de adornos y metal, 14 de piel, escamas o pelaje                                                                                 |
+| Pieza   | Opciones                                                                                                                                              |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Linaje  | Humano, orejas largas, lagarto, lobo, zorro, cuervo, carnero, sapo, calavera, autómata                                                                |
+| Ropa    | Túnica, hábito de monje, vestido de bruja, manto de secta, pieles de chamán, coraza, harapos, cuello alto, Errante y pieles de chamán (3D, en prueba) |
+| Cabeza  | Capucha honda, capucha abierta, sombrero, sombrero torcido, diadema, gorro de cresta, turbante, corona de hueso, yelmo, tocado de plumas, nada        |
+| Rostro  | Nada, barba larga, bigote, máscara de hueso, velo, runas pintadas, vendas                                                                             |
+| Capa    | Sin capa, corta, larga, raída                                                                                                                         |
+| Foco    | Báculo, cetro, orbe, grimorio, linterna, hoz, cuenco, varita                                                                                          |
+| Colores | 12 de ropa, 8 de adornos y metal, 14 de piel, escamas o pelaje                                                                                        |
 
 - **Combinaciones:** la barba solo crece en humanos, orejas largas y carneros; el bigote, en los dos
   primeros. Con capucha honda la cara queda en sombra y solo asoman el hocico, el pico, los cuernos,
@@ -318,6 +318,11 @@ siete modos), así ningún menú obliga a deslizar en un celular horizontal.
 - Los perfiles guardados antes conservan su aspecto: las piezas nuevas toman el valor de siempre.
 - **Errante (3D, en prueba):** el primer hechicero hecho con Meshy, con esqueleto y animaciones
   (quieto, caminar, correr, tejer, tres gestos de soltar, golpe y caída). Lo arma
-  `scripts/mago-3d.py` desde el GLB de Meshy y lo mueve `render/wizard/SkinnedWizard.ts`. Por
-  ahora solo toma el color de la ropa (las demás piezas no se le ponen encima) y no lleva foco.
+  `scripts/mago-3d.py` desde el GLB de Meshy y lo mueve `render/wizard/SkinnedWizard.ts`.
   Presupuesto: ~4.100 triángulos, una malla, una textura de 1024, 50 huesos y 730 kB.
+- **Ropas 3D y accesorios:** cada Ropa 3D es un hechicero completo de Meshy que comparte el
+  esqueleto y las animaciones del Errante (`mago-3d.py --esqueleto errante.glb` le pasa la piel si
+  Meshy no la trae). Toman el color de la ropa. Los accesorios rígidos (`--accesorio`, ≤900
+  triángulos y textura de 512) se ponen encima: el sombrero va pegado a la cabeza y se tiñe con
+  la ropa; el báculo va junto a la mano y siempre derecho. Las demás piezas del Vestidor todavía no
+  se ven en las Ropas 3D.

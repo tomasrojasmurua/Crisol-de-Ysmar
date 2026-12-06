@@ -19,7 +19,7 @@ import { buildWizardModel } from './wizard/build';
 import { FLOATING_FOCI } from './wizard/foci';
 import { ModelKit } from './wizard/kit';
 import { addCapeWave } from './wizard/rim';
-import { type CastGesture, SKINNED_OUTFIT, SkinnedWizard } from './wizard/SkinnedWizard';
+import { type CastGesture, SKINNED_OUTFITS, SkinnedWizard } from './wizard/SkinnedWizard';
 
 const REVIVE_SEGMENTS = 48;
 
@@ -120,10 +120,9 @@ export class WizardView {
   ) {
     this.teamColor = new THREE.Color(look.teamColor);
     const radius = rules.wizard.radius;
-    this.skinned =
-      look.outfit === SKINNED_OUTFIT
-        ? SkinnedWizard.create(look.robe, this.teamColor, rimStrength)
-        : null;
+    this.skinned = SKINNED_OUTFITS.has(look.outfit)
+      ? SkinnedWizard.create(look, this.teamColor, rimStrength)
+      : null;
 
     this.crystalMaterial = new THREE.MeshBasicMaterial({ color: glow(this.teamColor, 2.2) });
     this.eyeMaterial = new THREE.MeshBasicMaterial({ color: glow(this.teamColor, 2.2) });
@@ -138,10 +137,10 @@ export class WizardView {
     });
 
     if (this.skinned) {
-      // El Errante trae su propio cuerpo; las piezas del Vestidor (salvo el color de la ropa)
-      // todavía no se le ponen encima.
+      // Las Ropas de Meshy traen su propio cuerpo; del Vestidor toman el color de la ropa y los
+      // accesorios de Meshy que haya (por ahora el sombrero y el báculo).
       this.robeMaterial = this.skinned.material;
-      this.solidMeshes = [this.skinned.mesh];
+      this.solidMeshes = this.skinned.meshes;
       this.body.add(this.skinned.root, this.staff);
       this.group.add(this.body);
     } else {
