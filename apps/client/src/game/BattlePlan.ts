@@ -49,6 +49,21 @@ export type Plan = Readonly<Record<PlanMoment, PlanSlot | null>>;
 
 const EMPTY: Plan = { attack: null, defense: null, finish: null };
 
+/**
+ * Un hechizo a prueba: lo puso una propuesta del libro ("Probar en el plan") y, tras la próxima
+ * partida, el libro pregunta si te lo quedas o vuelve lo de antes.
+ */
+export interface PlanTrial {
+  /** En qué plan y momento. */
+  readonly plan: number;
+  readonly moment: PlanMoment;
+  readonly weave: Weave;
+  /** Lo que había antes, para devolverlo. */
+  readonly before: PlanSlot | null;
+  /** Cuántas partidas llevabas al ponerlo: con una más, toca preguntar. */
+  readonly played: number;
+}
+
 /** Cómo se guarda un hueco: la clave del tejido o el id de la seguidilla. */
 type SavedSlot = { readonly s: string } | { readonly c: string } | null;
 
@@ -63,11 +78,13 @@ export class BattlePlans {
   private current: number;
   /** Si nunca se guardó nada: el primer plan se arma con lo del linaje. */
   private fresh: boolean;
+  private testing: PlanTrial | null;
 
   constructor() {
     const saved = load();
     this.list = saved?.plans ?? [fromPocket(), EMPTY, EMPTY];
     this.current = saved?.active ?? 0;
+    this.testing = saved?.trial ?? null;
     this.fresh = saved === null && isEmpty(this.list[0] ?? EMPTY);
   }
 
@@ -101,9 +118,45 @@ export class BattlePlans {
 
   /** Pone (o saca, con null) lo de un momento del plan que llevas. */
   set(moment: PlanMoment, slot: PlanSlot | null): void {
-    this.list = this.list.map((plan, i) =>
-      i === this.current ? { ...plan, [moment]: slot } : plan,
-    );
+    // Cambiarlo a mano cierra la prueba de ese momento: ya elegiste.
+    const t = this.testing;
+    if (t && t.plan === this.current && t.moment === moment) this.testing = null;
+    this.put(this.current, moment, slot);
+  }
+
+  /** El hechizo a prueba, si hay uno. */
+  get trial(): PlanTrial | null {
+    return this.testing;
+  }
+
+  /**
+   * "Probar en el plan": pone el hechizo en el momento (sacándolo de otro si estaba) y recuerda
+   * lo de antes, para preguntar después de la próxima partida.
+   */
+  startTrial(moment: PlanMoment, weave: Weave, played: number): void {
+    const before = this.active[moment];
+    const elsewhere = this.momentOf(weave);
+    if (elsewhere && elsewhere !== moment) this.put(this.current, elsewhere, null);
+    this.testing = { plan: this.current, moment, weave, before, played };
+    this.put(this.current, moment, { kind: 'spell', weave });
+  }
+
+  /** Te quedas con lo que probaste. */
+  keepTrial(): void {
+    this.testing = null;
+    this.save();
+  }
+
+  /** Vuelve lo de antes al momento que probaste. */
+  undoTrial(): void {
+    const t = this.testing;
+    if (!t) return;
+    this.testing = null;
+    this.put(t.plan, t.moment, t.before);
+  }
+
+  private put(index: number, moment: PlanMoment, slot: PlanSlot | null): void {
+    this.list = this.list.map((plan, i) => (i === index ? { ...plan, [moment]: slot } : plan));
     this.save();
   }
 
@@ -147,7 +200,15 @@ export class BattlePlans {
       return out;
     });
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ active: this.current, plans }));
+      const t = this.testing;
+      const trial = t && {
+        i: t.plan,
+        m: t.moment,
+        s: weaveKey(t.weave),
+        b: toSaved(t.before),
+        p: t.played,
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ active: this.current, plans, trial }));
     } catch {
       // Sin almacenamiento: el plan dura solo esta visita.
     }
@@ -177,7 +238,7 @@ function fromSaved(raw: unknown): PlanSlot | null {
   return null;
 }
 
-function load(): { plans: Plan[]; active: number } | null {
+function load(): { plans: Plan[]; active: number; trial: PlanTrial | null } | null {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
     if (!raw || typeof raw !== 'object' || !('plans' in raw) || !Array.isArray(raw.plans)) {
@@ -197,10 +258,22 @@ function load(): { plans: Plan[]; active: number } | null {
       'active' in raw && typeof raw.active === 'number' && raw.active >= 0
         ? Math.min(PLAN_COUNT - 1, Math.floor(raw.active))
         : 0;
-    return { plans, active };
+    const trial = 'trial' in raw ? loadTrial(raw.trial) : null;
+    return { plans, active, trial };
   } catch {
     return null;
   }
+}
+
+function loadTrial(raw: unknown): PlanTrial | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const rec = raw as Record<string, unknown>;
+  const moment = PLAN_MOMENTS.find((m) => m === rec.m);
+  const weave = ALL_WEAVES.find((w) => weaveKey(w) === rec.s);
+  const plan = typeof rec.i === 'number' ? Math.floor(rec.i) : -1;
+  const played = typeof rec.p === 'number' ? rec.p : null;
+  if (!moment || !weave || plan < 0 || plan >= PLAN_COUNT || played === null) return null;
+  return { plan, moment, weave, before: fromSaved(rec.b), played };
 }
 
 /** El bolsillo de antes pasa al plan 1: cada hechizo al momento que calza con su uso. */

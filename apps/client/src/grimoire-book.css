@@ -1155,3 +1155,13 @@
   border-left-color: #5a3a06;
   font-style: italic;
 }
+
+/* Lo que el libro propone o pregunta: la raya del lacre, y debajo los botones para decidir. */
+#ui .grimoire .grimoire-plan-note.advice {
+  border-left-color: #8f2410;
+}
+
+#ui .grimoire .grimoire-plan-note.trial {
+  border-left-style: dashed;
+  font-style: italic;
+}
