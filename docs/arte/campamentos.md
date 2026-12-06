@@ -206,8 +206,11 @@ y lo pinta `src/grimoire-book.css`, que se carga después de `styles.css`.
   un poco más y filtra la lista: quedan juntos solo los hechizos que sirven para eso, en su grupo,
   y la página del primero se escribe a la derecha. Antes solo se apagaban los demás, y había que
   bajar buscando los encendidos. Se probaron un filtro con palabras y conteos (demasiado texto) y sellos al pie de la
-  hoja (se leían como botones). Si se pinta una lámina de cintas, reemplaza el CSS de
-  `.grimoire-use`.
+  hoja (se leían como botones). Las cintas son pintadas (`uso-dano.webp`, `uso-control.webp`,
+  `uso-cura.webp`, `uso-apoyo.webp`, `uso-movimiento.webp`): tela lisa con el corte en V a la
+  izquierda, recortada de una lámina con fondo y guardada a 96 px de alto (se ven a 32). El signo
+  va encima en SVG, no pintado, para que siga nítido y cambie con el resto de los íconos. Las que
+  no sirven en esa pestaña se apagan; la elegida sale y se aclara.
 - **Tinta de la hoja.** Todo lo escrito va en IM Fell English (OFL, en `public/fonts/`) y se
   multiplica con el pergamino (`mix-blend-mode: multiply`): la fibra y las manchas del papel se ven
   a través de las letras. Los signos van en el pigmento de su elemento mezclado con tinta, sin
