@@ -40,6 +40,7 @@ import {
 import type { ComboLog, OwnCombo } from '../game/ComboLog';
 import type { Grimoire } from '../game/Grimoire';
 import { comboPage, type GrimoireSeen, spellPage } from '../game/GrimoireSeen';
+import { readPlan } from '../game/planNotes';
 import { spellStepsView } from './comboSteps';
 import { el, query } from './dom';
 import { escapeFrom, spellAnswer, statusesLeftBy } from './grimoireAnswers';
@@ -996,12 +997,8 @@ export class GrimoireBook {
     entry.append(
       el('h3', 'grimoire-entry-name', `Plan ${this.plans.activeIndex + 1}`),
       el('p', 'grimoire-entry-intent', 'Lo que llevas a la partida'),
-      el(
-        'p',
-        'grimoire-entry-text',
-        'Se ve en partida bajo tu vida: la receta de cada momento, para tejerla sin pensar.',
-      ),
     );
+    this.planNotes(entry);
     const plan = this.plans.active;
     for (const moment of PLAN_MOMENTS) {
       entry.append(el('h4', 'grimoire-entry-label', MOMENT_NAMES[moment]));
@@ -1021,7 +1018,40 @@ export class GrimoireBook {
       }
       entry.append(link);
     }
+    entry.append(
+      el(
+        'p',
+        'grimoire-entry-facts',
+        'Se ve en partida bajo tu vida: la receta de cada momento, para tejerla sin pensar.',
+      ),
+    );
     return entry;
+  }
+
+  /**
+   * El libro lee tu plan: hasta tres notas de una línea. Tocar una lleva a lo que la arregla (el
+   * momento a cambiar) o a la seguidilla que nombra.
+   */
+  private planNotes(entry: HTMLElement): void {
+    const log = this.comboLog;
+    const notes = readPlan(this.plans.active, this.rules(), (c) => log?.isUnlocked(c) ?? false);
+    entry.append(el('h4', 'grimoire-entry-label', 'El libro lee tu plan'));
+    const list = el('div', 'grimoire-plan-notes');
+    for (const note of notes) {
+      const { moment, combo } = note;
+      const target: Reading | null = moment
+        ? { kind: 'moment', moment }
+        : combo
+          ? { kind: 'combo', combo }
+          : null;
+      const line = el(target ? 'button' : 'p', `grimoire-plan-note ${note.kind}`, note.text);
+      if (target && line instanceof HTMLButtonElement) {
+        line.type = 'button';
+        line.addEventListener('click', () => this.read(target));
+      }
+      list.append(line);
+    }
+    entry.append(list);
   }
 
   /**

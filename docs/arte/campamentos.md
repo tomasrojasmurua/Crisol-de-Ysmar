@@ -193,7 +193,11 @@ y lo pinta `src/grimoire-book.css`, que se carga después de `styles.css`.
 - **Tu plan.** La primera cinta, de cuero rojo (`cinta-plan.webp`, la de combos teñida), con el
   marcador de tela. Arriba, Plan 1 · Plan 2 · Plan 3 (el subrayado es el que llevas); abajo, los
   tres momentos. Tocar un momento escribe a la derecha para qué es y lo tuyo que calza (hechizos
-  de esos usos y, en Ataque y Remate, tus seguidillas).
+  de esos usos y, en Ataque y Remate, tus seguidillas). En la página del plan, **"El libro lee tu
+  plan"**: hasta tres notas de una línea al margen, con una raya de la tinta del plan (huecos, un
+  hechizo en un momento que no le calza, una Defensa que se cansa con el Ataque, una sinergia).
+  Las que se arreglan llevan "›" y abren el momento; "Plan listo" va en verde y la sinergia que no
+  descubriste, en cursiva y sin nombrarla.
 - **Marcadores de uso.** Por el borde izquierdo del libro asoman cinco cintas de tela teñida,
   metidas entre las hojas, con el signo de para qué sirve (Daño, Control, Cura, Apoyo,
   Movimiento), sin palabras. Hacen juego con las cintas de los elementos arriba. Tocar una la saca
