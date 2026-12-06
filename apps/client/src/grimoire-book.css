@@ -295,21 +295,19 @@
   width: 100%;
   height: 32px;
   min-height: 0;
-  padding: 0 0 0 12px;
+  padding: 0 0 0 14px;
   border: 0;
   border-radius: 0;
+  /* La cinta pintada (con su corte en V); el extremo derecho se oscurece bajo las hojas. */
   background:
-    linear-gradient(90deg, transparent 40%, rgba(18, 9, 3, 0.5)),
-    repeating-linear-gradient(0deg, rgba(255, 240, 210, 0.06) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, rgba(255, 235, 200, 0.16), transparent 45%, rgba(0, 0, 0, 0.2)),
-    color-mix(in srgb, var(--intent) 34%, #2e1a0e);
+    linear-gradient(90deg, transparent 45%, rgba(18, 9, 3, 0.45)),
+    var(--ribbon) left center / auto 100% no-repeat;
   /* Se mete bajo las hojas: el extremo derecho se pierde en el canto. */
   -webkit-mask-image: linear-gradient(90deg, #000 72%, transparent);
   mask-image: linear-gradient(90deg, #000 72%, transparent);
   box-shadow: none;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 9px 50%);
-  color: #f3e2bb;
-  filter: drop-shadow(0 2px 2px rgba(10, 5, 2, 0.55));
+  color: #fff1d2;
+  filter: brightness(0.82) drop-shadow(0 2px 2px rgba(10, 5, 2, 0.55));
   touch-action: manipulation;
   transition:
     transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1),
@@ -317,23 +315,40 @@
   --icon-size: 18px;
 }
 
-#ui .grimoire .grimoire-use .icon-intent {
-  stroke-width: 3.6;
-  filter: drop-shadow(0 1px 1px rgba(20, 10, 3, 0.9));
+#ui .grimoire .grimoire-use.intent-damage {
+  --ribbon: url("/grimorio/uso-dano.webp");
 }
 
+#ui .grimoire .grimoire-use.intent-control {
+  --ribbon: url("/grimorio/uso-control.webp");
+}
+
+#ui .grimoire .grimoire-use.intent-heal {
+  --ribbon: url("/grimorio/uso-cura.webp");
+}
+
+#ui .grimoire .grimoire-use.intent-support {
+  --ribbon: url("/grimorio/uso-apoyo.webp");
+}
+
+#ui .grimoire .grimoire-use.intent-movement {
+  --ribbon: url("/grimorio/uso-movimiento.webp");
+}
+
+#ui .grimoire .grimoire-use .icon-intent {
+  stroke-width: 3.6;
+  filter: drop-shadow(0 1px 1px rgba(20, 10, 3, 0.95)) drop-shadow(0 0 2px rgba(20, 10, 3, 0.6));
+}
+
+/* La elegida sale un poco más y se ve a plena luz. */
 #ui .grimoire .grimoire-use.selected {
   transform: translateX(-9px);
-  background:
-    linear-gradient(90deg, transparent 45%, rgba(18, 9, 3, 0.55)),
-    repeating-linear-gradient(0deg, rgba(255, 240, 210, 0.07) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, rgba(255, 235, 200, 0.22), transparent 45%, rgba(0, 0, 0, 0.18)),
-    color-mix(in srgb, var(--intent) 60%, #3a2213);
-  color: #fff3d6;
+  filter: brightness(1.05) drop-shadow(0 2px 3px rgba(10, 5, 2, 0.6));
+  color: #fff7e4;
 }
 
 #ui .grimoire .grimoire-use:disabled {
-  filter: saturate(0.35) brightness(0.75) drop-shadow(0 2px 2px rgba(10, 5, 2, 0.4));
+  filter: saturate(0.3) brightness(0.6) drop-shadow(0 2px 2px rgba(10, 5, 2, 0.4));
   color: rgba(243, 226, 187, 0.5);
 }
 
