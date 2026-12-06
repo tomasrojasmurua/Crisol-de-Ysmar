@@ -115,7 +115,9 @@ es lo vigente.
     tutorial termina con un botón al Grimorio, en la pestaña de combos donde quedó el regalo.
   - **En Pausa**, contra la IA y en Entrenamiento (en red no: la partida sigue).
   - **Probar**, en cada ficha y en cada combo (salvo los de equipo): lleva a Práctica libre con eso
-    a la vista en lugar del bolsillo, rotulado "Probando", sin cambiar el bolsillo guardado.
+    a la vista en lugar del bolsillo, rotulado "Probando", sin cambiar el bolsillo guardado. Al
+    salir de esa práctica (Salir, o Salir al menú desde la Pausa) se vuelve al Grimorio en la
+    misma pestaña y la misma página, no al menú: así se prueba una cosa tras otra.
   - **Filtro por para qué sirve** (Daño, Control, Cura, Apoyo, Movimiento) en cada pestaña de
     elemento. Filtrado se ve solo lo descubierto, sin contar lo que falta: no adelanta para qué
     sirve un hechizo que no tienes.

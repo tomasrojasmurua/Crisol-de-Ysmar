@@ -553,6 +553,9 @@ function useRules(next: GameRules): void {
   minimap.setRules(next);
 }
 
+/** La práctica empezó con Probar desde el Grimorio del menú: Salir vuelve al libro. */
+let backToGrimoire = false;
+
 function showMenu(): void {
   // Salir a propósito de una sala: al recargar ya no se vuelve sola.
   if (net) leftRoom();
@@ -571,6 +574,10 @@ function showMenu(): void {
   refreshStory();
   // De vuelta en el menú (al terminar una partida o el tutorial): se respalda lo nuevo.
   void backup.sync();
+  if (backToGrimoire) {
+    backToGrimoire = false;
+    openGrimoire({ resume: true });
+  }
 }
 
 /** La Historia de tu Linaje, armada la primera vez que se pide. */
@@ -721,6 +728,8 @@ function tryFromGrimoire(practice: Practice): void {
     pauseMenu.close();
   } else {
     startTraining();
+    // Se vino desde el libro: al salir de la práctica se vuelve a él, en la misma página.
+    backToGrimoire = true;
   }
   pocketStrip.setPractice(practice);
 }
@@ -917,6 +926,7 @@ function startNetMatch(current: NetMatch): void {
 /** Prepara la pantalla para una partida: magos, nombres, colores y HUD. */
 function beginMatch(current: MatchView, other: OtherWizard): void {
   backGuard.arm();
+  backToGrimoire = false;
   pocketStrip.setPractice(null);
   stopReplay(false);
   lastReplay = null;

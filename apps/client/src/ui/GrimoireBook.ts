@@ -116,6 +116,8 @@ export interface GrimoireOpening {
   readonly status?: { readonly status: StatusId; readonly element: ElementId } | undefined;
   /** Si se ofrece Probar (ir a practicarlo frente al muñeco). */
   readonly canTry?: boolean | undefined;
+  /** Vuelve donde quedó: la misma pestaña, la misma página y el mismo marcador de uso. */
+  readonly resume?: boolean | undefined;
   /** Encima de otra pantalla (Pausa, resultado): Volver regresa a ella. */
   readonly over?: boolean | undefined;
   /** Qué hacer al tocar Volver (por defecto, lo que se dio al crearlo). */
@@ -280,9 +282,14 @@ export class GrimoireBook {
     if (opening.tab) this.tab = opening.tab;
     else if (spell?.[0]) this.tab = spell[0];
     this.canTry = opening.canTry ?? false;
-    this.use = null;
     this.closeHandler = opening.onClose ?? this.onCloseDefault;
     this.root.classList.toggle('over', opening.over ?? false);
+    if (opening.resume) {
+      this.render();
+      this.root.hidden = false;
+      return;
+    }
+    this.use = null;
     this.reading = spell ? { kind: 'spell', weave: spell } : null;
     const { rival, status } = opening;
     if (rival?.[0]) {
