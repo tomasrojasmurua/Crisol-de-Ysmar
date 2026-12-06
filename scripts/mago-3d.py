@@ -13,11 +13,6 @@ Errante más cercanos. No llevan animaciones: el juego usa las del Errante.
     python3 scripts/mago-3d.py <chaman.glb> apps/client/src/assets/modelos/chaman.glb \
         --esqueleto apps/client/src/assets/modelos/errante.glb
 
-Los accesorios rígidos (báculos, sombreros, máscaras) no llevan esqueleto: el juego los pega a
-un hueso. Se dejan con su textura a 512 y la forma tal cual (Meshy los entrega de 1 m de alto).
-
-    python3 scripts/mago-3d.py <baculo.glb> apps/client/src/assets/modelos/baculo.glb --accesorio
-
 La salida queda liviana para el celular:
 
 - Solo la textura de color, a 1024 y en JPEG (sin mapa normal ni de metal: el juego no los usa).
@@ -185,45 +180,6 @@ def write_glb(dst, result, out):
     return total
 
 
-def accessory(src, dst):
-    """Un accesorio rígido: la malla tal cual y la textura de color a 512."""
-    doc, blob = read_glb(src)
-    read = reader(doc, blob)
-    out = Writer()
-    prim = doc["meshes"][0]["primitives"][0]
-    attributes = {
-        "POSITION": out.accessor(read(prim["attributes"]["POSITION"]).astype(np.float32), "VEC3", bounds=True),
-        "NORMAL": out.accessor(read(prim["attributes"]["NORMAL"]).astype(np.float32), "VEC3"),
-        "TEXCOORD_0": out.accessor(read(prim["attributes"]["TEXCOORD_0"]).astype(np.float32), "VEC2"),
-    }
-    indices = read(prim["indices"]).reshape(-1)
-    index_acc = out.accessor(indices.astype(np.uint16 if indices.max() < 65535 else np.uint32), "SCALAR")
-    jpeg = color_texture(doc, blob, ACCESSORY_TEXTURE_SIZE)
-    image_view = out.view(jpeg)
-    result = {
-        "asset": {"version": "2.0", "generator": "scripts/mago-3d.py"},
-        "scene": 0,
-        "scenes": [{"nodes": [0]}],
-        "nodes": [{"name": "accesorio", "mesh": 0}],
-        "meshes": [{"name": "accesorio", "primitives": [{"attributes": attributes, "indices": index_acc, "material": 0}]}],
-        "materials": [
-            {
-                "name": "accesorio",
-                "pbrMetallicRoughness": {
-                    "baseColorTexture": {"index": 0},
-                    "metallicFactor": 0.0,
-                    "roughnessFactor": 0.8,
-                },
-            }
-        ],
-        "textures": [{"sampler": 0, "source": 0}],
-        "samplers": [{"magFilter": 9729, "minFilter": 9987}],
-        "images": [{"bufferView": image_view, "mimeType": "image/jpeg"}],
-    }
-    total = write_glb(dst, result, out)
-    print(f"{dst}: {total / 1024:.0f} KB (textura {len(jpeg) / 1024:.0f} KB)")
-
-
 def main(src, dst, donor_path=None):
     doc, blob = read_glb(src)
     read = reader(doc, blob)
@@ -361,10 +317,6 @@ def main(src, dst, donor_path=None):
 if __name__ == "__main__":
     args = sys.argv[1:]
     donor = None
-    if "--accesorio" in args:
-        args.remove("--accesorio")
-        accessory(args[0], args[1])
-        sys.exit(0)
     if "--esqueleto" in args:
         at = args.index("--esqueleto")
         donor = args[at + 1]
