@@ -320,9 +320,8 @@ siete modos), así ningún menú obliga a deslizar en un celular horizontal.
   (quieto, caminar, correr, tejer, tres gestos de soltar, golpe y caída). Lo arma
   `scripts/mago-3d.py` desde el GLB de Meshy y lo mueve `render/wizard/SkinnedWizard.ts`.
   Presupuesto: ~4.100 triángulos, una malla, una textura de 1024, 50 huesos y 730 kB.
-- **Ropas 3D y accesorios:** cada Ropa 3D es un hechicero completo de Meshy que comparte el
-  esqueleto y las animaciones del Errante (`mago-3d.py --esqueleto errante.glb` le pasa la piel si
-  Meshy no la trae). Toman el color de la ropa. Los accesorios rígidos (`--accesorio`, ≤900
-  triángulos y textura de 512) se ponen encima: el sombrero va pegado a la cabeza y se tiñe con
-  la ropa; el báculo va junto a la mano y siempre derecho. Las demás piezas del Vestidor todavía no
-  se ven en las Ropas 3D.
+- **Ropas 3D:** cada Ropa 3D es un hechicero completo de Meshy, en una sola malla (con su foco y
+  su sombrero si los lleva), que comparte el esqueleto y las animaciones del Errante
+  (`mago-3d.py --esqueleto errante.glb` le pasa la piel si Meshy no la trae). Del Vestidor solo
+  toman el color de la ropa. Probamos pegar accesorios aparte (sombrero y báculo) y se veían mal:
+  se descartó.

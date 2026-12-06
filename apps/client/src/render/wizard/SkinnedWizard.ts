@@ -1,10 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import baculoUrl from '../../assets/modelos/baculo.glb?url';
 import chamanUrl from '../../assets/modelos/chaman.glb?url';
 import erranteUrl from '../../assets/modelos/errante.glb?url';
-import sombreroUrl from '../../assets/modelos/sombrero.glb?url';
 import { shared } from '../dispose';
 import { addRimLight } from './rim';
 
@@ -24,35 +22,10 @@ const MODELS: Readonly<Record<string, string>> = {
 /** Las Ropas que son un modelo de Meshy. */
 export const SKINNED_OUTFITS: ReadonlySet<string> = new Set(Object.keys(MODELS));
 
-/**
- * Los accesorios rígidos de Meshy (un báculo, un sombrero…): Meshy los entrega de 1 m de alto y
- * aquí se les da su tamaño y su lugar. Van pegados a la cabeza, o junto a la mano y siempre
- * derechos (un báculo pegado a la mano giraba con la muñeca y quedaba como lanza al lanzar).
- */
-interface AccessoryPlace {
-  readonly url: string;
-  readonly at: 'cabeza' | 'mano';
-  /** Metros de alto. */
-  readonly size: number;
-  /** Cuánto sube sobre el hueso de la cabeza; en la mano, dónde se toma (0 abajo, 1 arriba). */
-  readonly lift: number;
-  /** Toma el color de la ropa, como la túnica. */
-  readonly tinted: boolean;
-}
-
-/** Por id de pieza del Vestidor (Cabeza o Foco). */
-const ACCESSORIES: Readonly<Record<string, AccessoryPlace>> = {
-  sombrero: { url: sombreroUrl, at: 'cabeza', size: 0.58, lift: 0.3, tinted: true },
-  baculo: { url: baculoUrl, at: 'mano', size: 1.7, lift: 0.4, tinted: false },
-};
-const accessoryMeshes = new Map<string, THREE.Mesh>();
-
 /** Lo del Vestidor que usa un modelo de Meshy. */
 export interface SkinnedLook {
   readonly outfit: string;
   readonly robe: string;
-  readonly headwear: string;
-  readonly focus: string;
 }
 
 /** El modelo de Meshy mide 1,9 m; los magos del juego, unos 2 m con la cabeza. */
@@ -99,21 +72,13 @@ let loading: Promise<boolean> | null = null;
 export function preloadSkinnedWizard(): Promise<boolean> {
   loading ??= (async () => {
     const loader = new GLTFLoader();
-    const results = await Promise.allSettled([
-      ...Object.entries(MODELS).map(async ([outfit, url]) => {
+    const results = await Promise.allSettled(
+      Object.entries(MODELS).map(async ([outfit, url]) => {
         const gltf = await loader.loadAsync(url);
         if (gltf.animations.length > 0) clips = prepareClips(gltf.animations);
         scenes.set(outfit, shareResources(gltf.scene));
       }),
-      ...Object.entries(ACCESSORIES).map(async ([piece, place]) => {
-        const gltf = await loader.loadAsync(place.url);
-        let mesh: THREE.Mesh | null = null;
-        shareResources(gltf.scene).traverse((object) => {
-          if ((object as THREE.Mesh).isMesh) mesh = object as THREE.Mesh;
-        });
-        if (mesh) accessoryMeshes.set(piece, mesh);
-      }),
-    ]);
+    );
     return results.every((result) => result.status === 'fulfilled');
   })();
   return loading;
@@ -217,14 +182,8 @@ function addRobeTint(material: THREE.MeshStandardMaterial, robe: THREE.Color): v
 export class SkinnedWizard {
   readonly root: THREE.Object3D;
   readonly mesh: THREE.SkinnedMesh;
-  /** El cuerpo y sus accesorios: con Velo todos pasan a humo. */
+  /** Lo que pasa a humo con Velo. */
   readonly meshes: THREE.Mesh[];
-  /** El báculo va junto a la mano y derecho: se recoloca en cada cuadro. */
-  private held: {
-    readonly mesh: THREE.Mesh;
-    readonly hand: THREE.Object3D;
-    readonly lift: number;
-  } | null = null;
   readonly material: THREE.MeshStandardMaterial;
   private readonly mixer: THREE.AnimationMixer;
   private readonly lower: Record<BaseClip, THREE.AnimationAction>;
@@ -275,11 +234,6 @@ export class SkinnedWizard {
     // Al caer se aleja de su caja de reposo: sin esto desaparecería cerca del borde de la pantalla.
     this.mesh.frustumCulled = false;
     this.meshes = [this.mesh];
-    for (const piece of [look.headwear, look.focus]) {
-      const place = ACCESSORIES[piece];
-      const source = accessoryMeshes.get(piece);
-      if (place && source) this.attach(source, place, robe, teamColor, rimStrength);
-    }
 
     this.mixer = new THREE.AnimationMixer(this.root);
     const start = (clip: THREE.AnimationClip): THREE.AnimationAction => {
@@ -299,51 +253,6 @@ export class SkinnedWizard {
     this.death = this.mixer.clipAction(model.death);
     this.death.setLoop(THREE.LoopOnce, 1);
     this.death.clampWhenFinished = true;
-  }
-
-  private attach(
-    source: THREE.Mesh,
-    place: AccessoryPlace,
-    robe: THREE.Color,
-    teamColor: THREE.Color,
-    rimStrength: number,
-  ): void {
-    const material = (source.material as THREE.MeshStandardMaterial).clone();
-    addRimLight(material, teamColor, rimStrength);
-    if (place.tinted) addRobeTint(material, robe);
-    const mesh = new THREE.Mesh(source.geometry, material);
-    mesh.castShadow = true;
-    mesh.frustumCulled = false;
-    this.meshes.push(mesh);
-    const bone = this.root.getObjectByName(
-      place.at === 'cabeza' ? 'mixamorigHead' : 'mixamorigRightHand',
-    );
-    if (!bone) return;
-    if (place.at === 'mano') {
-      mesh.scale.setScalar(place.size / MODEL_SCALE);
-      this.root.add(mesh);
-      this.held = { mesh, hand: bone, lift: (0.5 - place.lift) * (place.size / MODEL_SCALE) };
-      return;
-    }
-    // Pegado a la cabeza: los huesos de Meshy vienen girados, así que se endereza contra la pose
-    // de reposo; después se inclina con la cabeza.
-    this.root.updateMatrixWorld(true);
-    const turn = bone.getWorldQuaternion(new THREE.Quaternion()).invert();
-    const scale = bone.getWorldScale(new THREE.Vector3()).x;
-    mesh.quaternion.copy(turn);
-    mesh.position.set(0, place.lift, 0).applyQuaternion(turn).divideScalar(scale);
-    mesh.scale.setScalar(place.size / scale);
-    bone.add(mesh);
-  }
-
-  /** Lleva el báculo a la mano, derecho, después de mover el esqueleto. */
-  private placeHeld(): void {
-    const held = this.held;
-    if (!held) return;
-    held.hand.updateWorldMatrix(true, false);
-    held.hand.getWorldPosition(held.mesh.position);
-    this.root.worldToLocal(held.mesh.position);
-    held.mesh.position.y += held.lift;
   }
 
   /** Suelta el hechizo con el gesto que le corresponde. */
@@ -369,7 +278,6 @@ export class SkinnedWizard {
       this.setOverlay(0);
       this.death.setEffectiveWeight(1);
       this.mixer.update(deltaSeconds);
-      this.placeHeld();
       return;
     }
     if (this.dying) {
@@ -413,7 +321,6 @@ export class SkinnedWizard {
     this.setOverlay(this.overlayWeight);
     this.death.setEffectiveWeight(0);
     this.mixer.update(deltaSeconds);
-    this.placeHeld();
   }
 
   private show(name: OverlayClip): void {

@@ -137,8 +137,8 @@ export class WizardView {
     });
 
     if (this.skinned) {
-      // Las Ropas de Meshy traen su propio cuerpo; del Vestidor toman el color de la ropa y los
-      // accesorios de Meshy que haya (por ahora el sombrero y el báculo).
+      // Las Ropas de Meshy son un modelo completo (con su foco y su sombrero, si los traen): del
+      // Vestidor solo toman el color de la ropa.
       this.robeMaterial = this.skinned.material;
       this.solidMeshes = this.skinned.meshes;
       this.body.add(this.skinned.root, this.staff);
