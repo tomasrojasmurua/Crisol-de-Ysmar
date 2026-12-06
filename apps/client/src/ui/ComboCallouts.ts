@@ -66,6 +66,11 @@ export class ComboCallouts {
     this.add(`¡${name}!`, '#f3dfb0', targetId, true);
   }
 
+  /** Una seguidilla que todavía no está en el Grimorio: "Huella · 1 de 2", sin su nombre. */
+  showTrace(text: string, targetId: number): void {
+    this.add(text, '#e9d3a6', targetId, true);
+  }
+
   /**
    * Choque de tejidos: "¡Choque!" donde se encontraron. Si uno siguió debilitado, lo dice.
    * Nace a la altura de los proyectiles.

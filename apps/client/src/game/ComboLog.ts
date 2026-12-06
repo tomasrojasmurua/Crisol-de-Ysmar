@@ -7,6 +7,10 @@ const OWN_KEY = 'crisol.misCombos';
 const TUTORIAL_KEY = 'crisol.tutorial';
 /** Los combos que entregó el tutorial del linaje. */
 const GIFTS_KEY = 'crisol.regalos';
+/** Las pistas que pediste de cada huella (ver `hintLevel`). */
+const HINTS_KEY = 'crisol.pistas';
+/** Pistas de una huella: 0 los elementos, 1 un hechizo justo, 2 todos los pasos. */
+export const MAX_HINT = 2;
 
 /** Hasta cuántos hechizos lleva un combo propio. */
 export const OWN_COMBO_MAX_STEPS = 4;
@@ -23,8 +27,9 @@ export interface OwnCombo {
 
 /**
  * Los combos del catálogo que el jugador acertó en partidas y los que anotó él mismo, guardados
- * en este celular. Un combo aparece en el Grimorio al juntar sus aciertos (3, o 5 los más
- * poderosos); antes no se muestra nada de él. El tutorial entrega el combo de tu linaje (y
+ * en este celular. Un combo aparece en el Grimorio al juntar sus aciertos (2, o 3 los más
+ * poderosos); antes, desde el primer acierto, queda su huella: sin nombre, con lo que lleva y
+ * pistas que se abren solas con cada acierto o cuando las pides. El tutorial entrega el combo de tu linaje (y
  * quien hizo el tutorial de antes conserva sus 3).
  */
 export class ComboLog {
@@ -32,9 +37,11 @@ export class ComboLog {
   private own: OwnCombo[];
   private readonly legacyTutorial: boolean;
   private readonly gifts: Set<string>;
+  private readonly hints: Map<string, number>;
 
   constructor() {
     this.hits = loadHits();
+    this.hints = loadCounts(HINTS_KEY);
     this.own = loadOwn();
     this.legacyTutorial = load(TUTORIAL_KEY) === true;
     const gifts = load(GIFTS_KEY);
@@ -86,6 +93,31 @@ export class ComboLog {
     return this.isUnlocked(combo) ? combo : null;
   }
 
+  /** Cuántas veces lo acertaste en partidas. */
+  hitsOf(combo: Combo): number {
+    return this.hits.get(combo.id) ?? 0;
+  }
+
+  /** Las seguidillas que ya acertaste alguna vez, pero todavía no aparecen: sus huellas. */
+  get traces(): readonly Combo[] {
+    return COMBOS.filter((c) => !c.reaction && this.hitsOf(c) > 0 && !this.isUnlocked(c));
+  }
+
+  /**
+   * Cuánto deja ver la huella: con cada acierto se abre una pista más, y también si la pides
+   * ("Otra pista"). 0 son los elementos de cada paso, 1 suma un hechizo justo, 2 todos.
+   */
+  hintLevel(combo: Combo): number {
+    const asked = this.hints.get(combo.id) ?? 0;
+    return Math.min(MAX_HINT, Math.max(asked, this.hitsOf(combo) - 1));
+  }
+
+  askHint(combo: Combo): void {
+    const next = Math.min(MAX_HINT, this.hintLevel(combo) + 1);
+    this.hints.set(combo.id, next);
+    save(HINTS_KEY, Object.fromEntries(this.hints));
+  }
+
   /** El combo del catálogo que corresponde a una reacción del juego. */
   static forReaction(reaction: ComboId): Combo | undefined {
     return COMBOS.find((c) => c.reaction === reaction);
@@ -133,9 +165,14 @@ function load(key: string): unknown {
 }
 
 function loadHits(): Map<string, number> {
+  return loadCounts(HITS_KEY);
+}
+
+/** Un número por combo del catálogo (aciertos o pistas), guardado bajo una clave. */
+function loadCounts(key: string): Map<string, number> {
   const hits = new Map<string, number>();
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(HITS_KEY) ?? '{}');
+    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? '{}');
     if (!saved || typeof saved !== 'object') return hits;
     for (const combo of COMBOS) {
       const count = (saved as Record<string, unknown>)[combo.id];

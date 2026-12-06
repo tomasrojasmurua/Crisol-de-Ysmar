@@ -76,8 +76,18 @@ es lo vigente.
     la próxima partida (el entrenamiento no cuenta) y después el libro pregunta "¿Te lo quedas?"
     ("Me lo quedo" o vuelve lo de antes). "No, gracias" la descarta para siempre
     (`crisol.propuestas`). Una propuesta sin leer o una pregunta pendiente ponen una gota de lacre
-    en la cinta del plan. Lo que sigue: huellas de seguidillas, la lección de la partida y cambiar
-    de plan entre rondas.
+    en la cinta del plan. Una seguidilla que ya conoces y no está en el plan se propone para el
+    Remate ("Ponerla en Remate"); las de equipo no, porque piden un aliado. Desde la página de una
+    seguidilla: "A tu plan: Ataque · Remate".
+  - **Huellas de seguidillas** (`game/ComboLog.ts`, `game/comboHints.ts`): una seguidilla aparece
+    en el Grimorio con **2 aciertos** en partidas (3 las más poderosas; está en `needed` del
+    catálogo). Desde el primer acierto deja una **huella**: en partida se lee "Huella · 1 de 2"
+    sobre el rival, sin el nombre (en Entrenamiento solo "Huella", porque no cuenta), y en la
+    pestaña de Combos va primero, bajo "Huellas", con lo que lleva. Su página muestra los pasos
+    según las pistas: primero solo el elemento de cada paso ("Algo de Tormenta"), después un
+    hechizo justo, después todos. Las pistas se abren solas con cada acierto o con "Otra pista"
+    (`crisol.pistas`). Al completarla, la celebración dice su nombre. Lo que sigue: la lección de
+    la partida y cambiar de plan entre rondas.
   - **La receta de dos elementos** (`packages/content/src/recipes.ts`): el primer elemento dice de
     qué está hecho y el segundo, qué hace. Brasa golpea, Tormenta te mueve, Marea protege o
     estorba, Raíz se queda en el campo y Umbra engaña o maldice. El Grimorio muestra siempre los
