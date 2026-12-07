@@ -310,19 +310,27 @@ Lo guía **el maestro de tu aldea** (Vesk, Iskel, Dorn, Madre Musgo o el Velado)
 de la Historia y su forma de hablar. Las órdenes son iguales para todos (la claridad primero); el
 maestro pone la personalidad: te recibe, abre y cierra cada lección, te felicita de vez en cuando
 y te da la pista cuando te trabas. Sus frases están en `packages/content/src/masterTutorial.ts`
-(por ahora solo texto; las voces vendrán después).
+(por ahora solo texto; las voces vendrán después). Su cara va recortada y centrada en los círculos
+(`public/historia/caras`) y la bienvenida usa su cuadro entero, con su vela, de fondo y
+moviéndose lento como las ilustraciones de la Historia (`public/historia/maestros`); los dos
+salen de los originales en los archivos del proyecto.
 
 En Entrenamiento, por capítulos que se pueden repetir (`apps/client/src/game/Tutorial.ts`),
 armados para el linaje del jugador:
 
-1. **Tu maestro:** una escena con su retrato grande sobre la arena oscurecida, tres líneas que
-   avanzan con un toque: quién es, qué es el Crisol y cómo se gana (2 rondas).
+1. **Tu maestro:** una escena con su cuadro de fondo y la franja de diálogo de la Historia, tres
+   líneas que avanzan con un toque: quién es, qué es el Crisol y cómo se gana (2 rondas).
 2. **Moverse**, 3. **La cámara** (mirar y fijar; girar a mano suelta), 4. **Tu elemento** (su
    básico, deshacer y el descanso), 5. **Tejer** (los hechizos del linaje y su Gran hechizo),
    6. **Tu tríada** (la franja bajo tu vida brilla y se lanza un hechizo leyendo su receta ahí, sin
    que la guía la repita), 7. **Esquivar** con Paso, 8. **Apuntar**, 9. **Tu combo** (se entrega
-   al Grimorio y va a la última casilla de tu primera tríada) y 10. el **Examen** contra un
-   Aprendiz del linaje siguiente que solo teje su set.
+   al Grimorio y va a la última casilla de tu primera tríada) y 10. el **Examen**: "Al Crisol" deja
+   el muñeco y entra a tu primera partida de verdad, un duelo al mejor de 3 en la plaza contra un
+   Aprendiz del linaje siguiente que solo teje su set (con su Afinidad y sin Presagio), con su
+   pantalla de carga, sus rondas, sus Glifos y el resultado con el consejo de tu maestro. El
+   maestro habla arriba al centro la primera vez que pasa cada cosa (al empezar, al elegir Glifo
+   y en la muerte súbita; `game/examCoach.ts`). Si pierdes, su frase te anima y Revancha lo
+   repite; el tutorial queda hecho al ganarla.
 
 "Más técnicas" (varios rivales: saltar con el botón de duelo y soltar; choque y meteoro; estados
 y reacciones) quedan como capítulos opcionales. La primera vez parte del principio; después se

@@ -42,6 +42,20 @@ export interface MasterTutorial {
   readonly cheers: readonly string[];
   /** Antes de la pista, cuando llevas rato trabado. */
   readonly stuck: string;
+  /** En el examen, tu primera partida de verdad: lo que dice en cada momento nuevo. */
+  readonly exam: ExamLines;
+}
+
+/** Lo que el maestro dice durante el examen, la primera vez que pasa cada cosa. */
+export interface ExamLines {
+  /** Al empezar: tres rondas, gana dos. */
+  readonly start: string;
+  /** La primera vez que eliges un Glifo entre rondas. */
+  readonly glyph: string;
+  /** Cuando empieza la muerte súbita. */
+  readonly sudden: string;
+  /** Si perdiste el examen: se repite sin castigo. */
+  readonly retry: string;
 }
 
 const TUTORIALS: Readonly<Record<ElementId, Omit<MasterTutorial, 'portrait'>>> = {
@@ -92,6 +106,12 @@ const TUTORIALS: Readonly<Record<ElementId, Omit<MasterTutorial, 'portrait'>>> =
     },
     cheers: ['Bien.', 'Eso.', 'Más rápido la próxima.'],
     stuck: '¿Todavía? Mira bien:',
+    exam: {
+      start: 'Tres rondas. Gana dos. Y no lo dejes respirar.',
+      glyph: 'Un Glifo te dura toda la partida. Elige uno que te haga arder.',
+      sudden: 'La zona se cierra y quema. Pelea o quémate.',
+      retry: 'Perdiste. Bien: ahora sabes cuánto pesa. Otra vez.',
+    },
   },
   tormenta: {
     shortName: 'Iskel',
@@ -140,6 +160,12 @@ const TUTORIALS: Readonly<Record<ElementId, Omit<MasterTutorial, 'portrait'>>> =
     },
     cheers: ['¡Eso!', 'Ja, bien.', 'Rápido. Me gusta.'],
     stuck: 'Tranquilo, a todos nos pasa. Mira:',
+    exam: {
+      start: 'Tres rondas, gana dos. Muévete y que no te alcance.',
+      glyph: 'Elige un Glifo. Te acompaña toda la partida, como yo.',
+      sudden: 'El círculo se cierra y quema. Ve al centro, rápido.',
+      retry: 'Perdiste, ¿y qué? Nadie se queda quieto. Revancha.',
+    },
   },
   marea: {
     shortName: 'Dorn',
@@ -188,6 +214,12 @@ const TUTORIALS: Readonly<Record<ElementId, Omit<MasterTutorial, 'portrait'>>> =
     },
     cheers: ['Bien.', 'Anotado.', 'Así.'],
     stuck: 'Con calma. Mira otra vez:',
+    exam: {
+      start: 'Tres rondas. Gana dos. Lee cada cosa que teje.',
+      glyph: 'Elige un Glifo. Dura hasta el final de la partida.',
+      sudden: 'La zona se cierra y quema. El que espere afuera, cae.',
+      retry: 'Lo anoto como lección, no como derrota. Otra vez.',
+    },
   },
   raiz: {
     shortName: 'Madre Musgo',
@@ -236,6 +268,12 @@ const TUTORIALS: Readonly<Record<ElementId, Omit<MasterTutorial, 'portrait'>>> =
     },
     cheers: ['Muy bien, mijo.', 'Eso es.', '¡Bien!'],
     stuck: 'No te apures, mijo. Mira:',
+    exam: {
+      start: 'Tres rondas, mijo. Gana dos y te hago un queque.',
+      glyph: 'Elige un Glifo. Te dura toda la partida, escoge con calma.',
+      sudden: 'La zona se cierra y quema, mijo. No te quedes en el borde.',
+      retry: 'No pasa nada, mijo. Se aprende cayendo. Otra vez.',
+    },
   },
   umbra: {
     shortName: 'El Velado',
@@ -284,6 +322,12 @@ const TUTORIALS: Readonly<Record<ElementId, Omit<MasterTutorial, 'portrait'>>> =
     },
     cheers: ['Bien.', 'Silencioso. Bien.', 'Interesante.'],
     stuck: 'Te observo. Mira otra vez:',
+    exam: {
+      start: 'Tres rondas. Gana dos. Que no sepa qué viene.',
+      glyph: 'Elige un Glifo. Te dura toda la partida. Nadie sabrá cuál.',
+      sudden: 'La zona se cierra y quema. Ahora no hay dónde esconderse.',
+      retry: 'Perdiste. Él cree que ya te conoce. Demuéstrale que no.',
+    },
   },
 };
 

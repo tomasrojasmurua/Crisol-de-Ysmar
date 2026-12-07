@@ -499,31 +499,13 @@ describe('Tutorial por linaje', () => {
     expect(tutorial.finished).toEqual(['combos']);
   });
 
-  it('el examen: el muñeco se vuelve un Aprendiz que sí cae', () => {
-    const { match, tutorial } = play(
-      (tick) =>
-        tick % 6 === 0
-          ? [
-              { kind: 'weave', element: 'brasa' },
-              { kind: 'cast', dirX: 0, dirZ: 0 },
-            ]
-          : [],
-      'examen',
-      1,
-    );
-    expect(tutorial.step?.title).toBe('Derrota al Aprendiz');
-    expect(tutorial.dummy).toBe('bot');
-    // Sin cansancio para que el guion dispare seguido; el Aprendiz queda con poca vida.
-    match.restless = true;
-    dummy(match.state).hp = 4;
-    let won = false;
-    for (let i = 0; i < 1500 && !won; i++) {
-      won = tutorial.onStep(match.step(), match.state, match.lastIntents);
-    }
-    expect(won).toBe(true);
+  it('el examen lleva a una partida de verdad: su paso cierra el tutorial', () => {
+    const tutorial = new Tutorial(1, DUMMY_ID, MAREA, chapterIndex('examen'));
+    expect(tutorial.step?.exam).toBe(true);
+    expect(tutorial.step?.text).toContain('Aprendiz del Linaje de');
+    tutorial.next();
+    expect(tutorial.finished).toEqual(['examen']);
     expect(tutorial.done).toBe(true);
-    // Y se vuelve a parar entero.
-    expect(dummy(match.state).hp).toBe(dummy(match.state).maxHp);
   });
 
   it('el Aprendiz del examen teje solo los hechizos de su linaje', () => {

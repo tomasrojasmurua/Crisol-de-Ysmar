@@ -10,6 +10,7 @@ import { type ElementId, SPELL_WEAVES } from '@crisol/core';
 import { el, query } from './dom';
 import { weaveGlyphs } from './GrimoireBook';
 import { elementIcon } from './icons';
+import { masterFace } from './masterArt';
 
 const colorOf = (id: ElementId): string => ELEMENTS.find((e) => e.id === id)?.color ?? '#fff';
 
@@ -122,7 +123,7 @@ export class SchoolPicker {
     this.master.hidden = !school;
     this.face.hidden = !school;
     if (school) {
-      this.face.src = `/historia/retratos/${masterTutorial(school.element).portrait}.webp`;
+      this.face.src = masterFace(masterTutorial(school.element).portrait);
       this.face.style.setProperty('--element', colorOf(school.element));
       const master = masterOf(school.element);
       this.master.textContent = `«${master.lines.welcome}» ${master.name}`;

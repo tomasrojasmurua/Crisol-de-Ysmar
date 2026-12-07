@@ -6444,7 +6444,6 @@ body {
   border-radius: 50%;
   border: 1.5px solid color-mix(in srgb, var(--master, var(--gold)) 75%, var(--gold-bright));
   object-fit: cover;
-  object-position: 50% 18%;
   background: #16131d;
   box-shadow: 0 0 8px color-mix(in srgb, var(--master, var(--gold)) 45%, transparent);
 }
@@ -6526,50 +6525,59 @@ body {
 }
 
 /*
- * La bienvenida: la arena se oscurece y el maestro aparece grande a la izquierda, fundido con la
- * sombra, como en la Historia sobre negro. La guía baja a su lado, con letra más grande.
+ * La bienvenida: el cuadro entero del maestro (con su vela) cubre la pantalla y se mueve lento,
+ * como las ilustraciones de la Historia. El diálogo es la franja baja de la Historia: su cara en
+ * un círculo junto al nombre, la línea y "Siguiente". Tocar en cualquier parte avanza.
  */
 .tutorial-scene {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(ellipse at 28% 70%, rgba(20, 16, 26, 0.55), rgba(5, 5, 9, 0.92) 70%),
-    rgba(5, 5, 9, 0.5);
+  overflow: hidden;
+  background: #050508;
   pointer-events: auto;
-  animation: story-line-in 0.6s ease both;
+  cursor: pointer;
+  animation: fade-in 0.5s ease both;
 }
 
 .tutorial-scene[hidden] {
   display: none;
 }
 
-.tutorial-scene-portrait {
+.tutorial-scene-art {
   position: absolute;
-  left: var(--safe-left);
-  bottom: 0;
-  height: 92%;
-  aspect-ratio: 3 / 4;
-  object-fit: cover;
-  -webkit-mask-image:
-    linear-gradient(90deg, #000 55%, transparent 100%),
-    linear-gradient(180deg, transparent 0%, #000 25%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(90deg, #000 55%, transparent 100%),
-    linear-gradient(180deg, transparent 0%, #000 25%);
-  mask-composite: intersect;
-  pointer-events: none;
+  inset: 0;
+  background: 50% 30% / cover no-repeat;
+  animation: story-drift-in 28s ease-in-out infinite alternate;
+}
+
+/* Viñeta: oscura abajo, donde va el texto, y en los bordes; la cara queda limpia. */
+.tutorial-scene-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 35%, transparent 50%, rgba(5, 5, 8, 0.6) 100%),
+    linear-gradient(
+      180deg,
+      rgba(5, 5, 8, 0.3) 0%,
+      transparent 18%,
+      transparent 46%,
+      rgba(5, 5, 8, 0.92) 100%
+    );
 }
 
 .tutorial-card.scene {
   top: auto;
-  bottom: calc(var(--safe-bottom) + 18px);
-  left: auto;
-  right: calc(var(--safe-right) + 22px);
-  transform: none;
-  width: min(470px, calc(100vw - var(--safe-left) - var(--safe-right) - 69vh - 30px));
+  bottom: calc(var(--safe-bottom) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(720px, calc(100vw - var(--safe-left) - var(--safe-right) - 40px));
   max-width: none;
+  border: none;
+  background: none;
+  box-shadow: none;
   text-align: left;
+  pointer-events: none;
 }
 
 .tutorial-card.scene.advance {
@@ -6579,37 +6587,56 @@ body {
 @keyframes tutorial-scene-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateX(-50%) translateY(6px);
   }
 }
 
-.tutorial-card.scene .tutorial-face,
 .tutorial-card.scene .tutorial-kicker {
   display: none;
 }
 
+/* La cara, más grande y con un aro del color del Linaje, junto al nombre. */
+.tutorial-card.scene .tutorial-face {
+  width: 50px;
+  height: 50px;
+  margin-left: 0;
+  border-width: 2px;
+  box-shadow:
+    0 0 0 3px rgba(5, 5, 8, 0.6),
+    0 0 16px color-mix(in srgb, var(--master, var(--gold)) 55%, transparent);
+}
+
 #ui .tutorial-card.scene .tutorial-bar {
   justify-content: flex-start;
-  padding: 8px 16px 0;
+  gap: 12px;
+  padding: 0;
 }
 
 .tutorial-card.scene .tutorial-goal {
-  font-size: 15px;
+  font-size: 18px;
+  letter-spacing: 0.04em;
   color: color-mix(in srgb, var(--master, var(--gold)) 55%, var(--gold-bright));
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
 }
 
 .tutorial-card.scene .tutorial-more {
-  align-items: stretch;
-  padding: 2px 16px 12px;
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 16px;
+  padding: 2px 0 0 62px;
 }
 
 .tutorial-card.scene .tutorial-text {
-  font-size: 15px;
+  flex: 1;
+  font-size: 16px;
   line-height: 1.4;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
 }
 
 .tutorial-card.scene .tutorial-actions {
-  justify-content: flex-end;
+  flex: none;
+  margin: 0;
+  pointer-events: auto;
 }
 
 /* La tríada, cuando el maestro la señala: un halo que late bajo tu vida. */
@@ -7086,6 +7113,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .tutorial-card.advance,
+  .tutorial-scene-art,
   .tutorial-hand-finger,
   .tutorial-speech.in,
   .pocket-strip.tutorial-focus {
@@ -7607,7 +7635,6 @@ body {
   border-radius: 50%;
   border: 1.5px solid color-mix(in srgb, var(--element) 70%, var(--gold-bright));
   object-fit: cover;
-  object-position: 50% 18%;
   background: #16131d;
   box-shadow: 0 0 10px color-mix(in srgb, var(--element) 40%, transparent);
 }
@@ -9669,6 +9696,88 @@ body {
   .match-loading.enter .ml-sides,
   .match-loading.enter .ml-omen,
   .match-loading.enter .ml-foot {
+    animation: none;
+  }
+}
+
+/*
+ * El maestro en el examen del tutorial: retrato, nombre y una línea, arriba al centro unos
+ * segundos, bajo la placa de la ronda. Sin toques (pasa por debajo) y sobre la elección de Glifo.
+ */
+.master-bubble {
+  position: absolute;
+  /* Bajo la placa de la ronda, que va arriba al centro. */
+  top: calc(var(--safe-top) + 48px);
+  left: 50%;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: max-content;
+  max-width: min(400px, calc(100vw - 480px));
+  min-width: 220px;
+  padding: 5px 14px 5px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(216, 191, 138, 0.45);
+  border-left: 3px solid var(--master, var(--gold));
+  background: linear-gradient(180deg, rgba(26, 22, 34, 0.94), rgba(11, 10, 16, 0.94));
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.master-bubble[hidden] {
+  display: none;
+}
+
+.master-bubble.in {
+  animation: master-bubble-in 4.8s ease both;
+}
+
+@keyframes master-bubble-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-6px);
+  }
+  6%,
+  90% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.master-bubble-face {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--master, var(--gold)) 75%, var(--gold-bright));
+  object-fit: cover;
+  background: #16131d;
+}
+
+.master-bubble-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.3;
+  font-style: italic;
+  color: var(--ink);
+}
+
+.master-bubble-name {
+  margin-right: 6px;
+  font-style: normal;
+  font-family: var(--display);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--master, var(--gold)) 65%, var(--gold-bright));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .master-bubble.in {
     animation: none;
   }
 }

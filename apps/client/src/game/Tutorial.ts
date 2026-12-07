@@ -100,6 +100,11 @@ export interface TutorialStep {
   /** Si el paso señala tu tríada, bajo tu vida: brilla y la receta no se repite en la guía. */
   readonly triad?: true;
   /**
+   * El paso que lleva al examen: su botón deja el muñeco y entra a una partida de verdad al
+   * mejor de 3 (la arma el celular; ver `startExam` en `main.ts`).
+   */
+  readonly exam?: true;
+  /**
    * La orden en una línea, la que queda a la vista mientras juegas (la tarjeta recogida). Si
    * no se dice, se muestra el título: los pasos de leer no la necesitan.
    */
@@ -503,19 +508,13 @@ export function tutorialChapters(
       close: closes('examen'),
       steps: [
         {
-          title: 'Un duelo de verdad',
+          title: 'Tu primera partida',
           say: opens('examen'),
-          text: `Ya tienes los 5 elementos: puedes combinarlos como quieras, hay 155 hechizos por descubrir. Ahora, un duelo contra un mago Aprendiz del ${examSchool(element).name}. Ojo: el borde de la arena se cierra y quema.`,
+          text: `Ya tienes los 5 elementos: combínalos como quieras, hay 155 hechizos por descubrir. Ahora, un duelo de verdad contra un Aprendiz del ${examSchool(element).name}: gana 2 rondas. Si pierdes, lo repites.`,
           goal: { kind: 'read' },
           dummy: 'idle',
           reveal: [...ELEMENT_IDS],
-        },
-        {
-          title: 'Derrota al Aprendiz',
-          short: 'Derrota al Aprendiz',
-          text: 'Déjalo sin vida. Si te quedas sin vida, se vuelve a llenar: aquí no puedes perder.',
-          goal: { kind: 'defeat' },
-          dummy: 'bot',
+          exam: true,
         },
       ],
     },

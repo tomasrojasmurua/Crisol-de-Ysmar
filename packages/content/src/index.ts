@@ -53,6 +53,7 @@ export { INTENT_HINTS, INTENT_NAMES, SPELL_INTENTS, type SpellIntent } from './i
 export { MAP, MAP_DECOR, MAP_RADIUS, PLAZA_ARENA_RADIUS, PLAZA_MAP } from './map';
 export { MASTERS, type Master, type MasterLines, masterOf } from './masters';
 export {
+  type ExamLines,
   type LessonLines,
   type MasterTutorial,
   masterTutorial,

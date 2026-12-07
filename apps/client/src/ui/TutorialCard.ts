@@ -3,6 +3,7 @@ import type { ElementId } from '@crisol/core';
 import type { Tutorial, TutorialGesture } from '../game/Tutorial';
 import { comboStepsView, spellStepsView } from './comboSteps';
 import { el, query } from './dom';
+import { masterFace, masterPainting } from './masterArt';
 import { MENU_ICONS } from './menuIcons';
 import { richText } from './richText';
 
@@ -42,7 +43,7 @@ export class TutorialCard {
   private readonly face: HTMLImageElement;
   /** La escena de la bienvenida: oscurece la arena y pone el retrato grande. */
   private readonly scene: HTMLElement;
-  private readonly scenePortrait: HTMLImageElement;
+  private readonly scenePortrait: HTMLElement;
   /** Lo que dice el maestro al abrir el paso, en cursiva sobre la orden. */
   private readonly say: HTMLElement;
   /** Lo que dice el maestro al cumplir un paso, un momento bajo la guía. */
@@ -121,8 +122,9 @@ export class TutorialCard {
     this.scene = el('div', 'tutorial-scene');
     this.scene.hidden = true;
     this.scene.setAttribute('aria-hidden', 'true');
-    this.scenePortrait = el('img', 'tutorial-scene-portrait') as HTMLImageElement;
-    this.scenePortrait.alt = '';
+    // El cuadro entero del maestro (con su vela), de fondo y moviéndose lento, como las
+    // ilustraciones de la Historia.
+    this.scenePortrait = el('div', 'tutorial-scene-art');
     this.scene.append(this.scenePortrait);
     parent.append(this.scene, this.hand, this.root);
     this.bar = query(this.root, '.tutorial-bar');
@@ -168,11 +170,11 @@ export class TutorialCard {
     this.root.style.setProperty('--master', color);
     this.speech.style.setProperty('--master', color);
     const master = tutorial.master;
-    const url = master ? `/historia/retratos/${master.portrait}.webp` : '';
     this.face.hidden = !master;
-    if (master && this.face.getAttribute('src') !== url) {
-      this.face.src = url;
-      this.scenePortrait.src = url;
+    if (master) {
+      const face = masterFace(master.portrait);
+      if (this.face.getAttribute('src') !== face) this.face.src = face;
+      this.scenePortrait.style.backgroundImage = `url(${masterPainting(master.portrait)})`;
     }
     this.render();
     this.root.hidden = false;
@@ -272,7 +274,11 @@ export class TutorialCard {
     this.actions.hidden = false;
     this.next.hidden = !reading;
     this.finish.hidden = true;
-    this.next.textContent = step.scene && this.isLastScene() ? 'Empezar' : 'Siguiente';
+    this.next.textContent = step.exam
+      ? 'Al Crisol'
+      : step.scene && this.isLastScene()
+        ? 'Empezar'
+        : 'Siguiente';
     this.handShown = false;
     this.showHand(true);
     this.root.classList.toggle('reading', reading);

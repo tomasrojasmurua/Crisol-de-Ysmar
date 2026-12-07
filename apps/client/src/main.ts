@@ -38,6 +38,7 @@ import { ComboLog } from './game/ComboLog';
 import { castOf, type OtherWizard, ownLook } from './game/cast';
 import { Diagnostics } from './game/Diagnostics';
 import { readDamageNumbers, saveDamageNumbers } from './game/damageNumbers';
+import { ExamCoach } from './game/examCoach';
 import { Grimoire } from './game/Grimoire';
 import { GrimoireSeen, writtenPages } from './game/GrimoireSeen';
 import { HitFeedback } from './game/HitFeedback';
@@ -96,6 +97,7 @@ import type { HighlightView } from './ui/HighlightCard';
 import { Hud, PHASE_NAMES, type WizardBadge } from './ui/Hud';
 import { HurtEdge } from './ui/HurtEdge';
 import { Lobby } from './ui/Lobby';
+import { MasterBubble } from './ui/MasterBubble';
 import { MatchLoading } from './ui/MatchLoading';
 import { Menu } from './ui/Menu';
 import { Minimap } from './ui/Minimap';
@@ -331,6 +333,10 @@ const tutorialCard = new TutorialCard(
 );
 /** El tutorial en curso, si el entrenamiento es el tutorial. */
 let tutorial: Tutorial | null = null;
+/** El maestro que habla en el examen del tutorial (tu primera partida de verdad). */
+const masterBubble = new MasterBubble(uiRoot);
+/** Qué dice el maestro en el examen y cuándo; null fuera del examen. */
+let examCoach: ExamCoach | null = null;
 const lobby = new Lobby(
   uiRoot,
   () => void createRoom(),
@@ -588,6 +594,8 @@ function useRules(next: GameRules): void {
 let backToGrimoire = false;
 
 function showMenu(): void {
+  masterBubble.hide();
+  examCoach = null;
   // Salir a propósito de una sala: al recargar ya no se vuelve sola.
   if (net) leftRoom();
   net?.close();
@@ -850,6 +858,8 @@ function loadMatch(current: MatchView, origin: LoadingOrigin): void {
 /** Contra la IA. */
 function startMatch(options: MatchOptions): void {
   enterImmersive();
+  if (!options.exam) examCoach = null;
+  masterBubble.hide();
   const seed = (Math.random() * 2 ** 32) >>> 0;
   // En la Historia, el combate dice si es en la plaza o en la jungla.
   const arena = options.story?.arena;
@@ -929,6 +939,30 @@ function startTraining(lesson?: { readonly chapter: number; readonly onlyOne: bo
   obstacles.invalidate();
 }
 
+/**
+ * El examen del tutorial: deja el muñeco y entra a tu primera partida de verdad, un duelo al
+ * mejor de 3 en la plaza contra un Aprendiz del linaje siguiente que solo teje su set, con su
+ * pantalla de carga, sus rondas, sus Glifos y su resultado (con el consejo de tu maestro). El
+ * maestro comenta la primera vez que pasa cada cosa. Si pierdes, Revancha lo repite.
+ */
+function startExam(): void {
+  const school = profile.school ?? 'brasa';
+  // Lo que se aprendió hasta aquí queda guardado (y el combo, regalado) antes de salir.
+  for (const chapterId of tutorial?.finished ?? []) {
+    if (chapterId !== 'examen') tutorialProgress.add(chapterId);
+  }
+  endTutorial();
+  trainingPanel.visible = false;
+  examCoach = new ExamCoach(masterTutorial(school).exam);
+  startMatch({
+    mode: { kind: 'duel' },
+    deathRule: 'out',
+    affinity: profile.affinity,
+    botLevel: 'apprentice',
+    exam: { rival: examSchool(school).element },
+  });
+}
+
 /** Terminado el tutorial, seguir practicando con el mismo muñeco (otra vez quieto). */
 function freePlay(): void {
   endTutorial();
@@ -946,6 +980,11 @@ function freePlay(): void {
  */
 function afterTutorialAdvance(): void {
   if (!tutorial) return;
+  // El paso del examen lleva a la partida de verdad: queda hecho recién al ganarla.
+  if (tutorial.finished.includes('examen')) {
+    startExam();
+    return;
+  }
   for (const chapterId of tutorial.finished) {
     if (tutorialProgress.has(chapterId)) continue;
     tutorialProgress.add(chapterId);
@@ -1178,6 +1217,10 @@ let capNoticeShown = false;
 
 /** Dibuja la partida en curso con lo que cambia de partida en partida. */
 function renderMatch(current: MatchView, alpha: number, delta: number): void {
+  if (examCoach && current instanceof LocalMatch) {
+    const line = examCoach.onFrame(current.stage.kind);
+    if (line) masterBubble.say(profile.school ?? 'brasa', line);
+  }
   matchRenderer.render(current, alpha, delta, {
     rules,
     badges,
@@ -1196,6 +1239,16 @@ function stepMatch(current: MatchView): void {
   view.effects.onEvents(events, current.state, (id) => view.creatures.positionOf(id));
   flow.announce(events, current, badges, rules);
   audio.onEvents(events, current.state);
+  if (examCoach && current instanceof LocalMatch && current.options.exam) {
+    const line = examCoach.onStep(events, current.stage.kind);
+    if (line) masterBubble.say(profile.school ?? 'brasa', line);
+    // Ganar el examen cierra el tutorial.
+    const won = current.series.winnerTeam === current.player.team;
+    if (current.stage.kind === 'finished' && won && !tutorialProgress.has('examen')) {
+      tutorialProgress.add('examen');
+      masterBubble.hide();
+    }
+  }
   if (damageNumbers || current instanceof TrainingMatch) {
     hitFeedback.onStep(events, current.state, current.playerId);
   }
