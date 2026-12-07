@@ -104,6 +104,9 @@ const SOUND_CHOICES: readonly { id: SoundChoice; label: string; icon: string }[]
  * cuadros); y abajo a la derecha, al alcance del pulgar, el modo y "Entrar al Crisol", el único
  * botón con placa. Recuerda la última elección en este celular.
  */
+/** Lo que tarda en aparecer la pintura del campamento (`camp-in` en `styles.css`), con margen. */
+const CAMP_FADE_MS = 1400;
+
 export class Menu {
   private readonly root: HTMLElement;
   private modeId = 'duel';
@@ -114,6 +117,7 @@ export class Menu {
   private readonly wizardAffinity: HTMLElement;
   private readonly affinityIcon: HTMLElement;
   private readonly portrait: HTMLElement;
+  private campShownAt = Number.POSITIVE_INFINITY;
   private readonly grimoireEntry: HTMLElement;
   private readonly grimoireNew: HTMLElement;
   private readonly soundButton: HTMLButtonElement;
@@ -318,6 +322,18 @@ export class Menu {
     return this.root.classList.contains('has-camp') ? this.life.backdrop : null;
   }
 
+  /**
+   * La pintura del campamento ya tapa toda la arena 3D (terminó de aparecer): no hace falta
+   * dibujar la arena detrás, solo el retrato de tu mago.
+   */
+  get campCovers(): boolean {
+    return (
+      !this.root.hidden &&
+      this.root.classList.contains('has-camp') &&
+      performance.now() - this.campShownAt > CAMP_FADE_MS
+    );
+  }
+
   /** El Linaje del campamento a la vista (para el sonido de sus botones), o null. */
   get campSchool(): ElementId | null {
     return this.root.classList.contains('has-camp') ? this.life.school : null;
@@ -400,6 +416,7 @@ export class Menu {
       if (this.campFor !== school) return;
       this.life.show(school, image);
       this.root.classList.add('has-camp', 'camp-fresh');
+      this.campShownAt = performance.now();
       this.life.setRunning(!this.root.hidden);
       this.fitCampWindow();
     };

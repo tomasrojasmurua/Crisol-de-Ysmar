@@ -354,7 +354,7 @@ export class WizardView {
     this.skinned = SkinnedWizard.create(this.look, this.teamColor, this.rimStrength);
     if (!this.skinned) {
       // Si la descarga falló, se reintenta (cada pocos segundos, no en cada cuadro).
-      void preloadSkinnedWizard();
+      void preloadSkinnedWizard([this.look.outfit]);
       return;
     }
     this.body.add(this.skinned.root);

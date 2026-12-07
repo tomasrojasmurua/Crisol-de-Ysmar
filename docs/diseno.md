@@ -331,7 +331,8 @@ siete modos), así ningún menú obliga a deslizar en un celular horizontal.
 - **Galería en prueba (12):** Errante, Pieles de chamán, Lagarto de las ciénagas, Polilla de la
   vela, Elfa del ocaso, El que sueña bajo el agua, Profeta del signo pálido, Hijo de la estrella
   caída, Micelio, Sapo alquimista, Aprendiz de las brasas y Vidente del farol. Se elige una terna
-  inicial y el resto se quita (cada uno suma ~420 kB a la descarga).
+  inicial y el resto se quita. Al abrir el juego solo bajan el Errante y el tuyo; los demás
+  (~420 kB cada uno) cuando se eligen en el Vestidor o aparecen en partida.
 - **Al pasarles la piel:** las mangas anchas que cuelgan junto a la cadera copian solo de los
   brazos (si no, se estiraban como alas al alzarlos) y se quitan los triángulos que Meshy funde
   entre la mano y la túnica. La cabeza y las manos nunca toman el color de la ropa, aunque su piel

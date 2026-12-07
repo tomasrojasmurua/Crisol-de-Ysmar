@@ -7,6 +7,13 @@
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
     <meta name="theme-color" content="#07070c" />
+    <!-- Oscuro desde el primer instante: mientras bajan los estilos y el código no hay pantalla blanca. -->
+    <style>
+      html,
+      body {
+        background: #07070c;
+      }
+    </style>
     <script>
       // Guardia de arranque (la otra mitad está en src/platform/bootGuard.ts). Si el código del
       // juego no llega, la pantalla queda negra: pasa cuando el ícono de inicio del iPhone abre
