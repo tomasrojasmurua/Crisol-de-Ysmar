@@ -78,6 +78,17 @@ describe('MentorMemory', () => {
     expect(again.recent.at(-1)?.read.taken).toBe(40 + REMEMBERED_MATCHES + 1);
   });
 
+  it('guarda el último consejo y aún lee el formato viejo (solo la lista)', () => {
+    const memory = new MentorMemory();
+    const advice = { key: 'use:dodge', line: 'Usa Paso' } as never;
+    memory.add('loss', read({ projectile: 50 }), advice);
+    expect(new MentorMemory().counsel?.key).toBe('use:dodge');
+    localStorage.setItem('crisol.maestro', JSON.stringify([{ outcome: 'win', read: read({}) }]));
+    const old = new MentorMemory();
+    expect(old.recent).toHaveLength(1);
+    expect(old.counsel).toBeNull();
+  });
+
   it('ignora lo guardado que no se entiende', () => {
     localStorage.setItem('crisol.maestro', JSON.stringify([{ outcome: 'x' }, 3, null]));
     expect(new MentorMemory().recent).toHaveLength(0);

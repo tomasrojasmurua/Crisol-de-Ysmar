@@ -1,4 +1,4 @@
-import { type Combo, ELEMENTS, NO_OMEN, spellName } from '@crisol/content';
+import { ALL_WEAVES, type Combo, ELEMENTS, NO_OMEN, spellName } from '@crisol/content';
 import {
   type ElementId,
   favoriteSpell,
@@ -50,6 +50,7 @@ import type { MatchView } from './MatchView';
 import type { MentorMemory } from './MentorMemory';
 import { masterQuote } from './masterLine';
 import { chooseLesson, statusElement } from './matchLesson';
+import { type Counsel, counsel } from './mentorAdvice';
 import type { ModeGroup, PlayerStats } from './PlayerStats';
 import type { ReplayClip } from './ReplayRecorder';
 import { TrainingMatch } from './TrainingMatch';
@@ -390,6 +391,7 @@ export class MatchFlow {
         `voice.crisol.${outcome === 'win' ? 'victory' : outcome === 'loss' ? 'defeat' : 'draw'}`,
       );
       if (master) this.deps.audio.say(master.voice, true);
+      const counsel = this.closeReading(current, outcome, school, rules);
       const players = this.resultPlayers(current, badges, winner);
       const best = this.matchHighlight(current, badges);
       const clip = current.replayClip?.() ?? null;
@@ -407,10 +409,9 @@ export class MatchFlow {
         path: story ? this.deps.story(winner === playerTeam) : undefined,
         highlight: best,
         replay: clip?.highlight != null,
-        grimoire: this.forGrimoire(),
+        grimoire: this.forGrimoire(counsel),
       });
       this.addToProfile(current, outcome);
-      if (this.reading && current.matchSummary()) this.deps.mentor.add(outcome, this.reading.read);
       this.deps.hud.showPerf(this.deps.diagnostics.report());
       this.reportPerformance(current);
       this.deps.controls.visible = false;
@@ -438,10 +439,43 @@ export class MatchFlow {
   }
 
   /**
-   * Lo que la partida deja para tu Grimorio: la lección (una sola), lo descubierto y los
-   * combos nuevos.
+   * La partida terminó: el maestro guarda lo que vio y elige su consejo (uno solo). En
+   * Entrenamiento, en la Historia o sin Linaje no hay consejo.
    */
-  private forGrimoire(): ResultGrimoire {
+  private closeReading(
+    current: MatchView,
+    outcome: Outcome,
+    school: ElementId | null,
+    rules: GameRules,
+  ): Counsel | null {
+    const reading = this.reading;
+    if (!reading || !current.matchSummary()) return null;
+    const read = reading.read;
+    const mentor = this.deps.mentor;
+    const advice =
+      school && !current.options.story
+        ? counsel({
+            master: school,
+            outcome,
+            read,
+            triad: this.deps.plans.active,
+            known: ALL_WEAVES.filter((w) => this.deps.grimoire.has(w)),
+            discovered: (combo) => this.deps.comboLog.isUnlocked(combo),
+            takenOut: (w) => this.deps.plans.wasTakenOut(w),
+            casts: this.casts,
+            previous: mentor.counsel?.key ?? null,
+            rules,
+          })
+        : null;
+    mentor.add(outcome, read, advice);
+    return advice;
+  }
+
+  /**
+   * Lo que la partida deja para tu Grimorio: el consejo de tu maestro o, si no hay, la lección
+   * (una sola), lo descubierto y los combos nuevos.
+   */
+  private forGrimoire(counsel: Counsel | null): ResultGrimoire {
     const lesson = chooseLesson({
       hurt: this.lastBlow?.hurt ?? new Map(),
       taken: this.lastBlow?.taken ?? 0,
@@ -452,6 +486,7 @@ export class MatchFlow {
     });
     return {
       lesson,
+      counsel,
       discovered: this.discovered.map((w) => ({ weave: w, name: spellName(w) })),
       combos: this.newCombos.map((c) => ({ id: c.id, name: c.name, steps: c.steps })),
     };

@@ -86,8 +86,7 @@ es lo vigente.
     descarta para siempre (`crisol.propuestas`). Una propuesta sin leer o una pregunta pendiente
     ponen una gota de lacre en la cinta. Una seguidilla que ya conoces y no está en tu tríada se
     propone si te queda una casilla libre ("Llevarla"); las de equipo no, porque piden un aliado.
-    Lo que sigue (el maestro de tu aldea que aconseja después de cada partida, según cómo te
-    ganaron y cómo jugaste) está acordado con Tomás y va por partes.
+    El maestro de tu aldea que aconseja después de cada partida va por partes (ver abajo).
   - **Lo que el maestro ve de una partida** (`game/MatchReading.ts`, parte 2): mientras juegas
     contra la IA o en red (no en Entrenamiento), se anota solo lo tuyo, sin tocar la partida ni la
     red. **Cómo te ganaron:** el daño según la clase de hechizo que te pegó (proyectil,
@@ -102,7 +101,23 @@ es lo vigente.
     los campamentos que cayeron por tu equipo y por el rival. **La memoria del maestro**
     (`game/MentorMemory.ts`, `crisol.maestro`): las últimas 5 partidas con su resultado. La clase
     de hechizo con más de un tercio del daño es lo que te ganó; si se repite en 2 derrotas, es un
-    patrón. Todavía no se muestra nada: lo usa el maestro en las partes 3 y 4.
+    patrón. Guarda también el último consejo (vale hasta la próxima partida).
+  - **El maestro te aconseja** (`game/mentorAdvice.ts`, parte 3): tras cada partida (no en
+    Entrenamiento ni en el Linaje), el maestro de tu aldea da **un solo consejo**, firmado con su
+    nombre. En el resultado reemplaza a la lección ("Vesk te aconseja · Usa Paso contra los
+    proyectiles"); tocarlo abre su página en "Tu tríada" (grupo "Tu maestro"), donde te habla:
+    una frase según cómo terminó ("No está mal para un aprendiz, pero…"), **Lo que vi** (con
+    números de la partida), **Por qué te conviene** y **Qué hacer** (con la receta de lo que
+    nombra si la sabes), más "Probarlo en mi tríada" cuando propone un cambio. Dos clases por
+    ahora: **usa lo que llevas** (moverte contra los proyectiles que podías esquivar, cubrirte
+    tras árboles o rocas los primeros 45 s, buscar al que no veías o se escondía, el alcance,
+    esperar a que descanse un elemento que toda tu tríada comparte, ganarle los campamentos) y
+    **sinergia** (un hechizo que conoces forma seguidilla con uno de tu tríada; va en la casilla
+    libre o en lugar del que menos usaste, nunca del que forma el par; si no la descubriste, se
+    insinúa sin nombrarla). Si perdiste o empataste va primero lo que llevas; si ganaste, la
+    sinergia. Con poco daño recibido no dice nada, no repite el consejo anterior si tiene otro y
+    nunca propone lo que acabas de sacar. Las partes 4 (responder a la estrategia que te gana una
+    y otra vez, y una tríada nueva) usarán la memoria.
   - **Huellas de seguidillas** (`game/ComboLog.ts`): una seguidilla aparece en el Grimorio con
     **2 aciertos** en partidas (`needed` del catálogo). Con el primero deja una **huella**: en
     partida se lee "Huella · 1 de 2" sobre el rival, sin el nombre (en Entrenamiento solo
@@ -110,8 +125,8 @@ es lo vigente.
     pasos que hiciste**, para repetirlos (y Probar frente al muñeco). Sin pistas: el libro te dice
     lo que hiciste, no te lo esconde. Con el segundo acierto se celebra con su nombre y recién ahí
     se puede llevar en tu tríada.
-  - **La partida te devuelve al libro** (`game/matchLesson.ts`): el resultado trae una sola
-    lección, primera en "Para tu Grimorio" (reemplaza a "Te derribó"). En orden: **lo que más te
+  - **La partida te devuelve al libro** (`game/matchLesson.ts`): si el maestro no tiene consejo,
+    el resultado trae una sola lección, primera en "Para tu Grimorio" (reemplaza a "Te derribó"). En orden: **lo que más te
     dolió** (un hechizo rival con más de un tercio del daño que recibiste; abre su página con
     "Cómo responderle" y, si no lo descubriste, sin su tejido), **algo de tu tríada que no
     usaste** ("No usaste Paso"), **el estado que más te duró** (8 s o más; abre su página con

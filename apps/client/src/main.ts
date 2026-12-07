@@ -281,6 +281,8 @@ const grimoireBook = new GrimoireBook(
 grimoireBook.onRead = () => refreshGrimoireBadge();
 grimoireBook.onTry = (practice) => tryFromGrimoire(practice);
 grimoireBook.stats = () => playerStats.record;
+const mentor = new MentorMemory();
+grimoireBook.mentor = mentor;
 refreshGrimoireBadge();
 const glyphPicker = new GlyphPicker(uiRoot, (glyph) => match?.chooseGlyph(glyph));
 glyphPicker.plans = plans;
@@ -355,7 +357,7 @@ const flow = new MatchFlow({
   grimoire,
   comboLog,
   plans,
-  mentor: new MentorMemory(),
+  mentor,
   comboCallouts,
   renderer: matchRenderer,
   diagnostics,
@@ -383,7 +385,9 @@ hud.onGrimoire = (page) =>
             ? { status: { status: page.status, element: page.element } }
             : page.kind === 'plan'
               ? { tab: 'plan' }
-              : {},
+              : page.kind === 'counsel'
+                ? { counsel: true }
+                : {},
   );
 hud.onReplay = () => {
   if (lastReplay) playReplay(lastReplay.clip, lastReplay.card);
