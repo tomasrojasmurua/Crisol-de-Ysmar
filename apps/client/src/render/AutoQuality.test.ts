@@ -12,6 +12,28 @@ function run(auto: AutoQuality, frameMs: number, seconds: number, canLower = fal
 }
 
 describe('AutoQuality', () => {
+  it('cambia si hay un tirón cada 2 segundos aunque el promedio sea bueno', () => {
+    const auto = new AutoQuality();
+    let changedAt: number | null = null;
+    for (let frame = 0, t = 0; t < 120_000 && changedAt === null; frame++) {
+      const ms = frame % 120 === 0 ? 80 : 16.7;
+      if (auto.sample(ms, true)) changedAt = t;
+      t += ms;
+    }
+    expect(changedAt).not.toBeNull();
+    expect(changedAt ?? 0).toBeLessThan(70_000);
+  });
+
+  it('unos tirones sueltos o volver de otra app no bastan', () => {
+    const auto = new AutoQuality();
+    let changed = false;
+    for (let frame = 0; frame < 7200 && !changed; frame++) {
+      const ms = frame % 600 === 0 ? 80 : frame % 1000 === 0 ? 5000 : 16.7;
+      changed = auto.sample(ms, true);
+    }
+    expect(changed).toBe(false);
+  });
+
   it('no cambia en un celular que va fluido', () => {
     expect(run(new AutoQuality(), 16.7, 120)).toBeNull();
   });

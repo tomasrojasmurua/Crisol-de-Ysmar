@@ -548,6 +548,9 @@ export class SkinnedWizard {
   dispose(): void {
     this.mixer.stopAllAction();
     this.mixer.uncacheRoot(this.root);
+    // Cada copia tiene su esqueleto, con su propia textura de huesos en la tarjeta: si no se
+    // libera, quedaban 6 texturas por partida de 6 (medido el 7 de diciembre, de partida en partida).
+    this.mesh.skeleton.dispose();
   }
 }
 

@@ -12,6 +12,18 @@ const BUCKET_MS = 10_000;
 const MAX_BUCKETS = 120;
 /** Un momento o una cantidad de conjuros con menos tiempo que esto no dice nada. */
 const MIN_SPAN_MS = 10_000;
+/**
+ * Un cuadro que dura esto o más veces lo que debía (según el ritmo de la pantalla y el tope) es
+ * un jalón: se saltó al menos un cuadro de pantalla. No llega a tirón (50 ms), pero se nota al
+ * moverse: así se veían los cuadros saltados del iPhone hasta el 7 de diciembre, que el informe
+ * no contaba.
+ */
+const JERK_FACTOR = 1.6;
+/**
+ * Lo que se compila, se sube o baja antes de esto es el arranque de la partida. Después, cada
+ * cosa nueva es un tirón en plena pelea que hay que evitar (ver `render/ShaderWarmup.ts`).
+ */
+const SETTLE_MS = 3000;
 /** Cuántos conjuros había en pantalla, de a tramos (el último es "o más"). */
 const SPELL_BANDS = [0, 5, 10, 15] as const;
 
@@ -43,6 +55,10 @@ export interface FrameWork {
   readonly textures?: number;
   /** Sombreadores compilados: si suben en plena partida, cada uno trabó un cuadro. */
   readonly programs?: number | undefined;
+  /** Hechiceros de Meshy ya bajados: si suben en plena partida, uno bajó en plena pelea. */
+  readonly models?: number | undefined;
+  /** Cuánto debía durar el cuadro según la pantalla y el tope (0 si no se sabe). */
+  readonly expectedMs?: number | undefined;
 }
 
 /** Cuánto hay en pantalla en un cuadro. */
@@ -62,6 +78,9 @@ interface LoadTrack {
   lastTextures: number;
   firstPrograms: number | null;
   lastPrograms: number;
+  /** Lo que había al terminar el arranque (`SETTLE_MS`), para ver qué apareció en plena pelea. */
+  settled: { programs: number; textures: number; models: number } | null;
+  lastModels: number;
 }
 
 function emptyLoad(): LoadTrack {
@@ -75,6 +94,8 @@ function emptyLoad(): LoadTrack {
     lastTextures: 0,
     firstPrograms: null,
     lastPrograms: 0,
+    settled: null,
+    lastModels: 0,
   };
 }
 
@@ -128,6 +149,8 @@ export class MatchPerfLog {
   private pageMs = 0;
   private pageScriptMs = 0;
   private pageLayoutMs = 0;
+  /** Cuadros que duraron bastante más que lo que tocaba, sin llegar a tirón (ver `JERK_FACTOR`). */
+  private jerks = 0;
   /** Cada 10 s de partida. */
   private timeline: Span[] = [];
   /** Por momento de la partida ("Caza", "Muerte súbita", "Entre rondas"). */
@@ -143,6 +166,7 @@ export class MatchPerfLog {
     this.pageMs = 0;
     this.pageScriptMs = 0;
     this.pageLayoutMs = 0;
+    this.jerks = 0;
     this.timeline = [];
     this.moments.clear();
     this.bands = SPELL_BANDS.map(emptySpan);
@@ -182,6 +206,10 @@ export class MatchPerfLog {
       this.calls += work.calls;
       this.triangles += work.triangles;
       this.track(work);
+      const expected = work.expectedMs ?? 0;
+      if (expected > 0 && frameMs >= expected * JERK_FACTOR && frameMs <= HITCH_MS) {
+        this.jerks += 1;
+      }
     }
     const bin = Math.min(BINS - 1, Math.round(frameMs));
     this.histogram[bin] = (this.histogram[bin] ?? 0) + 1;
@@ -281,6 +309,29 @@ export class MatchPerfLog {
       load.firstPrograms ??= work.programs;
       load.lastPrograms = work.programs;
     }
+    if (work.models !== undefined) load.lastModels = work.models;
+    if (load.settled === null && this.playedMs >= SETTLE_MS) {
+      load.settled = {
+        programs: load.lastPrograms,
+        textures: load.lastTextures,
+        models: load.lastModels,
+      };
+    }
+  }
+
+  /**
+   * Lo que apareció en plena pelea (pasado el arranque): sombreadores compilados, texturas
+   * subidas y hechiceros bajados. Lo ideal es cero de todo: cada uno es un tirón.
+   */
+  private midFightLine(): string | null {
+    const load = this.load;
+    const settled = load.settled;
+    if (!settled) return null;
+    const programs = Math.max(0, load.lastPrograms - settled.programs);
+    const textures = Math.max(0, load.lastTextures - settled.textures);
+    const models = Math.max(0, load.lastModels - settled.models);
+    if (programs + textures + models === 0) return 'En plena pelea: nada nuevo que preparar';
+    return `En plena pelea: ${programs} sombreadores compilados · ${textures} texturas subidas · ${models} hechiceros bajados`;
   }
 
   /** Un cuadro largo en que la página estuvo ocupada (solo lo avisa Chrome). */
@@ -376,6 +427,15 @@ export class MatchPerfLog {
     );
 
     lines.push(this.hitchLine(seconds));
+    if (this.worked > 0) {
+      lines.push(
+        this.jerks === 0
+          ? 'Jalones (cuadros saltados): ninguno'
+          : `Jalones (cuadros saltados): ${this.jerks}, ${Math.round((this.jerks * 60) / seconds)} por minuto`,
+      );
+    }
+    const midFight = this.midFightLine();
+    if (midFight) lines.push(midFight);
     lines.push(...this.contextLines());
 
     const minutes = this.perMinute.filter((m) => m.frames > 0 && m.ms >= 30_000);

@@ -1284,7 +1284,9 @@ renderer.setAnimationLoop((now) => {
       current.stage.kind === 'playing'
         ? PHASE_NAMES[roundPhase(current.state.tick, rules)]
         : 'Entre rondas';
-    diagnostics.matchFrame(frameMs, simMs, view.load, moment);
+    // Lo que debía durar el cuadro: un cuadro de pantalla por cada uno que el tope deja pasar.
+    const expectedMs = limiter.screenIntervalMs * limiter.every;
+    diagnostics.matchFrame(frameMs, simMs, view.load, moment, expectedMs);
     diagnostics.screenRate(limiter.screenIntervalMs);
     if (capGuard.sample(frameMs, limiter.every > 1)) diagnostics.capReleased();
   }

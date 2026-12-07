@@ -5,9 +5,12 @@
 //   node scripts/errores.mjs --horas 6    últimas 6 horas
 //   node scripts/errores.mjs --sala ABCD  solo esa sala
 //   node scripts/errores.mjs --revisar    solo revisa que el token pueda usar D1
+//   node scripts/errores.mjs --alertas    solo las alertas de fluidez (ver scripts/alertas.mjs);
+//                                         con ALERTAS=archivo, escribe ahí cuántas hubo
 //
 // En GitHub Actions también escribe el resumen de la ejecución (ver docs/errores.md).
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
+import { fluencyAlerts } from './alertas.mjs';
 
 const DATABASE = 'crisol-errores';
 const API = 'https://api.cloudflare.com/client/v4';
@@ -21,6 +24,7 @@ const option = (name) => {
 const hours = Number(option('--horas') ?? '48');
 const room = (option('--sala') ?? '').toUpperCase();
 const checkOnly = args.includes('--revisar');
+const alertsOnly = args.includes('--alertas');
 
 const token = process.env.CLOUDFLARE_API_TOKEN;
 const account = process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -156,8 +160,41 @@ try {
 }
 
 const scope = room ? ` en la sala ${room}` : '';
-print(`## Registro de errores: últimas ${hours} horas${scope}`);
-print();
+const alerts = fluencyAlerts([
+  ...matches.map((m) => ({ ...m, kind: 'rendimiento' })),
+  ...servers.map((r) => ({ ...r, kind: 'servidor' })),
+]);
+if (alertsOnly) {
+  print(`## Alertas de fluidez: últimas ${hours} horas${scope}`);
+  print();
+  if (process.env.ALERTAS) writeFileSync(process.env.ALERTAS, String(alerts.length));
+} else {
+  print(`## Registro de errores: últimas ${hours} horas${scope}`);
+  print();
+}
+// Lo que se salió de lo normal va primero: es lo que hay que mirar.
+if (alerts.length > 0) {
+  print('### Alertas de fluidez');
+  print();
+  print('| Hora | Sala | Quién | Qué se salió de lo normal |');
+  print('| ---- | ---- | ----- | ------------------------- |');
+  for (const a of alerts) {
+    print(
+      `| ${chileTime(a.at)} | ${cell(a.room)} | ${cell(a.device)} | ${cell(a.alerts.join(' · '))} |`,
+    );
+  }
+  print();
+} else if (alertsOnly) {
+  print(
+    matches.length + servers.length > 0
+      ? 'Ninguna: todo dentro de lo normal. 🎉'
+      : 'No hubo partidas.',
+  );
+}
+if (alertsOnly) {
+  finish();
+  process.exit(0);
+}
 if (latest.length + opinions.length + matches.length + servers.length === 0) {
   print('No hay informes. 🎉');
   finish();

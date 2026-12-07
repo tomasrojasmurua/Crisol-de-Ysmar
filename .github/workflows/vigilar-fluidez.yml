@@ -1,0 +1,97 @@
+name: Vigilar la fluidez
+
+# Cada mañana (10:00 de Chile) revisa dos cosas y, si algo anda mal, abre un aviso (issue), que
+# llega por correo:
+# 1. Las partidas del último día: si alguna se salió de lo normal (tirones, jalones, algo que se
+#    compiló o bajó en plena pelea, red cortada…). Ver scripts/alertas.mjs.
+# 2. El canal rápido de la Sala de Santiago (WebRTC por UDP): dos navegadores de verdad juegan una
+#    sala y el canal tiene que abrir. El 7 de diciembre estaba cerrado sin que nadie lo notara.
+# Se puede correr a mano: Actions → Vigilar la fluidez → Run workflow.
+# Ojo: GitHub apaga los programados tras 60 días sin cambios en el repositorio.
+on:
+  schedule:
+    - cron: "0 13 * * *"
+  workflow_dispatch:
+    inputs:
+      horas:
+        description: "Cuántas horas de partidas revisar"
+        default: "24"
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: vigilar-fluidez
+
+jobs:
+  partidas:
+    name: Alertas de las partidas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Leer las alertas
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HORAS: ${{ inputs.horas || '24' }}
+          ALERTAS: ${{ runner.temp }}/alertas.txt
+          SALIDA: ${{ runner.temp }}/alertas.md
+        run: node scripts/errores.mjs --alertas --horas "$HORAS" | tee "$SALIDA"
+      - name: Avisar si hubo alertas
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERTAS: ${{ runner.temp }}/alertas.txt
+          SALIDA: ${{ runner.temp }}/alertas.md
+        run: |
+          COUNT=$(cat "$ALERTAS" 2>/dev/null || echo 0)
+          if [ "${COUNT:-0}" = "0" ]; then echo "Sin alertas."; exit 0; fi
+          TITLE="Alertas de fluidez del $(TZ=America/Santiago date +'%d-%m')"
+          gh issue create --title "$TITLE" --body "$(printf '%s\n\n%s\n' \
+            "$COUNT partidas o salas se salieron de lo normal. Para leer los informes completos: Actions → Leer errores." \
+            "$(cat "$SALIDA")")"
+
+  canal:
+    name: Canal rápido de Santiago
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Instalar un navegador de verdad
+        run: pnpm add -w -D playwright && pnpm exec playwright install --with-deps chromium
+      - name: Jugar una sala por el canal rápido
+        id: canal
+        continue-on-error: true
+        env:
+          SALA_RAPIDA: https://34-176-182-249.sslip.io
+          SEGUNDOS: "30"
+        run: pnpm exec vitest run --config apps/client/red/vitest.config.ts canal
+      - name: Avisar o cerrar el aviso
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.canal.outcome }}
+        run: |
+          TITLE="El canal rápido de Santiago no abre"
+          OPEN=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number')
+          if [ "$OUTCOME" = "success" ]; then
+            if [ -n "$OPEN" ]; then gh issue close "$OPEN" --comment "Volvió a abrir ($(date -u +'%d-%m %H:%M') UTC)."; fi
+            exit 0
+          fi
+          if [ -z "$OPEN" ]; then
+            gh issue create --title "$TITLE" --body "$(printf '%s\n' \
+              "La prueba del canal rápido (WebRTC por UDP) contra Santiago falló el $(date -u +'%d-%m %H:%M') UTC." \
+              "" \
+              "Mientras tanto el juego anda por WebSocket: en datos móviles los rivales se frenan y saltan más." \
+              "Qué revisar: docs/servidor-santiago.md, sección \"El canal que no espera\" (regla crisol-rtc y etiqueta crisol-sala de la máquina)." \
+              "Este aviso se cierra solo cuando vuelva a abrir.")"
+          fi
+          echo "::error::El canal rápido de Santiago no abre"
+          exit 1
