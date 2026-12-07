@@ -24,6 +24,7 @@ Necesita Pillow y numpy.
 """
 import io
 import json
+import re
 import struct
 import sys
 
@@ -122,32 +123,99 @@ def reader(doc, blob):
 NEIGHBOURS = 6
 
 
-def transfer_skin(positions, donor_positions, donor_joints, donor_weights):
-    """Huesos y pesos para `positions`, copiados de los vértices del Errante más cercanos."""
+def unglue(indices, joints, weights, arm_joints):
+    """Quita los triángulos que unen la mano con la túnica (Meshy los funde si se tocan): al
+    alzar el brazo se estiraban como una vela. Un triángulo normal pasa del brazo al cuerpo de a
+    poco; uno de estos salta de todo brazo a nada de brazo."""
+    arm = (weights * arm_joints[joints]).sum(axis=1)
+    triangles = indices.reshape(-1, 3)
+    span = arm[triangles].max(axis=1) - arm[triangles].min(axis=1)
+    keep = span < 0.75
+    print(f"  {int((~keep).sum())} triángulos entre la mano y la túnica, quitados")
+    return triangles[keep].reshape(-1)
+
+
+def geodesic(positions, triangles, seeds):
+    """Distancia por la superficie (siguiendo las aristas) desde los vértices `seeds`."""
+    edges = np.concatenate([triangles[:, [0, 1]], triangles[:, [1, 2]], triangles[:, [2, 0]]])
+    edges = np.concatenate([edges, edges[:, ::-1]])
+    length = np.linalg.norm(positions[edges[:, 0]] - positions[edges[:, 1]], axis=1)
+    dist = np.where(seeds, 0.0, np.inf)
+    for _ in range(400):
+        reached = dist[edges[:, 0]] + length
+        new = dist.copy()
+        np.minimum.at(new, edges[:, 1], reached)
+        if np.array_equal(new, dist):
+            break
+        dist = new
+    return dist
+
+
+def transfer_skin(positions, donor_positions, donor_joints, donor_weights, arm_joints, triangles):
+    """Huesos y pesos para `positions`, copiados de los vértices del Errante más cercanos.
+
+    Las mangas anchas cuelgan junto a la cadera: copiando del vértice más cercano quedaban
+    atadas a la cadera y se estiraban como alas al alzar los brazos. Lo que queda por fuera del
+    cuerpo del Errante (a la altura de los brazos) copia solo de los brazos, del mismo lado.
+    """
+    arm = (donor_weights * arm_joints[donor_joints]).sum(axis=1)
+    on_arm = arm > 0.5
+    body = arm < 0.2
+    band = 0.04
+    rows_of = lambda y: np.floor(y / band).astype(np.int64)
+    donor_rows = rows_of(donor_positions[:, 1])
+    first = donor_rows.min()
+    reach = np.zeros(donor_rows.max() - first + 3, np.float32)
+    np.maximum.at(reach, donor_rows[body] - first + 1, np.abs(donor_positions[body, 0]))
+    reach = np.maximum(reach, np.maximum(np.roll(reach, 1), np.roll(reach, -1)))
+    arm_low = donor_positions[on_arm, 1].min()
+    arm_high = donor_positions[on_arm, 1].max()
+
+    target_rows = np.clip(rows_of(positions[:, 1]) - first + 1, 0, len(reach) - 1)
+    outside = (np.abs(positions[:, 0]) > reach[target_rows] + 0.02) & (
+        (positions[:, 1] > arm_low - 0.1) & (positions[:, 1] < arm_high)
+    )
+    # Lo que cuelga de una manga ancha puede quedar dentro del ancho del cuerpo: es manga si por
+    # la superficie está más cerca de la manga que del centro de la túnica.
+    central = np.abs(positions[:, 0]) < reach[target_rows] * 0.5
+    to_sleeve = geodesic(positions, triangles, outside)
+    outside = outside | ((to_sleeve < geodesic(positions, triangles, central)) & (to_sleeve < 0.3))
+    outside &= (positions[:, 1] > arm_low - 0.25) & (positions[:, 1] < arm_high)
+    groups = [
+        (~outside, np.arange(len(donor_positions))),
+        (outside & (positions[:, 0] > 0), np.flatnonzero(on_arm & (donor_positions[:, 0] > 0))),
+        (outside & (positions[:, 0] <= 0), np.flatnonzero(on_arm & (donor_positions[:, 0] <= 0))),
+    ]
+
     joints = np.zeros((len(positions), 4), np.uint16)
     weights = np.zeros((len(positions), 4), np.float32)
     count = int(donor_joints.max()) + 1
-    for start in range(0, len(positions), 512):
-        chunk = positions[start : start + 512]
-        dist = np.linalg.norm(chunk[:, None, :] - donor_positions[None, :, :], axis=2)
-        near = np.argsort(dist, axis=1)[:, :NEIGHBOURS]
-        near_dist = np.take_along_axis(dist, near, axis=1)
-        trust = 1.0 / np.maximum(near_dist, 1e-4) ** 2
-        trust /= trust.sum(axis=1, keepdims=True)
-        mix = np.zeros((len(chunk), count), np.float32)
-        rows = np.arange(len(chunk))[:, None]
-        for k in range(NEIGHBOURS):
-            for slot in range(4):
-                np.add.at(
-                    mix,
-                    (rows[:, 0], donor_joints[near[:, k], slot]),
-                    trust[:, k] * donor_weights[near[:, k], slot],
-                )
-        best = np.argsort(-mix, axis=1)[:, :4]
-        best_weight = np.take_along_axis(mix, best, axis=1)
-        best_weight /= best_weight.sum(axis=1, keepdims=True)
-        joints[start : start + len(chunk)] = best
-        weights[start : start + len(chunk)] = best_weight
+    for chosen, pool in groups:
+        targets = np.flatnonzero(chosen)
+        for start in range(0, len(targets), 512):
+            which = targets[start : start + 512]
+            chunk = positions[which]
+            dist = np.linalg.norm(chunk[:, None, :] - donor_positions[pool][None, :, :], axis=2)
+            near = np.argsort(dist, axis=1)[:, :NEIGHBOURS]
+            near_dist = np.take_along_axis(dist, near, axis=1)
+            near = pool[near]
+            trust = 1.0 / np.maximum(near_dist, 1e-4) ** 2
+            trust /= trust.sum(axis=1, keepdims=True)
+            mix = np.zeros((len(chunk), count), np.float32)
+            rows = np.arange(len(chunk))
+            for k in range(NEIGHBOURS):
+                for slot in range(4):
+                    np.add.at(
+                        mix,
+                        (rows, donor_joints[near[:, k], slot]),
+                        trust[:, k] * donor_weights[near[:, k], slot],
+                    )
+            best = np.argsort(-mix, axis=1)[:, :4]
+            best_weight = np.take_along_axis(mix, best, axis=1)
+            best_weight /= best_weight.sum(axis=1, keepdims=True)
+            joints[which] = best
+            weights[which] = best_weight
+    print(f"  {int(outside.sum())} vértices de manga atados a los brazos")
     return joints, weights
 
 
@@ -204,11 +272,20 @@ def main(src, dst, donor_path=None):
         positions = (positions - (low + high) / 2) * scale
         positions[:, 1] += (donor_high[1] - donor_low[1]) / 2 + donor_low[1]
         positions[:, [0, 2]] += ((donor_low + donor_high) / 2)[[0, 2]]
+        arm_joints = np.array(
+            [
+                bool(re.search(r"Arm|Hand", donor["nodes"][j].get("name", "")))
+                for j in donor["skins"][0]["joints"]
+            ],
+            np.float32,
+        )
         joints, weights = transfer_skin(
             positions,
             donor_positions,
             read_donor(donor_prim["JOINTS_0"]).astype(np.int64),
             read_donor(donor_prim["WEIGHTS_0"]).astype(np.float32),
+            arm_joints,
+            read(prim["indices"]).reshape(-1, 3).astype(np.int64),
         )
         attributes["POSITION"] = out.accessor(positions, "VEC3", bounds=True)
         attributes["NORMAL"] = out.accessor(read(prim["attributes"]["NORMAL"]), "VEC3")
@@ -228,6 +305,8 @@ def main(src, dst, donor_path=None):
         inverse = out.accessor(read(skin["inverseBindMatrices"]), "MAT4")
         nodes, scenes = doc["nodes"], doc["scenes"]
     indices = read(prim["indices"]).reshape(-1)
+    if donor_path:
+        indices = unglue(indices, joints, weights, arm_joints)
     index_acc = out.accessor(indices.astype(np.uint16 if indices.max() < 65535 else np.uint32), "SCALAR")
 
     # Textura de color: la que usa el material como baseColorTexture.

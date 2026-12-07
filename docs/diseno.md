@@ -328,3 +328,11 @@ siete modos), así ningún menú obliga a deslizar en un celular horizontal.
   (`mago-3d.py --esqueleto errante.glb` le pasa la piel si Meshy no la trae). Del Vestidor solo
   toman el color de la ropa. Probamos pegar accesorios aparte (sombrero y báculo) y se veían mal:
   se descartó.
+- **Galería en prueba (12):** Errante, Pieles de chamán, Lagarto de las ciénagas, Polilla de la
+  vela, Elfa del ocaso, El que sueña bajo el agua, Profeta del signo pálido, Hijo de la estrella
+  caída, Micelio, Sapo alquimista, Aprendiz de las brasas y Vidente del farol. Se elige una terna
+  inicial y el resto se quita (cada uno suma ~420 kB a la descarga).
+- **Al pasarles la piel:** las mangas anchas que cuelgan junto a la cadera copian solo de los
+  brazos (si no, se estiraban como alas al alzarlos) y se quitan los triángulos que Meshy funde
+  entre la mano y la túnica. La cabeza y las manos nunca toman el color de la ropa, aunque su piel
+  sea gris o pálida.

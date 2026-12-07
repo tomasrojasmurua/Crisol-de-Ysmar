@@ -1,8 +1,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import abisalUrl from '../../assets/modelos/abisal.glb?url';
+import brasasUrl from '../../assets/modelos/brasas.glb?url';
 import chamanUrl from '../../assets/modelos/chaman.glb?url';
+import elfaUrl from '../../assets/modelos/elfa.glb?url';
 import erranteUrl from '../../assets/modelos/errante.glb?url';
+import estelarUrl from '../../assets/modelos/estelar.glb?url';
+import faroleroUrl from '../../assets/modelos/farolero.glb?url';
+import lagartoUrl from '../../assets/modelos/lagarto.glb?url';
+import micelioUrl from '../../assets/modelos/micelio.glb?url';
+import polillaUrl from '../../assets/modelos/polilla.glb?url';
+import profetaUrl from '../../assets/modelos/profeta.glb?url';
+import sapoUrl from '../../assets/modelos/sapo.glb?url';
 import { shared } from '../dispose';
 import { addRimLight } from './rim';
 
@@ -18,6 +28,16 @@ import { addRimLight } from './rim';
 const MODELS: Readonly<Record<string, string>> = {
   errante: erranteUrl,
   'chaman-3d': chamanUrl,
+  lagarto: lagartoUrl,
+  polilla: polillaUrl,
+  elfa: elfaUrl,
+  abisal: abisalUrl,
+  profeta: profetaUrl,
+  estelar: estelarUrl,
+  micelio: micelioUrl,
+  sapo: sapoUrl,
+  brasas: brasasUrl,
+  farolero: faroleroUrl,
 };
 
 /** El modelo que se usa si una Ropa no tiene el suyo (por ejemplo, uno nuevo que este celular no conoce). */
@@ -177,23 +197,56 @@ function shareResources(scene: THREE.Object3D): THREE.Object3D {
       const sphere = mesh.geometry.boundingSphere?.clone() ?? new THREE.Sphere();
       sphere.radius *= 1.8;
       (mesh as THREE.SkinnedMesh).boundingSphere = sphere;
+      addRobeMask(mesh as THREE.SkinnedMesh);
     }
   });
   return scene;
 }
 
+/** Huesos cuya piel nunca es ropa: la cabeza y las manos. */
+const BARE_BONES = /Head|Neck|Hand/;
+
+/**
+ * Marca en cada vértice cuánto puede ser ropa: nada en la cabeza y las manos. Así la piel gris
+ * o pálida (una elfa, un ser del abismo) no toma el color de la túnica. Se calcula una vez por
+ * modelo, con los pesos de sus huesos.
+ */
+function addRobeMask(mesh: THREE.SkinnedMesh): void {
+  const indices = mesh.geometry.getAttribute('skinIndex');
+  const weights = mesh.geometry.getAttribute('skinWeight');
+  const bare = mesh.skeleton.bones.map((bone) => BARE_BONES.test(bone.name));
+  const mask = new Float32Array(indices.count);
+  for (let v = 0; v < indices.count; v++) {
+    let skin = 0;
+    for (let k = 0; k < 4; k++) {
+      if (bare[indices.getComponent(v, k)]) skin += weights.getComponent(v, k);
+    }
+    mask[v] = Math.min(1, Math.max(0, 1 - skin * 1.25));
+  }
+  mesh.geometry.setAttribute('robeMask', new THREE.BufferAttribute(mask, 1));
+}
+
 /**
  * Tiñe la túnica con el color elegido en el Vestidor. La textura de Meshy trae la tela en gris
- * beige: lo poco saturado y claro es tela y toma el color; la piel, el cuero y el pelo quedan
- * como vienen. Se calcula en el sombreado, sin una segunda textura.
+ * beige: lo poco saturado y claro es tela y toma el color; el cuero y lo que cuelga de la cabeza
+ * y las manos (ver `addRobeMask`) quedan como vienen. Se calcula en el sombreado, sin una segunda textura.
  */
 function addRobeTint(material: THREE.MeshStandardMaterial, robe: THREE.Color): void {
   const previous = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     previous.call(material, shader, renderer);
     shader.uniforms.robeTint = { value: robe };
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute float robeMask;\nvarying float vRobeMask;',
+      )
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRobeMask = robeMask;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 robeTint;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform vec3 robeTint;\nvarying float vRobeMask;',
+      )
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -201,7 +254,7 @@ function addRobeTint(material: THREE.MeshStandardMaterial, robe: THREE.Color): v
           vec3 base = diffuseColor.rgb;
           float high = max(base.r, max(base.g, base.b));
           float chroma = (high - min(base.r, min(base.g, base.b))) / max(high, 0.001);
-          float cloth = clamp((0.62 - chroma) / 0.1, 0.0, 1.0) * clamp((high - 0.07) / 0.06, 0.0, 1.0);
+          float cloth = vRobeMask * clamp((0.62 - chroma) / 0.1, 0.0, 1.0) * clamp((high - 0.07) / 0.06, 0.0, 1.0);
           float shade = dot(base, vec3(0.299, 0.587, 0.114)) / 0.21;
           diffuseColor.rgb = mix(base, robeTint * shade, cloth);
         }`,
