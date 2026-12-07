@@ -32,6 +32,14 @@ describe('AdaptiveResolution', () => {
     expect(new AdaptiveResolution(1).pixelRatio).toBe(1);
   });
 
+  it('a 60 con dos o tres tirones por segundo no baja la nitidez', () => {
+    // Un iPhone a 59 con tirones sueltos (5 de diciembre): antes bajaba y volvía a subir.
+    const adaptive = new AdaptiveResolution(3, 1.5);
+    let frame = 0;
+    const cost = (): number => (++frame % 25 === 0 ? 120 : 16.7);
+    expect(run(adaptive, cost, 60)).toEqual([]);
+  });
+
   it('con tope de celular parte en 1,5 y puede bajar a 1', () => {
     const adaptive = new AdaptiveResolution(3, 1.5);
     expect(adaptive.pixelRatio).toBe(1.5);

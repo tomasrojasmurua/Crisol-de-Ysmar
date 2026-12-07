@@ -196,14 +196,24 @@ sombras. Reglas que lo sostienen:
 - **Nada lee `window.innerWidth` ni mide el DOM en cada cuadro**: después de mover etiquetas eso
   obliga a recalcular el diseño. El tamaño de la ventana está en `ui/viewport.ts`.
 - **Calor y batería:** tope de 60 cuadros por segundo en partida y 30 en menús, pausa y
-  resultado (`render/FrameLimiter.ts`). El ritmo de la pantalla es el hueco más corto del último
-  segundo y se cuentan los cuadros de pantalla que pasaron, no las llamadas: con el promedio, en
-  120 Hz bastaba que algunos cuadros tardaran más de 8 ms para que se dibujara en cada llamada
-  (el Galaxy A35 iba entre 60 y 120, disparejo y con el doble de trabajo). En celulares la nitidez llega hasta 1,5 píxeles por punto,
+  resultado (`render/FrameLimiter.ts`). El ritmo de la pantalla es el hueco que deja por debajo
+  al 40% de los huecos del último segundo, y se cuentan los cuadros de pantalla que pasaron, no
+  las llamadas: con el promedio, en 120 Hz bastaba que algunos cuadros tardaran más de 8 ms para
+  que se dibujara en cada llamada (el Galaxy A35 iba entre 60 y 120, disparejo y con el doble de
+  trabajo); con el más corto, una sola llamada atrasada de Safari hacía creer que el iPhone era de
+  150 Hz y se saltaban cuadros sueltos (jalones de 33 ms, hasta el 7 de diciembre). Nunca se salta
+  una llamada que llega cuando el cuadro ya tocaba. En celulares la nitidez llega hasta 1,5 píxeles por punto,
   no 2. Las animaciones de interfaz que corren sin parar mueven `scale`, `opacity` o `transform`,
   nunca una sombra difusa (eso repinta la pantalla en cada cuadro).
 - La resolución adaptativa (`render/AdaptiveResolution.ts`) baja un escalón bajo ~53 cuadros por
-  segundo, de a dos bajo 30, y también actúa bajo 10; si bajar no ayuda, vuelve atrás.
+  segundo, de a dos bajo 30, y también actúa bajo 10; si bajar no ayuda, vuelve atrás. Un cuadro
+  largo cuenta como mucho 40 ms en el promedio: unos tirones sueltos no bajan la nitidez (cada
+  cambio rearma la imagen y es otro tirón).
+- **Ningún hechicero de Meshy baja en plena pelea.** Al abrir bajan el Errante y el tuyo; los
+  demás, de a uno y en los ratos libres fuera de partida (`preloadEveryWizard`), y en la sala de
+  espera los de quienes están en ella. Su textura se sube a la tarjeta al bajar, no en el primer
+  cuadro en que aparece. Antes, en un todos contra todos de 6 bajaban 3 a 5 en los primeros
+  segundos y cada uno cambiaba de golpe el Errante provisorio y subía 1024 × 1024 en ese cuadro.
 - **Los cuerpos giran suave** (`render/turn.ts`): magos y bestias se acercan a donde mira el
   estado (la mitad en ~25 ms) en vez de girar de golpe 30 veces por segundo.
 - **Celular frenado a 30** (Modo de bajo consumo del iPhone): `render/ScreenCap.ts` lo detecta

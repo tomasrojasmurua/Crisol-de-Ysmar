@@ -96,6 +96,26 @@ const pending = new Map<string, Promise<boolean>>();
 const failedAt = new Map<string, number>();
 const RETRY_MS = 5000;
 let loader: GLTFLoader | null = null;
+/** Sube la textura de cada modelo apenas baja (ver `uploadTexturesWith`). */
+let uploader: THREE.WebGLRenderer | null = null;
+
+/**
+ * Desde ahora, la textura de cada hechicero se sube a la tarjeta gráfica apenas baja, y no en el
+ * primer cuadro en que se dibuja: así un modelo que llega no traba ese cuadro de la partida.
+ */
+export function uploadTexturesWith(renderer: THREE.WebGLRenderer): void {
+  uploader = renderer;
+  for (const scene of scenes.values()) upload(scene);
+}
+
+function upload(scene: THREE.Object3D): void {
+  if (!uploader) return;
+  const renderer = uploader;
+  scene.traverse((object) => {
+    const map = ((object as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined)?.map;
+    if ((object as THREE.Mesh).isMesh && map) renderer.initTexture(map);
+  });
+}
 
 /**
  * Baja un hechicero (el Errante trae las animaciones de todos). Cada uno se pide recién cuando
@@ -116,6 +136,7 @@ function loadOutfit(outfit: string): Promise<boolean> {
     (gltf) => {
       if (gltf.animations.length > 0) clips = prepareClips(gltf.animations);
       scenes.set(outfit, shareResources(gltf.scene));
+      upload(gltf.scene);
       pending.delete(outfit);
       return true;
     },
@@ -138,6 +159,42 @@ function loadOutfit(outfit: string): Promise<boolean> {
 export async function preloadSkinnedWizard(outfits: readonly string[] = []): Promise<boolean> {
   const results = await Promise.all([FALLBACK_OUTFIT, ...outfits].map(loadOutfit));
   return results.every(Boolean);
+}
+
+/** Pausa entre un hechicero y el siguiente al bajarlos de fondo. */
+const BACKGROUND_GAP_MS = 1500;
+/** Cada cuánto se vuelve a mirar si ya se puede seguir bajando (en partida no se baja nada). */
+const BACKGROUND_WAIT_MS = 4000;
+
+/**
+ * Baja de a uno, en los ratos libres y nunca en partida, los hechiceros que faltan. Así casi
+ * nunca hay que bajar uno en plena pelea (con el Errante puesto mientras, un cambio a la vista y
+ * un tirón al subir su textura): el 6 de diciembre, en un todos contra todos de 6, bajaban 3 a 5
+ * en los primeros segundos de cada partida. `canWork` dice si ahora se puede (en el menú, sí).
+ */
+export function preloadEveryWizard(canWork: () => boolean, delayMs = 0): void {
+  const missing = Object.keys(MODELS).filter((outfit) => !scenes.has(outfit));
+  const next = (): void => {
+    if (!canWork()) {
+      setTimeout(next, BACKGROUND_WAIT_MS);
+      return;
+    }
+    let outfit = missing.shift();
+    while (outfit && scenes.has(outfit)) outfit = missing.shift();
+    if (!outfit) return;
+    const chosen = outfit;
+    whenIdle(() => {
+      // Si uno falla (sin señal), se sigue con el resto: en partida se vuelve a pedir si hace falta.
+      void loadOutfit(chosen).then(() => setTimeout(next, BACKGROUND_GAP_MS));
+    });
+  };
+  setTimeout(next, delayMs);
+}
+
+/** Corre `task` cuando el navegador esté libre (Safari no sabe avisar: un rato después). */
+function whenIdle(task: () => void): void {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(task, { timeout: 2000 });
+  else setTimeout(task, 100);
 }
 
 /**

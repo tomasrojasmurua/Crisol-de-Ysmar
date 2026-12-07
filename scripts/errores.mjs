@@ -97,34 +97,6 @@ if (!uuid) {
   process.exit(0);
 }
 
-// TEMPORAL: consulta de diagnóstico de fluidez (se quita antes del PR).
-if (room === 'CONSULTA') {
-  const from = new Date(Date.now() - 30 * 86_400_000).toISOString();
-  const kinds = await query(uuid, 'SELECT kind, COUNT(*) AS n, MIN(at) AS desde FROM reports GROUP BY kind', []);
-  console.log(JSON.stringify(kinds));
-  const rows = await query(
-    uuid,
-    `SELECT at, version, device, room, message, detail FROM reports WHERE at >= ? AND kind = 'rendimiento' ORDER BY at ASC`,
-    [from],
-  );
-  const pick = ['Canal rápido', 'Duración', 'Tirones (', 'Tirones según', 'Tarjeta', 'Pantalla', 'Memoria gráfica', 'Resolución', 'Calidad', 'Colchón', 'Silencios', 'Por cuadro', 'Partida:', 'Lento', 'Ping', 'Toque'];
-  for (const r of rows) {
-    console.log(`\n# ${r.at} ${r.version} ${r.room} ${r.device} :: ${r.message}`);
-    for (const line of String(r.detail ?? '').split('\n')) {
-      if (pick.some((p) => line.startsWith(p))) console.log(`  ${line}`);
-    }
-  }
-  const red = await query(
-    uuid,
-    `SELECT kind, message, COUNT(*) AS n, MAX(at) AS ultima, GROUP_CONCAT(DISTINCT substr(detail,1,80)) AS d FROM reports WHERE at >= ? AND kind NOT IN ('rendimiento','opinion') GROUP BY kind, message ORDER BY n DESC LIMIT 60`,
-    [from],
-  );
-  for (const r of red) console.log(JSON.stringify(r));
-  const op = await query(uuid, `SELECT at, message, device, detail FROM reports WHERE at >= ? AND kind = 'opinion' ORDER BY at`, [from]);
-  for (const r of op) console.log(JSON.stringify(r));
-  process.exit(0);
-}
-
 const since = new Date(Date.now() - hours * 3_600_000).toISOString();
 const where = room ? 'at >= ? AND room = ?' : 'at >= ?';
 const params = room ? [since, room] : [since];

@@ -50,10 +50,13 @@ const MAX_FLOOR_RETRY_MS = 240_000;
 const CHECK_WINDOWS = 2;
 /**
  * Un cuadro más largo que esto (una pestaña en pausa, un tirón aislado) cuenta solo hasta aquí:
- * uno suelto no alcanza a mover el promedio. Antes se descartaba, y un celular que andaba a
- * menos de 10 cuadros por segundo nunca bajaba la resolución: justo el que más lo necesitaba.
+ * unos pocos sueltos no alcanzan a mover el promedio. Antes se descartaba, y un celular que andaba
+ * a menos de 10 cuadros por segundo nunca bajaba la resolución: justo el que más lo necesitaba
+ * (con este tope igual promedia 40 y baja de a dos). Hasta el 7 de diciembre era 100: dos o tres
+ * tirones en un segundo bastaban para bajar la nitidez de un iPhone que iba a 59, y cada cambio de
+ * resolución rearma la imagen (otro tirón); el informe mostraba 1,5 → 1,25 → 1,5 → 1,25 → 1.
  */
-const MAX_FRAME_MS = 100;
+const MAX_FRAME_MS = 40;
 
 /**
  * Ajusta la resolución del dibujo para mantener el juego fluido: si el celular no alcanza,

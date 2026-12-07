@@ -181,6 +181,11 @@ export class NetSummary {
   longestHole = 0;
   /** El canal que no espera: cuánto tardó en abrir (ms, -1 si no abrió) y qué estados llegaron por él. */
   fastOpenMs = -1;
+  /**
+   * Si la Sala ofreció el canal. Ofrecido y sin abrir: la red no dejó pasar UDP (el firewall de
+   * la Sala o la red del celular). Sin ofrecer: la Sala no lo tiene (Cloudflare) o este navegador.
+   */
+  fastOffered = false;
   fastFrames = 0;
   socketFrames = 0;
   /**
@@ -214,7 +219,10 @@ export class NetSummary {
   fastLine(): string {
     const total = this.fastFrames + this.socketFrames;
     const share = total > 0 ? Math.round((this.fastFrames / total) * 100) : 0;
-    if (this.fastOpenMs < 0) return `Canal rápido: no abrió · todo por WebSocket`;
+    if (this.fastOpenMs < 0) {
+      const why = this.fastOffered ? 'la Sala lo ofreció y no conectó' : 'la Sala no lo ofreció';
+      return `Canal rápido: no abrió (${why}) · todo por WebSocket`;
+    }
     return `Canal rápido: abrió en ${this.fastOpenMs} ms · ${share}% de los estados por él`;
   }
 
@@ -1301,6 +1309,7 @@ export class NetMatch implements MatchView {
     this.closeFast();
     const socket = this.socket;
     if (!fastLinkSupported() || this.lag || !socket) return;
+    this.summary.fastOffered = true;
     const link = new FastLink({
       opened: () => {
         if (this.fast !== link) return;

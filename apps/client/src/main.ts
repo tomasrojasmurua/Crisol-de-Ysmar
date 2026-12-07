@@ -73,7 +73,11 @@ import { GameScene } from './render/GameScene';
 import { MenuPortrait } from './render/MenuPortrait';
 import { readQuality, saveQuality } from './render/Quality';
 import { ScreenCap } from './render/ScreenCap';
-import { preloadSkinnedWizard } from './render/wizard/SkinnedWizard';
+import {
+  preloadEveryWizard,
+  preloadSkinnedWizard,
+  uploadTexturesWith,
+} from './render/wizard/SkinnedWizard';
 import { BackupSheet } from './ui/BackupSheet';
 import { BlindVeil } from './ui/BlindVeil';
 import { ComboCallouts } from './ui/ComboCallouts';
@@ -221,6 +225,10 @@ preloadTitleArt();
 // El Errante de Meshy baja en segundo plano: si no llega a tiempo, ese mago se arma en código.
 // Al llegar, el retrato del menú se vuelve a armar por si lo lleva puesto.
 void preloadSkinnedWizard([profile.look.outfit]).then(() => menuPortrait.setLook(ownLook(profile)));
+// Las texturas de los hechiceros se suben al bajar, no en el cuadro en que aparecen. Los demás
+// hechiceros bajan de fondo, de a uno, solo fuera de partida: así ninguno baja en plena pelea.
+uploadTexturesWith(renderer);
+preloadEveryWizard(() => match === null, 10_000);
 const menu = new Menu(
   uiRoot,
   (options) => startMatch(options),

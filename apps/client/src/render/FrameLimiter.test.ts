@@ -93,6 +93,49 @@ describe('FrameLimiter con cuadros caros', () => {
   });
 });
 
+describe('FrameLimiter con el vaivén de Safari', () => {
+  /** Una pantalla de 60 Hz donde una de cada `every` llamadas llega `lateMs` tarde. */
+  function skipped(every: number, lateMs: number): { skipped: number; worstGap: number } {
+    const limiter = new FrameLimiter();
+    let count = 0;
+    let worstGap = 0;
+    let last = Number.NaN;
+    for (let i = 0; i < 600; i++) {
+      const now = i * (1000 / 60) + (i % every === 0 ? lateMs : 0);
+      if (limiter.ready(now, PLAY_FPS)) {
+        if (i > 60) worstGap = Math.max(worstGap, now - last);
+        last = now;
+      } else if (i > 60) {
+        count++;
+      }
+    }
+    return { skipped: count, worstGap };
+  }
+
+  it('una llamada atrasada no hace creer que la pantalla es más rápida', () => {
+    // Antes, con una llamada 10 ms tarde cada medio segundo, el iPhone "era de 150 Hz" y se
+    // saltaban 18 cuadros en 10 s (cada uno, 33 ms sin dibujar).
+    for (const every of [30, 10, 4]) {
+      for (const late of [6, 10, 12]) {
+        const { skipped: count, worstGap } = skipped(every, late);
+        expect(`${every}/${late}: ${count}`).toBe(`${every}/${late}: 0`);
+        expect(worstGap).toBeLessThan(1000 / 60 + late + 1);
+      }
+    }
+  });
+
+  it('en 120 Hz con vaivén sigue dibujando parejo a 60', () => {
+    const limiter = new FrameLimiter();
+    let drawnCount = 0;
+    for (let i = 0; i < 480; i++) {
+      const now = (i * 1000) / 120 + (i % 7 === 0 ? 3 : 0);
+      if (limiter.ready(now, PLAY_FPS) && i >= 360) drawnCount++;
+    }
+    expect(drawnCount).toBeGreaterThanOrEqual(58);
+    expect(drawnCount).toBeLessThanOrEqual(62);
+  });
+});
+
 describe('CapGuard', () => {
   it('quita el tope si con él hay muchos tirones', () => {
     const guard = new CapGuard();
