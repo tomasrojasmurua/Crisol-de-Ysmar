@@ -11,6 +11,7 @@ import {
 } from '@crisol/core';
 import * as THREE from 'three';
 import { AimGuide } from './AimGuide';
+import { preloadBeastModels } from './BeastModel';
 import { BeastView } from './BeastView';
 import { EffectsView } from './EffectsView';
 import { Particles } from './Particles';
@@ -93,8 +94,9 @@ export class ShaderWarmup {
       if (next < weaves.length) idle(slice);
       else if (state) {
         const last = state;
-        // El Errante (ver `wizard/SkinnedWizard.ts`) se compila con los demás magos cuando bajó.
-        void preloadSkinnedWizard().then(() =>
+        // El Errante (ver `wizard/SkinnedWizard.ts`) y las bestias de Meshy (ver `BeastModel.ts`)
+        // se compilan con los demás cuando bajaron. Si una bestia no baja, se compila la de piezas.
+        void Promise.all([preloadSkinnedWizard(), preloadBeastModels()]).then(() =>
           idle(() => {
             this.build(spells, events, last);
             this.ready = true;
