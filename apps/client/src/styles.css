@@ -4401,6 +4401,22 @@ body {
   );
 }
 
+/* La franja del mago: se arrastra para girarlo (debajo del título y del panel). */
+.wardrobe-stage {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+
+.wardrobe-stage:active {
+  cursor: grabbing;
+}
+
 .wardrobe-panel {
   position: relative;
   width: min(390px, 52vw);

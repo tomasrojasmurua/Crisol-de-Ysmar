@@ -10,6 +10,7 @@ import { type ElementId, isElementId, opposingOf, SeededRng } from '@crisol/core
 import { cleanName, NAME_MAX_LENGTH, type Profile, randomAppearance } from '../game/Profile';
 import { Dropdown } from './Dropdown';
 import { el, query } from './dom';
+import { Turntable } from './Turntable';
 import { applyTitleArt } from './titleArt';
 
 const elementName = (id: ElementId): string => ELEMENTS.find((e) => e.id === id)?.name ?? id;
@@ -54,6 +55,9 @@ export class Wardrobe {
   private tab: TabId = 'mago';
   /** Qué parte del ancho queda libre a la izquierda del panel (0 a 1), para encuadrar al mago. */
   private freeWidth = 0.5;
+  /** La franja del mago, donde se lo gira con el dedo. */
+  private readonly stage: HTMLElement;
+  readonly turntable: Turntable;
 
   constructor(
     parent: HTMLElement,
@@ -70,6 +74,7 @@ export class Wardrobe {
     this.root = el('div', 'wardrobe');
     this.root.hidden = true;
     this.root.innerHTML = `
+      <div class="wardrobe-stage" aria-label="Arrastra para girar al hechicero"></div>
       <h2 class="wardrobe-title" data-title-art>Vestidor</h2>
       <section class="wardrobe-panel">
         <nav class="wardrobe-tabs"></nav>
@@ -95,6 +100,8 @@ export class Wardrobe {
     applyTitleArt(this.root);
     parent.append(this.root);
     this.panel = query(this.root, '.wardrobe-panel');
+    this.stage = query(this.root, '.wardrobe-stage');
+    this.turntable = new Turntable(this.stage);
     this.nameInput = query<HTMLInputElement>(this.root, 'input');
     this.affinityDetail = query(this.root, '.wardrobe-affinity-detail');
     this.pages.set('mago', query(this.root, '[data-page="mago"]'));
@@ -163,6 +170,7 @@ export class Wardrobe {
     this.tab = 'mago';
     this.refresh();
     this.root.hidden = false;
+    this.turntable.reset();
     this.measure();
   }
 
@@ -180,6 +188,7 @@ export class Wardrobe {
     const width = this.root.getBoundingClientRect().width;
     if (width <= 0) return;
     this.freeWidth = Math.min(Math.max(this.panel.getBoundingClientRect().left / width, 0.2), 1);
+    this.stage.style.width = `${this.freeWidth * 100}%`;
   }
 
   private finish(): void {

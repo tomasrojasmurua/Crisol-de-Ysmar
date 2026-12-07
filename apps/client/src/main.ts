@@ -1206,7 +1206,7 @@ renderer.setAnimationLoop((now) => {
       if (replay.done) stopReplay(true);
     }
   } else if (view.previewing) {
-    view.updatePreview(elapsed, delta, rules, wardrobe.stageWidth);
+    view.updatePreview(elapsed, delta, rules, wardrobe.stageWidth, wardrobe.turntable);
     view.zone.update(rules.arenaRadius, elapsed);
   } else {
     rig.orbit(elapsed, delta);

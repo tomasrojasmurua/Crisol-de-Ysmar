@@ -227,6 +227,9 @@ export class WizardView {
     this.yaw = turnToward(this.yaw, Math.atan2(wizard.facing.x, wizard.facing.z), deltaSeconds);
     this.body.rotation.y = this.yaw;
     if (!this.skinned) this.attachModel();
+    else if (this.skinned.standIn && this.skinned.ownModelReady(this.look.outfit)) {
+      this.swapModel();
+    }
     const skinned = this.skinned;
 
     const alive = wizard.hp > 0;
@@ -360,6 +363,18 @@ export class WizardView {
       this.ghostly = false;
       this.setGhostly(true);
     }
+  }
+
+  /** Cambia el Errante provisorio por el hechicero elegido, que acaba de bajar. */
+  private swapModel(): void {
+    const old = this.skinned;
+    if (!old) return;
+    old.root.removeFromParent();
+    old.dispose();
+    old.material.dispose();
+    this.skinned = null;
+    // `attachModel` vuelve a poner el Velo si lo tenía.
+    this.attachModel();
   }
 
   /** El brillo de la ropa: golpes, quemadura, maldición, magma, pantera y tiempo detenido. */

@@ -296,8 +296,23 @@ export class SkinnedWizard {
     teamColor: THREE.Color,
     rimStrength: number,
   ): SkinnedWizard | null {
-    const scene = scenes.get(look.outfit) ?? scenes.get(FALLBACK_OUTFIT);
-    return clips && scene ? new SkinnedWizard(scene, clips, look, teamColor, rimStrength) : null;
+    const own = scenes.get(look.outfit);
+    const scene = own ?? scenes.get(FALLBACK_OUTFIT);
+    if (!clips || !scene) return null;
+    const wizard = new SkinnedWizard(scene, clips, look, teamColor, rimStrength);
+    wizard.standIn = !own && look.outfit in MODELS;
+    return wizard;
+  }
+
+  /**
+   * Es el Errante puesto en lugar de otro hechicero que todavía no bajaba: apenas llega el suyo,
+   * `WizardView` lo cambia (si no, al elegir uno recién en el Vestidor se quedaba el Errante).
+   */
+  standIn = false;
+
+  /** Si el hechicero que reemplaza ya bajó. */
+  ownModelReady(outfit: string): boolean {
+    return scenes.has(outfit);
   }
 
   private constructor(
