@@ -12,6 +12,7 @@ import { disposeTree, shared } from './dispose';
 import { elementColor, glow } from './palette';
 import { turnToward } from './turn';
 import { WeaveHalo } from './WeaveHalo';
+import type { WizardLighting } from './wizard/rim';
 import { type CastGesture, preloadSkinnedWizard, SkinnedWizard } from './wizard/SkinnedWizard';
 
 const REVIVE_SEGMENTS = 48;
@@ -26,14 +27,18 @@ export interface WizardLook {
   readonly outfit: string;
 }
 
-/** Cuánto se enciende el contorno del mago con el color de su bando (en partida). */
-const RIM_STRENGTH = 0.75;
 /**
- * En el Vestidor y la tarjeta del menú el mago está cerca y bien iluminado: con el contorno de
- * partida se veía lavado, casi blanco aunque la túnica fuera oscura, y con 0,3 todavía
- * parecía que el mago emanaba un brillo amarillo.
+ * En partida: el contorno con el color del bando y una luz propia suave de frente. Tomás eligió
+ * la "luz suave" entre tres pruebas (7 de diciembre): con 1,1 el mago se veía lavado, fuera del
+ * tono oscuro de la arena; sin ella, en la arena oscura no se le veían la cara ni los pliegues.
  */
-export const PORTRAIT_RIM_STRENGTH = 0.12;
+const MATCH_LIGHTING: WizardLighting = { rim: 0.75, fill: 0.6 };
+/**
+ * En el Vestidor y la tarjeta del menú el mago está cerca y bien iluminado (luces de estudio): con
+ * el contorno de partida se veía lavado, casi blanco aunque la túnica fuera oscura, y con 0,3
+ * todavía parecía que el mago emanaba un brillo amarillo. Sin luz propia: ya la tiene.
+ */
+export const PORTRAIT_LIGHTING: WizardLighting = { rim: 0.12, fill: 0 };
 
 /** Con Velo y demás sigilos, los tuyos te ven como humo: un solo material para todos los magos. */
 let ghostMaterial: THREE.MeshStandardMaterial | null = null;
@@ -107,7 +112,7 @@ export class WizardView {
   constructor(
     private readonly look: WizardLook,
     rules: GameRules,
-    private readonly rimStrength = RIM_STRENGTH,
+    private readonly lighting = MATCH_LIGHTING,
   ) {
     this.teamColor = new THREE.Color(look.teamColor);
     const radius = rules.wizard.radius;
@@ -351,7 +356,7 @@ export class WizardView {
 
   /** Arma el hechicero de Meshy si ya bajó (si no, se reintenta en el próximo cuadro). */
   private attachModel(): void {
-    this.skinned = SkinnedWizard.create(this.look, this.teamColor, this.rimStrength);
+    this.skinned = SkinnedWizard.create(this.look, this.teamColor, this.lighting);
     if (!this.skinned) {
       // Si la descarga falló, se reintenta (cada pocos segundos, no en cada cuadro).
       void preloadSkinnedWizard([this.look.outfit]);

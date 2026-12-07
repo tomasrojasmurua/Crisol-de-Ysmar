@@ -17,7 +17,7 @@ import { compileFor, ShaderWarmup } from './ShaderWarmup';
 import { SpellViews, type SpellWorld } from './SpellViews';
 import { TargetMarker } from './TargetMarker';
 import { preloadVfxTextures } from './vfxTextures';
-import { PORTRAIT_RIM_STRENGTH, type WizardLook, WizardView } from './WizardView';
+import { PORTRAIT_LIGHTING, type WizardLook, WizardView } from './WizardView';
 
 /**
  * Tope de nitidez en celulares (pantallas táctiles). A 2 se dibujaban 1,8 veces más píxeles que
@@ -39,8 +39,10 @@ const MODEST_MIN_PIXEL_RATIO = 0.75;
 const PREVIEW_PIXEL_RATIO = 2;
 const MODEST_PREVIEW_PIXEL_RATIO = 1.5;
 /**
- * Suavizado de bordes del Vestidor (muestras por píxel): limpia la escalera del contorno del mago
- * y del anillo. Los celulares lo hacen casi gratis; en partida queda apagado.
+ * Suavizado de bordes (muestras por píxel): limpia la escalera del contorno de los magos y del
+ * anillo. Va en el Vestidor y, con calidad Alta, también en partida: las tarjetas de iPhone lo
+ * hacen casi gratis. En partida no va en un Android de gama media (ver `platform/gpuTier.ts`),
+ * donde cada pasada extra de la imagen se nota.
  */
 const PREVIEW_SAMPLES = 4;
 /** Chispas a la vez: la mitad en un Android de gama media (en las peleas pasaban de 800). */
@@ -120,6 +122,8 @@ export class GameScene {
   /** El mago del Vestidor: quieto en el centro de la arena, girando despacio. */
   private preview: { view: WizardView; wizard: Wizard } | null = null;
   private menuSharp = false;
+  /** Suavizado de bordes en partida: 0 en un Android de gama media (ver `PREVIEW_SAMPLES`). */
+  private readonly matchSamples = gpuInfo().modest ? 0 : PREVIEW_SAMPLES;
   /** Cuánto está girado el mago del Vestidor (radianes, 0 de frente). */
   private previewTurn = 0;
   /** El último tamaño aplicado al dibujo, en píxeles CSS. */
@@ -168,6 +172,7 @@ export class GameScene {
     this.maps = new MapViews(this.scene, this.arena, this.zone, rules);
     this.rig = new CameraRig(this.camera);
     this.post = new PostProcessing(this.renderer, this.scene, this.camera);
+    this.post.setSamples(this.matchSamples);
     this.spells = new SpellViews(this.scene, rules, this.particles, (ownerId) => {
       const look = this.wizardLooks.get(ownerId);
       return look ? new WizardView({ ...look, isPlayer: false }, rules) : null;
@@ -274,7 +279,7 @@ export class GameScene {
     );
     const wizard = state.wizards[0];
     if (!wizard) return;
-    const view = new WizardView(look, rules, PORTRAIT_RIM_STRENGTH);
+    const view = new WizardView(look, rules, PORTRAIT_LIGHTING);
     // Sin el anillo de partida (un aro blanco plano): lo reemplaza el charco de luz del estudio.
     view.showRing = false;
     this.scene.add(view.group);
@@ -305,7 +310,7 @@ export class GameScene {
   private setStudio(on: boolean): void {
     this.arena.setStudio(on);
     this.maps.jungle.group.visible = !on;
-    this.post.setSamples(on ? PREVIEW_SAMPLES : 0);
+    this.post.setSamples(on ? PREVIEW_SAMPLES : this.matchSamples);
     this.resize();
   }
 
