@@ -38,6 +38,7 @@ export class FastLink {
     this.pc.addEventListener('datachannel', (event) => this.use(event.channel));
     this.pc.addEventListener('connectionstatechange', () => {
       const state = this.pc.connectionState;
+      console.log(`TEMP rtc estado ${state} ice ${this.pc.iceConnectionState}`);
       if (state === 'failed' || state === 'closed') this.close();
     });
   }
@@ -48,6 +49,7 @@ export class FastLink {
 
   /** Contesta la oferta de la Sala: devuelve la respuesta para mandarle por el WebSocket. */
   async answer(offer: string): Promise<string | null> {
+    console.log(`TEMP rtc oferta:\n${offer}`);
     await this.pc.setRemoteDescription({ type: 'offer', sdp: offer });
     await this.pc.setLocalDescription(await this.pc.createAnswer());
     // Se espera a tener los candidatos propios (un instante): va una sola respuesta.
