@@ -49,9 +49,3 @@ export function saveImpact(on: boolean): void {
     // Sin almacenamiento: vale solo por esta vez.
   }
 }
-
-/** Vibra en Android (el iPhone no deja vibrar desde el navegador). */
-export function buzz(ms: number): void {
-  // Sin un toque previo el navegador no deja vibrar (y avisa en la consola): no se intenta.
-  if (impact.on && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(ms);
-}

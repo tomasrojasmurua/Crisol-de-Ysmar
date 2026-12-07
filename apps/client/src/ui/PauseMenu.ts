@@ -1,4 +1,5 @@
 import type { AudioEngine } from '../audio/AudioEngine';
+import { haptics, saveHaptics } from '../platform/haptics';
 import { impact, saveImpact } from '../render/impact';
 import { el, query } from './dom';
 import { MENU_ICONS } from './menuIcons';
@@ -67,11 +68,15 @@ export class PauseMenu {
             </div>
             <label class="pause-toggle">
               <input type="checkbox" class="pause-damage" />
-              <span>Números de daño <small>En partidas; en el entrenamiento, siempre</small></span>
+              <span>Números de daño <small>El daño que haces; en el entrenamiento, siempre</small></span>
             </label>
             <label class="pause-toggle">
               <input type="checkbox" class="pause-impact" />
               <span>Impacto nuevo <small>Prueba: golpes con más peso, para comparar</small></span>
+            </label>
+            <label class="pause-toggle">
+              <input type="checkbox" class="pause-haptics" />
+              <span>Vibración <small>Botones y golpes fuertes (solo Android)</small></span>
             </label>
             <label class="pause-toggle">
               <input type="checkbox" class="pause-light" />
@@ -104,6 +109,9 @@ export class PauseMenu {
     const impactToggle = query(this.overlay, '.pause-impact') as HTMLInputElement;
     impactToggle.checked = impact.on;
     impactToggle.addEventListener('change', () => saveImpact(impactToggle.checked));
+    const hapticsToggle = query(this.overlay, '.pause-haptics') as HTMLInputElement;
+    hapticsToggle.checked = haptics.on;
+    hapticsToggle.addEventListener('change', () => saveHaptics(hapticsToggle.checked));
     this.damageToggle.addEventListener('change', () =>
       this.handlers.onDamageNumbers(this.damageToggle.checked),
     );

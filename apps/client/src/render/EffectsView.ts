@@ -1,5 +1,6 @@
 import type { ElementId, GameEvent, MatchState, SpellId, Vec2, Wizard } from '@crisol/core';
 import * as THREE from 'three';
+import { hitBuzz } from '../platform/haptics';
 import { createGlowTexture } from './arena/textures';
 import { uploadEarly } from './earlyUpload';
 import {
@@ -10,7 +11,7 @@ import {
 import { ELEMENT_IMPACT, ELEMENT_SHAPE } from './elementParticles';
 import { fourthBlink } from './FourthSpellEffects';
 import { greatBlink, lineStrike } from './GreatSpellEffects';
-import { buzz, IMPACT_HEAVY, IMPACT_MEDIUM, impact, impactWeight } from './impact';
+import { IMPACT_HEAVY, IMPACT_MEDIUM, impact, impactWeight } from './impact';
 import type { Particles } from './Particles';
 import { elementColor, elementOfForm, formColor, glow } from './palette';
 import {
@@ -351,11 +352,10 @@ export class EffectsView {
           if (event.form === 'leap') {
             this.ring(target.pos.x, target.pos.z, color, 3, 0.45);
           }
-          // Impacto nuevo: en Android, la mano lo siente (más si te pegan que si pegas).
-          if (event.targetId === this.playerId && event.amount >= IMPACT_MEDIUM) {
-            buzz(event.amount >= IMPACT_HEAVY ? 40 : 20);
-          } else if (event.sourceId === this.playerId && event.amount >= IMPACT_HEAVY) {
-            buzz(18);
+          // Impacto nuevo: en Android, la mano siente los golpes fuertes que recibes (los que
+          // das ya los dicen el sonido y las chispas).
+          if (impact.on && event.targetId === this.playerId && event.amount >= IMPACT_HEAVY) {
+            hitBuzz(35);
           }
           if (event.targetId === this.playerId) {
             this.shake = Math.min(1, this.shake + Math.min(0.6, event.amount / 30));
@@ -431,8 +431,10 @@ export class EffectsView {
           if (!fallen) break;
           this.particles.burst(fallen.pos.x, 1, fallen.pos.z, glow(SOUL_COLOR, 1.3), 40, 4, 0.6);
           this.ring(fallen.pos.x, fallen.pos.z, SOUL_COLOR, 4, 0.7);
-          if (event.wizardId === this.playerId) this.shake = 1;
-          else if (struck.has(event.wizardId)) {
+          if (event.wizardId === this.playerId) {
+            this.shake = 1;
+            if (impact.on) hitBuzz(60);
+          } else if (struck.has(event.wizardId)) {
             // Lo derribaste tú: un remate que se nota, con destello y onda grande.
             this.shake = Math.min(1, this.shake + 0.45);
             this.flash(fallen.pos.x, HIT_HEIGHT, fallen.pos.z, SOUL_COLOR, 3.2, 0.3);

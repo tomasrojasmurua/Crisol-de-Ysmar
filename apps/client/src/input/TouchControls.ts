@@ -1,6 +1,7 @@
 import { ELEMENTS, SPELL_NAMES } from '@crisol/content';
 import { type ElementId, type GameRules, isElementId, type Wizard } from '@crisol/core';
 import type { HudPart } from '../game/Tutorial';
+import { tap } from '../platform/haptics';
 import { el } from '../ui/dom';
 import { CAST_ICON, DUEL_ICON, elementIcon, UNDO_ICON } from '../ui/icons';
 import type { PlayerInput } from './PlayerInput';
@@ -296,7 +297,7 @@ export class TouchControls {
         this.input.push({ type: 'weave', element: element.id });
         this.lastWeaveAt = performance.now();
         flash(button);
-        navigator.vibrate?.(8);
+        tap(8);
       });
       this.elementButtons.set(element.id, button);
       pad.append(button);
@@ -326,7 +327,7 @@ export class TouchControls {
       event.preventDefault();
       this.input.push({ type: 'cancel' });
       flash(cancel);
-      navigator.vibrate?.(6);
+      tap(6);
     });
 
     const duel = el('button', 'duel-button');
@@ -429,7 +430,7 @@ export class TouchControls {
       const aim = cancelled || mode === 'look' ? null : dragOf(event);
       const reach = cancelled || !aim ? null : reachOf(event);
       this.input.push(reach === null ? { type: 'cast', aim } : { type: 'cast', aim, reach });
-      navigator.vibrate?.(15);
+      tap(15);
     };
     button.addEventListener('pointerup', release);
     button.addEventListener('pointercancel', release);

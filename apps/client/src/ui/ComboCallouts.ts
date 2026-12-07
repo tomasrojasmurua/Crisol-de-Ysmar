@@ -31,14 +31,32 @@ interface Callout {
   readonly lift: number;
   /** Corrimiento de lado, en píxeles: los números seguidos no se pisan. */
   readonly dx?: number;
-  /** Lo que dura; por defecto `LIFE_SECONDS`. */
-  readonly life?: number;
+  /** Lo que dura; por defecto `LIFE_SECONDS`. Un número de daño que sube se alarga. */
+  life?: number;
   /** Cuánto se pasa de tamaño al nacer antes de asentarse (el rebote de un golpe grande). */
-  readonly punch?: number;
+  punch?: number;
+  /** Es un número de daño (los que se juntan cuando los golpes siguen). */
+  readonly damage?: boolean;
 }
 
 /** Lo que dura un número de daño: más corto que una reacción, para no ensuciar la pelea. */
 const DAMAGE_LIFE = 0.85;
+/** La pausa más larga entre dos golpes que todavía se juntan (la misma de la mejor jugada). */
+const RUN_GAP_SECONDS = 2;
+
+/** El tamaño del número según el daño: mediano o grande (ver `render/impact.ts`). */
+function damageTier(total: number): string {
+  return total >= IMPACT_HEAVY ? ' heavy' : total >= IMPACT_MEDIUM ? ' medium' : '';
+}
+
+function punchFor(total: number): number {
+  return total >= IMPACT_HEAVY ? 0.55 : total >= IMPACT_MEDIUM ? 0.25 : 0;
+}
+
+function damageLife(total: number): number {
+  return DAMAGE_LIFE + (total >= IMPACT_HEAVY ? 0.25 : 0);
+}
+
 /** Corrimientos de lado que van rotando, para que dos números seguidos se lean. */
 const DAMAGE_OFFSETS = [0, 22, -20, 12, -12];
 
@@ -51,6 +69,10 @@ export class ComboCallouts {
   private readonly callouts: Callout[] = [];
   private readonly projected = new THREE.Vector3();
   private damageCount = 0;
+  /** El reloj de los avisos, en segundos, para saber si un golpe sigue a otro. */
+  private clock = 0;
+  /** La suma de golpes seguidos a cada rival y cuándo fue el último. */
+  private readonly runs = new Map<number, { total: number; last: number }>();
 
   constructor(parent: HTMLElement) {
     this.layer = el('div', 'combo-callouts');
@@ -87,22 +109,40 @@ export class ComboCallouts {
 
   /** Un número rojo, chico y efímero, sobre quien recibió tu daño. */
   showDamage(amount: number, targetId: number): void {
-    // Impacto nuevo: el número pesa según el golpe. Mediano, algo más grande; grande, mucho
-    // más grande, dorado al centro, con rebote y un poco más de vida.
-    const tier = !impact.on
-      ? ''
-      : amount >= IMPACT_HEAVY
-        ? ' heavy'
-        : amount >= IMPACT_MEDIUM
-          ? ' medium'
-          : '';
-    const root = el('div', `combo-callout damage${tier}`, String(Math.round(amount)));
+    // Impacto nuevo: los golpes seguidos al mismo rival (sin pausas de más de 2 s, como una
+    // ráfaga) se juntan en un número que sube. Si el número todavía se ve, salta de nuevo con
+    // la suma; si ya se apagó, nace otro con la suma.
+    let total = amount;
+    if (impact.on) {
+      const run = this.runs.get(targetId);
+      if (run && this.clock - run.last <= RUN_GAP_SECONDS) total += run.total;
+      this.runs.set(targetId, { total, last: this.clock });
+      const live = this.callouts.find((c) => c.damage && c.targetId === targetId);
+      if (live && total !== amount) {
+        live.root.textContent = String(Math.round(total));
+        live.root.className = `combo-callout damage${damageTier(total)}`;
+        live.age = 0;
+        live.punch = punchFor(total);
+        live.life = damageLife(total);
+        return;
+      }
+    }
+    const tier = impact.on ? damageTier(total) : '';
+    const root = el('div', `combo-callout damage${tier}`, String(Math.round(total)));
     root.style.setProperty('--combo', '#ff5a4f');
     this.layer.append(root);
     const dx = DAMAGE_OFFSETS[this.damageCount++ % DAMAGE_OFFSETS.length] ?? 0;
-    const punch = tier === ' heavy' ? 0.55 : tier === ' medium' ? 0.25 : 0;
-    const life = DAMAGE_LIFE + (tier === ' heavy' ? 0.25 : 0);
-    this.callouts.push({ root, targetId, height: 2.2, age: 0, lift: 0, dx, life, punch });
+    this.callouts.push({
+      root,
+      targetId,
+      height: 2.2,
+      age: 0,
+      lift: 0,
+      dx,
+      life: impact.on ? damageLife(total) : DAMAGE_LIFE,
+      punch: impact.on ? punchFor(total) : 0,
+      damage: true,
+    });
   }
 
   /** La palabra de un estado que no hace daño ("Atrapado", "Ciego"), sobre quien lo recibe. */
@@ -123,9 +163,11 @@ export class ComboCallouts {
   clear(): void {
     for (const callout of this.callouts) callout.root.remove();
     this.callouts.length = 0;
+    this.runs.clear();
   }
 
   update(camera: THREE.Camera, positionOf: (id: number) => Vec2 | undefined, delta: number): void {
+    this.clock += delta;
     for (let i = this.callouts.length - 1; i >= 0; i--) {
       const callout = this.callouts[i];
       if (!callout) continue;
