@@ -39,6 +39,38 @@ describe('MatchPerfLog', () => {
     );
   });
 
+  it('cuenta los jalones: cuadros saltados que no llegan a tirón', () => {
+    const log = new MatchPerfLog();
+    log.start(1.5);
+    const work = { simMs: 0.1, jsMs: 2, calls: 50, triangles: 1000, expectedMs: 16.7 };
+    for (let i = 0; i < 3600; i++) log.frame(i % 60 === 0 ? 33.4 : 16.7, work);
+    expect(log.summary(true)).toContain('Jalones (cuadros saltados): 60, 59 por minuto');
+  });
+
+  it('dice qué apareció en plena pelea, pasado el arranque', () => {
+    const log = new MatchPerfLog();
+    log.start(1.5);
+    const work = (t: number) => ({
+      simMs: 0.1,
+      jsMs: 2,
+      calls: 50,
+      triangles: 1000,
+      geometries: 10,
+      // En el primer cuadro se compila todo; a los 20 s, un sombreador y un hechicero de más.
+      programs: t < 20_000 ? 40 : 41,
+      textures: 20,
+      models: t < 20_000 ? 3 : 4,
+    });
+    for (let t = 0; t < 30_000; t += 16.7) log.frame(16.7, work(t));
+    expect(log.summary(true)).toContain(
+      'En plena pelea: 1 sombreadores compilados · 0 texturas subidas · 1 hechiceros bajados',
+    );
+    const calm = new MatchPerfLog();
+    calm.start(1.5);
+    for (let t = 0; t < 30_000; t += 16.7) calm.frame(16.7, { ...work(0) });
+    expect(calm.summary(true)).toContain('En plena pelea: nada nuevo que preparar');
+  });
+
   it('sin tirones lo dice', () => {
     const log = new MatchPerfLog();
     log.start(1.5);

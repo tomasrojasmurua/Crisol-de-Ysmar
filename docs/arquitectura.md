@@ -209,6 +209,14 @@ sombras. Reglas que lo sostienen:
   segundo, de a dos bajo 30, y también actúa bajo 10; si bajar no ayuda, vuelve atrás. Un cuadro
   largo cuenta como mucho 40 ms en el promedio: unos tirones sueltos no bajan la nitidez (cada
   cambio rearma la imagen y es otro tirón).
+- **Cada copia de un hechicero libera su esqueleto** (`SkinnedWizard.dispose`): cada uno tiene
+  una textura de huesos en la tarjeta y quedaban 6 por partida de 6, de partida en partida.
+- **Alarmas de fluidez.** El informe de cada partida cuenta los jalones (cuadros saltados que no
+  llegan a 50 ms) y lo que apareció en plena pelea pasado el arranque (sombreadores, texturas,
+  hechiceros). `scripts/alertas.mjs` marca lo que se sale de lo normal; `pnpm errores` lo pone
+  arriba de todo y el flujo **Vigilar la fluidez** abre un aviso cada mañana si hubo algo, además
+  de probar el canal rápido de Santiago. Si hay un tirón cada 3 s o menos durante un minuto, la
+  calidad pasa sola a Liviana aunque el promedio sea bueno (`AutoQuality`).
 - **Ningún hechicero de Meshy baja en plena pelea.** Al abrir bajan el Errante y el tuyo; los
   demás, de a uno y en los ratos libres fuera de partida (`preloadEveryWizard`), y en la sala de
   espera los de quienes están en ella. Su textura se sube a la tarjeta al bajar, no en el primer

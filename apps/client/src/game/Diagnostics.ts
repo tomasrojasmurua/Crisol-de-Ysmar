@@ -1,7 +1,12 @@
 import type * as THREE from 'three';
 import type { AudioEngine } from '../audio/AudioEngine';
 import { DeviceWatch } from '../platform/DeviceWatch';
-import { countSkinnedFrame, resetSkinnedPeak, skinnedPeak } from '../render/wizard/SkinnedWizard';
+import {
+  countSkinnedFrame,
+  resetSkinnedPeak,
+  skinnedPeak,
+  skinnedWizardsLoaded,
+} from '../render/wizard/SkinnedWizard';
 import { FpsMeter } from '../ui/FpsMeter';
 import { type FrameWork, MatchPerfLog, type QualityName, type SceneLoad } from './MatchPerfLog';
 
@@ -96,7 +101,14 @@ export class Diagnostics {
   }
 
   /** Un cuadro de juego terminado (no se llama en pausa ni con el resultado a la vista). */
-  matchFrame(frameMs: number, simMs: number, load?: SceneLoad, moment?: string): void {
+  /** `expectedMs`: cuánto debía durar según la pantalla y el tope (ver render/FrameLimiter.ts). */
+  matchFrame(
+    frameMs: number,
+    simMs: number,
+    load?: SceneLoad,
+    moment?: string,
+    expectedMs = 0,
+  ): void {
     const info = this.renderer.info;
     const work: FrameWork = {
       simMs,
@@ -108,6 +120,8 @@ export class Diagnostics {
       geometries: info.memory.geometries,
       textures: info.memory.textures,
       programs: info.programs?.length,
+      models: skinnedWizardsLoaded(),
+      expectedMs,
     };
     this.perfLog.frame(frameMs, work, moment);
     countSkinnedFrame();

@@ -61,6 +61,10 @@ Además del WebSocket, la Sala abre con cada celular un canal WebRTC por UDP par
 los puertos UDP 40000 a 40199, que deben estar abiertos en el firewall de Google Cloud (la regla
 `crisol-rtc` de arriba; en una máquina creada antes, pegar solo esa línea en Cloud Shell). Sin esa
 regla el juego anda igual, todo por WebSocket, y el resumen de red dice "Canal rápido: no abrió".
+La regla solo vale para máquinas con la etiqueta `crisol-sala`: el 7 de diciembre la regla existía
+pero la máquina no tenía la etiqueta, y el canal estuvo cerrado sin que nadie lo notara. Se arregla
+con `gcloud compute instances add-tags crisol-sala --zone=southamerica-west1-b --tags=crisol-sala`.
+Desde entonces el flujo **Vigilar la fluidez** lo prueba cada mañana y abre un aviso si no abre.
 
 - `SALA_RTC=0` lo apaga; `SALA_RTC_PUERTOS=40000-40199` cambia los puertos.
 - La IP pública se pide a los metadatos de Google Cloud; `SALA_IP` la fija a mano.

@@ -47,6 +47,13 @@ por visita y salen juntos cada 3 s (o al cerrar o esconder la página, con `send
 - **Desde un computador:** `pnpm errores` (opciones `--horas 6`, `--sala ABCD`), con
   `CLOUDFLARE_API_TOKEN` y `CLOUDFLARE_ACCOUNT_ID` en el entorno.
 
+- **Alertas de fluidez:** arriba de todo va "Alertas de fluidez", con cada partida o Sala que se
+  salió de lo normal (tirones, jalones, algo compilado o bajado en plena pelea, nitidez que cambia
+  mucho, canal rápido cerrado, colchón vaciado, silencios largos, reloj de la Sala atrasado). Los
+  umbrales están en `scripts/alertas.mjs`. `pnpm errores --alertas` muestra solo eso. El flujo
+  **Vigilar la fluidez** lo revisa solo cada mañana y abre un aviso (issue, llega por correo) si
+  hubo alguna.
+
 Las pilas vienen del código compilado; los mapas (`*.js.map`) se publican junto al juego, así que se
 pueden traducir a archivo y línea del código fuente.
 
