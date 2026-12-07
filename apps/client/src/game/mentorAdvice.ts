@@ -1,4 +1,4 @@
-import { type Combo, ELEMENTS, SPELL_INTENTS, spellName, weaveKey } from '@crisol/content';
+import { type Combo, SPELL_INTENTS, spellName, weaveKey } from '@crisol/content';
 import {
   type ElementId,
   type GameRules,
@@ -89,11 +89,12 @@ const OPENERS: Readonly<Record<Outcome, string>> = {
   win: 'Ganaste. Ahora, a ganar mejor.',
 };
 
-const elementName = (id: ElementId): string => ELEMENTS.find((e) => e.id === id)?.name ?? id;
-
-/** La receta en palabras: "Tormenta + Tormenta". */
+/**
+ * La receta como marca `[[brasa-tormenta]]`: el libro la pinta con los mismos signos de los botones
+ * de la partida, para que el jugador la asocie con lo que toca (nunca con el nombre escrito).
+ */
 export function recipe(weave: Weave): string {
-  return weave.map(elementName).join(' + ');
+  return `[[${weave.join('-')}]]`;
 }
 
 const seconds = (ticks: number): number => Math.round(ticks / TICK_RATE);
@@ -219,7 +220,7 @@ function useWhatYouCarry(input: CounselInput): Omit<Counsel, 'master' | 'opener'
       line: 'No canses tu tríada entera',
       saw: `Pasaste ${seconds(read.tiredTicks)} s peleando con todo lo tuyo esperando a descansar.`,
       why: shared
-        ? `${spellName(shared.a)} y ${spellName(shared.b)} piden ${elementName(shared.element)}: tras uno, el otro espera.`
+        ? `${spellName(shared.a)} y ${spellName(shared.b)} piden [[${shared.element}]]: tras uno, el otro espera.`
         : 'Cada elemento descansa después de tejerlo: si gastas todo junto, te quedas sin nada.',
       todo: 'Alterna: lanza lo de otro elemento mientras el primero descansa, y guarda algo para escapar.',
     });

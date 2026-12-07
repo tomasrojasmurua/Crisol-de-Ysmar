@@ -590,6 +590,16 @@
   --icon-size: 17px;
 }
 
+/* Una receta dentro de un párrafo del maestro: los signos de los botones, a la altura del texto. */
+#ui .grimoire .weave-glyphs.inline-recipe {
+  vertical-align: -0.15em;
+  margin: 0 1px;
+}
+
+#ui .grimoire .weave-glyphs.inline-recipe .weave-glyph {
+  --icon-size: 1em;
+}
+
 #ui .grimoire .weave-glyph .icon,
 #ui .grimoire .intent-mark .icon-intent,
 #ui .grimoire .combo-free .icon {

@@ -168,6 +168,19 @@ export function weaveGlyphs(weave: Weave, className = 'weave-glyphs'): HTMLEleme
   return glyphs;
 }
 
+/**
+ * Un párrafo del maestro: cada receta marcada `[[brasa-tormenta]]` se pinta con los signos de los
+ * botones de la partida, nunca con el nombre del elemento escrito.
+ */
+function withRecipes(text: string): HTMLElement {
+  const p = el('p', 'grimoire-entry-text');
+  text.split(/\[\[([a-z-]+)\]\]/).forEach((part, i) => {
+    if (i % 2 === 0) p.append(part);
+    else p.append(weaveGlyphs(part.split('-') as ElementId[], 'weave-glyphs inline-recipe'));
+  });
+  return p;
+}
+
 const sameWeave = (a: Weave, b: Weave): boolean =>
   a.length === b.length && a.every((element, i) => element === b[i]);
 
@@ -1074,11 +1087,11 @@ export class GrimoireBook {
       el('p', 'grimoire-entry-intent', `${master.name}, tras tu última partida`),
       opener,
       el('h4', 'grimoire-entry-label', 'Lo que vi'),
-      el('p', 'grimoire-entry-text', counsel.saw),
-      el('h4', 'grimoire-entry-label', 'Por qué te conviene'),
-      el('p', 'grimoire-entry-text', counsel.why),
+      withRecipes(counsel.saw),
+      el('h4', 'grimoire-entry-label', 'Recomendación'),
+      withRecipes(counsel.why),
       el('h4', 'grimoire-entry-label', 'Qué hacer'),
-      el('p', 'grimoire-entry-text', counsel.todo),
+      withRecipes(counsel.todo),
     );
     const links = el('div', 'grimoire-entry-links');
     const weave = counsel.spell ? ALL_WEAVES.find((w) => weaveKey(w) === counsel.spell) : null;

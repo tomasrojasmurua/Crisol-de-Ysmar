@@ -107,8 +107,8 @@ es lo vigente.
     nombre. En el resultado reemplaza a la lección ("Vesk te aconseja · Usa Paso cuando veas
     venir el proyectil"); tocarlo abre su página en "Tu tríada" (grupo "Tu maestro"), donde te habla:
     una frase según cómo terminó ("No está mal para un aprendiz, pero…"), **Lo que vi** (con
-    números de la partida), **Por qué te conviene** y **Qué hacer** (con la receta de lo que
-    nombra si la sabes), más "Probarlo en mi tríada" cuando propone un cambio. Dos clases por
+    números de la partida), **Recomendación** y **Qué hacer** (con la receta de lo que
+    nombra si la sabes, pintada con los signos de los botones y nunca con el nombre del elemento), más "Probarlo en mi tríada" cuando propone un cambio. Dos clases por
     ahora: **usa lo que llevas** (tu tríada sirve pero no la aprovechaste; no la cambia: moverte
     contra los proyectiles que podías esquivar, con lo de tu tríada que te mueve o con Paso, que se
     teje aunque no esté en ella, y su receta solo si ya la sabes; cubrirte
