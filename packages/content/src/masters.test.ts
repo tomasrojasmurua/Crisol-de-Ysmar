@@ -48,7 +48,14 @@ describe('el maestro en el tutorial', () => {
       const t = masterTutorial(element);
       expect(t.portrait).toBeTruthy();
       expect(t.intro[2]).toContain('Gana 2 rondas');
-      const lines = [...t.intro, ...t.cheers, t.stuck, ...Object.values(t.exam)];
+      const lines = [
+        ...t.intro,
+        ...t.cheers,
+        t.stuck,
+        ...Object.values(t.exam),
+        t.tour.intro,
+        t.tour.end,
+      ];
       for (const lesson of TUTORIAL_LESSONS) {
         lines.push(t.lessons[lesson].open, t.lessons[lesson].close);
       }

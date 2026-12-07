@@ -90,6 +90,7 @@ import {
 } from './render/wizard/SkinnedWizard';
 import { BackupSheet } from './ui/BackupSheet';
 import { BlindVeil } from './ui/BlindVeil';
+import { CampTour } from './ui/CampTour';
 import { ComboCallouts } from './ui/ComboCallouts';
 import { GlyphPicker } from './ui/GlyphPicker';
 import { GrimoireBook, type GrimoireOpening } from './ui/GrimoireBook';
@@ -337,6 +338,38 @@ let tutorial: Tutorial | null = null;
 const masterBubble = new MasterBubble(uiRoot);
 /** Qué dice el maestro en el examen y cuándo; null fuera del examen. */
 let examCoach: ExamCoach | null = null;
+/** El recorrido del campamento: el maestro muestra el menú tras ganar el examen. */
+const campTour = new CampTour(uiRoot, () => uiRoot);
+/** Si el recorrido del campamento espera (`pendiente`) o ya se hizo (`hecho`). */
+const TOUR_KEY = 'crisol.tutorial.recorrido';
+/** Lo que tarda en empezar el recorrido: que el menú termine de entrar. */
+const TOUR_DELAY_MS = 1400;
+
+function tourState(): string | null {
+  try {
+    return localStorage.getItem(TOUR_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function setTourState(value: 'pendiente' | 'hecho'): void {
+  try {
+    localStorage.setItem(TOUR_KEY, value);
+  } catch {
+    // Sin almacenamiento (modo privado): el recorrido se podría repetir, nada más.
+  }
+}
+
+/** De vuelta en el menú tras ganar el examen: el maestro lo muestra, una sola vez. */
+function maybeStartTour(): void {
+  if (tourState() !== 'pendiente' || !profile.school) return;
+  const school = profile.school;
+  window.setTimeout(() => {
+    if (!menu.shown || campTour.open || match !== null) return;
+    campTour.start(school, () => setTourState('hecho'));
+  }, TOUR_DELAY_MS);
+}
 const lobby = new Lobby(
   uiRoot,
   () => void createRoom(),
@@ -618,6 +651,7 @@ function showMenu(): void {
     backToGrimoire = false;
     openGrimoire({ resume: true });
   }
+  maybeStartTour();
 }
 
 /** La Historia de tu Linaje, armada la primera vez que se pide. */
@@ -1247,6 +1281,7 @@ function stepMatch(current: MatchView): void {
     if (current.stage.kind === 'finished' && won && !tutorialProgress.has('examen')) {
       tutorialProgress.add('examen');
       masterBubble.hide();
+      if (tourState() !== 'hecho') setTourState('pendiente');
     }
   }
   if (damageNumbers || current instanceof TrainingMatch) {

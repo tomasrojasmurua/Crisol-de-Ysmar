@@ -44,6 +44,8 @@ export interface MasterTutorial {
   readonly stuck: string;
   /** En el examen, tu primera partida de verdad: lo que dice en cada momento nuevo. */
   readonly exam: ExamLines;
+  /** El recorrido del campamento (el menú) tras ganar el examen: cómo lo abre y cómo lo cierra. */
+  readonly tour: { readonly intro: string; readonly end: string };
 }
 
 /** Lo que el maestro dice durante el examen, la primera vez que pasa cada cosa. */
@@ -112,6 +114,10 @@ const TUTORIALS: Readonly<Record<ElementId, Omit<MasterTutorial, 'portrait'>>> =
       sudden: 'La zona se cierra y quema. Pelea o quémate.',
       retry: 'Perdiste. Bien: ahora sabes cuánto pesa. Otra vez.',
     },
+    tour: {
+      intro: 'Este es el campamento. Te muestro dónde está todo. Una vez.',
+      end: 'Ya sabes lo que hay. Ahora entra al Crisol y gana.',
+    },
   },
   tormenta: {
     shortName: 'Iskel',
@@ -165,6 +171,10 @@ const TUTORIALS: Readonly<Record<ElementId, Omit<MasterTutorial, 'portrait'>>> =
       glyph: 'Elige un Glifo. Te acompaña toda la partida, como yo.',
       sudden: 'El círculo se cierra y quema. Ve al centro, rápido.',
       retry: 'Perdiste, ¿y qué? Nadie se queda quieto. Revancha.',
+    },
+    tour: {
+      intro: 'Bienvenido al campamento. Un paseo rápido, que me aburro.',
+      end: 'Eso es todo. El Crisol te espera. Yo ya me fui.',
     },
   },
   marea: {
@@ -220,6 +230,10 @@ const TUTORIALS: Readonly<Record<ElementId, Omit<MasterTutorial, 'portrait'>>> =
       sudden: 'La zona se cierra y quema. El que espere afuera, cae.',
       retry: 'Lo anoto como lección, no como derrota. Otra vez.',
     },
+    tour: {
+      intro: 'Este es el campamento. Recuerda dónde está cada cosa.',
+      end: 'Ya lo sabes todo. Ve, y vuelve con tu nombre.',
+    },
   },
   raiz: {
     shortName: 'Madre Musgo',
@@ -274,6 +288,10 @@ const TUTORIALS: Readonly<Record<ElementId, Omit<MasterTutorial, 'portrait'>>> =
       sudden: 'La zona se cierra y quema, mijo. No te quedes en el borde.',
       retry: 'No pasa nada, mijo. Se aprende cayendo. Otra vez.',
     },
+    tour: {
+      intro: 'Este es el campamento, mijo. Te muestro la casa.',
+      end: 'Ya conoces la casa. Ahora ve, y abrígate.',
+    },
   },
   umbra: {
     shortName: 'El Velado',
@@ -327,6 +345,10 @@ const TUTORIALS: Readonly<Record<ElementId, Omit<MasterTutorial, 'portrait'>>> =
       glyph: 'Elige un Glifo. Te dura toda la partida. Nadie sabrá cuál.',
       sudden: 'La zona se cierra y quema. Ahora no hay dónde esconderse.',
       retry: 'Perdiste. Él cree que ya te conoce. Demuéstrale que no.',
+    },
+    tour: {
+      intro: 'El campamento. Te muestro lo que todos ven. Lo demás, después.',
+      end: 'Eso es lo que hay a la vista. Ve al Crisol.',
     },
   },
 };

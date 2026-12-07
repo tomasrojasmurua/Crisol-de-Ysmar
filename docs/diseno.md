@@ -332,6 +332,14 @@ armados para el linaje del jugador:
    y en la muerte súbita; `game/examCoach.ts`). Si pierdes, su frase te anima y Revancha lo
    repite; el tutorial queda hecho al ganarla.
 
+Al volver al menú tras ganar el examen, **el maestro recorre el campamento** (`ui/CampTour.ts`,
+una sola vez, `crisol.tutorial.recorrido`): Entrar al Crisol con sus modos y dificultad, Partida
+rápida, Con amigos, Historia, Grimorio (y su cinta Tu tríada), Entrenamiento y tu hechicero
+(Perfil y Vestidor). Lo demás se oscurece y no se toca; lo nombrado queda en un marco dorado y
+la franja del maestro va del lado contrario (arriba si abajo lo pisaría). Termina con Entrar al
+Crisol iluminado y su despedida. La primera vez, el Vestidor muestra solo nombre y aspecto (la
+Afinidad la fija el linaje) y una línea con lo que viene después.
+
 "Más técnicas" (varios rivales: saltar con el botón de duelo y soltar; choque y meteoro; estados
 y reacciones) quedan como capítulos opcionales. La primera vez parte del principio; después se
 elige el capítulo. Tu primera tríada se arma con lo del linaje apenas lo eliges.
