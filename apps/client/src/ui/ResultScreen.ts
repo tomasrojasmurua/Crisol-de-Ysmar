@@ -1,12 +1,23 @@
-import { masterOf } from '@crisol/content';
+import { masterOf, masterPortrait } from '@crisol/content';
 import type { Weave } from '@crisol/core';
+import type { WizardStory } from '../game/MatchStory';
 import type { LessonPage, MatchLesson } from '../game/matchLesson';
 import type { Counsel } from '../game/mentorAdvice';
 import { comboStepsView } from './comboSteps';
 import { el, query } from './dom';
-import { weaveOrbs } from './GrimoireBook';
+import { colorOf, weaveOrbs, withRecipes } from './GrimoireBook';
 import { type HighlightView, highlightCard } from './HighlightCard';
+import { elementIcon } from './icons';
 import { MENU_ICONS } from './menuIcons';
+import {
+  beastsTab,
+  damageTab,
+  formatNumber,
+  lifeTab,
+  MATCH_TABS,
+  type MatchTab,
+  spellsTab,
+} from './resultTabs';
 import { setTitle } from './titleArt';
 
 export type Outcome = 'win' | 'loss' | 'draw';
@@ -39,6 +50,26 @@ export interface ResultPlayer {
    * vez de un marcador aparte que no cabría con 6 magos.
    */
   readonly rounds?: { readonly wins: number; readonly winner: boolean } | undefined;
+  /** Para las pestañas de la partida (sin ellos, la pestaña muestra lo que hay). */
+  readonly taken?: number;
+  readonly reactions?: number;
+  readonly beasts?: number;
+  /** Sus hechizos más usados, con cuántas veces salió cada uno. */
+  readonly spells?: readonly {
+    readonly name: string;
+    readonly weave: Weave;
+    readonly count: number;
+  }[];
+  /** Cómo fue su partida en el tiempo (ver `MatchStory`). */
+  readonly story?: WizardStory | undefined;
+}
+
+/** El eje del tiempo de la partida: cuánto duró y dónde empezó cada ronda (en segundos). */
+export interface ResultTimeline {
+  readonly duration: number;
+  readonly rounds: readonly number[];
+  /** Cada cuántos segundos hay un punto en `WizardStory.damage`. */
+  readonly sample: number;
 }
 
 /** Una página del Grimorio que se abre desde el resultado. */
@@ -93,6 +124,8 @@ export interface ResultSummary {
   readonly replay?: boolean | undefined;
   /** Lo nuevo para tu Grimorio; sin nada que mostrar, la franja no aparece. */
   readonly grimoire?: ResultGrimoire | undefined;
+  /** El tiempo de la partida, para los gráficos; sin él no hay pestañas de detalle. */
+  readonly timeline?: ResultTimeline | undefined;
 }
 
 /** Cómo salió el combate de la Historia, bajo el título. */
@@ -123,6 +156,12 @@ export type Opinion = (typeof OPINIONS)[number];
 
 /** Recibe la opinión al tocarla y, si escribe algo, el comentario aparte. */
 export type OpinionSink = (opinion: Opinion | null, comment: string) => void;
+
+/** El paso del final que se ve. */
+type ResultStep = 'verdict' | 'match' | 'close';
+
+/** Cuánto se queda el veredicto antes de pasar solo a la partida. */
+const VERDICT_MS = 3500;
 
 const TITLES: Record<Outcome, string> = { win: 'Victoria', loss: 'Derrota', draw: 'Empate' };
 
@@ -162,7 +201,18 @@ export class ResultScreen {
   private readonly detail: HTMLElement;
   private readonly score: HTMLElement;
   private readonly master: HTMLElement;
-  private readonly card: HTMLElement;
+  /** Los tres pasos del final: el veredicto, la partida (pestañas) y lo que sigue. */
+  private step: ResultStep = 'verdict';
+  private readonly tabs: HTMLElement;
+  private readonly summaryTab: HTMLElement;
+  private readonly detailTab: HTMLElement;
+  private readonly counsel: HTMLElement;
+  private readonly call: HTMLElement;
+  private readonly minis: HTMLElement[];
+  private shown: ResultSummary | null = null;
+  private verdictTimer: number | undefined;
+  /** La pregunta de cómo se jugó espera al último paso, para no tapar el veredicto. */
+  private opinionWaiting: OpinionSink | null = null;
   private readonly players: HTMLElement;
   private readonly highlight: HTMLElement;
   private readonly rematchNote: HTMLElement;
@@ -202,8 +252,7 @@ export class ResultScreen {
     this.root = el('div', 'hud-result');
     this.root.hidden = true;
     this.root.innerHTML = `
-      <div class="hud-result-card">
-        <div class="hud-result-main">
+      <div class="hud-result-verdict">
         <div class="hud-result-crest"></div>
         <h2></h2>
         <p class="hud-result-detail"></p>
@@ -213,19 +262,45 @@ export class ResultScreen {
           <blockquote></blockquote>
           <figcaption></figcaption>
         </figure>
-        <nav class="hud-result-grimoire" aria-label="Para tu Grimorio" hidden></nav>
-        <p class="hud-result-rematch" hidden></p>
-        <div class="hud-result-actions">
-          <button type="button" class="primary rematch">${MENU_ICONS.rematch}<span>Revancha</span></button>
-          <button type="button" class="secondary to-menu">${MENU_ICONS.leave}<span class="to-menu-label">Menú</span></button>
-        </div>
-        </div>
-        <div class="hud-result-side">
-        <div class="hud-result-highlight"></div>
-        <section class="hud-result-players" aria-label="Resumen de la partida" hidden></section>
-        <ul class="hud-result-perf" hidden></ul>
-        </div>
+        <p class="hud-result-tap">Toca para seguir</p>
       </div>
+      <section class="hud-result-match" aria-label="La partida">
+        <header class="hud-result-match-head">
+          <span class="hud-result-mini"></span>
+          <nav class="hud-result-tabs" role="tablist" aria-label="La partida"></nav>
+        </header>
+        <div class="hud-result-panel">
+          <div class="hud-result-summary">
+            <header class="result-tab-head">
+              <h3 class="result-tab-title">Resumen</h3>
+              <p class="result-tab-note">Lo que hizo cada uno · en oro, lo mejor de la partida</p>
+            </header>
+            <div class="hud-result-summary-body">
+              <div class="hud-result-highlight"></div>
+              <section class="hud-result-players" aria-label="Resumen de la partida" hidden></section>
+            </div>
+          </div>
+          <div class="hud-result-detail-tab" hidden></div>
+        </div>
+        <footer class="hud-result-match-foot">
+          <button type="button" class="primary hud-result-continue"><span>Seguir</span></button>
+        </footer>
+      </section>
+      <section class="hud-result-close">
+        <div class="hud-result-counsel" hidden></div>
+        <div class="hud-result-end">
+          <span class="hud-result-mini"></span>
+          <nav class="hud-result-grimoire" aria-label="Para tu Grimorio" hidden></nav>
+          <p class="hud-result-rematch" hidden></p>
+          <div class="hud-result-actions">
+            <button type="button" class="primary rematch">${MENU_ICONS.rematch}<span>Revancha</span></button>
+            <button type="button" class="secondary to-menu">${MENU_ICONS.leave}<span class="to-menu-label">Menú</span></button>
+          </div>
+          <button type="button" class="hud-result-back">Ver la partida</button>
+          <ul class="hud-result-perf" hidden></ul>
+        </div>
+      </section>
+      <p class="hud-result-call" hidden></p>
       <div class="hud-result-opinion" hidden>
         <div class="hud-result-opinion-card" role="dialog" aria-label="Cómo se jugó">
           <h3 class="hud-result-opinion-title">¿Cómo se jugó?</h3>
@@ -249,7 +324,16 @@ export class ResultScreen {
     this.detail = query(this.root, '.hud-result-detail');
     this.score = query(this.root, '.hud-result-score');
     this.master = query(this.root, '.hud-result-master');
-    this.card = query(this.root, '.hud-result-card');
+    this.tabs = query(this.root, '.hud-result-tabs');
+    this.summaryTab = query(this.root, '.hud-result-summary');
+    this.detailTab = query(this.root, '.hud-result-detail-tab');
+    this.counsel = query(this.root, '.hud-result-counsel');
+    this.call = query(this.root, '.hud-result-call');
+    this.minis = [...this.root.querySelectorAll<HTMLElement>('.hud-result-mini')];
+    // El veredicto se pasa tocando en cualquier parte (o solo, a los pocos segundos).
+    query(this.root, '.hud-result-verdict').addEventListener('click', () => this.advance());
+    query(this.root, '.hud-result-continue').addEventListener('click', () => this.setStep('close'));
+    query(this.root, '.hud-result-back').addEventListener('click', () => this.setStep('match'));
     this.players = query(this.root, '.hud-result-players');
     this.highlight = query(this.root, '.hud-result-highlight');
     this.rematchNote = query(this.root, '.hud-result-rematch');
@@ -305,6 +389,11 @@ export class ResultScreen {
    * saltar; mientras está abierto, la revancha espera.
    */
   askOpinion(sink: OpinionSink): void {
+    if (this.step !== 'close') {
+      this.opinionWaiting = sink;
+      return;
+    }
+    this.opinionWaiting = null;
     this.opinionSink = sink;
     this.chosen = null;
     for (const chip of this.opinionOptions.children) chip.classList.remove('selected');
@@ -393,12 +482,11 @@ export class ResultScreen {
     const count = summary.players.length;
     const columns = count === 2 || count === 4 ? 2 : Math.min(3, count);
     this.players.dataset.columns = String(columns);
-    // Con la jugada y dos filas de cuadros, la columna baja para no quedar bajo Pausa.
-    this.card.classList.toggle('with-highlight', this.highlight.childElementCount > 0);
-    this.card.classList.toggle('two-rows', count > columns);
-    this.card.classList.toggle('with-players', count > 0);
-    // Por equipos el marcador va además a la izquierda: en celulares bajos se aprieta esa columna.
-    this.card.classList.toggle('with-teams', count > 0 && summary.teams.length > 0);
+    this.summaryTab.classList.toggle('two-rows', count > columns);
+    this.root.classList.toggle('with-match', count > 0);
+    for (const mini of this.minis) setTitle(mini, TITLES[summary.outcome]);
+    this.shown = summary;
+    this.renderTabs(summary);
     this.renderGrimoire(summary.grimoire);
     const master = summary.master;
     this.master.hidden = !master;
@@ -420,16 +508,89 @@ export class ResultScreen {
     this.opinionPending = false;
     this.rematchKey = '-';
     this.setRematch(null);
+    this.opinionWaiting = null;
     this.root.hidden = false;
+    this.setStep('verdict');
+  }
+
+  /** Pasa al siguiente paso: del veredicto a la partida (si hay resumen) o a lo que sigue. */
+  private advance(): void {
+    if (this.step !== 'verdict') return;
+    this.setStep(this.shown?.players.length ? 'match' : 'close');
+  }
+
+  private setStep(step: ResultStep): void {
+    window.clearTimeout(this.verdictTimer);
+    this.step = step;
+    this.root.dataset.step = step;
+    if (step === 'verdict') this.armVerdict();
+    if (step === 'close' && this.opinionWaiting) this.askOpinion(this.opinionWaiting);
+    this.renderRematch();
+  }
+
+  /** El veredicto se queda unos segundos (si se ve: no mientras pasa la repetición). */
+  private armVerdict(): void {
+    window.clearTimeout(this.verdictTimer);
+    if (this.root.hidden || this.step !== 'verdict') return;
+    this.verdictTimer = window.setTimeout(() => this.advance(), VERDICT_MS);
+  }
+
+  /** Las pestañas de la partida: Resumen siempre; las demás, con la partida contada. */
+  private renderTabs(summary: ResultSummary): void {
+    const timeline = summary.timeline;
+    const tabs = timeline ? MATCH_TABS : MATCH_TABS.filter((t) => t.id === 'summary');
+    this.tabs.hidden = tabs.length < 2;
+    this.tabs.replaceChildren(
+      ...tabs.map((tab) => {
+        const button = el('button', 'hud-result-tab', tab.label) as HTMLButtonElement;
+        button.type = 'button';
+        button.setAttribute('role', 'tab');
+        button.dataset.tab = tab.id;
+        button.addEventListener('click', () => this.openTab(tab.id));
+        return button;
+      }),
+    );
+    this.openTab('summary');
+  }
+
+  private openTab(id: MatchTab): void {
+    const summary = this.shown;
+    if (!summary) return;
+    for (const button of this.tabs.children) {
+      const on = (button as HTMLElement).dataset.tab === id;
+      button.classList.toggle('selected', on);
+      button.setAttribute('aria-selected', String(on));
+    }
+    this.summaryTab.hidden = id !== 'summary';
+    this.detailTab.hidden = id === 'summary';
+    const timeline = summary.timeline;
+    if (id === 'summary' || !timeline) {
+      this.detailTab.replaceChildren();
+      return;
+    }
+    const players = summary.players;
+    const view =
+      id === 'damage'
+        ? damageTab(players, timeline)
+        : id === 'life'
+          ? lifeTab(players)
+          : id === 'beasts'
+            ? beastsTab(players, timeline)
+            : spellsTab(players);
+    this.detailTab.replaceChildren(view);
   }
 
   /** Solo lo saca de la vista (la repetición pasa por encima) o lo devuelve, tal como estaba. */
   setHidden(hidden: boolean): void {
     this.root.hidden = hidden;
+    if (hidden) window.clearTimeout(this.verdictTimer);
+    else this.armVerdict();
   }
 
   hide(): void {
     this.root.hidden = true;
+    window.clearTimeout(this.verdictTimer);
+    this.opinionWaiting = null;
     this.perf.hidden = true;
     this.opinion.hidden = true;
     this.opinionSink = null;
@@ -461,6 +622,10 @@ export class ResultScreen {
     this.rematchButton.classList.toggle('called', !waiting && othersAsked > 0);
     this.rematchNote.textContent = status ? rematchText(status, othersAsked) : '';
     this.rematchNote.hidden = this.rematchNote.textContent === '';
+    // Mientras miras el veredicto o la partida, un aviso discreto si otro ya pidió revancha.
+    this.call.textContent =
+      this.step !== 'close' && othersAsked > 0 ? this.rematchNote.textContent : '';
+    this.call.hidden = this.call.textContent === '';
   }
 
   /**
@@ -471,25 +636,44 @@ export class ResultScreen {
     const chips: { kicker: string; signs: HTMLElement; name: string; page: ResultPage }[] = [];
     const counsel = grimoire?.counsel;
     const lesson = counsel ? null : grimoire?.lesson;
-    let lead: ResultPage | null = null;
+    // El consejo (o, sin él, la lección) va al frente, en grande: es lo que el maestro quiere que
+    // leas antes de volver a jugar.
+    this.counsel.hidden = !counsel && !lesson;
+    this.counsel.replaceChildren();
     if (counsel) {
-      const signs = el('span', 'hud-result-grimoire-lesson');
-      signs.innerHTML = MENU_ICONS.grimoire;
-      lead = { kind: 'counsel' };
-      chips.push({
-        kicker: `${masterOf(counsel.master).name.split(',')[0]} te aconseja`,
-        signs,
-        name: counsel.line,
-        page: lead,
-      });
+      const master = masterOf(counsel.master);
+      this.counsel.style.setProperty('--master', colorOf(counsel.master));
+      // Su retrato a un lado, en un marco de arco: quien te habla tiene cara.
+      const portrait = el('img', 'hud-result-counsel-portrait') as HTMLImageElement;
+      portrait.alt = master.name;
+      portrait.decoding = 'async';
+      portrait.src = `/historia/retratos/${masterPortrait(counsel.master)}.webp`;
+      portrait.addEventListener('error', () => portrait.remove());
+      const kicker = el('span', 'hud-result-counsel-kicker');
+      kicker.innerHTML = elementIcon(counsel.master);
+      kicker.append(el('span', '', 'Tu maestro te aconseja'));
+      const words = el('div', 'hud-result-counsel-words');
+      words.append(
+        kicker,
+        el('h3', 'hud-result-counsel-line', counsel.line),
+        withRecipes(counsel.todo, 'hud-result-counsel-text'),
+        this.counselButton({ kind: 'counsel' }),
+      );
+      // Bajo el retrato, quién es: "Vesk, la Salamandra".
+      const figure = el('figure', 'hud-result-counsel-figure');
+      figure.append(portrait, el('figcaption', '', master.name));
+      this.counsel.append(figure, words);
+    } else if (lesson) {
+      this.counsel.style.removeProperty('--master');
+      const words = el('div', 'hud-result-counsel-words');
+      words.append(
+        el('span', 'hud-result-counsel-kicker', lesson.kicker),
+        el('h3', 'hud-result-counsel-line', lesson.text),
+        this.counselButton(lesson.page),
+      );
+      this.counsel.append(words);
     }
-    if (lesson) {
-      lead = lesson.page;
-      // Sin los signos del tejido: un hechizo rival que no descubriste no regala su receta.
-      const signs = el('span', 'hud-result-grimoire-lesson');
-      signs.innerHTML = MENU_ICONS.grimoire;
-      chips.push({ kicker: lesson.kicker, signs, name: lesson.text, page: lesson.page });
-    }
+    this.root.classList.toggle('with-counsel', !this.counsel.hidden);
     for (const combo of grimoire?.combos ?? []) {
       chips.push({
         kicker: 'Combo nuevo',
@@ -507,8 +691,7 @@ export class ResultScreen {
       });
     }
     // Sin nada nuevo queda igual una puerta al libro: para leer mientras esperas la revancha.
-    this.grimoire.hidden = grimoire === undefined;
-    this.card.classList.toggle('with-grimoire', grimoire !== undefined);
+    this.grimoire.hidden = grimoire === undefined || (chips.length === 0 && !this.counsel.hidden);
     if (grimoire && chips.length === 0) {
       const open = el('button', 'hud-result-grimoire-chip open') as HTMLButtonElement;
       open.type = 'button';
@@ -527,7 +710,6 @@ export class ResultScreen {
     const items = shown.map((chip) => {
       const button = el('button', 'hud-result-grimoire-chip') as HTMLButtonElement;
       button.type = 'button';
-      button.classList.toggle('lesson', chip.page === lead);
       const text = el('span', 'hud-result-grimoire-text');
       text.append(
         el('span', 'hud-result-grimoire-kicker', chip.kicker),
@@ -558,6 +740,16 @@ export class ResultScreen {
     this.grimoire.replaceChildren(...(chips.length > 0 ? [title, ...items] : []));
   }
 
+  /** "Ver en el Grimorio": abre la página del consejo o de la lección. */
+  private counselButton(page: ResultPage): HTMLButtonElement {
+    const open = el('button', 'secondary hud-result-counsel-open') as HTMLButtonElement;
+    open.type = 'button';
+    open.innerHTML = MENU_ICONS.grimoire;
+    open.append(el('span', '', 'Ver en el Grimorio'));
+    open.addEventListener('click', () => this.onGrimoire?.(page));
+    return open;
+  }
+
   private teamScore(team: ResultTeam, roundsToWin: number): HTMLElement {
     const group = el(
       'div',
@@ -568,9 +760,6 @@ export class ResultScreen {
     return group;
   }
 }
-
-/** Daño con miles separados por punto, como se lee en Chile. */
-const formatNumber = (value: number): string => Math.round(value).toLocaleString('es-CL');
 
 /** Los rombos de las rondas ganadas, como en la cinta de ronda. */
 function roundPips(wins: number, roundsToWin: number): HTMLElement {

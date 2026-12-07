@@ -33,6 +33,7 @@ import type {
   ResultPath,
   ResultPlayer,
   ResultTeam,
+  ResultTimeline,
 } from '../ui/ResultScreen';
 import { spellNumbers } from '../ui/spellFacts';
 import type { BattlePlans } from './BattlePlan';
@@ -46,6 +47,7 @@ import { MatchFeed } from './MatchFeed';
 import { MatchMoments } from './MatchMoments';
 import { MatchReading } from './MatchReading';
 import type { MatchRenderer } from './MatchRenderer';
+import { MatchStory, STORY_SAMPLE_SECONDS, type StoryData } from './MatchStory';
 import type { MatchView } from './MatchView';
 import type { MentorMemory } from './MentorMemory';
 import { masterQuote } from './masterLine';
@@ -120,6 +122,8 @@ export class MatchFlow {
   private comboHits = new Map<string, number>();
   /** Lo que el maestro ve de esta partida (null en Entrenamiento). */
   private reading: MatchReading | null = null;
+  /** La partida contada para todos (el resumen tras el resultado). */
+  private story: MatchStory | null = null;
   /** Qué trabajo hace cada hechizo, según la prueba (se calcula una vez por hechizo). */
   private readonly jobs = new Map<SpellId, string | null>();
 
@@ -149,6 +153,7 @@ export class MatchFlow {
     this.casts = new Map();
     this.comboHits = new Map();
     this.reading = null;
+    this.story = null;
   }
 
   /** Qué trabajo hace un hechizo (proyectil, invocación, zona…), guardado tras la primera vez. */
@@ -193,6 +198,8 @@ export class MatchFlow {
         playing: current.stage.kind === 'playing',
         round: current.roundNumber,
       });
+      this.story ??= new MatchStory();
+      this.story.onStep({ events, state: current.state, round: current.roundNumber });
       for (const event of events) {
         if (event.type !== 'cast' || event.wizardId !== me) continue;
         const key = weaveKey(event.weave);
@@ -410,6 +417,7 @@ export class MatchFlow {
         highlight: best,
         replay: clip?.highlight != null,
         grimoire: this.forGrimoire(counsel),
+        timeline: players.length > 0 && this.story ? timeline(this.story.data) : undefined,
       });
       this.addToProfile(current, outcome);
       this.deps.hud.showPerf(this.deps.diagnostics.report());
@@ -605,6 +613,7 @@ export class MatchFlow {
     };
     const rows = [...summary.stats].sort((a, b) => rank(a.id) - rank(b.id) || a.id - b.id);
     const topDamage = Math.max(0, ...rows.map((r) => r.damage));
+    const story = this.story?.data;
     return rows.map((row) => {
       const favorite = favoriteSpell(row);
       const weave = favorite ? SPELL_WEAVES[favorite] : null;
@@ -618,6 +627,18 @@ export class MatchFlow {
         casts: row.casts,
         favorite: weave ? { name: spellName(weave), weave } : null,
         top: topDamage > 0 && row.damage === topDamage,
+        taken: row.taken,
+        reactions: row.reactions,
+        beasts: row.beasts,
+        spells: (Object.entries(row.spells) as [SpellId, number][])
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, RESULT_SPELLS)
+          .map(([id, count]) => ({
+            name: spellName(SPELL_WEAVES[id]),
+            weave: SPELL_WEAVES[id],
+            count,
+          })),
+        story: story?.wizards.get(row.id),
         rounds: solo(current)
           ? {
               wins: current.series.wins[teamOf(row.id)] ?? 0,
@@ -672,6 +693,14 @@ export class MatchFlow {
     });
     return [...teams.filter((t) => t.own), ...teams.filter((t) => !t.own)];
   }
+}
+
+/** Cuántos hechizos de cada mago se muestran en la pestaña de Hechizos. */
+const RESULT_SPELLS = 4;
+
+/** El eje del tiempo del resumen: cuánto duró y dónde empezó cada ronda. */
+function timeline(data: StoryData): ResultTimeline {
+  return { duration: data.duration, rounds: data.rounds, sample: STORY_SAMPLE_SECONDS };
 }
 
 /** Cada mago por su cuenta (1v1 y todos contra todos): el marcador lleva nombres, no equipos. */
