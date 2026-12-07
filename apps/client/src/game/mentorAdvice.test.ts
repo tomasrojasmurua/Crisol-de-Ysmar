@@ -55,7 +55,7 @@ describe('counsel', () => {
     expect(c?.kind).toBe('use');
     expect(c?.line).toBe('Usa Paso cuando veas venir el proyectil');
     expect(c?.saw).toContain('120');
-    expect(c?.todo).toContain('Tormenta');
+    expect(c?.todo).toContain('Paso ([[tormenta]])');
     expect(c?.spell).toBe(weaveKey(W.step));
     expect(c?.opener).toMatch(/aprendiz/);
   });
@@ -66,10 +66,10 @@ describe('counsel', () => {
     const knows = counsel(input({ triad, known: [W.spark, W.fireball, W.step] }, read));
     expect(knows?.line).toBe('Usa Paso cuando veas venir el proyectil');
     expect(knows?.why).toContain('no hay que cambiarla');
-    expect(knows?.todo).toContain('Tormenta');
+    expect(knows?.todo).toContain('[[tormenta]]');
     expect(knows?.trial).toBeUndefined();
     const not = counsel(input({ triad, known: [W.spark, W.fireball] }, read));
-    expect(not?.todo).not.toContain('Tormenta');
+    expect(not?.todo).not.toContain('[[');
   });
 
   it('con los números de una partida real (daño de todos lados), igual ve lo esquivable', () => {
