@@ -8,8 +8,14 @@ const ROUNDING = 0.15;
 const MAX_GAP_MS = 100;
 /** Menos que esto entre dos llamadas no es una pantalla de verdad (ninguna pasa de 240 Hz). */
 const MIN_GAP_MS = 4;
-/** El ritmo de la pantalla se recuerda por tramos de este largo (puede cambiar, ver abajo). */
-const WINDOW_MS = 1000;
+/** Cuántos huecos entre llamadas se recuerdan para saber el ritmo de la pantalla (~1 s a 60 Hz). */
+const GAPS_KEPT = 48;
+/** Cada cuántos huecos nuevos se vuelve a calcular el ritmo. */
+const RECOMPUTE_EVERY = 8;
+/** Con menos huecos que esto todavía no se sabe el ritmo: se dibuja en cada llamada. */
+const MIN_GAPS = 8;
+/** El ritmo es el hueco que deja por debajo a esta parte de los huecos recordados. */
+const RATE_PERCENTILE = 0.4;
 
 /**
  * Decide si este cuadro de la pantalla se dibuja o se salta, para no pasar de un tope de
@@ -18,19 +24,28 @@ const WINDOW_MS = 1000;
  * Siempre dibuja uno de cada N cuadros de la pantalla, con N entero: así el ritmo queda parejo.
  * Con un tope por tiempo, una pantalla de 90 Hz quedaba en 45 fps disparejos; ahora va a 90.
  *
- * El ritmo de la pantalla es el hueco más corto entre llamadas del último segundo, no el
- * promedio: cuando dibujar un cuadro tarda más que un cuadro de 120 Hz, la llamada siguiente
- * llega dos cuadros después, y el promedio (8 y 17 ms, unos 12) hacía creer que la pantalla era
- * de 80 Hz. Entonces se dibujaba en cada llamada: en un Galaxy A35 el juego iba a 120 cuadros
- * a ratos y a 60 a ratos, con el doble de trabajo gráfico y un ritmo disparejo.
- * Por la misma razón se cuentan los cuadros de pantalla que pasaron, no las llamadas.
+ * El ritmo de la pantalla es el hueco que deja por debajo al 40% de los huecos del
+ * último segundo, no el promedio ni el más corto:
+ * - El promedio engaña cuando dibujar tarda más que un cuadro de 120 Hz: la llamada siguiente
+ *   llega dos cuadros después y el promedio (8 y 17 ms, unos 12) parecía una pantalla de 80 Hz.
+ *   Se dibujaba en cada llamada: en un Galaxy A35 el juego iba a 120 cuadros a ratos y a 60 a
+ *   ratos, con el doble de trabajo gráfico y un ritmo disparejo.
+ * - El más corto engaña con el vaivén de Safari: una llamada que llega 10 ms tarde deja la
+ *   siguiente a 7 ms, y una sola así hacía creer que el iPhone era de 150 Hz. Entonces se
+ *   saltaba cada llamada que llegaba un poco antes de tiempo: un cuadro de 33 ms, un jalón, unas
+ *   2 veces por segundo (el informe del 5 de diciembre decía "120 Hz", "150 Hz" y "180 Hz" en
+ *   iPhones que dibujan a 60).
+ * Por la misma razón se cuentan los cuadros de pantalla que pasaron, no las llamadas, y nunca se
+ * salta una llamada que llega cuando el cuadro ya tocaba (medio cuadro de pantalla de holgura).
  */
 export class FrameLimiter {
   private lastCall = Number.NaN;
-  private windowStart = Number.NaN;
-  /** El hueco más corto del tramo anterior y del que va (0 si aún no hay). */
-  private previousMin = 0;
-  private currentMin = 0;
+  private lastDrawn = Number.NaN;
+  /** Los últimos huecos entre llamadas, en ronda. */
+  private readonly gaps: number[] = [];
+  private nextGap = 0;
+  private sinceRecompute = 0;
+  private interval = 0;
   /** Cuadros de pantalla desde el último dibujado. */
   private elapsed = 0;
   /** De cuántos cuadros de pantalla se dibujó uno en la última llamada (1: todos). */
@@ -38,9 +53,7 @@ export class FrameLimiter {
 
   /** Cada cuánto llama la pantalla (ms); 0 si aún no se sabe. */
   get screenIntervalMs(): number {
-    if (this.previousMin === 0) return this.currentMin;
-    if (this.currentMin === 0) return this.previousMin;
-    return Math.min(this.previousMin, this.currentMin);
+    return this.interval;
   }
 
   /** Si toca dibujar en `now` con ese tope. Hay que llamarlo en cada cuadro de la pantalla. */
@@ -48,30 +61,35 @@ export class FrameLimiter {
     const gap = now - this.lastCall;
     this.lastCall = now;
     const counted = gap >= MIN_GAP_MS && gap < MAX_GAP_MS;
-    if (counted) this.remember(now, gap);
-    const screenMs = this.screenIntervalMs;
-    if (screenMs <= 0 || !counted) {
-      this.elapsed = 0;
-      this.every = 1;
-      return true;
-    }
+    if (counted) this.remember(gap);
+    const screenMs = this.interval;
+    if (screenMs <= 0 || !counted) return this.draw(now);
     const every = Math.max(1, Math.floor(1000 / screenMs / fps + ROUNDING));
     this.every = every;
+    if (every === 1) return this.draw(now);
     this.elapsed += Math.max(1, Math.round(gap / screenMs));
-    if (this.elapsed < every) return false;
+    if (this.elapsed < every && now - this.lastDrawn < (every - 0.5) * screenMs) return false;
+    return this.draw(now);
+  }
+
+  private draw(now: number): true {
     this.elapsed = 0;
+    this.lastDrawn = now;
+    if (this.interval <= 0) this.every = 1;
     return true;
   }
 
-  private remember(now: number, gap: number): void {
-    if (Number.isNaN(this.windowStart)) this.windowStart = now;
-    if (now - this.windowStart >= WINDOW_MS) {
-      // Un tramo nuevo: si la pantalla bajó de ritmo (ahorro de batería), se nota en un segundo.
-      this.previousMin = this.currentMin;
-      this.currentMin = 0;
-      this.windowStart = now;
-    }
-    this.currentMin = this.currentMin === 0 ? gap : Math.min(this.currentMin, gap);
+  private remember(gap: number): void {
+    if (this.gaps.length < GAPS_KEPT) this.gaps.push(gap);
+    else this.gaps[this.nextGap] = gap;
+    this.nextGap = (this.nextGap + 1) % GAPS_KEPT;
+    this.sinceRecompute += 1;
+    if (this.gaps.length < MIN_GAPS) return;
+    // Al principio se calcula en cada llamada; después, cada tanto (ordenar 48 números).
+    if (this.interval > 0 && this.sinceRecompute < RECOMPUTE_EVERY) return;
+    this.sinceRecompute = 0;
+    const sorted = [...this.gaps].sort((a, b) => a - b);
+    this.interval = sorted[Math.floor((sorted.length - 1) * RATE_PERCENTILE)] ?? 0;
   }
 }
 

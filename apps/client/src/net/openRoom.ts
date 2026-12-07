@@ -1,6 +1,7 @@
 import type { Controller } from '@crisol/core';
 import type { PlayerInfo } from '@crisol/protocol';
 import type { Diagnostics } from '../game/Diagnostics';
+import { preloadSkinnedWizard } from '../render/wizard/SkinnedWizard';
 import type { Hud } from '../ui/Hud';
 import type { Lobby } from '../ui/Lobby';
 import { leftRoom, rememberRoom } from './lastRoom';
@@ -34,6 +35,8 @@ export function openRoom(code: string, profile: NetProfile, deps: RoomDeps): Net
   rememberRoom(code);
   const room: NetMatch = new NetMatch(code, profile, deps.human, {
     players: (players, me) => {
+      // Los hechiceros de la sala bajan mientras se espera, no al empezar la partida.
+      if (!room.started) void preloadSkinnedWizard(players.map((p) => p.look.outfit));
       lobby.setPlayers(players, me, room.settings, room.hostId, room.quick, room.quickStartsAt);
       if (room !== deps.current()) return;
       if (room.started) {
