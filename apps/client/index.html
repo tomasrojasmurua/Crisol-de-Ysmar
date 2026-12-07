@@ -24,7 +24,11 @@
         align-items: center;
         justify-content: center;
         gap: 22px;
-        background: radial-gradient(ellipse at 50% 44%, #16121e, #07070c 72%);
+        /* El Crisol a lo lejos (5 KB): si todavía no llega, queda el degradado. */
+        background:
+          radial-gradient(ellipse at 50% 40%, rgba(22, 18, 30, 0.55), transparent 70%),
+          url("/carga/arranque.webp") center bottom / cover no-repeat,
+          #07070c;
         transition: opacity 0.4s ease-out;
       }
       .boot.gone {
