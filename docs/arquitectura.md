@@ -249,6 +249,17 @@ sombras. Reglas que lo sostienen:
   efectos fuera de la escena y se compilan sin bloquear (`compileAsync`); queda una pieza por
   sombreador para sostenerlos. Medido en la jungla: de 6 a 12 compilaciones en los primeros 45 s
   de partida (cada una, un tirón en un Android de gama media) a ninguna.
+- **Cada partida empieza tapada por la pantalla de carga** (`game/MatchLoader.ts`,
+  `ui/MatchLoading.ts`). Muestra el lugar, quiénes pelean, el Presagio y un consejo, y mientras
+  tanto baja los hechiceros de Meshy de todos los magos y compila la escena ya armada (mapa,
+  magos, bestias y santuarios) sin dibujarla; después la dibuja dos cuadros detrás de la pantalla
+  y recién ahí la deja ver. Contra la IA la partida espera quieta (al menos 1,5 s, a lo más 6 s);
+  en red la Sala no espera, así que se levanta apenas está lista (a lo más 2 s). Esos cuadros no
+  cuentan para la resolución adaptativa ni para el informe de la partida.
+- **Al abrir, la pantalla de arranque** (`index.html` y `platform/BootScreen.ts`): logo y una
+  barra que avanza sola mientras baja el código y después con lo que de verdad falta para ver el
+  menú completo (letras, pintura del campamento y tu hechicero). No agrega espera: se va a los
+  2,2 s de llegado el código aunque algo falte.
 - **Una textura que se repite distinto que su atlas vive siempre** (`primeFlow` en
   `render/vfxTextures.ts`). three.js guarda en la tarjeta una copia por cada forma de repetir una
   imagen y la borra al liberar la última vista que la usa. Las estelas que corren por el Huracán,

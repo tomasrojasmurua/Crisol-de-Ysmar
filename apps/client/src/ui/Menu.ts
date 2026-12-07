@@ -128,6 +128,8 @@ export class Menu {
   private readonly levelPicker: Dropdown;
   private readonly camp: HTMLElement;
   private readonly life: CampLife;
+  /** Se cumple cuando la pintura del campamento ya está a la vista (o no hay, o no cargó). */
+  private campLoaded: Promise<void> = Promise.resolve();
   /** El Linaje cuya ilustración ya se pidió, para no pedirla de nuevo. */
   private campFor: ElementId | null = null;
   /** Los íconos de arriba a la derecha (sonido, respaldo…), para sumarles otros desde afuera. */
@@ -392,6 +394,16 @@ export class Menu {
    * La sala con amigos va encima: del menú quedan el campamento (con su sonido) y tu mago, y lo
    * demás se apaga suave. Así no hay corte al entrar ni al volver.
    */
+  /** La pintura del campamento ya se ve (para la pantalla de arranque). */
+  get campReady(): Promise<void> {
+    return this.campLoaded;
+  }
+
+  /** Vuelve a tocar la entrada del menú (al irse la pantalla de arranque, que la tapaba). */
+  replayEntrance(): void {
+    if (!this.root.hidden) replayEntrance(this.root);
+  }
+
   showBehind(): void {
     Dropdown.closeAll();
     this.visible = true;
@@ -412,14 +424,18 @@ export class Menu {
     }
     const url = `/campamento/${school}.webp`;
     const image = new Image();
-    image.onload = () => {
-      if (this.campFor !== school) return;
-      this.life.show(school, image);
-      this.root.classList.add('has-camp', 'camp-fresh');
-      this.campShownAt = performance.now();
-      this.life.setRunning(!this.root.hidden);
-      this.fitCampWindow();
-    };
+    this.campLoaded = new Promise((resolve) => {
+      image.onload = () => {
+        resolve();
+        if (this.campFor !== school) return;
+        this.life.show(school, image);
+        this.root.classList.add('has-camp', 'camp-fresh');
+        this.campShownAt = performance.now();
+        this.life.setRunning(!this.root.hidden);
+        this.fitCampWindow();
+      };
+      image.onerror = () => resolve();
+    });
     image.src = url;
   }
 
