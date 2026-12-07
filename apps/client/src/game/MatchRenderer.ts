@@ -246,6 +246,7 @@ export class MatchRenderer {
       const shown =
         base.team !== player.team && base.statuses.disguised ? disguise(base, state.tick) : base;
       if (wizard.id === watched?.id && !hidden) watchedWeave = shown;
+      wizardView.local = wizard.id === player.id;
       wizardView.update(shown, pos.x, pos.z, time, delta, rules, hidden);
       audio.watchWeave(shown, pos, hidden);
       if (!hidden) view.effects.aura(wizard, pos.x, pos.z, delta);

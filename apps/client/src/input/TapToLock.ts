@@ -1,5 +1,6 @@
 import type { GameRules, MatchState, Vec2, Wizard } from '@crisol/core';
 import * as THREE from 'three';
+import { tap } from '../platform/haptics';
 import { canLock, nextLockTarget } from './lockTargets';
 import type { PlayerInput } from './PlayerInput';
 
@@ -59,7 +60,7 @@ export class TapToLock {
     );
     if (next === null || next === match.player.lockTarget) return;
     this.input.push({ type: 'lock', targetId: next });
-    navigator.vibrate?.(10);
+    tap(10);
   }
 
   /**
@@ -96,7 +97,7 @@ export class TapToLock {
     const chosen = best as { id: number; distance: number } | null;
     if (chosen && chosen.id !== player.lockTarget) {
       this.input.push({ type: 'lock', targetId: chosen.id });
-      navigator.vibrate?.(10);
+      tap(10);
     }
   }
 }

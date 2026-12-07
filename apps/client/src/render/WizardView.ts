@@ -9,6 +9,7 @@ import {
 import * as THREE from 'three';
 import { CastSigil } from './CastSigil';
 import { disposeTree, shared } from './dispose';
+import { freezeFor, impact } from './impact';
 import { elementColor, glow } from './palette';
 import { turnToward } from './turn';
 import { WeaveHalo } from './WeaveHalo';
@@ -89,6 +90,10 @@ export class WizardView {
   private readonly teamColor: THREE.Color;
   private lastHp = -1;
   private flash = 0;
+  /** Impacto nuevo: lo que queda del congelado del golpe grande, en segundos. */
+  private freeze = 0;
+  /** Impacto nuevo: el temblor del cuerpo tras un golpe grande (de 1 a 0). */
+  private tremble = 0;
   private lastX = 0;
   private lastZ = 0;
   /** Hacia dónde mira el cuerpo, girando suave (ver `turnToward`). */
@@ -108,6 +113,11 @@ export class WizardView {
   private shadowDouble = false;
   /** El anillo de equipo en el suelo; el retrato del menú lo apaga (ahí va una sombra). */
   showRing = true;
+  /**
+   * Es tu propio mago: un golpe que recibes no lo congela, para que lo que manejas con el
+   * pulgar nunca se vea detenido.
+   */
+  local = false;
 
   constructor(
     private readonly look: WizardLook,
@@ -273,6 +283,8 @@ export class WizardView {
     // Raíces profundas: hundido en el suelo hasta las rodillas.
     if (st.deepRooted) float -= 0.35;
     this.body.position.y = float;
+    this.body.position.x = 0;
+    this.body.position.z = 0;
     // Dormido, se inclina hacia adelante; en Surf y como pantera, va casi echado.
     this.body.rotation.x = st.asleep ? 0.45 : st.surfing || st.panther ? 0.7 : 0;
     // La pantera es baja y larga.
@@ -306,8 +318,25 @@ export class WizardView {
     if (drop > 0.9) this.flash = 1;
     // El goteo (quemadura, zonas) solo destella.
     if (drop >= 3 && alive) skinned?.hit();
+    // Impacto nuevo: en un golpe grande, el cuerpo del golpeado queda quieto un instante (solo
+    // su pose: su posición sigue a la partida, así que no se atrasa ni salta) y tiembla.
+    if (impact.on && alive && !this.local) {
+      const hold = freezeFor(drop);
+      if (hold > 0) {
+        this.freeze = Math.max(this.freeze, hold);
+        this.tremble = 1;
+        this.flash = 1.6;
+      }
+    }
     this.lastHp = wizard.hp;
     this.flash = Math.max(0, this.flash - deltaSeconds * 6);
+    if (this.tremble > 0) {
+      // Un temblor de lado a lado que se apaga en un quinto de segundo.
+      const side = Math.sin(timeSeconds * 95) * 0.06 * this.tremble;
+      this.body.position.x = side * Math.cos(this.yaw);
+      this.body.position.z = -side * Math.sin(this.yaw);
+      this.tremble = Math.max(0, this.tremble - deltaSeconds * 5);
+    }
     if (skinned) this.tint(skinned.material.emissive, wizard, timeSeconds);
 
     this.frost.visible = (st.slow !== undefined || st.soaked !== undefined) && alive;
@@ -330,7 +359,14 @@ export class WizardView {
 
     if (skinned && this.body.visible && this.group.visible) {
       const distance = WizardView.viewFrom.distanceTo(this.group.position);
-      skinned.update(deltaSeconds, { moving, channeling: channel !== null, alive }, distance);
+      // Congelado: la animación no avanza mientras dura (50 a 80 ms).
+      const frozen = this.freeze > 0;
+      this.freeze = Math.max(0, this.freeze - deltaSeconds);
+      skinned.update(
+        frozen ? 0 : deltaSeconds,
+        { moving, channeling: channel !== null, alive },
+        distance,
+      );
     }
   }
 

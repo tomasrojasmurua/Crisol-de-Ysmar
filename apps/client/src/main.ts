@@ -69,6 +69,7 @@ import { ProfileBackup } from './platform/backup';
 import { confirmBoot } from './platform/bootGuard';
 import { reportProblem, startErrorReports } from './platform/ErrorReporter';
 import { gpuInfo } from './platform/gpuTier';
+import { tap } from './platform/haptics';
 import { adoptCarriedProgress } from './platform/homeScreen';
 import { enterImmersive, ScreenAwake } from './platform/mobile';
 import { AutoQuality } from './render/AutoQuality';
@@ -203,7 +204,7 @@ const menuPortrait = new MenuPortrait(rules);
 const diagnostics = new Diagnostics(uiRoot, audio.engine, renderer);
 const blindVeil = new BlindVeil(uiRoot);
 const hurtEdge = new HurtEdge(uiRoot);
-const comboCallouts = new ComboCallouts(uiRoot);
+const comboCallouts = new ComboCallouts(uiRoot, obstacles);
 const hitFeedback = new HitFeedback({
   damage: (amount, targetId) => comboCallouts.showDamage(amount, targetId),
   status: (word, targetId) => comboCallouts.showStatus(word, targetId),
@@ -531,7 +532,7 @@ uiRoot.addEventListener('click', (event) => {
   else if (school && button.closest('.menu-entry, .menu-tab, .menu-link')) audio.menuTouch(school);
   else audio.click();
   // Y un toque corto en la mano (Android; el iPhone no deja): las placas, un poco más firme.
-  navigator.vibrate?.(button.classList.contains('primary') ? 12 : 6);
+  tap(button.classList.contains('primary') ? 12 : 6);
 });
 // Safari en iPhone solo pinta `:active` (los botones que se hunden) si alguien escucha el toque.
 document.addEventListener('touchstart', () => {}, { passive: true });
