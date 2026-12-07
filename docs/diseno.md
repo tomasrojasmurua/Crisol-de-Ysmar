@@ -227,6 +227,29 @@ sin chocar.
   chocan con medio metro más de margen que el que tienen para pegarle a un mago
   (`interactions.clash.margin`). No es una reacción ni cuenta para el Grimorio.
 
+## El final de la partida, en tres pasos
+
+Tras la repetición, el resultado se ve por pasos (`ui/ResultScreen.ts`, `data-step`), uno a la vez
+y a pantalla completa:
+
+1. **El veredicto:** Victoria, Derrota o Empate, el marcador y la frase de tu maestro, firmada.
+   Pasa solo a los 3,5 s (si se ve: no mientras pasa la repetición) o al tocar.
+2. **La partida:** pestañas para compararla con los demás y conversarla. **Resumen** (la jugada
+   de la partida y el cuadro de cada mago), **Daño** (una línea por mago con el daño que llevaba
+   hecho en el tiempo, las rondas marcadas y un punto en cada derribo; tocar o arrastrar muestra
+   cuánto llevaba cada uno en ese segundo), **Vida** (recibido, recuperado con curas y robo de
+   vida, y golpes que atajó un escudo), **Bestias** (una línea de tiempo por mago con el signo de
+   cada bestia que remató; el Guardián más grande; con anillo, las robadas: otro bando la golpeó
+   en los últimos 5 s) y **Hechizos** (los 4 más usados de cada uno, con cuántas veces, y sus
+   reacciones). Lo cuenta `game/MatchStory.ts` mirando a todos los magos, sin tocar la partida
+   ni la red. "Seguir" lleva al último paso. En Entrenamiento no hay este paso.
+3. **Lo que sigue:** el consejo de tu maestro al frente, en grande ("Vesk te aconseja", el
+   consejo, qué hacer con la receta en signos y "Ver en el Grimorio"); sin consejo, la lección.
+   Al lado, lo nuevo para tu Grimorio, Revancha, Menú y "Ver la partida" (vuelve al paso 2).
+
+En red, si otro pide revancha mientras miras los pasos 1 o 2, arriba aparece un aviso discreto; la
+pregunta "¿Cómo se jugó?" espera al paso 3.
+
 ## La mejor jugada
 
 Al terminar cada ronda, bajo el aviso de quién la ganó, sale **la jugada de la ronda**; en la
