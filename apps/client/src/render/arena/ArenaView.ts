@@ -23,6 +23,15 @@ import {
 } from './textures';
 
 const BACKGROUND = '#0d0d18';
+/** La niebla de siempre: la jungla se pierde a lo lejos. */
+const FOG_DENSITY = 0.02;
+/**
+ * La niebla del Vestidor: espesa, para que el mago quede solo sobre la piedra y todo lo demás
+ * (las columnas, los árboles) se funda en lo oscuro. Los braseros siguen brillando a lo lejos.
+ */
+const STUDIO_FOG_DENSITY = 0.085;
+/** Color de esa niebla: el del cielo a media altura, para que no quede una línea de horizonte. */
+const STUDIO_FOG_COLOR = '#131628';
 const PILLAR_COUNT = 10;
 /** Lado de la zona con sombras alrededor del jugador: en el celular no alcanza para todo el mapa. */
 const SHADOW_EXTENT = 24;
@@ -55,6 +64,9 @@ export class ArenaView {
   private readonly moon = new THREE.DirectionalLight('#b8c2ff', 2.4);
   /** Lo que depende del tamaño de la arena: senderos, murete, columnas y ruinas lejanas. */
   private readonly layout = new THREE.Group();
+  private readonly fog = new THREE.FogExp2(BACKGROUND, FOG_DENSITY);
+  /** Un charco de luz cálida bajo el mago del Vestidor, como el de una vela. */
+  private readonly studioPool: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly groundTexture: THREE.Texture;
   private layoutKey = '';
   /** Los bordes ya armados, por radio y senderos (ver `setLayout`). */
@@ -67,7 +79,7 @@ export class ArenaView {
   ) {
     const scene = this.scene;
     scene.background = new THREE.Color(BACKGROUND);
-    scene.fog = new THREE.FogExp2(BACKGROUND, 0.02);
+    scene.fog = this.fog;
 
     scene.add(createSky());
     this.stars = createStars();
@@ -117,6 +129,40 @@ export class ArenaView {
     rune.renderOrder = 1;
     scene.add(rune);
 
+    this.studioPool = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.2, 4.2),
+      new THREE.MeshBasicMaterial({
+        map: createGlowTexture(),
+        color: '#7a5a34',
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -4,
+      }),
+    );
+    this.studioPool.rotation.x = -Math.PI / 2;
+    this.studioPool.position.y = 0.027;
+    this.studioPool.renderOrder = 1;
+    // Y en el centro, una sombra suave a los pies: sin ella el mago parece flotar.
+    const contact = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      new THREE.MeshBasicMaterial({
+        map: this.studioPool.material.map,
+        color: '#000000',
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+      }),
+    );
+    contact.position.z = 0.001;
+    // Después del charco (que suma luz): si no, el charco la borra.
+    contact.renderOrder = 2;
+    this.studioPool.add(contact);
+    this.studioPool.visible = false;
+    scene.add(this.studioPool);
+
     scene.add(this.layout);
     this.setLayout(arenaRadius, true);
     this.createBraziers();
@@ -153,6 +199,19 @@ export class ArenaView {
     if (this.ambience) this.scene.remove(this.ambience.group);
     this.ambience = layout.ambience;
     this.scene.add(this.ambience.group);
+  }
+
+  /**
+   * Vestidor: niebla espesa y sin el borde de la plaza (columnas, ruinas, manchas de color). Las
+   * columnas y los árboles son de polígonos simples y desentonan con los magos de Meshy; así el
+   * fondo queda oscuro y suave, como una pintura. Solo cambia la visibilidad y un número de la
+   * niebla: no se recompila ningún sombreador.
+   */
+  setStudio(on: boolean): void {
+    this.fog.density = on ? STUDIO_FOG_DENSITY : FOG_DENSITY;
+    this.fog.color.set(on ? STUDIO_FOG_COLOR : BACKGROUND);
+    this.layout.visible = !on;
+    this.studioPool.visible = on;
   }
 
   update(timeSeconds: number, deltaSeconds: number): void {
