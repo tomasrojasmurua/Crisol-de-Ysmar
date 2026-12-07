@@ -327,10 +327,29 @@ export class StoryScreen {
     shown.slice(0, -visible).forEach((old) => {
       old.remove();
     });
-    const kept = shown.slice(-visible);
+    this.fitStage();
+    const kept = [...this.stage.children];
     kept.forEach((item, i) => {
       item.classList.toggle('past', i < kept.length - 1);
     });
+  }
+
+  /**
+   * Si lo que queda no cabe en la franja (una estrofa larga, un celular bajo), se van las líneas
+   * de arriba hasta que cabe: nunca se corta una línea a la mitad. Si la última sola tampoco
+   * cabe, la franja crece para ella.
+   */
+  private fitStage(): void {
+    this.stage.classList.remove('tall');
+    const overflows = (): boolean => {
+      const last = this.stage.lastElementChild as HTMLElement | null;
+      if (!last) return false;
+      const room =
+        this.stage.clientHeight - Number.parseFloat(getComputedStyle(this.stage).paddingBottom);
+      return last.offsetTop + last.offsetHeight > room + 1;
+    };
+    while (this.stage.childElementCount > 1 && overflows()) this.stage.firstElementChild?.remove();
+    if (overflows()) this.stage.classList.add('tall');
   }
 
   private finishScene(): void {
