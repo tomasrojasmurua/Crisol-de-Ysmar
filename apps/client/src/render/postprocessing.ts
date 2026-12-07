@@ -39,6 +39,18 @@ export class PostProcessing {
   }
 
   /**
+   * Suavizado de bordes (MSAA) de la textura donde se dibuja la escena, solo con calidad Alta:
+   * 0 lo apaga. Cambiarlo rehace las texturas intermedias, no los sombreadores.
+   */
+  setSamples(samples: number): void {
+    for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+      if (target.samples === samples) continue;
+      target.samples = samples;
+      target.dispose();
+    }
+  }
+
+  /**
    * Dónde se dibuja la escena: en Alta, en la textura intermedia del resplandor (color lineal y
    * sin tono, que se aplica al final); en Liviana, directo en la pantalla. Los sombreadores
    * dependen de eso, así que se compilan de antemano apuntando aquí (ver `ShaderWarmup`).

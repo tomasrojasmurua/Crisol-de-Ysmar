@@ -31,6 +31,18 @@ const PHONE_MAX_PIXEL_RATIO = 1.5;
 const MODEST_MAX_PIXEL_RATIO = 1;
 /** Y si aun así no llega a 53 cuadros por segundo, puede bajar hasta aquí (ver `AdaptiveResolution`). */
 const MODEST_MIN_PIXEL_RATIO = 0.75;
+/**
+ * Nitidez del Vestidor: ahí hay un solo mago quieto y el menú dibuja a 30 cuadros por segundo,
+ * así que sobra para dibujar más fino que en partida (donde manda la fluidez). En un Android de
+ * gama media se sube menos. Al salir del Vestidor vuelve la resolución de partida.
+ */
+const PREVIEW_PIXEL_RATIO = 2;
+const MODEST_PREVIEW_PIXEL_RATIO = 1.5;
+/**
+ * Suavizado de bordes del Vestidor (muestras por píxel): limpia la escalera del contorno del mago
+ * y del anillo. Los celulares lo hacen casi gratis; en partida queda apagado.
+ */
+const PREVIEW_SAMPLES = 4;
 /** Chispas a la vez: la mitad en un Android de gama media (en las peleas pasaban de 800). */
 const PARTICLES = 1500;
 const MODEST_PARTICLES = 700;
@@ -260,8 +272,12 @@ export class GameScene {
     const wizard = state.wizards[0];
     if (!wizard) return;
     const view = new WizardView(look, rules, PORTRAIT_RIM_STRENGTH);
+    // Sin el anillo de partida (un aro blanco plano): lo reemplaza el charco de luz del estudio.
+    view.showRing = false;
     this.scene.add(view.group);
+    const entering = this.preview === null;
     this.preview = { view, wizard };
+    if (entering) this.setStudio(true);
     this.previewKey.intensity = 8;
     this.previewRim.intensity = 6;
     this.previewKey.visible = true;
@@ -269,12 +285,32 @@ export class GameScene {
   }
 
   hidePreview(): void {
+    const leaving = this.preview !== null;
     this.preview?.view.dispose();
     this.preview = null;
+    if (leaving) this.setStudio(false);
     this.previewKey.intensity = 0;
     this.previewRim.intensity = 0;
     this.previewKey.visible = false;
     this.previewRim.visible = false;
+  }
+
+  /**
+   * El Vestidor como estudio: fondo oscuro y neblinoso (sin columnas ni jungla de polígonos) y
+   * dibujo más fino y con bordes suaves. Nada de esto cambia los sombreadores.
+   */
+  private setStudio(on: boolean): void {
+    this.arena.setStudio(on);
+    this.maps.jungle.group.visible = !on;
+    this.post.setSamples(on ? PREVIEW_SAMPLES : 0);
+    this.resize();
+  }
+
+  /** Cuántos píxeles por punto se dibujan: más en el Vestidor, lo adaptable en lo demás. */
+  private get pixelRatio(): number {
+    if (!this.preview) return this.resolution.pixelRatio;
+    const max = gpuInfo().modest ? MODEST_PREVIEW_PIXEL_RATIO : PREVIEW_PIXEL_RATIO;
+    return Math.max(this.resolution.pixelRatio, Math.min(window.devicePixelRatio, max));
   }
 
   /**
@@ -316,7 +352,7 @@ export class GameScene {
     const height = canvas.clientHeight || window.innerHeight;
     if (width <= 0 || height <= 0) return;
     this.size = { width, height };
-    const pixelRatio = this.resolution.pixelRatio;
+    const pixelRatio = this.pixelRatio;
     this.renderer.setPixelRatio(pixelRatio);
     this.renderer.setSize(width, height, false);
     this.post.setSize(width, height, pixelRatio);
