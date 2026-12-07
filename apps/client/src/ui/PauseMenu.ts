@@ -1,4 +1,5 @@
 import type { AudioEngine } from '../audio/AudioEngine';
+import { impact, saveImpact } from '../render/impact';
 import { el, query } from './dom';
 import { MENU_ICONS } from './menuIcons';
 import { applyTitleArt } from './titleArt';
@@ -69,6 +70,10 @@ export class PauseMenu {
               <span>Números de daño <small>En partidas; en el entrenamiento, siempre</small></span>
             </label>
             <label class="pause-toggle">
+              <input type="checkbox" class="pause-impact" />
+              <span>Impacto nuevo <small>Prueba: golpes con más peso, para comparar</small></span>
+            </label>
+            <label class="pause-toggle">
               <input type="checkbox" class="pause-light" />
               <span>Gráficos livianos <small>Más fluido: sin sombras, resplandor ni estelas</small></span>
             </label>
@@ -95,6 +100,10 @@ export class PauseMenu {
     this.lightToggle.checked = lightGraphics;
     this.damageToggle = query(this.overlay, '.pause-damage') as HTMLInputElement;
     this.damageToggle.checked = damageNumbers;
+    // Impacto nuevo (prueba): se guarda y vale desde el próximo golpe, sin reiniciar nada.
+    const impactToggle = query(this.overlay, '.pause-impact') as HTMLInputElement;
+    impactToggle.checked = impact.on;
+    impactToggle.addEventListener('change', () => saveImpact(impactToggle.checked));
     this.damageToggle.addEventListener('change', () =>
       this.handlers.onDamageNumbers(this.damageToggle.checked),
     );

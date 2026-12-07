@@ -1,6 +1,7 @@
 import { REACTION_TEXT } from '@crisol/content';
 import type { ComboId, Vec2 } from '@crisol/core';
 import * as THREE from 'three';
+import { IMPACT_HEAVY, IMPACT_MEDIUM, impact } from '../render/impact';
 import { el } from './dom';
 import { viewportSize } from './viewport';
 
@@ -32,6 +33,8 @@ interface Callout {
   readonly dx?: number;
   /** Lo que dura; por defecto `LIFE_SECONDS`. */
   readonly life?: number;
+  /** Cuánto se pasa de tamaño al nacer antes de asentarse (el rebote de un golpe grande). */
+  readonly punch?: number;
 }
 
 /** Lo que dura un número de daño: más corto que una reacción, para no ensuciar la pelea. */
@@ -84,11 +87,22 @@ export class ComboCallouts {
 
   /** Un número rojo, chico y efímero, sobre quien recibió tu daño. */
   showDamage(amount: number, targetId: number): void {
-    const root = el('div', 'combo-callout damage', String(Math.round(amount)));
+    // Impacto nuevo: el número pesa según el golpe. Mediano, algo más grande; grande, mucho
+    // más grande, dorado al centro, con rebote y un poco más de vida.
+    const tier = !impact.on
+      ? ''
+      : amount >= IMPACT_HEAVY
+        ? ' heavy'
+        : amount >= IMPACT_MEDIUM
+          ? ' medium'
+          : '';
+    const root = el('div', `combo-callout damage${tier}`, String(Math.round(amount)));
     root.style.setProperty('--combo', '#ff5a4f');
     this.layer.append(root);
     const dx = DAMAGE_OFFSETS[this.damageCount++ % DAMAGE_OFFSETS.length] ?? 0;
-    this.callouts.push({ root, targetId, height: 2.2, age: 0, lift: 0, dx, life: DAMAGE_LIFE });
+    const punch = tier === ' heavy' ? 0.55 : tier === ' medium' ? 0.25 : 0;
+    const life = DAMAGE_LIFE + (tier === ' heavy' ? 0.25 : 0);
+    this.callouts.push({ root, targetId, height: 2.2, age: 0, lift: 0, dx, life, punch });
   }
 
   /** La palabra de un estado que no hace daño ("Atrapado", "Ciego"), sobre quien lo recibe. */
@@ -129,9 +143,26 @@ export class ComboCallouts {
       const { width, height } = viewportSize();
       const x = ((this.projected.x + 1) / 2) * width + (callout.dx ?? 0);
       const y = ((1 - this.projected.y) / 2) * height;
-      const scale = t < 0.12 ? 0.6 + (t / 0.12) * 0.5 : 1.1 - Math.min(0.1, (t - 0.12) * 0.3);
+      const punch = callout.punch ?? 0;
+      const scale =
+        punch > 0
+          ? punchScale(callout.age, punch)
+          : t < 0.12
+            ? 0.6 + (t / 0.12) * 0.5
+            : 1.1 - Math.min(0.1, (t - 0.12) * 0.3);
       callout.root.style.opacity = behind ? '0' : String(t > 0.7 ? (1 - t) / 0.3 : 1);
       callout.root.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%) scale(${scale})`;
     }
   }
+}
+
+/**
+ * El rebote de un número de daño con peso: nace grande de golpe (en 60 ms), se pasa y vuelve
+ * a su tamaño con un rebote corto, todo en un cuarto de segundo.
+ */
+function punchScale(age: number, punch: number): number {
+  if (age < 0.06) return 0.8 + (age / 0.06) * (0.3 + punch);
+  const settle = Math.min(1, (age - 0.06) / 0.2);
+  const wobble = Math.cos(settle * Math.PI * 1.5) * (1 - settle);
+  return 1 + punch * Math.max(-0.25, wobble);
 }

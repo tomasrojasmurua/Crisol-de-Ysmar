@@ -12,6 +12,7 @@ import {
   type Wizard,
 } from '@crisol/core';
 import type { PlayerAction } from '../input/PlayerInput';
+import { IMPACT_MEDIUM, impact, impactWeight } from '../render/impact';
 import { AudioEngine } from './AudioEngine';
 import { CampAmbience } from './CampAmbience';
 import { Music, type MusicMood } from './Music';
@@ -297,13 +298,21 @@ export class GameAudio {
     const role =
       event.targetId === this.playerId ? 'yo' : event.sourceId === this.playerId ? 'mio' : 'otro';
     if (!this.hitAllowed(role, event.amount)) return;
+    // Impacto nuevo: los golpes medianos y grandes suman cuerpo y cola debajo del sonido de
+    // siempre (que queda como el ataque). Tu golpe y el que recibes, al centro; el de otros,
+    // donde pasó y más bajo.
+    const layered = impact.on && event.amount >= IMPACT_MEDIUM && event.form !== 'zone';
+    const weight = impactWeight(event.amount);
     if (event.targetId === this.playerId) {
       this.sound(heavy ? 'hurtHeavy' : 'hurt', CENTER, () => this.synth.hurt(CENTER, heavy));
+      if (layered) this.synth.impact(CENTER, weight);
     } else if (event.sourceId === this.playerId) {
       this.sound('confirm', CENTER, () => this.synth.confirm(CENTER));
+      if (layered) this.synth.impact({ gain: 0.85, pan: 0 }, weight);
     } else if (targetPos && event.form !== 'zone') {
       const place = this.at(targetPos, 0.5);
       this.sound('hurt', place, () => this.synth.hurt(place, heavy));
+      if (layered) this.synth.impact(this.at(targetPos, 0.4), weight);
     }
   }
 

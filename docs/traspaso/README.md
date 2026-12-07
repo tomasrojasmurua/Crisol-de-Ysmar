@@ -238,6 +238,17 @@ simulador una serie dura ~34 s; a él en 1v1 se le sintió bien).
 - **Camino del Linaje** se quitó: la Historia es el modo para un jugador. Su avance guardado
   (`crisol.camino`) se borra al abrir el juego.
 - **Guardián del Crisol** en pausa (`FEATURES.guardian`); los bots no logran vencerlo.
+- **Antes de una demo pública: red sin servidor pagado.** Tomás quiere que la primera demo no
+  dependa de pagar servidores. Idea conversada el 7 de diciembre: el celular de quien crea la
+  partida hace de Sala (corre la misma simulación) y los demás se conectan directo por WebRTC,
+  con un servicio mínimo de presentación en el plan gratis de Cloudflare. En el mismo wifi
+  funciona casi siempre; con datos móviles a veces hace falta un intermediario (revisar uno con
+  tramo gratis). Quien crea la sala debe tener el mejor celular, y si se va, la partida termina.
+  **No hacerlo todavía:** el foco es la partida misma. Revisarlo antes de lanzar la demo.
+- **Impacto al pegar (en prueba, PR de diciembre):** congelado de 50 a 80 ms de la pose del
+  golpeado en golpes de 25 o más (nunca tu mago, nunca la simulación), chispas hacia el lado del
+  golpe, números con peso, capas graves en el sonido y vibración en Android. Se compara con
+  "Impacto nuevo" en Pausa (`render/impact.ts`). Cuando Tomás decida, quitar el interruptor.
 - **Familiares, maestría por elemento, desafíos, rivalidades, hechizos secretos, lore dentro del
   juego:** no existen. Esperan a después de la prueba con amigos.
 - **Historia, acto 3:** faltan el acto 3, el Guardián como jefe, los gólems, el mapa del corazón y

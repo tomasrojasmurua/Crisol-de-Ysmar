@@ -220,6 +220,35 @@ export class Synth {
     osc.stop(t + 0.09);
   }
 
+  /**
+   * Impacto nuevo: las dos capas que van debajo del sonido del golpe. El cuerpo, un golpe
+   * grave que cae de tono (más grave y largo cuanto más pesa), y la cola, un soplo de ruido
+   * con eco. `weight` va de 0 (mediano) a 1 (enorme).
+   */
+  impact(place: Placement, weight: number): void {
+    const ctx = this.engine.ctx;
+    const out = this.output(place, 0.35);
+    if (!ctx || !out) return;
+    const t = ctx.currentTime;
+    const body = ctx.createOscillator();
+    body.type = 'sine';
+    body.frequency.setValueAtTime(95 - weight * 30, t);
+    body.frequency.exponentialRampToValueAtTime(38, t + 0.16 + weight * 0.12);
+    const length = 0.18 + weight * 0.17;
+    body.connect(envelope(ctx, t, 0.45 + weight * 0.35, 0.003, length)).connect(out);
+    body.start(t);
+    body.stop(t + length + 0.05);
+    // La cola: un soplo apagado que deja el golpe sonando un poco más.
+    this.noiseHit(
+      out,
+      t + 0.01,
+      0.08 + weight * 0.1,
+      500 + weight * 300,
+      0.2 + weight * 0.25,
+      'lowpass',
+    );
+  }
+
   /** Bloqueado por un muro o un escudo: un tañido metálico. */
   clang(place: Placement): void {
     const ctx = this.engine.ctx;

@@ -10,6 +10,7 @@ import {
 import { ELEMENT_IMPACT, ELEMENT_SHAPE } from './elementParticles';
 import { fourthBlink } from './FourthSpellEffects';
 import { greatBlink, lineStrike } from './GreatSpellEffects';
+import { buzz, IMPACT_HEAVY, IMPACT_MEDIUM, impact, impactWeight } from './impact';
 import type { Particles } from './Particles';
 import { elementColor, elementOfForm, formColor, glow } from './palette';
 import {
@@ -56,6 +57,8 @@ const SHAKERS: ReadonlySet<SpellId> = new Set([
 ]);
 
 const WHITE = new THREE.Color('#ffffff');
+/** El destello del golpe grande: blanco cálido y muy brillante. */
+const IMPACT_WHITE = glow(new THREE.Color('#fff3e0'), 2.4);
 /** Las marcas vienen con luz de día: se apagan hacia la noche (la escarcha, que es clara, más). */
 const MARK_TINT: Readonly<Record<MarkName, string>> = {
   ceniza: '#7a7480',
@@ -126,6 +129,49 @@ export class EffectsView {
    * la Sala, que va atrasado.
    */
   ownCastShown = false;
+
+  /**
+   * Impacto nuevo: un abanico de chispas que sale del golpeado hacia atrás (en la dirección en
+   * que venía el golpe), más largo y denso cuanto más daño. En un golpe grande, además, un
+   * destello blanco que dura un parpadeo. Sin `from` (no se sabe de dónde vino), sale parejo.
+   */
+  private impactSparks(at: Vec2, from: Vec2 | undefined, color: THREE.Color, amount: number): void {
+    const weight = impactWeight(amount);
+    let dx = from ? at.x - from.x : 0;
+    let dz = from ? at.z - from.z : 0;
+    const length = Math.hypot(dx, dz);
+    if (length > 0.01) {
+      dx /= length;
+      dz /= length;
+    }
+    const count = 8 + Math.round(weight * 10);
+    const speed = 7 + weight * 7;
+    const tint = glow(color, 2);
+    for (let i = 0; i < count; i++) {
+      // Un cono de unos 70 grados hacia atrás del golpeado (o en cualquier dirección).
+      const angle =
+        length > 0.01
+          ? Math.atan2(dz, dx) + (Math.random() - 0.5) * 1.2
+          : Math.random() * Math.PI * 2;
+      const pace = speed * (0.55 + Math.random() * 0.45);
+      this.particles.emit({
+        x: at.x,
+        y: HIT_HEIGHT,
+        z: at.z,
+        vx: Math.cos(angle) * pace,
+        vy: 1.5 + Math.random() * 3,
+        vz: Math.sin(angle) * pace,
+        color: tint,
+        life: 0.28 + weight * 0.14,
+        size: 0.35 + weight * 0.25,
+        gravity: 9,
+        shape: 'spark',
+      });
+    }
+    if (amount >= IMPACT_HEAVY) {
+      this.flash(at.x, HIT_HEIGHT, at.z, IMPACT_WHITE, 2.4 + weight * 1.6, 0.09);
+    }
+  }
 
   /** El destello de empezar un conjuro, sobre el mago. */
   castFlash(pos: Vec2, weave: readonly ElementId[]): void {
@@ -283,6 +329,11 @@ export class EffectsView {
               shape: ELEMENT_IMPACT[elementOfForm(event.form)],
             });
           }
+          // Impacto nuevo: chispas que siguen de largo hacia el lado del golpe.
+          if (impact.on && event.amount >= IMPACT_MEDIUM && event.form !== 'beast') {
+            const from = byId(event.sourceId)?.pos ?? summonPos(state, event.sourceId);
+            this.impactSparks(target.pos, from, color, event.amount);
+          }
           // Destello y onda en el suelo: el golpe se siente, más fuerte cuanto más daño.
           this.flash(
             target.pos.x,
@@ -299,6 +350,12 @@ export class EffectsView {
           }
           if (event.form === 'leap') {
             this.ring(target.pos.x, target.pos.z, color, 3, 0.45);
+          }
+          // Impacto nuevo: en Android, la mano lo siente (más si te pegan que si pegas).
+          if (event.targetId === this.playerId && event.amount >= IMPACT_MEDIUM) {
+            buzz(event.amount >= IMPACT_HEAVY ? 40 : 20);
+          } else if (event.sourceId === this.playerId && event.amount >= IMPACT_HEAVY) {
+            buzz(18);
           }
           if (event.targetId === this.playerId) {
             this.shake = Math.min(1, this.shake + Math.min(0.6, event.amount / 30));
@@ -979,6 +1036,13 @@ export class EffectsView {
 }
 
 /** Avanza un efecto; devuelve false si ya terminó o no está en uso. */
+/** Dónde está una invocación (para saber de dónde vino su golpe). */
+function summonPos(state: MatchState, id: number): Vec2 | undefined {
+  for (const spell of state.spells)
+    if (spell.kind === 'summon' && spell.id === id) return spell.pos;
+  return undefined;
+}
+
 function advance(item: Timed, deltaSeconds: number): boolean {
   if (!item.mesh.visible) return false;
   item.age += deltaSeconds;
