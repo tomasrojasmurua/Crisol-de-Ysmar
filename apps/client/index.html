@@ -13,6 +13,85 @@
       body {
         background: #07070c;
       }
+      /* La pantalla de arranque (ver src/platform/BootScreen.ts). Va aquí y no en styles.css para
+         verse desde el primer instante, mientras baja todo lo demás. */
+      .boot {
+        position: fixed;
+        inset: 0;
+        z-index: 9;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 22px;
+        background: radial-gradient(ellipse at 50% 44%, #16121e, #07070c 72%);
+        transition: opacity 0.4s ease-out;
+      }
+      .boot.gone {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .boot-logo {
+        width: min(62vw, 380px);
+        max-height: 42vh;
+        height: auto;
+        object-fit: contain;
+        user-select: none;
+        animation: boot-breathe 3.2s ease-in-out infinite;
+      }
+      .boot-bar {
+        position: relative;
+        width: min(56vw, 320px);
+        height: 2px;
+        background: rgba(216, 191, 138, 0.16);
+      }
+      .boot-bar::before,
+      .boot-bar::after {
+        content: "";
+        position: absolute;
+        top: -3px;
+        width: 6px;
+        height: 6px;
+        transform: rotate(45deg);
+        border: 1px solid #d8bf8a;
+        background: #07070c;
+      }
+      .boot-bar::before {
+        left: -10px;
+      }
+      .boot-bar::after {
+        right: -10px;
+      }
+      .boot-fill {
+        position: absolute;
+        inset: 0;
+        transform: scaleX(0);
+        transform-origin: left center;
+        background: linear-gradient(90deg, #8a6f3e, #d8bf8a 70%, #f3dfb0);
+        box-shadow: 0 0 10px rgba(243, 223, 176, 0.55);
+        transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.3, 1);
+      }
+      /* Mientras baja el código no hay cuánto medir: avanza solo y cada vez más lento hasta un
+         tercio. Desde que llega, lo mueve el juego con lo que de verdad va bajando. */
+      .boot-fill.code {
+        transform: scaleX(0.34);
+        transition: transform 7s cubic-bezier(0.1, 0.75, 0.3, 1);
+      }
+      .boot-step {
+        min-height: 1.4em;
+        font: italic 14px/1.4 Spectral, Georgia, serif;
+        color: #9a9386;
+      }
+      @keyframes boot-breathe {
+        50% {
+          opacity: 0.86;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-logo {
+          animation: none;
+        }
+      }
     </style>
     <script>
       // Guardia de arranque (la otra mitad está en src/platform/bootGuard.ts). Si el código del
@@ -28,6 +107,7 @@
           location.replace(url.href);
         };
         const explain = () => {
+          document.getElementById('boot')?.remove();
           const box = document.createElement('div');
           box.setAttribute('style', 'position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;background:#07070c;color:#e9d9b0;font:16px/1.4 Georgia,serif;text-align:center');
           box.innerHTML = '<strong style="font-size:20px">No se pudo cargar el Crisol</strong><span>Revisa la conexión y vuelve a intentar.</span>';
@@ -79,12 +159,26 @@
     <meta name="apple-mobile-web-app-title" content="Ysmar" />
     <meta name="description" content="Duelo de hechiceros: teje la magia combinando cinco elementos." />
     <title>Crisol de Ysmar</title>
+    <link rel="preload" href="/logo.webp" as="image" fetchpriority="high" />
     <link rel="preload" href="/fonts/cinzel.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/spectral-400.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/src/styles.css" />
     <link rel="stylesheet" href="/src/grimoire-book.css" />
   </head>
   <body>
+    <div id="boot" class="boot" role="status">
+      <img class="boot-logo" src="/logo.webp" alt="Crisol de Ysmar" width="658" height="288" />
+      <div class="boot-bar"><div class="boot-fill"></div></div>
+      <span class="boot-step">Encendiendo el Crisol…</span>
+    </div>
+    <script>
+      // La barra empieza a moverse en el primer cuadro (si se pone de entrada, no se anima).
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          document.querySelector('.boot-fill')?.classList.add('code');
+        });
+      });
+    </script>
     <canvas id="game" aria-label="Arena del Crisol"></canvas>
     <div id="ui"></div>
     <div class="rotate-screen" aria-live="polite">

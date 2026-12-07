@@ -1,0 +1,115 @@
+import type { GameScene } from '../render/GameScene';
+import { preloadSkinnedWizard } from '../render/wizard/SkinnedWizard';
+import type { LoadingInfo, MatchLoading } from '../ui/MatchLoading';
+
+/**
+ * Cuánto se queda a la vista la pantalla de carga. Contra la IA la partida espera quieta detrás,
+ * así que hay tiempo de leer el consejo y de bajar lo que falte. En red la Sala ya empezó: se
+ * levanta apenas todo está listo, y nunca tarda más que un par de segundos de la Caza (con los
+ * magos lejos entre sí), aunque algo no haya bajado.
+ */
+const LIMITS = {
+  local: { minMs: 1500, maxMs: 6000 },
+  online: { minMs: 600, maxMs: 2000 },
+} as const;
+
+/**
+ * Qué hace la partida mientras la pantalla de carga la tapa:
+ * - `hidden`: no se dibuja. Se arman las vistas y se compilan los sombreadores sin bloquear.
+ * - `drawing`: se dibuja detrás de la pantalla un par de cuadros, para que lo último (texturas,
+ *   algún sombreador suelto) se pague ahí y no en el primer cuadro a la vista.
+ * - `off`: sin pantalla de carga.
+ */
+export type LoadStage = 'off' | 'hidden' | 'drawing';
+
+/**
+ * Prepara cada partida antes de mostrarla: baja los hechiceros de Meshy de todos los magos y
+ * compila los sombreadores con el mapa, los magos y las luces de esa partida. Antes se pagaba en
+ * los primeros segundos de pelea: un modelo que llegaba tarde (y cambiaba a la vista) o un
+ * sombreador nuevo eran un tirón con todos ya jugando.
+ */
+export class MatchLoader {
+  stage: LoadStage = 'off';
+  /** Cada carga nueva (o cancelada) deja vieja a la anterior. */
+  private token = 0;
+
+  constructor(
+    private readonly screen: MatchLoading,
+    private readonly view: GameScene,
+  ) {}
+
+  get loading(): boolean {
+    return this.stage !== 'off';
+  }
+
+  /**
+   * Muestra la pantalla, prepara la partida que ya se armó (con `beginMatch`) y la deja ver.
+   * Devuelve false si se canceló a medio camino (volvió al menú o empezó otra).
+   */
+  async run(info: LoadingInfo, outfits: readonly string[], online: boolean): Promise<boolean> {
+    const token = ++this.token;
+    const limits = online ? LIMITS.online : LIMITS.local;
+    const started = performance.now();
+    const deadline = started + limits.maxMs;
+    const stale = (): boolean => token !== this.token;
+    this.stage = 'hidden';
+    this.screen.show(info);
+
+    // 1. Los hechiceros (casi siempre ya bajaron en el menú o en la sala de espera).
+    const wanted = [...new Set(outfits)];
+    let arrived = 0;
+    const step = (): void => {
+      arrived++;
+      if (!stale()) this.screen.progress(0.08 + (0.6 * arrived) / Math.max(1, wanted.length));
+    };
+    this.screen.progress(0.08);
+    await until(
+      Promise.all(wanted.map((outfit) => preloadSkinnedWizard([outfit]).then(step, step))),
+      deadline,
+    );
+    if (stale()) return false;
+
+    // 2. Un cuadro sin dibujar: la partida arma sus vistas (magos ya con su modelo, bestias,
+    //    santuarios) para que la compilación las alcance a todas.
+    await nextFrame();
+    if (stale()) return false;
+    this.screen.progress(0.72);
+    await until(this.view.warmUp(true), deadline);
+    if (stale()) return false;
+
+    // 3. Dos cuadros dibujados detrás de la pantalla.
+    this.stage = 'drawing';
+    this.screen.progress(0.9);
+    await nextFrame();
+    await nextFrame();
+    const rest = started + limits.minMs - performance.now();
+    if (rest > 0) await wait(rest);
+    if (stale()) return false;
+    this.stage = 'off';
+    this.screen.hide();
+    return true;
+  }
+
+  /** Se fue al menú (o a otra partida) a media carga. */
+  cancel(): void {
+    this.token++;
+    this.stage = 'off';
+    this.screen.hideNow();
+  }
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+/** Espera `task`, pero no más allá de `deadline` (`performance.now()`). */
+function until(task: Promise<unknown>, deadline: number): Promise<void> {
+  const left = Math.max(0, deadline - performance.now());
+  return Promise.race([task.then(noop, noop), wait(left)]);
+}
+
+function noop(): void {}

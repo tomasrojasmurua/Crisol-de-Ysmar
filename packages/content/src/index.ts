@@ -73,3 +73,4 @@ export {
   type StorySeat,
   storyFor,
 } from './story';
+export { LOADING_TIPS, type LoadingTip, tipsFor } from './tips';

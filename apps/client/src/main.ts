@@ -5,6 +5,7 @@ import {
   GAME_RULES,
   masterOf,
   NO_OMEN,
+  PLAZA_ARENA_RADIUS,
   rulesForMode,
   STORY_CONTINUES,
   type StoryFight,
@@ -38,7 +39,9 @@ import { Grimoire } from './game/Grimoire';
 import { GrimoireSeen, writtenPages } from './game/GrimoireSeen';
 import { HitFeedback } from './game/HitFeedback';
 import { LocalMatch, type MatchOptions, PLAYER_ID } from './game/LocalMatch';
+import { type LoadingOrigin, loadingInfo, pickTip } from './game/loadingInfo';
 import { MatchFlow } from './game/MatchFlow';
+import { MatchLoader } from './game/MatchLoader';
 import type { QualityName } from './game/MatchPerfLog';
 import { MatchRenderer } from './game/MatchRenderer';
 import type { MatchView } from './game/MatchView';
@@ -61,6 +64,7 @@ import type { NetMatch } from './net/NetMatch';
 import { openRoom } from './net/openRoom';
 import { chooseRoomServer, newRoomServer, quickMatchUrls, warmUpRooms } from './net/serverUrl';
 import { BackGuard } from './platform/BackGuard';
+import { BootScreen } from './platform/BootScreen';
 import { ProfileBackup } from './platform/backup';
 import { confirmBoot } from './platform/bootGuard';
 import { reportProblem, startErrorReports } from './platform/ErrorReporter';
@@ -87,6 +91,7 @@ import type { HighlightView } from './ui/HighlightCard';
 import { Hud, PHASE_NAMES, type WizardBadge } from './ui/Hud';
 import { HurtEdge } from './ui/HurtEdge';
 import { Lobby } from './ui/Lobby';
+import { MatchLoading } from './ui/MatchLoading';
 import { Menu } from './ui/Menu';
 import { Minimap } from './ui/Minimap';
 import { PauseMenu } from './ui/PauseMenu';
@@ -224,7 +229,8 @@ const pocketStrip = new PocketStrip(hud.playerColumn, plans);
 preloadTitleArt();
 // El Errante de Meshy baja en segundo plano: si no llega a tiempo, ese mago se arma en código.
 // Al llegar, el retrato del menú se vuelve a armar por si lo lleva puesto.
-void preloadSkinnedWizard([profile.look.outfit]).then(() => menuPortrait.setLook(ownLook(profile)));
+const ownWizard = preloadSkinnedWizard([profile.look.outfit]);
+void ownWizard.then(() => menuPortrait.setLook(ownLook(profile)));
 // Las texturas de los hechiceros se suben al bajar, no en el cuadro en que aparecen. Los demás
 // hechiceros bajan de fondo, de a uno, solo fuera de partida: así ninguno baja en plena pelea.
 uploadTexturesWith(renderer);
@@ -571,6 +577,7 @@ function showMenu(): void {
   net = null;
   if (location.search) history.replaceState(null, '', location.pathname);
   paused = false;
+  loader.cancel();
   stopReplay(false);
   lastReplay = null;
   match = null;
@@ -791,6 +798,36 @@ function openLobby(): void {
 
 // ---------- Partidas ----------
 
+/** La pantalla antes de cada partida, mientras se baja y se prepara lo que hace falta. */
+const loader = new MatchLoader(new MatchLoading(uiRoot), view);
+/** El último consejo que se mostró (el siguiente es otro). */
+let lastTip = '';
+
+/**
+ * Tapa la partida recién armada con la pantalla de carga hasta que esté lista. Contra la IA la
+ * partida espera quieta detrás; en red sigue su curso (la Sala no espera) y se levanta enseguida.
+ */
+function loadMatch(current: MatchView, origin: LoadingOrigin): void {
+  const jungle = rules.arenaRadius > PLAZA_ARENA_RADIUS;
+  lastTip = pickTip(jungle, lastTip, Math.random);
+  const info = loadingInfo(
+    {
+      mode: current.options.mode,
+      map: jungle ? 'jungle' : 'plaza',
+      playerId: current.playerId,
+      wizards: current.state.wizards,
+      badges,
+      omen: current.omen.id === NO_OMEN.id ? null : current.omen,
+      origin,
+    },
+    lastTip,
+  );
+  const outfits = [...view.wizardLooks.values()].map((look) => look.outfit);
+  void loader.run(info, outfits, current === net).then((shown) => {
+    if (shown) obstacles.invalidate();
+  });
+}
+
 /** Contra la IA. */
 function startMatch(options: MatchOptions): void {
   enterImmersive();
@@ -827,6 +864,7 @@ function startMatch(options: MatchOptions): void {
     });
   }
   beginMatch(current, (id) => others.get(id) ?? { name: 'Hechicero', look: profile.look });
+  loadMatch(current, options.story ? { kind: 'story', fight: options.story } : { kind: 'ai' });
 }
 
 /** Una semilla fija a partir de un nombre. */
@@ -929,10 +967,13 @@ function startNetMatch(current: NetMatch): void {
     name: info(id)?.name ?? 'Rival',
     look: info(id)?.look ?? profile.look,
   }));
+  loadMatch(current, { kind: 'room', quick: current.quick });
 }
 
 /** Prepara la pantalla para una partida: magos, nombres, colores y HUD. */
 function beginMatch(current: MatchView, other: OtherWizard): void {
+  // Una carga a medias de otra partida ya no sirve (la que sigue pone la suya, si lleva).
+  loader.cancel();
   backGuard.arm();
   backToGrimoire = false;
   pocketStrip.setPractice(null);
@@ -1154,7 +1195,11 @@ function stepMatch(current: MatchView): void {
 renderer.setAnimationLoop((now) => {
   // Fuera de la partida en vivo (menús, pausa contra la IA, resultado) basta la mitad.
   // La repetición se ve como la partida: a cuadros completos.
-  const live = match !== null && !(paused && match !== net) && (!flow.finished || replay !== null);
+  // Con la pantalla de carga encima tampoco: sus cuadros largos (compilar, subir texturas) no
+  // cuentan como lentitud de la partida ni bajan la nitidez.
+  const loading = loader.loading;
+  const live =
+    match !== null && !loading && !(paused && match !== net) && (!flow.finished || replay !== null);
   const playFps = capGuard.released ? Number.POSITIVE_INFINITY : PLAY_FPS;
   const due = limiter.ready(now, live ? playFps : CALM_FPS);
   // En los menús el juego casi no trabaja: si la pantalla igual llama cada 33 ms, la frena el
@@ -1193,7 +1238,8 @@ renderer.setAnimationLoop((now) => {
   // En red, entre el aviso de partida nueva (una revancha) y su primer estado no hay magos:
   // no hay nada que anunciar ni dibujar todavía. Un Samsung se caía justo ahí.
   const ready = current !== null && current.state.wizards.length > 0;
-  const pausedHere = paused && current !== null && current !== net;
+  // Contra la IA, la partida espera quieta detrás de la pantalla de carga.
+  const pausedHere = (paused || loading) && current !== null && current !== net;
   if (current && pausedHere) {
     if (ready) renderMatch(current, lastAlpha, 0);
   } else if (current) {
@@ -1206,7 +1252,8 @@ renderer.setAnimationLoop((now) => {
     }
     simMs = performance.now() - simStart;
     if (current.state.wizards.length > 0) {
-      flow.update(current, badges, rules);
+      // El anuncio de la ronda espera a que se levante la pantalla de carga.
+      if (!loading) flow.update(current, badges, rules);
       renderMatch(replay ?? current, alpha, delta);
     }
     if (replay) {
@@ -1223,7 +1270,8 @@ renderer.setAnimationLoop((now) => {
 
   // En el menú con campamento la pintura tapa la arena 3D entera: no se dibuja (solo el retrato).
   const hidden = !current && !view.previewing && menu.campCovers;
-  if (!hidden) {
+  // Mientras se compila lo de la partida nueva, la escena no se dibuja (ver `game/MatchLoader.ts`).
+  if (!hidden && loader.stage !== 'hidden') {
     view.render(
       elapsed,
       delta,
@@ -1231,7 +1279,7 @@ renderer.setAnimationLoop((now) => {
       current && current.state.wizards.length > 0 ? (replay ?? current).player.pos : null,
     );
   }
-  if (current && !pausedHere && !flow.finished) {
+  if (current && !pausedHere && !flow.finished && !loading) {
     const moment =
       current.stage.kind === 'playing'
         ? PHASE_NAMES[roundPhase(current.state.tick, rules)]
@@ -1258,6 +1306,12 @@ const invited =
   new URLSearchParams(location.search).get('sala')?.toUpperCase() || roomToRejoin() || '';
 warmUpRooms();
 showMenu();
+// La pantalla de arranque se queda hasta que el menú se ve completo (ver platform/BootScreen.ts).
+const boot = new BootScreen();
+boot.track('Tejiendo la Trama…', 1, document.fonts.ready);
+boot.track('Encendiendo el campamento…', 2, menu.campReady);
+boot.track('Llamando a tu hechicero…', 3, ownWizard);
+boot.finish(() => menu.replayEntrance());
 // La primera vez eliges nombre y personaje, y después tu linaje (también los perfiles de antes).
 if (!profile.name) openWardrobe();
 else if (!profile.school) {

@@ -8984,3 +8984,320 @@ body {
 #ui .backup-sheet {
   background: radial-gradient(ellipse at 50% 45%, rgba(12, 9, 16, 0.95), rgba(4, 3, 7, 0.98));
 }
+
+/* ----- Pantalla de carga antes de cada partida (ui/MatchLoading.ts) -----
+ * Tapa todo (HUD y botones incluidos) mientras bajan los hechiceros y se preparan los efectos.
+ * Arriba el lugar, al medio quiénes pelean, abajo un consejo y la barra. Solo opacidad y
+ * `transform` en lo que se mueve: la partida se está preparando detrás. */
+
+.match-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 70;
+  overflow: hidden;
+  pointer-events: auto;
+  background: var(--bg);
+  color: var(--ink);
+  text-align: center;
+  transition: opacity 0.32s ease-out;
+}
+
+.match-loading.leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ml-art {
+  position: absolute;
+  inset: -3%;
+  background: center 42% / cover no-repeat;
+  opacity: 0;
+  filter: saturate(0.85);
+  transform: scale(1.06);
+  transition:
+    opacity 0.6s ease-out,
+    transform 7s cubic-bezier(0.2, 0.6, 0.3, 1);
+}
+
+.ml-art.ready {
+  opacity: 0.7;
+  transform: scale(1);
+}
+
+/* Oscuro en los bordes y abajo, donde va el consejo; el centro respira la ilustración. */
+.ml-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to top, rgba(7, 7, 12, 0.95) 0, rgba(7, 7, 12, 0.6) 26%, transparent 52%),
+    radial-gradient(ellipse at 50% 38%, rgba(7, 7, 12, 0.2), rgba(7, 7, 12, 0.88) 78%);
+}
+
+.ml-main {
+  position: absolute;
+  top: calc(var(--safe-top) + 4px);
+  left: var(--safe-left);
+  right: var(--safe-right);
+  bottom: calc(var(--safe-bottom) + 78px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 4vh, 22px);
+  text-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.9),
+    0 0 12px rgba(0, 0, 0, 0.85);
+}
+
+.ml-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.ml-kicker {
+  font-family: var(--display);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.ml-place {
+  margin: 0;
+  padding: 0 28px 13px;
+  background: url("/ui/separador.webp") center bottom / min(220px, 80%) auto no-repeat;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(22px, 7.4vh, 32px);
+  letter-spacing: 0.06em;
+  line-height: 1.1;
+  color: var(--gold-bright);
+}
+
+/* ----- Quiénes pelean ----- */
+
+.ml-sides {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: min(100%, 680px);
+}
+
+.ml-sides.versus {
+  gap: clamp(16px, 5vw, 40px);
+}
+
+.ml-sides.free {
+  flex-wrap: wrap;
+  gap: 8px 22px;
+}
+
+.ml-side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ml-sides.versus .ml-side:first-child {
+  align-items: flex-end;
+}
+
+.ml-sides.versus .ml-side:last-child {
+  align-items: flex-start;
+}
+
+.ml-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--display);
+  font-size: clamp(15px, 4.6vh, 19px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+/* El rombo del bando, el motivo de la interfaz. */
+.ml-name::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: var(--seat);
+  box-shadow: 0 0 8px var(--seat);
+}
+
+.ml-sides.versus .ml-side:first-child .ml-name {
+  flex-direction: row-reverse;
+}
+
+.ml-name.me {
+  color: var(--gold-bright);
+}
+
+.ml-versus {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--text);
+  font-style: italic;
+  font-size: 15px;
+  color: var(--ink-quiet);
+}
+
+.ml-versus::before,
+.ml-versus::after {
+  content: "";
+  width: clamp(14px, 4vw, 34px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--bronze));
+}
+
+.ml-versus::after {
+  transform: scaleX(-1);
+}
+
+/* ----- Presagio y consejo ----- */
+
+.ml-omen {
+  max-width: min(100%, 560px);
+  margin: 0;
+  padding: 6px 16px;
+  border-top: 1px solid var(--panel-edge);
+  border-bottom: 1px solid var(--panel-edge);
+  background: linear-gradient(90deg, transparent, rgba(14, 12, 20, 0.7), transparent);
+  font-family: var(--text);
+  font-size: 13.5px;
+  line-height: 1.35;
+  color: var(--ink-quiet);
+}
+
+.ml-omen-label,
+.ml-tip-label {
+  margin-right: 8px;
+  font-family: var(--display);
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.ml-omen-name {
+  margin-right: 6px;
+  font-weight: 600;
+  color: var(--trama);
+}
+
+.ml-foot {
+  position: absolute;
+  left: calc(var(--safe-left) + 6%);
+  right: calc(var(--safe-right) + 6%);
+  bottom: calc(var(--safe-bottom) + 8px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.ml-tip {
+  max-width: 640px;
+  margin: 0;
+  font-family: var(--text);
+  font-style: italic;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.9);
+}
+
+/* Un hilo de oro con un rombo en cada punta; se llena con `transform` (sin recalcular diseño). */
+.ml-bar {
+  position: relative;
+  width: min(100%, 420px);
+  height: 2px;
+  background: rgba(216, 191, 138, 0.16);
+}
+
+.ml-bar::before,
+.ml-bar::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  transform: rotate(45deg);
+  border: 1px solid var(--gold);
+  background: var(--bg);
+}
+
+.ml-bar::before {
+  left: -10px;
+}
+
+.ml-bar::after {
+  right: -10px;
+}
+
+.ml-fill {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: linear-gradient(90deg, #8a6f3e, var(--gold) 70%, var(--gold-bright));
+  box-shadow: 0 0 10px rgba(243, 223, 176, 0.55);
+  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.match-loading.enter .ml-head {
+  animation: enter-logo 700ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+.match-loading.enter .ml-sides {
+  animation: enter-rise 600ms cubic-bezier(0.2, 0.7, 0.2, 1) 160ms backwards;
+}
+
+.match-loading.enter .ml-omen,
+.match-loading.enter .ml-foot {
+  animation: enter-fade 600ms ease-out 300ms backwards;
+}
+
+@media (max-height: 340px) {
+  .ml-main {
+    bottom: calc(var(--safe-bottom) + 66px);
+  }
+
+  .ml-omen {
+    font-size: 12.5px;
+    padding: 4px 12px;
+  }
+
+  .ml-tip {
+    font-size: 13.5px;
+  }
+
+  .ml-foot {
+    gap: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ml-art {
+    transform: none;
+    transition: opacity 0.6s ease-out;
+  }
+
+  .match-loading.enter .ml-head,
+  .match-loading.enter .ml-sides,
+  .match-loading.enter .ml-omen,
+  .match-loading.enter .ml-foot {
+    animation: none;
+  }
+}
