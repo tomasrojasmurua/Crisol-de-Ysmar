@@ -119,6 +119,7 @@ export class GameScene {
   private readonly previewRim = new THREE.PointLight('#9fb6ff', 0, 12, 1.4);
   /** El mago del Vestidor: quieto en el centro de la arena, girando despacio. */
   private preview: { view: WizardView; wizard: Wizard } | null = null;
+  private menuSharp = false;
   /** Cuánto está girado el mago del Vestidor (radianes, 0 de frente). */
   private previewTurn = 0;
   /** El último tamaño aplicado al dibujo, en píxeles CSS. */
@@ -308,9 +309,19 @@ export class GameScene {
     this.resize();
   }
 
-  /** Cuántos píxeles por punto se dibujan: más en el Vestidor, lo adaptable en lo demás. */
+  /**
+   * El menú principal también se dibuja fino: ahí está el retrato de tu mago y no hay partida
+   * que cuidar. Al entrar a una partida vuelve la resolución adaptable.
+   */
+  setMenuSharp(on: boolean): void {
+    if (on === this.menuSharp) return;
+    this.menuSharp = on;
+    this.resize();
+  }
+
+  /** Cuántos píxeles por punto se dibujan: más en el Vestidor y el menú, lo adaptable en partida. */
   private get pixelRatio(): number {
-    if (!this.preview) return this.resolution.pixelRatio;
+    if (!this.preview && !this.menuSharp) return this.resolution.pixelRatio;
     const max = gpuInfo().modest ? MODEST_PREVIEW_PIXEL_RATIO : PREVIEW_PIXEL_RATIO;
     return Math.max(this.resolution.pixelRatio, Math.min(window.devicePixelRatio, max));
   }

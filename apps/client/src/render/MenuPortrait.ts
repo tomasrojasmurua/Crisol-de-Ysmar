@@ -1,5 +1,6 @@
 import { createMatch, type ElementId, type GameRules, type Wizard } from '@crisol/core';
 import * as THREE from 'three';
+import { gpuInfo } from '../platform/gpuTier';
 import { CAMP_LIGHTS, type CampLight, STUDIO_LIGHT } from './campLight';
 import { PORTRAIT_RIM_STRENGTH, type WizardLook, WizardView } from './WizardView';
 import { skinnedWizardsLoaded } from './wizard/SkinnedWizard';
@@ -23,6 +24,21 @@ export class MenuPortrait {
   private readonly key = new THREE.DirectionalLight();
   private readonly rim = new THREE.DirectionalLight();
   private readonly flashColor = new THREE.Color('#dce9ff');
+  /**
+   * El retrato se dibuja aparte, con bordes suavizados y a la resolución del celular (hasta 2
+   * píxeles por punto), y después se pega en su recuadro: dibujado directo en la pantalla salía
+   * pixelado y con bordes en escalera.
+   */
+  private readonly target = new THREE.WebGLRenderTarget(1, 1, {
+    samples: 4,
+    type: THREE.HalfFloatType,
+  });
+  private readonly blit = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.MeshBasicMaterial({ map: this.target.texture, depthTest: false, depthWrite: false }),
+  );
+  private readonly blitScene = new THREE.Scene().add(this.blit);
+  private readonly blitCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
   constructor(private readonly rules: GameRules) {
     this.key.position.set(-2, 3, 3);
@@ -88,13 +104,21 @@ export class MenuPortrait {
     const y = height - rect.bottom;
     const previousClear = renderer.getClearColor(new THREE.Color());
     const previousAlpha = renderer.getClearAlpha();
-    renderer.setScissorTest(true);
-    renderer.setScissor(rect.left, y, rect.width, rect.height);
-    renderer.setViewport(rect.left, y, rect.width, rect.height);
+    const ratio = Math.min(window.devicePixelRatio || 1, gpuInfo().modest ? 1.5 : 2);
+    const width = Math.max(1, Math.round(rect.width * ratio));
+    const tall = Math.max(1, Math.round(rect.height * ratio));
+    if (this.target.width !== width || this.target.height !== tall)
+      this.target.setSize(width, tall);
+    renderer.setRenderTarget(this.target);
     renderer.setClearColor(this.backdrop, 1);
     renderer.clear();
     this.scene.background = this.paintingFor(backdrop, rect);
     renderer.render(this.scene, this.camera);
+    renderer.setRenderTarget(null);
+    renderer.setScissorTest(true);
+    renderer.setScissor(rect.left, y, rect.width, rect.height);
+    renderer.setViewport(rect.left, y, rect.width, rect.height);
+    renderer.render(this.blitScene, this.blitCamera);
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, renderer.domElement.clientWidth, height);
     renderer.setClearColor(previousClear, previousAlpha);

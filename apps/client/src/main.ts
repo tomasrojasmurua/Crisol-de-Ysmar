@@ -1230,6 +1230,7 @@ renderer.setAnimationLoop((now) => {
   }
   // Tu mago en la tarjeta del menú, encima de la arena, solo mientras el menú está a la vista.
   const portraitRect = menu.portraitRect;
+  view.setMenuSharp(portraitRect !== null);
   if (portraitRect) {
     menuPortrait.render(renderer, portraitRect, elapsed, delta, menu.portraitBackdrop);
   }
