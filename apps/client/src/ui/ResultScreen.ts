@@ -7,6 +7,7 @@ import { comboStepsView } from './comboSteps';
 import { el, query } from './dom';
 import { colorOf, weaveOrbs, withRecipes } from './GrimoireBook';
 import { type HighlightView, highlightCard } from './HighlightCard';
+import { elementIcon } from './icons';
 import { MENU_ICONS } from './menuIcons';
 import {
   beastsTab,
@@ -270,13 +271,19 @@ export class ResultScreen {
         </header>
         <div class="hud-result-panel">
           <div class="hud-result-summary">
-            <div class="hud-result-highlight"></div>
-            <section class="hud-result-players" aria-label="Resumen de la partida" hidden></section>
+            <header class="result-tab-head">
+              <h3 class="result-tab-title">Resumen</h3>
+              <p class="result-tab-note">Lo que hizo cada uno · en oro, lo mejor de la partida</p>
+            </header>
+            <div class="hud-result-summary-body">
+              <div class="hud-result-highlight"></div>
+              <section class="hud-result-players" aria-label="Resumen de la partida" hidden></section>
+            </div>
           </div>
           <div class="hud-result-detail-tab" hidden></div>
         </div>
         <footer class="hud-result-match-foot">
-          <button type="button" class="hud-result-continue"><span>Seguir</span>${MENU_ICONS.chevron}</button>
+          <button type="button" class="primary hud-result-continue"><span>Seguir</span></button>
         </footer>
       </section>
       <section class="hud-result-close">
@@ -289,7 +296,7 @@ export class ResultScreen {
             <button type="button" class="primary rematch">${MENU_ICONS.rematch}<span>Revancha</span></button>
             <button type="button" class="secondary to-menu">${MENU_ICONS.leave}<span class="to-menu-label">Menú</span></button>
           </div>
-          <button type="button" class="hud-result-back">${MENU_ICONS.back}<span>Ver la partida</span></button>
+          <button type="button" class="hud-result-back">Ver la partida</button>
           <ul class="hud-result-perf" hidden></ul>
         </div>
       </section>
@@ -477,9 +484,7 @@ export class ResultScreen {
     this.players.dataset.columns = String(columns);
     this.summaryTab.classList.toggle('two-rows', count > columns);
     this.root.classList.toggle('with-match', count > 0);
-    for (const mini of this.minis) {
-      mini.textContent = TITLES[summary.outcome];
-    }
+    for (const mini of this.minis) setTitle(mini, TITLES[summary.outcome]);
     this.shown = summary;
     this.renderTabs(summary);
     this.renderGrimoire(summary.grimoire);
@@ -638,8 +643,11 @@ export class ResultScreen {
     if (counsel) {
       const master = masterOf(counsel.master);
       this.counsel.style.setProperty('--master', colorOf(counsel.master));
+      const kicker = el('span', 'hud-result-counsel-kicker');
+      kicker.innerHTML = elementIcon(counsel.master);
+      kicker.append(el('span', '', `${master.name.split(',')[0]} te aconseja`));
       this.counsel.append(
-        el('span', 'hud-result-counsel-kicker', `${master.name.split(',')[0]} te aconseja`),
+        kicker,
         el('h3', 'hud-result-counsel-line', counsel.line),
         withRecipes(counsel.todo, 'hud-result-counsel-text'),
         this.counselButton({ kind: 'counsel' }),
@@ -721,7 +729,7 @@ export class ResultScreen {
 
   /** "Ver en el Grimorio": abre la página del consejo o de la lección. */
   private counselButton(page: ResultPage): HTMLButtonElement {
-    const open = el('button', 'hud-result-counsel-open') as HTMLButtonElement;
+    const open = el('button', 'secondary hud-result-counsel-open') as HTMLButtonElement;
     open.type = 'button';
     open.innerHTML = MENU_ICONS.grimoire;
     open.append(el('span', '', 'Ver en el Grimorio'));

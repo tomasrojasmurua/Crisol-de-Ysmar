@@ -9186,7 +9186,9 @@ body {
 /*
  * Tres pasos que ocupan la pantalla entera, uno a la vez (`data-step` en `.hud-result`): primero
  * el veredicto con la frase de tu maestro; después la partida en pestañas, para compararla con
- * los demás; al final el consejo al frente, con Revancha y Menú.
+ * los demás; al final el consejo al frente, con Revancha y Menú. Usan las piezas del resto del
+ * juego: el marco labrado, la textura, las pestañas del menú con su hilo y su rombo, la letra
+ * Cinzel para nombres y cifras, la cursiva para lo que explica, y la placa de bronce.
  */
 .hud-result-verdict,
 .hud-result-match,
@@ -9197,6 +9199,20 @@ body {
   padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   min-height: 0;
 }
+
+/* La partida y lo que sigue tapan la arena: lo de la ronda (vida, cinta) no se cuela detrás. */
+.hud-result[data-step="match"],
+.hud-result[data-step="close"] {
+  background:
+    radial-gradient(
+      ellipse at 50% 0%,
+      color-mix(in srgb, var(--outcome) 10%, transparent),
+      transparent 55%
+    ),
+    rgba(7, 7, 12, 0.96);
+}
+
+/* --- 1. El veredicto --- */
 
 .hud-result[data-step="verdict"] .hud-result-verdict {
   display: flex;
@@ -9226,8 +9242,9 @@ body {
   left: 0;
   right: 0;
   margin: 0;
+  font-family: var(--display);
   font-size: 11px;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--ink-quiet);
   animation: result-tap 2.4s ease-in-out 1.2s infinite both;
@@ -9243,7 +9260,6 @@ body {
   }
 }
 
-/* Un celular bajo: el emblema se guarda para que el título y la frase respiren. */
 @media (max-height: 380px) {
   .hud-result-verdict .hud-result-crest {
     width: 34px;
@@ -9251,75 +9267,139 @@ body {
   }
 }
 
-/* --- La partida --- */
+/* El título pequeño de los pasos 2 y 3: la misma letra labrada del veredicto. */
+.hud-result-mini {
+  flex: none;
+  display: block;
+  --title-h: 34px;
+  font-family: var(--display);
+  font-size: 18px;
+  letter-spacing: 0.1em;
+  color: var(--outcome);
+}
+
+/* --- 2. La partida --- */
 
 .hud-result[data-step="match"] .hud-result-match {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
 }
 
 .hud-result-match-head {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: clamp(12px, 3vw, 28px);
   min-width: 0;
+  min-height: 40px;
   /* Pausa queda arriba a la derecha: las pestañas no se meten debajo. */
-  padding-right: 64px;
-}
-
-.hud-result-mini {
-  flex: none;
-  font-family: var(--display);
-  font-size: 17px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--outcome);
-  text-shadow: 0 0 14px var(--outcome-glow);
+  padding-right: 62px;
 }
 
 .hud-result-tabs {
   display: flex;
-  gap: 4px;
+  gap: clamp(14px, 3vw, 26px);
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
+  padding: 0 6px;
+}
+
+.hud-result-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .hud-result-tabs[hidden] {
   display: none;
 }
 
+/* Las pestañas del menú: Cinzel, y la elegida con un hilo dorado y su rombo. */
 #ui .hud-result-tab {
+  position: relative;
   flex: none;
-  min-height: 32px;
-  padding: 4px 12px;
-  border: 1px solid var(--panel-edge);
-  border-radius: 999px;
-  background: rgba(7, 7, 12, 0.5);
+  border: none;
+  background: none;
+  padding: 7px 0 10px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 13.5px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
   color: var(--ink-quiet);
-  font-size: 12.5px;
-  letter-spacing: 0.04em;
+  text-shadow: 0 1px 3px #000;
+  touch-action: manipulation;
+  transition: color 160ms ease;
 }
 
 #ui .hud-result-tab.selected {
-  border-color: var(--gold);
-  background: rgba(216, 191, 138, 0.14);
   color: var(--gold-bright);
 }
 
+#ui .hud-result-tab::after {
+  content: "";
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  bottom: 3px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  scale: 0 1;
+  transition: scale 240ms ease;
+}
+
+#ui .hud-result-tab.selected::after {
+  scale: 1 1;
+}
+
+#ui .hud-result-tab.selected::before {
+  content: "";
+  position: absolute;
+  left: calc(50% - 3px);
+  bottom: 1px;
+  width: 5px;
+  height: 5px;
+  rotate: 45deg;
+  background: var(--gold-bright);
+  box-shadow: 0 0 6px var(--gold);
+}
+
+/* El cuadro de la partida: el marco labrado de los cuadros grandes, sobre la textura. */
 .hud-result-panel {
+  --frame: 30px;
+  position: relative;
   flex: 1;
   min-height: 0;
+  margin: 2px 4px;
+  padding: 2px 6px;
   overflow-y: auto;
+  border-style: solid;
+  border-image: url("/ui/marco.webp") 145 / var(--frame) / calc(var(--frame) * 0.31) stretch;
+  background:
+    linear-gradient(180deg, rgba(26, 22, 34, 0.5), rgba(7, 7, 12, 0.3)),
+    url("/ui/textura.webp") 0 0 / 192px repeat,
+    #0e0c14;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+  scrollbar-width: none;
 }
 
 .hud-result-summary {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 8px;
   min-height: 100%;
+}
+
+.hud-result-summary-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: auto 0;
+}
+
+/* Con pocos magos, la tabla de cada pestaña queda al medio del cuadro y no pegada arriba. */
+.result-bars,
+.result-lanes,
+.result-spells {
+  margin: auto 0;
 }
 
 .hud-result-summary[hidden],
@@ -9329,53 +9409,82 @@ body {
 
 .hud-result-detail-tab {
   height: 100%;
+  animation: fade-in 0.3s ease both;
 }
 
 .hud-result-match-foot {
   display: flex;
   justify-content: flex-end;
+  padding-top: 2px;
 }
 
 #ui .hud-result-continue {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 38px;
-  padding: 4px 12px 4px 18px;
-  border: 1px solid var(--gold);
-  border-radius: 999px;
-  background: rgba(7, 7, 12, 0.6);
-  color: var(--gold-bright);
+  min-width: 150px;
+  min-height: 40px;
   font-family: var(--display);
-  font-size: 14px;
+  font-weight: 700;
+  font-size: 15px;
   letter-spacing: 0.1em;
 }
 
-#ui .hud-result-continue .icon {
-  --icon-size: 18px;
-}
+/* --- Cada pestaña --- */
 
-/* Las pestañas: el nombre de cada mago con su marca de color (nunca el color solo). */
 .result-tab {
+  display: flex;
+  flex-direction: column;
   height: 100%;
+  min-height: 0;
   text-align: left;
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--ink);
 }
 
+.result-tab-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  background:
+    linear-gradient(90deg, rgba(216, 191, 138, 0.45), transparent 70%) left bottom / 100% 1px
+    no-repeat;
+}
+
+.result-tab-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--gold-bright);
+}
+
+.result-tab-note {
+  margin: 0;
+  font-size: 12px;
+  font-style: italic;
+  color: var(--ink-quiet);
+}
+
+/* Cada mago: un rombo de su color y su nombre en Cinzel (nunca el color solo). */
 .result-tab-who {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
 .result-tab-swatch {
   flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
+  width: 8px;
+  height: 8px;
+  margin: 0 1px;
+  rotate: 45deg;
   background: var(--team);
+  box-shadow:
+    0 0 0 1px rgba(7, 7, 12, 0.9),
+    0 0 6px color-mix(in srgb, var(--team) 60%, transparent);
 }
 
 .result-tab-name {
@@ -9383,53 +9492,58 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  color: var(--ink);
 }
 
 .result-tab-who.own .result-tab-name {
   color: var(--gold-bright);
 }
 
-.result-tab-hint {
-  margin: 6px 0 0;
-  font-size: 10.5px;
-  color: var(--ink-quiet);
-}
-
+/* La línea de cada ronda: un hilo de puntos con su rombo arriba. */
 .result-tab-round {
   position: absolute;
   top: 0;
   bottom: 0;
-  border-left: 1px dashed rgba(236, 230, 218, 0.22);
+  border-left: 1px dashed rgba(216, 191, 138, 0.28);
   pointer-events: none;
 }
 
 .result-tab-round-label {
   position: absolute;
-  top: -2px;
-  left: 3px;
-  font-size: 9.5px;
-  color: var(--ink-quiet);
+  top: -1px;
+  left: 4px;
+  font-family: var(--display);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--gold);
 }
 
-/* Daño en el tiempo. */
-.result-tab-damage {
+/* Daño en el tiempo: el gráfico y, al lado, las cifras de cada uno. */
+.result-tab-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 18px;
+  gap: clamp(14px, 3vw, 26px);
+  flex: 1;
+  min-height: 0;
 }
 
 .result-chart-wrap {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 10px 0 0 34px;
+  min-height: 0;
+  padding: 6px 0 0 38px;
 }
 
 .result-chart {
   position: relative;
   flex: 1;
-  min-height: 120px;
-  margin-bottom: 16px;
+  min-height: 110px;
+  margin-bottom: 18px;
   touch-action: none;
   cursor: crosshair;
 }
@@ -9444,53 +9558,87 @@ body {
 
 .result-chart path {
   fill: none;
-  stroke-width: 2;
-  stroke-linejoin: round;
-  stroke-linecap: round;
   vector-effect: non-scaling-stroke;
 }
 
-.result-chart path.own {
-  stroke-width: 3;
+.result-chart-line {
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  opacity: 0.85;
 }
 
-.result-chart path.result-chart-base {
-  stroke: rgba(236, 230, 218, 0.25);
+.result-chart-line.own {
+  stroke-width: 3;
+  opacity: 1;
+  filter: drop-shadow(0 0 4px rgba(243, 223, 176, 0.35));
+}
+
+.result-chart path.result-chart-veil {
+  stroke: none;
+}
+
+.result-chart path.result-chart-veil {
+  fill: url(#result-veil);
+}
+
+.result-chart-grid {
+  stroke: rgba(216, 191, 138, 0.1);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+.result-chart-base {
+  stroke: rgba(216, 191, 138, 0.4);
   stroke-width: 1;
 }
 
+/* Un derribo: un rombo del color de quien lo hizo, con un filo dorado. */
 .result-chart-ko {
   position: absolute;
-  width: 10px;
-  height: 10px;
-  border: 2px solid #0b0b12;
-  border-radius: 50%;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--gold-bright);
   background: var(--team);
-  transform: translate(-50%, -50%);
+  rotate: 45deg;
+  translate: -50% -50%;
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.8);
   pointer-events: none;
 }
 
 .result-chart-max,
+.result-chart-mid,
 .result-chart-start,
 .result-chart-end {
   position: absolute;
+  font-family: var(--display);
   font-size: 10px;
+  letter-spacing: 0.04em;
   color: var(--ink-quiet);
   font-variant-numeric: tabular-nums;
 }
 
+.result-chart-max,
+.result-chart-mid {
+  right: calc(100% + 7px);
+  translate: 0 -50%;
+}
+
 .result-chart-max {
-  top: -6px;
-  right: calc(100% + 6px);
+  top: 0;
+}
+
+.result-chart-mid {
+  top: 50%;
 }
 
 .result-chart-start {
-  top: calc(100% + 3px);
+  top: calc(100% + 4px);
   left: 0;
 }
 
 .result-chart-end {
-  top: calc(100% + 3px);
+  top: calc(100% + 4px);
   right: 0;
 }
 
@@ -9499,45 +9647,54 @@ body {
   top: 0;
   bottom: 0;
   width: 1px;
-  background: rgba(236, 230, 218, 0.6);
+  background: linear-gradient(
+    180deg,
+    transparent,
+    var(--gold-bright) 20%,
+    var(--gold-bright) 80%,
+    transparent
+  );
   pointer-events: none;
 }
 
+/* El detalle al tocar: un cuadrito oscuro con filo dorado, como los avisos del juego. */
 .result-chart-tip {
   position: absolute;
   top: 0;
   display: grid;
-  gap: 3px;
-  min-width: 130px;
-  padding: 6px 9px;
+  gap: 4px;
+  min-width: 140px;
+  padding: 7px 10px 8px;
   border: 1px solid var(--panel-edge);
-  border-radius: 6px;
-  background: rgba(10, 10, 16, 0.94);
-  font-size: 11.5px;
-  transform: translateX(10px);
+  border-top-color: var(--gold);
+  background: linear-gradient(180deg, rgba(26, 22, 34, 0.97), rgba(10, 9, 15, 0.97));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  transform: translateX(12px);
   pointer-events: none;
 }
 
 .result-chart-tip.left {
-  transform: translateX(calc(-100% - 10px));
+  transform: translateX(calc(-100% - 12px));
 }
 
 .result-chart-tip strong {
-  font-weight: 600;
+  font-family: var(--display);
+  font-size: 12px;
+  letter-spacing: 0.08em;
   color: var(--gold-bright);
 }
 
 .result-chart-tip-row {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  align-items: center;
+  gap: 14px;
 }
 
-.result-chart-tip-value,
-.result-chart-legend-numbers,
-.result-bars-value,
-.result-lane-total,
-.result-spells-count {
+.result-chart-tip-value {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -9546,15 +9703,20 @@ body {
   display: none;
 }
 
+/* Las cifras al lado del gráfico, como las del Perfil: el número grande y lo demás en cursiva. */
 .result-chart-legend {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 7px;
+  gap: 10px;
+  min-width: 120px;
+  max-width: 210px;
   margin: 0;
-  padding: 0;
+  padding: 0 4px 0 16px;
   list-style: none;
-  max-width: 220px;
+  background:
+    linear-gradient(180deg, transparent, rgba(216, 191, 138, 0.3), transparent) left / 1px 100%
+    no-repeat;
 }
 
 .result-chart-legend li {
@@ -9563,64 +9725,101 @@ body {
 }
 
 .result-chart-legend-numbers {
-  padding-left: 16px;
-  font-size: 11px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-left: 18px;
+  font-size: 11.5px;
+  font-style: italic;
   color: var(--ink-quiet);
 }
 
 .result-chart-legend-numbers strong {
-  font-size: 13px;
+  font-family: var(--display);
+  font-style: normal;
+  font-size: 18px;
+  font-weight: 700;
   color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
-/* Vida: barras comparables entre todos. */
+.result-chart-legend li.best .result-chart-legend-numbers strong {
+  color: var(--gold-bright);
+  text-shadow: 0 0 10px rgba(243, 223, 176, 0.35);
+}
+
+/* Vida: barras comparables entre todos, con las cifras en Cinzel. */
 .result-bars {
   display: grid;
-  grid-template-columns: minmax(64px, auto) repeat(var(--columns, 3), minmax(0, 1fr));
+  grid-template-columns: minmax(72px, auto) repeat(var(--columns, 3), minmax(0, 1fr));
   align-items: center;
-  gap: 9px 16px;
-  padding-top: 6px;
+  gap: 12px 20px;
+  padding: 2px 4px 0 0;
 }
 
 .result-bars-head {
-  font-size: 10px;
-  letter-spacing: 0.12em;
+  font-family: var(--display);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ink-quiet);
+  color: var(--gold);
 }
 
 .result-bars-cell {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
 .result-bars-bar {
+  position: relative;
   flex: none;
-  min-width: 2px;
-  max-width: calc(100% - 44px);
-  height: 8px;
-  border-radius: 0 4px 4px 0;
+  min-width: 3px;
+  max-width: calc(100% - 48px);
+  height: 6px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--team) 35%, transparent), var(--team));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--team) 35%, transparent);
+}
+
+/* La punta de la barra: un rombo, como los del marcador de rondas. */
+.result-bars-bar::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: -1px;
+  width: 6px;
+  height: 6px;
+  rotate: 45deg;
   background: var(--team);
 }
 
 .result-bars-value {
-  font-size: 12px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
 }
 
-/* Bestias: una línea de tiempo por mago. */
+.result-bars-cell.best .result-bars-value {
+  color: var(--gold-bright);
+  text-shadow: 0 0 10px rgba(243, 223, 176, 0.35);
+}
+
+/* Bestias: una línea de tiempo por mago, con cada bestia en su medallón. */
 .result-lanes {
   display: grid;
-  grid-template-columns: minmax(64px, auto) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(72px, auto) minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px 14px;
-  padding-top: 10px;
+  gap: 6px 16px;
+  padding-top: 6px;
 }
 
 .result-lane-track {
   position: relative;
-  height: 28px;
+  height: 32px;
 }
 
 .result-lane-track::before {
@@ -9630,7 +9829,7 @@ body {
   right: 0;
   top: 50%;
   height: 1px;
-  background: rgba(236, 230, 218, 0.18);
+  background: linear-gradient(90deg, rgba(216, 191, 138, 0.45), rgba(216, 191, 138, 0.15));
 }
 
 .result-beast {
@@ -9638,87 +9837,118 @@ body {
   top: 50%;
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
+  border: 1px solid rgba(216, 191, 138, 0.55);
   border-radius: 50%;
-  background: rgba(10, 10, 16, 0.9);
-  transform: translate(-50%, -50%);
-  --icon-size: 14px;
+  background: radial-gradient(circle, #1d1826, #0b0a10);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+  translate: -50% -50%;
+  --icon-size: 13px;
 }
 
 .result-beast.guardian {
-  width: 26px;
-  height: 26px;
-  --icon-size: 19px;
+  width: 30px;
+  height: 30px;
+  border: 1.5px solid var(--gold-bright);
+  box-shadow:
+    0 0 0 2px rgba(7, 7, 12, 0.9),
+    0 0 0 3px rgba(216, 191, 138, 0.5),
+    0 0 12px rgba(243, 223, 176, 0.3);
+  --icon-size: 18px;
 }
 
 .result-beast.stolen {
-  box-shadow: 0 0 0 1.5px var(--gold-bright);
+  border-color: var(--gold-bright);
+  box-shadow:
+    0 0 0 2px rgba(7, 7, 12, 0.9),
+    0 0 0 3.5px var(--gold-bright);
 }
 
 .result-lane-total {
-  font-size: 11px;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11.5px;
+  font-style: italic;
   color: var(--ink-quiet);
 }
 
 .result-lane-total strong {
-  font-size: 13px;
+  font-family: var(--display);
+  font-style: normal;
+  font-size: 17px;
+  font-weight: 700;
   color: var(--ink);
 }
 
 .result-lanes-axis {
   display: flex;
   justify-content: space-between;
+  font-family: var(--display);
   font-size: 10px;
   color: var(--ink-quiet);
 }
 
-/* Hechizos: con qué jugó cada uno. */
+/* Hechizos: con qué jugó cada uno, como los favoritos del Perfil. */
 .result-spells {
   display: grid;
-  grid-template-columns: minmax(64px, auto) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(72px, auto) minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px 14px;
-  padding-top: 6px;
+  gap: 12px 18px;
+  padding-top: 2px;
 }
 
 .result-spells-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  gap: 6px 18px;
   min-width: 0;
 }
 
 .result-spells-item {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 12px;
+  gap: 6px;
+  font-size: 13px;
+  font-style: italic;
 }
 
-.result-spells-count,
+.result-spells-count {
+  font-family: var(--display);
+  font-style: normal;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--gold);
+}
+
 .result-spells-none {
+  font-style: italic;
   color: var(--ink-quiet);
 }
 
 .result-spells-totals {
-  font-size: 11px;
+  font-size: 11.5px;
+  font-style: italic;
   color: var(--ink-quiet);
   white-space: nowrap;
 }
 
 .result-spells-totals strong {
-  font-size: 13px;
+  font-family: var(--display);
+  font-style: normal;
+  font-size: 17px;
+  font-weight: 700;
   color: var(--ink);
 }
 
-/* --- Lo que sigue: el consejo al frente, con Revancha y Menú --- */
+/* --- 3. Lo que sigue: el consejo al frente, con Revancha y Menú --- */
 
 .hud-result[data-step="close"] .hud-result-close {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
   align-items: center;
-  gap: clamp(16px, 4vw, 40px);
+  gap: clamp(16px, 4vw, 44px);
 }
 
 .hud-result:not(.with-counsel)[data-step="close"] .hud-result-close {
@@ -9726,16 +9956,30 @@ body {
   justify-items: center;
 }
 
+/* El consejo, en un cuadro labrado: lo que el maestro quiere que leas antes de volver. */
 .hud-result-counsel {
   --master: var(--gold);
+  --frame: 34px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  padding: 14px 18px 16px;
-  border-left: 2px solid var(--master);
-  background: linear-gradient(90deg, rgba(7, 7, 12, 0.75), rgba(7, 7, 12, 0.2));
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 10px 18px 14px;
+  border-style: solid;
+  border-image: url("/ui/marco.webp") 145 / var(--frame) / calc(var(--frame) * 0.31) stretch;
+  background:
+    radial-gradient(
+      ellipse at 0% 0%,
+      color-mix(in srgb, var(--master) 16%, transparent),
+      transparent 60%
+    ),
+    url("/ui/textura.webp") 0 0 / 192px repeat,
+    #0e0c14;
+  box-shadow: 0 16px 50px rgba(0, 0, 0, 0.6);
   text-align: left;
+  scrollbar-width: none;
   animation: fade-in 0.5s ease both;
 }
 
@@ -9743,49 +9987,63 @@ body {
   display: none;
 }
 
+/* Quién aconseja: el signo de su elemento y su nombre, sobre el separador labrado. */
 .hud-result-counsel-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: stretch;
+  padding-bottom: 15px;
+  background: url("/ui/separador.webp") left bottom / min(220px, 80%) auto no-repeat;
   font-family: var(--display);
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--master);
+  --icon-size: 20px;
+}
+
+.hud-result-counsel-kicker .icon {
+  color: var(--master);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--master) 60%, transparent));
 }
 
 .hud-result-counsel-line {
-  margin: 0;
-  font-family: var(--text);
-  font-size: clamp(19px, 6vh, 26px);
-  font-weight: 600;
-  line-height: 1.2;
-  color: var(--ink);
+  margin: 2px 0 0;
+  font-family: var(--display);
+  font-size: clamp(18px, 5.4vh, 23px);
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: 0.02em;
+  color: var(--gold-bright);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
 }
 
 .hud-result-counsel-text {
   margin: 0;
-  font-size: 14px;
+  font-size: 15px;
+  font-style: italic;
   line-height: 1.4;
-  color: var(--ink-quiet);
+  color: var(--ink);
 }
 
 .hud-result-counsel-text .inline-recipe {
   vertical-align: -0.15em;
   margin: 0 1px;
+  font-style: normal;
   --icon-size: 1.05em;
 }
 
 #ui .hud-result-counsel-open {
-  display: inline-flex;
-  align-items: center;
   gap: 8px;
   min-height: 40px;
-  margin-top: 4px;
+  margin-top: 6px;
   padding: 4px 16px 4px 12px;
-  border: 1px solid var(--master);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--master) 14%, rgba(7, 7, 12, 0.6));
-  color: var(--ink);
-  font-size: 13.5px;
-  font-weight: 600;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.06em;
 }
 
 #ui .hud-result-counsel-open .icon {
@@ -9800,10 +10058,11 @@ body {
   min-width: 0;
 }
 
-.hud-result-end .hud-result-grimoire {
-  margin: 0;
+.hud-result-end .hud-result-mini {
+  --title-h: clamp(40px, 13vh, 56px);
 }
 
+.hud-result-end .hud-result-grimoire,
 .hud-result-end .hud-result-rematch {
   margin: 0;
 }
@@ -9814,22 +10073,50 @@ body {
   gap: 10px;
 }
 
-#ui .hud-result-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 2px 10px;
-  border: none;
-  background: none;
-  color: var(--ink-quiet);
-  font-size: 12.5px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+#ui .hud-result-end .hud-result-actions .primary,
+#ui .hud-result-end .hud-result-actions .secondary {
+  min-width: 136px;
 }
 
-#ui .hud-result-back .icon {
-  --icon-size: 15px;
+/* "Ver la partida": como las entradas del menú, con su hilo y su rombo hueco. */
+#ui .hud-result-back {
+  position: relative;
+  border: none;
+  background: none;
+  padding: 6px 4px 6px 34px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--ink-quiet);
+  text-shadow: 0 1px 3px #000;
+  touch-action: manipulation;
+}
+
+#ui .hud-result-back::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: 18px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold));
+}
+
+#ui .hud-result-back::after {
+  content: "";
+  position: absolute;
+  left: 20px;
+  top: calc(50% - 3px);
+  width: 5px;
+  height: 5px;
+  rotate: 45deg;
+  border: 1px solid var(--gold);
+  background: rgba(7, 7, 12, 0.8);
+}
+
+#ui .hud-result-back:active {
+  color: var(--gold-bright);
 }
 
 /* Sin la partida contada (entrenamiento) no hay a dónde volver. */
@@ -9843,12 +10130,13 @@ body {
   top: var(--safe-top);
   left: 50%;
   margin: 0;
-  padding: 4px 12px;
+  padding: 5px 14px;
   border: 1px solid var(--gold);
-  border-radius: 999px;
-  background: rgba(7, 7, 12, 0.85);
+  background: linear-gradient(180deg, rgba(26, 22, 34, 0.96), rgba(10, 9, 15, 0.96));
   color: var(--gold-bright);
+  font-family: var(--display);
   font-size: 12px;
+  letter-spacing: 0.06em;
   transform: translateX(-50%);
   pointer-events: none;
   animation: fade-in 0.4s ease both;
@@ -9858,14 +10146,21 @@ body {
   display: none;
 }
 
-/* La partida y lo que sigue tapan la arena: lo de la ronda (vida, cinta) no se cuela detrás. */
-.hud-result[data-step="match"],
-.hud-result[data-step="close"] {
-  background:
-    radial-gradient(
-      ellipse at 50% 40%,
-      color-mix(in srgb, var(--outcome) 8%, transparent),
-      transparent 60%
-    ),
-    rgba(7, 7, 12, 0.94);
+/* Un celular bajo (667×375 y menos): todo un poco más apretado para que quepa sin deslizar. */
+@media (max-height: 380px) {
+  .hud-result-panel {
+    --frame: 26px;
+  }
+
+  .hud-result-mini {
+    --title-h: 30px;
+  }
+
+  #ui .hud-result-tab {
+    font-size: 12.5px;
+  }
+
+  .result-chart-legend-numbers strong {
+    font-size: 16px;
+  }
 }

@@ -36,6 +36,13 @@ function who(player: ResultPlayer): HTMLElement {
   return row;
 }
 
+/** El encabezado de cada pestaña: su nombre labrado y, en cursiva, cómo leerla. */
+function head(title: string, note: string): HTMLElement {
+  const header = el('header', 'result-tab-head');
+  header.append(el('h3', 'result-tab-title', title), el('p', 'result-tab-note', note));
+  return header;
+}
+
 /** Las marcas de cada ronda sobre un eje de tiempo (dentro de un contenedor con posición). */
 function roundMarks(timeline: ResultTimeline, labeled = true): HTMLElement[] {
   const span = Math.max(1, timeline.duration);
@@ -77,22 +84,37 @@ export function damageTab(players: readonly ResultPlayer[], timeline: ResultTime
     }
     return points[0] ?? 0;
   };
-  const lines = players
-    .map((player) => {
-      const points = player.story?.damage ?? [0, player.damage];
-      const path = points
-        .map((value, i) => {
-          // El último punto es el final de la partida, aunque no caiga justo en una muestra.
-          const t = i === points.length - 1 ? span : i * timeline.sample;
-          return `${i === 0 ? 'M' : 'L'}${x(t).toFixed(1)} ${y(value).toFixed(1)}`;
-        })
-        .join(' ');
-      return `<path d="${path}" stroke="${player.color}" class="${player.own ? 'own' : ''}"/>`;
-    })
+  const pathOf = (player: ResultPlayer): string => {
+    const points = player.story?.damage ?? [0, player.damage];
+    return points
+      .map((value, i) => {
+        // El último punto es el final de la partida, aunque no caiga justo en una muestra.
+        const t = i === points.length - 1 ? span : i * timeline.sample;
+        return `${i === 0 ? 'M' : 'L'}${x(t).toFixed(1)} ${y(value).toFixed(1)}`;
+      })
+      .join(' ');
+  };
+  // Tu línea va encima y con un velo de su color debajo: es la que se busca primero.
+  const ordered = [...players].sort((a, b) => Number(a.own) - Number(b.own));
+  const own = players.find((p) => p.own);
+  const veil = own
+    ? `<defs><linearGradient id="result-veil" x1="0" y1="0" x2="0" y2="1">` +
+      `<stop offset="0" stop-color="${own.color}" stop-opacity="0.28"/>` +
+      `<stop offset="1" stop-color="${own.color}" stop-opacity="0"/></linearGradient></defs>` +
+      `<path class="result-chart-veil" d="${pathOf(own)} L${W} ${H} L0 ${H} Z" fill="url(#result-veil)"/>`
+    : '';
+  const grid = [0.25, 0.5, 0.75]
+    .map((f) => `<path class="result-chart-grid" d="M0 ${(H * f).toFixed(1)} H${W}"/>`)
+    .join('');
+  const lines = ordered
+    .map(
+      (player) =>
+        `<path class="result-chart-line${player.own ? ' own' : ''}" d="${pathOf(player)}" stroke="${player.color}"/>`,
+    )
     .join('');
   plot.innerHTML =
     `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">` +
-    `<path class="result-chart-base" d="M0 ${H} H${W}"/>${lines}</svg>`;
+    `${grid}<path class="result-chart-base" d="M0 ${H} H${W}"/>${veil}${lines}</svg>`;
   for (const mark of roundMarks(timeline)) plot.append(mark);
   for (const player of players) {
     for (const t of player.story?.knockouts ?? []) {
@@ -105,6 +127,7 @@ export function damageTab(players: readonly ResultPlayer[], timeline: ResultTime
   }
   plot.append(
     el('span', 'result-chart-max', formatNumber(top)),
+    el('span', 'result-chart-mid', formatNumber(top / 2)),
     el('span', 'result-chart-start', '0:00'),
     el('span', 'result-chart-end', clock(span)),
   );
@@ -153,20 +176,22 @@ export function damageTab(players: readonly ResultPlayer[], timeline: ResultTime
   plot.addEventListener('pointerleave', hide);
   // La leyenda, con el total de cada uno: hecho y recibido.
   const legend = el('ul', 'result-chart-legend');
+  const best = Math.max(...players.map((p) => p.damage));
   for (const player of [...players].sort((a, b) => b.damage - a.damage)) {
-    const item = el('li', '');
+    const item = el('li', best > 0 && player.damage === best ? 'best' : '');
     const numbers = el('span', 'result-chart-legend-numbers');
     numbers.append(
       el('strong', '', formatNumber(player.damage)),
-      el('span', '', ` · recibió ${formatNumber(player.taken ?? player.story?.taken ?? 0)}`),
+      el('span', '', `recibió ${formatNumber(player.taken ?? player.story?.taken ?? 0)}`),
     );
     item.append(who(player), numbers);
     legend.append(item);
   }
-  const hint = el('p', 'result-tab-hint', 'Daño hecho a lo largo de la partida · toca el gráfico');
   const chart = el('div', 'result-chart-wrap');
-  chart.append(plot, hint);
-  box.append(chart, legend);
+  chart.append(plot);
+  const body = el('div', 'result-tab-body');
+  body.append(chart, legend);
+  box.append(head('Daño en el tiempo', 'Lo que llevaba hecho cada uno · toca el gráfico'), body);
   return box;
 }
 
@@ -186,11 +211,15 @@ export function lifeTab(players: readonly ResultPlayer[]): HTMLElement {
   table.append(el('span', ''));
   for (const column of columns) table.append(el('span', 'result-bars-head', column.label));
   const tops = columns.map((c) => Math.max(1, ...players.map(c.value)));
+  const bests = columns.map((c) => Math.max(...players.map(c.value)));
   for (const player of players) {
     table.append(who(player));
     columns.forEach((column, i) => {
       const value = column.value(player);
-      const cell = el('span', 'result-bars-cell');
+      // La mejor cifra de cada columna brilla en oro, como en el Resumen (recibir menos no es
+      // "mejor", así que Recibido no destaca a nadie).
+      const best = i > 0 && value > 0 && value === bests[i];
+      const cell = el('span', `result-bars-cell${best ? ' best' : ''}`);
       const bar = el('span', 'result-bars-bar');
       bar.style.setProperty('--team', player.color);
       bar.style.width = `${(value / (tops[i] ?? 1)) * 100}%`;
@@ -199,12 +228,8 @@ export function lifeTab(players: readonly ResultPlayer[]): HTMLElement {
     });
   }
   box.append(
+    head('Vida', 'Recuperado: curas y robo de vida · Atajados: golpes que paró un escudo'),
     table,
-    el(
-      'p',
-      'result-tab-hint',
-      'Recuperado: curas y robo de vida · Atajados: golpes que paró un escudo',
-    ),
   );
   return box;
 }
@@ -245,12 +270,8 @@ export function beastsTab(players: readonly ResultPlayer[], timeline: ResultTime
   axis.append(el('span', '', '0:00'), el('span', '', clock(span)));
   lanes.append(el('span', ''), axis, el('span', ''));
   box.append(
+    head('Bestias', 'Cada signo, una bestia rematada · grande: el Guardián · con anillo: robada'),
     lanes,
-    el(
-      'p',
-      'result-tab-hint',
-      'Cada signo es una bestia rematada · grande: el Guardián · con anillo: robada a otro bando',
-    ),
   );
   return box;
 }
@@ -274,10 +295,10 @@ export function spellsTab(players: readonly ResultPlayer[]): HTMLElement {
     const totals = el('span', 'result-spells-totals');
     totals.append(
       el('strong', '', String(player.casts)),
-      el('span', '', ` lanzados · ${player.reactions ?? 0} reacc.`),
+      el('span', '', ` lanzados · ${player.reactions ?? 0} reacciones`),
     );
     rows.append(who(player), list, totals);
   }
-  box.append(rows);
+  box.append(head('Hechizos', 'Los más usados de cada uno, y sus reacciones'), rows);
   return box;
 }
