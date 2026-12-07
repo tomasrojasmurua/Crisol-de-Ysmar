@@ -7,7 +7,7 @@ import {
   TICK_RATE,
   weaveKey,
 } from '@crisol/core';
-import { MOMENT_NAMES, PLAN_MOMENTS, type Plan } from './BattlePlan';
+import { PLAN_MOMENTS, type Plan } from './BattlePlan';
 
 /** Desde qué parte del daño que recibiste un hechizo es "lo que más te dolió". */
 export const HURT_SHARE = 1 / 3;
@@ -36,7 +36,7 @@ export interface LessonInput {
   readonly taken: number;
   /** Pasos que pasaste bajo cada estado de un rival. */
   readonly statusTicks: ReadonlyMap<StatusId, number>;
-  /** Tu plan al terminar, y cuántas veces lanzaste cada tejido (por su clave). */
+  /** Tu tríada al terminar, y cuántas veces lanzaste cada tejido (por su clave). */
   readonly plan: Plan;
   readonly casts: ReadonlyMap<string, number>;
   /** Cuántas veces entró cada seguidilla (por id). */
@@ -52,8 +52,8 @@ export function statusElement(status: StatusId): ElementId | null {
 }
 
 /**
- * La lección de la partida, en orden: lo que más te dolió (lleva a "Cómo responderle"), un
- * momento de tu plan que no usaste, el estado que más te tuvo (lleva a "Cómo salir") y, si no,
+ * La lección de la partida, en orden: lo que más te dolió (lleva a "Cómo responderle"), algo de
+ * tu tríada que no usaste, el estado que más te tuvo (lleva a "Cómo salir") y, si no,
  * lo que te salió bien. Sin nada que decir, null.
  */
 export function chooseLesson(input: LessonInput): MatchLesson | null {
@@ -82,8 +82,8 @@ export function chooseLesson(input: LessonInput): MatchLesson | null {
       if (!slot || used(moment) > 0) continue;
       const name = slot.kind === 'spell' ? spellName(slot.weave) : slot.combo.name;
       return {
-        kicker: 'Tu plan',
-        text: `No usaste tu ${MOMENT_NAMES[moment]}: ${name}`,
+        kicker: 'Tu tríada',
+        text: `No usaste ${name}`,
         page: { kind: 'plan' },
       };
     }
@@ -109,9 +109,10 @@ export function chooseLesson(input: LessonInput): MatchLesson | null {
   if (best && best.times >= 2) {
     const slot = input.plan[best.moment];
     const word = slot?.kind === 'combo' ? 'entró' : 'salió';
+    const name = !slot ? '' : slot.kind === 'spell' ? spellName(slot.weave) : slot.combo.name;
     return {
       kicker: 'Bien hecho',
-      text: `Tu ${MOMENT_NAMES[best.moment]} ${word} ${best.times} veces`,
+      text: `${name} ${word} ${best.times} veces`,
       page: { kind: 'plan' },
     };
   }

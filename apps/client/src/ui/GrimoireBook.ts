@@ -31,9 +31,6 @@ import {
 import { AdviceMemory } from '../game/AdviceMemory';
 import {
   type BattlePlans,
-  MOMENT_HINTS,
-  MOMENT_INTENTS,
-  MOMENT_NAMES,
   PLAN_COUNT,
   PLAN_MOMENTS,
   type PlanMoment,
@@ -44,7 +41,7 @@ import type { Grimoire } from '../game/Grimoire';
 import { comboPage, type GrimoireSeen, spellPage } from '../game/GrimoireSeen';
 import type { PlayerRecord } from '../game/PlayerStats';
 import { adviseOne, type PlanAdvice } from '../game/planAdvice';
-import { readPlan } from '../game/planNotes';
+import { readPlan, triadStyle } from '../game/planNotes';
 import { spellStepsView } from './comboSteps';
 import { el, query } from './dom';
 import { escapeFrom, spellAnswer, spellJob, statusesLeftBy } from './grimoireAnswers';
@@ -258,7 +255,7 @@ export class GrimoireBook {
     this.uses = query(this.root, '.grimoire-uses');
     query(this.root, '.grimoire-close').addEventListener('click', () => this.closeHandler());
 
-    this.tabs.append(this.tabButton('plan', 'Tu plan', '#e8c9a0', BOOKMARK_ICON));
+    this.tabs.append(this.tabButton('plan', 'Tu tríada', '#e8c9a0', BOOKMARK_ICON));
     for (const element of ELEMENTS) {
       const id = element.id as ElementId;
       this.tabs.append(this.tabButton(id, ELEMENT_NAMES[id], element.color, sealHtml(id)));
@@ -654,7 +651,7 @@ export class GrimoireBook {
       el(
         'p',
         'grimoire-entry-text',
-        `Esto hiciste en partida. ${again} y el libro le pone nombre: ahí la puedes llevar en tu plan.`,
+        `Esto hiciste en partida. ${again} y el libro le pone nombre: ahí la puedes llevar en tu tríada.`,
       ),
     );
     if (combo.team) {
@@ -999,15 +996,15 @@ export class GrimoireBook {
   }
 
   /**
-   * La cinta de tu plan: arriba, cuál de los tres llevas; abajo, sus tres momentos (Ataque,
-   * Defensa, Remate). Tocar un momento escribe a la derecha qué puedes poner ahí.
+   * La cinta de tu tríada: arriba, cuál de las tres llevas; abajo, sus tres casillas (sin rol).
+   * Tocar una escribe a la derecha qué puedes poner ahí.
    */
   private renderPlan(grimoire: Grimoire): void {
     this.root.style.setProperty('--element', '#b9783e');
     this.root.style.setProperty('--pigment', PLAN_INK);
-    this.leafHeading(BOOKMARK_ICON, 'Tu plan', 'lo que llevas a la partida');
+    this.leafHeading(BOOKMARK_ICON, 'Tu tríada', 'lo que llevas a la partida');
     for (let i = 0; i < PLAN_COUNT; i++) {
-      const item = el('button', 'grimoire-index-item', `Plan ${i + 1}`);
+      const item = el('button', 'grimoire-index-item', `Tríada ${i + 1}`);
       item.type = 'button';
       item.classList.toggle('chosen', i === this.plans.activeIndex);
       item.setAttribute('aria-pressed', String(i === this.plans.activeIndex));
@@ -1018,11 +1015,11 @@ export class GrimoireBook {
       });
       this.index.append(item);
     }
-    // La página del plan entero va primero: es la que se escribe al abrir la cinta.
+    // La página de la tríada entera va primero: es la que se escribe al abrir la cinta.
     this.readable.push({ kind: 'plan' });
     const plan = this.plans.active;
+    const section = this.group('Tus tres casillas', undefined, '');
     for (const moment of PLAN_MOMENTS) {
-      const section = this.group(MOMENT_NAMES[moment], undefined, '');
       const reading: Reading = { kind: 'moment', moment };
       const line = el('button', 'grimoire-line page-moment');
       line.type = 'button';
@@ -1034,9 +1031,9 @@ export class GrimoireBook {
     }
   }
 
-  /** Lo que hay en un momento del plan, como se lee en un renglón. */
+  /** Lo que hay en una casilla de la tríada, como se lee en un renglón. */
   private slotView(slot: PlanSlot | null, grimoire: Grimoire): HTMLElement[] {
-    if (!slot) return [el('span', 'grimoire-line-name empty', 'Elige qué va aquí')];
+    if (!slot) return [el('span', 'grimoire-line-name empty', 'Casilla libre: elige qué va aquí')];
     if (slot.kind === 'combo') {
       return [el('span', 'grimoire-line-name', slot.combo.name), comboTrail(slot.combo)];
     }
@@ -1050,21 +1047,32 @@ export class GrimoireBook {
     return out;
   }
 
-  /** La página del plan: lo que llevas, momento por momento, y cómo se usa. */
+  /**
+   * La página de la tríada: el estilo que el libro lee en ella, sus notas, lo que propone y lo
+   * que llevas (cada uno se toca para leerlo).
+   */
   private planEntry(): HTMLElement {
     const entry = el('div', 'grimoire-entry plan');
+    const plan = this.plans.active;
+    const style = triadStyle(plan);
     entry.append(
-      el('h3', 'grimoire-entry-name', `Plan ${this.plans.activeIndex + 1}`),
-      el('p', 'grimoire-entry-intent', 'Lo que llevas a la partida'),
+      el('h3', 'grimoire-entry-name', `Tríada ${this.plans.activeIndex + 1}`),
+      el(
+        'p',
+        'grimoire-entry-intent',
+        style ? `Tu estilo: ${style}` : 'Lo que llevas a la partida',
+      ),
     );
     this.planNotes(entry);
     this.planProposal(entry);
-    const plan = this.plans.active;
+    entry.append(el('h4', 'grimoire-entry-label', 'Lo que llevas'));
     for (const moment of PLAN_MOMENTS) {
-      entry.append(el('h4', 'grimoire-entry-label', MOMENT_NAMES[moment]));
       const slot = plan[moment];
       if (!slot) {
-        entry.append(el('p', 'grimoire-entry-facts', MOMENT_HINTS[moment]));
+        const free = el('button', 'grimoire-ink-button grimoire-entry-link', 'Casilla libre');
+        free.type = 'button';
+        free.addEventListener('click', () => this.read({ kind: 'moment', moment }));
+        entry.append(free);
         continue;
       }
       const link = el('button', 'grimoire-ink-button grimoire-entry-link');
@@ -1082,20 +1090,20 @@ export class GrimoireBook {
       el(
         'p',
         'grimoire-entry-facts',
-        'Se ve en partida bajo tu vida: la receta de cada momento, para tejerla sin pensar.',
+        'Se ve en partida bajo tu vida, con la receta de cada uno, para tejerla sin pensar.',
       ),
     );
     return entry;
   }
 
   /**
-   * El libro lee tu plan: hasta tres notas de una línea. Tocar una lleva a lo que la arregla (el
-   * momento a cambiar) o a la seguidilla que nombra.
+   * El libro lee tu tríada: hasta tres notas de una línea. Tocar una lleva a lo que la arregla
+   * (la casilla a cambiar) o a la seguidilla que nombra.
    */
   private planNotes(entry: HTMLElement): void {
     const log = this.comboLog;
     const notes = readPlan(this.plans.active, this.rules(), (c) => log?.isUnlocked(c) ?? false);
-    entry.append(el('h4', 'grimoire-entry-label', 'El libro lee tu plan'));
+    entry.append(el('h4', 'grimoire-entry-label', 'El libro lee tu tríada'));
     const list = el('div', 'grimoire-plan-notes');
     for (const note of notes) {
       const { moment, combo } = note;
@@ -1136,18 +1144,19 @@ export class GrimoireBook {
       jobOf: (w) => spellJob(rules, w),
       casts: this.stats?.().spells ?? {},
       dismissed: (key) => this.advice.isDismissed(key),
+      takenOut: (w) => this.plans.wasTakenOut(w),
       rules,
     });
   }
 
   /**
-   * Una seguidilla que ya conoces y no está en tu plan: el libro pregunta si la pones en el
-   * Remate (si el Remate no lleva ya una). Las de equipo no: piden un aliado.
+   * Una seguidilla que ya conoces y no está en tu tríada: si te queda una casilla libre, el libro
+   * pregunta si la llevas. Las de equipo no: piden un aliado.
    */
   private comboProposal(): Combo | null {
     const log = this.comboLog;
     const plan = this.plans.active;
-    if (!log || this.plans.trial || plan.finish?.kind === 'combo') return null;
+    if (!log || this.plans.trial || !this.freeSlot()) return null;
     const inPlan = (c: Combo): boolean =>
       PLAN_MOMENTS.some((m) => {
         const slot = plan[m];
@@ -1165,7 +1174,13 @@ export class GrimoireBook {
     );
   }
 
-  /** La gota de lacre en la cinta del plan: una pregunta pendiente o una propuesta sin leer. */
+  /** La primera casilla libre de la tríada que llevas, si hay. */
+  private freeSlot(): PlanMoment | null {
+    const plan = this.plans.active;
+    return PLAN_MOMENTS.find((m) => !plan[m]) ?? null;
+  }
+
+  /** La gota de lacre en la cinta de la tríada: una pregunta pendiente o una propuesta sin leer. */
   private planWaiting(): boolean {
     if (this.trialDue()) return true;
     const combo = this.comboProposal();
@@ -1175,7 +1190,7 @@ export class GrimoireBook {
   }
 
   /**
-   * Lo que el libro propone, una cosa a la vez: probar un hechizo en tu plan. Si ya lo probaste
+   * Lo que el libro propone, una cosa a la vez: probar un hechizo en tu tríada. Si ya lo probaste
    * en una partida, pregunta si te lo quedas; mientras no, dice qué está a prueba.
    */
   private planProposal(entry: HTMLElement): void {
@@ -1191,19 +1206,23 @@ export class GrimoireBook {
       });
       buttons.append(b);
     };
-    const before = (): string => {
+    const beforeName = (): string | null => {
       const slot = trial?.before;
-      if (!slot) return 'Dejarlo vacío';
-      return `Vuelve ${slot.kind === 'spell' ? spellName(slot.weave) : slot.combo.name}`;
+      if (!slot) return null;
+      return slot.kind === 'spell' ? spellName(slot.weave) : slot.combo.name;
+    };
+    const before = (): string => {
+      const name = beforeName();
+      return name ? `Vuelve ${name}` : 'Dejar la casilla libre';
+    };
+    const tried = (): string => {
+      const name = beforeName();
+      return trial ? `${spellName(trial.weave)}${name ? ` en lugar de ${name}` : ''}` : '';
     };
     if (trial && this.trialDue()) {
       entry.append(
         el('h4', 'grimoire-entry-label', 'El libro pregunta'),
-        el(
-          'p',
-          'grimoire-plan-note advice',
-          `Probaste ${spellName(trial.weave)} en ${MOMENT_NAMES[trial.moment]}. ¿Te lo quedas?`,
-        ),
+        el('p', 'grimoire-plan-note advice', `Probaste ${tried()}. ¿Te lo quedas?`),
       );
       button('Me lo quedo', () => this.plans.keepTrial());
       button(before(), () => this.plans.undoTrial());
@@ -1212,11 +1231,7 @@ export class GrimoireBook {
     }
     if (trial) {
       entry.append(
-        el(
-          'p',
-          'grimoire-plan-note trial',
-          `A prueba en tu próxima partida: ${spellName(trial.weave)} en ${MOMENT_NAMES[trial.moment]}.`,
-        ),
+        el('p', 'grimoire-plan-note trial', `A prueba en tu próxima partida: ${tried()}.`),
       );
       button('Dejarlo como estaba', () => this.plans.undoTrial());
       entry.append(buttons);
@@ -1229,12 +1244,15 @@ export class GrimoireBook {
       const read = el(
         'button',
         'grimoire-plan-note advice',
-        `Ya conoces ${combo.name}: ¿la pones en tu Remate?`,
+        `Ya conoces ${combo.name}: ¿la llevas en tu tríada?`,
       );
       read.type = 'button';
       read.addEventListener('click', () => this.read({ kind: 'combo', combo }));
       entry.append(el('h4', 'grimoire-entry-label', 'El libro propone'), read);
-      button('Ponerla en Remate', () => this.plans.set('finish', { kind: 'combo', combo }));
+      button('Llevarla', () => {
+        const free = this.freeSlot();
+        if (free) this.plans.set(free, { kind: 'combo', combo });
+      });
       button('No, gracias', () => this.advice.dismiss(key));
       entry.append(buttons);
       return;
@@ -1246,7 +1264,7 @@ export class GrimoireBook {
     read.type = 'button';
     read.addEventListener('click', () => this.read({ kind: 'spell', weave: advice.weave }));
     entry.append(el('h4', 'grimoire-entry-label', 'El libro propone'), read);
-    button(`Probar en ${MOMENT_NAMES[advice.moment]}`, () => {
+    button(`Probar en lugar de ${spellName(advice.instead)}`, () => {
       // Probada, no vuelve a proponerse: después de la partida se decide si queda.
       this.advice.dismiss(advice.key);
       this.plans.startTrial(advice.moment, advice.weave, this.played());
@@ -1256,28 +1274,30 @@ export class GrimoireBook {
   }
 
   /**
-   * Elegir qué va en un momento: para qué es, lo que hay ahora y lo tuyo que calza (los
-   * hechizos de esos usos y, en Ataque y Remate, tus seguidillas). Tocar uno lo pone.
+   * Elegir qué va en una casilla: lo que hay ahora y todo lo tuyo (hechizos por uso y tus
+   * seguidillas), con un filtro por tipo. Tocar uno lo pone.
    */
   private momentEntry(moment: PlanMoment): HTMLElement {
     const entry = el('div', 'grimoire-entry moment');
-    entry.append(
-      el('h3', 'grimoire-entry-name', MOMENT_NAMES[moment]),
-      el('p', 'grimoire-entry-text', MOMENT_HINTS[moment]),
-    );
     const current = this.plans.active[moment];
+    const name = !current
+      ? null
+      : current.kind === 'spell'
+        ? spellName(current.weave)
+        : current.combo.name;
+    entry.append(
+      el('h3', 'grimoire-entry-name', name ? `En lugar de ${name}` : 'Casilla libre'),
+      el('p', 'grimoire-entry-text', 'Elige un hechizo o una seguidilla que conozcas.'),
+    );
     if (current) {
-      const clear = el('button', 'grimoire-ink-button', 'Dejarlo vacío');
+      const clear = el('button', 'grimoire-ink-button', 'Dejar la casilla libre');
       clear.type = 'button';
       clear.addEventListener('click', () => this.putInPlan(moment, null));
       entry.append(clear);
     }
-    const intents = MOMENT_INTENTS[moment];
+    const intents = Object.keys(INTENT_NAMES) as SpellIntent[];
     const log = this.comboLog;
-    const chains =
-      moment === 'defense' || !log
-        ? []
-        : COMBOS.filter((c) => !c.reaction && !c.team && log.isUnlocked(c));
+    const chains = log ? COMBOS.filter((c) => !c.reaction && !c.team && log.isUnlocked(c)) : [];
     // De lo simple a lo grande: primero los de un elemento, al final los de tres.
     const order = new Map(ALL_WEAVES.map((w, i) => [weaveKey(w), i]));
     const fits = ALL_WEAVES.filter((w) => {
@@ -1293,7 +1313,7 @@ export class GrimoireBook {
         return id !== null && SPELL_INTENTS[id] === intent;
       });
 
-    // El filtro: Todo, cada uso del momento y tus seguidillas, con cuántos hay de cada uno.
+    // El filtro: Todo, cada uso y tus seguidillas, con cuántos hay de cada uno.
     if (this.momentFilter.moment !== moment) this.momentFilter = { moment, use: null };
     const use = this.momentFilter.use;
     const filters = el('div', 'grimoire-plan-filter');
@@ -1301,11 +1321,14 @@ export class GrimoireBook {
       if (value !== null && count === 0) return;
       const b = el('button', 'grimoire-plan-filter-item');
       b.type = 'button';
+      // Los usos van solo con su signo (son cinco: con palabras no caben en una línea).
       if (value && value !== 'combo') {
         b.classList.add(`intent-${value}`);
         b.innerHTML = intentIcon(value);
-      }
-      b.append(el('span', '', label), el('span', 'grimoire-plan-filter-count', String(count)));
+        b.setAttribute('aria-label', `${label}: ${count}`);
+        b.title = label;
+      } else b.append(el('span', '', label));
+      b.append(el('span', 'grimoire-plan-filter-count', String(count)));
       const on = use === value;
       b.classList.toggle('chosen', on);
       b.setAttribute('aria-pressed', String(on));
@@ -1371,9 +1394,9 @@ export class GrimoireBook {
     return entry;
   }
 
-  /** Pone algo en un momento del plan y vuelve a la página del plan. */
+  /** Pone algo en una casilla de la tríada y vuelve a su página. */
   private putInPlan(moment: PlanMoment, slot: PlanSlot | null): void {
-    // Un mismo hechizo no va en dos momentos: se mueve al nuevo.
+    // Un mismo hechizo no va en dos casillas: se mueve a la nueva.
     if (slot?.kind === 'spell') {
       const before = this.plans.momentOf(slot.weave);
       if (before && before !== moment) this.plans.set(before, null);
@@ -1547,6 +1570,6 @@ function comboTrail(combo: Combo): HTMLElement {
 function pocketMark(): HTMLElement {
   const mark = el('span', 'grimoire-pocket-mark');
   mark.innerHTML = BOOKMARK_ICON;
-  mark.setAttribute('aria-label', 'En tu plan');
+  mark.setAttribute('aria-label', 'En tu tríada');
   return mark;
 }

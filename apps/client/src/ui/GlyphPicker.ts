@@ -130,7 +130,7 @@ export class GlyphPicker {
     return card;
   }
 
-  /** "Tu plan: 1 · 2 · 3": los planes con algo puesto, y cuál llevas a la ronda que viene. */
+  /** "Tu tríada: 1 · 2 · 3": las que tienen algo puesto, y cuál llevas a la ronda que viene. */
   private renderPlans(): void {
     const plans = this.plans;
     const usable = plans
@@ -138,14 +138,14 @@ export class GlyphPicker {
       : [];
     this.plansRow.hidden = !plans || usable.length < 2;
     if (!plans || usable.length < 2) return;
-    this.plansRow.replaceChildren(el('span', 'glyph-owned-label', 'Tu plan'));
+    this.plansRow.replaceChildren(el('span', 'glyph-owned-label', 'Tu tríada'));
     for (const i of usable) {
       const button = el('button', 'glyph-plan', String(i + 1));
       button.type = 'button';
       const chosen = i === plans.activeIndex;
       button.classList.toggle('chosen', chosen);
       button.setAttribute('aria-pressed', String(chosen));
-      button.setAttribute('aria-label', `Plan ${i + 1}`);
+      button.setAttribute('aria-label', `Tríada ${i + 1}`);
       button.addEventListener('click', () => {
         plans.choose(i);
         this.renderPlans();

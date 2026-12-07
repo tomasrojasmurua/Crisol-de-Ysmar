@@ -7609,18 +7609,6 @@ body {
   text-overflow: ellipsis;
 }
 
-/* El momento del plan, chico, delante: Ataque, Defensa o Remate. */
-.pocket-strip-moment {
-  flex: none;
-  min-width: 46px;
-  font-family: var(--display);
-  font-size: 8.5px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--gold);
-}
-
 /* Con un elemento cansado, todavía no sale: se apaga un poco. */
 .pocket-strip-row.tired {
   opacity: 0.45;

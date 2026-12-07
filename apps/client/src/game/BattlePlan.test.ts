@@ -21,7 +21,7 @@ describe('BattlePlans', () => {
   beforeEach(() => vi.stubGlobal('localStorage', memoryStorage()));
   afterEach(() => vi.unstubAllGlobals());
 
-  it('guarda un hechizo o una seguidilla por momento, y el plan que llevas', () => {
+  it('guarda un hechizo o una seguidilla por casilla, y la tríada que llevas', () => {
     const plans = new BattlePlans();
     const combo = COMBOS.find((c) => !c.reaction);
     if (!combo) throw new Error('sin seguidillas');
@@ -38,14 +38,33 @@ describe('BattlePlans', () => {
     expect(again.filled.map((f) => f.moment)).toEqual(['attack', 'finish']);
   });
 
-  it('el bolsillo de antes pasa al plan 1, cada hechizo a su momento', () => {
+  it('el bolsillo de antes pasa a la tríada 1, en orden', () => {
     localStorage.setItem('crisol.bolsillo', JSON.stringify(['tormenta', 'brasa']));
     const plans = new BattlePlans();
-    expect(plans.active.attack).toEqual({ kind: 'spell', weave: SPELL_WEAVES.spark });
-    expect(plans.active.defense).toEqual({ kind: 'spell', weave: SPELL_WEAVES.step });
+    expect(plans.active.attack).toEqual({ kind: 'spell', weave: SPELL_WEAVES.step });
+    expect(plans.active.defense).toEqual({ kind: 'spell', weave: SPELL_WEAVES.spark });
   });
 
-  it('la primera vez arma el plan con lo del linaje, y no lo pisa después', () => {
+  it('recuerda lo que sacaste (y lo olvida si lo vuelves a poner)', () => {
+    const plans = new BattlePlans();
+    plans.set('attack', { kind: 'spell', weave: SPELL_WEAVES.spark });
+    plans.set('attack', { kind: 'spell', weave: SPELL_WEAVES.fireball });
+    expect(plans.wasTakenOut(SPELL_WEAVES.spark)).toBe(true);
+    expect(new BattlePlans().wasTakenOut(SPELL_WEAVES.spark)).toBe(true);
+    plans.set('defense', { kind: 'spell', weave: SPELL_WEAVES.spark });
+    expect(plans.wasTakenOut(SPELL_WEAVES.spark)).toBe(false);
+  });
+
+  it('lo que probaste y te quedaste deja fuera lo de antes', () => {
+    const plans = new BattlePlans();
+    plans.set('attack', { kind: 'spell', weave: SPELL_WEAVES.spark });
+    plans.startTrial('attack', SPELL_WEAVES.fireball, 1);
+    plans.keepTrial();
+    expect(plans.wasTakenOut(SPELL_WEAVES.spark)).toBe(true);
+    expect(plans.wasTakenOut(SPELL_WEAVES.fireball)).toBe(false);
+  });
+
+  it('la primera vez arma la tríada con lo del linaje, y no la pisa después', () => {
     const school = SCHOOLS[0];
     if (!school) throw new Error('sin linajes');
     const plans = new BattlePlans();

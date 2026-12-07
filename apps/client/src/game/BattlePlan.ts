@@ -13,34 +13,20 @@ const STORAGE_KEY = 'crisol.planes';
 /** El bolsillo de antes: al estrenar el plan, sus hechizos pasan a los momentos que calzan. */
 const POCKET_KEY = 'crisol.bolsillo';
 
-/** Cuántos planes se guardan. */
+/** Cuántas tríadas se guardan. */
 export const PLAN_COUNT = 3;
 
-/** Los tres momentos de un duelo, en el orden en que se leen. */
+/** Cuántos hechizos que sacaste de tu tríada recuerda el libro (para no proponértelos de vuelta). */
+const TAKEN_OUT_MEMORY = 6;
+
+/**
+ * Las tres casillas de una tríada, en el orden en que se leen. Son iguales: ninguna tiene un rol
+ * (los nombres vienen de cuando eran Ataque, Defensa y Remate, y así siguen guardadas).
+ */
 export const PLAN_MOMENTS = ['attack', 'defense', 'finish'] as const;
 export type PlanMoment = (typeof PLAN_MOMENTS)[number];
 
-export const MOMENT_NAMES: Readonly<Record<PlanMoment, string>> = {
-  attack: 'Ataque',
-  defense: 'Defensa',
-  finish: 'Remate',
-};
-
-/** Para qué es cada momento, en una frase (la página de elegir lo dice). */
-export const MOMENT_HINTS: Readonly<Record<PlanMoment, string>> = {
-  attack: 'Con qué abres el intercambio: lo que lanzas primero.',
-  defense: 'Lo que usas cuando te encima, te deja quieto o te queda poca vida.',
-  finish: 'Tu golpe o tu seguidilla para cerrar la ronda.',
-};
-
-/** Los usos que calzan con cada momento (el libro avisa si pones otro). */
-export const MOMENT_INTENTS: Readonly<Record<PlanMoment, readonly SpellIntent[]>> = {
-  attack: ['damage', 'control'],
-  defense: ['movement', 'support', 'heal'],
-  finish: ['damage', 'control'],
-};
-
-/** Lo que va en un momento: un hechizo o una seguidilla. */
+/** Lo que va en una casilla: un hechizo o una seguidilla. */
 export type PlanSlot =
   | { readonly kind: 'spell'; readonly weave: Weave }
   | { readonly kind: 'combo'; readonly combo: Combo };
@@ -50,11 +36,11 @@ export type Plan = Readonly<Record<PlanMoment, PlanSlot | null>>;
 const EMPTY: Plan = { attack: null, defense: null, finish: null };
 
 /**
- * Un hechizo a prueba: lo puso una propuesta del libro ("Probar en el plan") y, tras la próxima
- * partida, el libro pregunta si te lo quedas o vuelve lo de antes.
+ * Un hechizo a prueba: lo puso una propuesta del libro ("Probar") y, tras la próxima partida, el
+ * libro pregunta si te lo quedas o vuelve lo de antes.
  */
 export interface PlanTrial {
-  /** En qué plan y momento. */
+  /** En qué tríada y casilla. */
   readonly plan: number;
   readonly moment: PlanMoment;
   readonly weave: Weave;
@@ -68,10 +54,11 @@ export interface PlanTrial {
 type SavedSlot = { readonly s: string } | { readonly c: string } | null;
 
 /**
- * Tus planes de duelo: tres momentos (Ataque, Defensa, Remate), cada uno con un hechizo o una
- * seguidilla. Reemplazan al bolsillo: el plan que llevas se ve en partida bajo tu vida. Se
- * guardan tres y se elige cuál llevar. Todo vive en este celular (`crisol.planes`, que viaja
- * en el respaldo como toda clave `crisol.*`).
+ * Tus tríadas: tres casillas sin rol, cada una con un hechizo o una seguidilla. Reemplazan al
+ * bolsillo: la tríada que llevas se ve en partida bajo tu vida. Se guardan tres y se elige cuál
+ * llevar. Recuerda también lo último que sacaste, para que el libro no te lo proponga de vuelta.
+ * Todo vive en este celular (`crisol.planes`, que viaja en el respaldo como toda clave
+ * `crisol.*`).
  */
 export class BattlePlans {
   private list: Plan[];
@@ -79,12 +66,15 @@ export class BattlePlans {
   /** Si nunca se guardó nada: el primer plan se arma con lo del linaje. */
   private fresh: boolean;
   private testing: PlanTrial | null;
+  /** Las claves de lo que sacaste hace poco, de lo más viejo a lo más nuevo. */
+  private takenOut: string[];
 
   constructor() {
     const saved = load();
     this.list = saved?.plans ?? [fromPocket(), EMPTY, EMPTY];
     this.current = saved?.active ?? 0;
     this.testing = saved?.trial ?? null;
+    this.takenOut = saved?.takenOut ?? [];
     this.fresh = saved === null && isEmpty(this.list[0] ?? EMPTY);
   }
 
@@ -96,12 +86,12 @@ export class BattlePlans {
     return this.current;
   }
 
-  /** El plan que llevas a la partida. */
+  /** La tríada que llevas a la partida. */
   get active(): Plan {
     return this.list[this.current] ?? EMPTY;
   }
 
-  /** Lo que se ve en partida, en el orden de los momentos (sin los huecos vacíos). */
+  /** Lo que se ve en partida, en el orden de las casillas (sin las vacías). */
   get filled(): readonly { readonly moment: PlanMoment; readonly slot: PlanSlot }[] {
     const plan = this.active;
     return PLAN_MOMENTS.flatMap((moment) => {
@@ -116,9 +106,9 @@ export class BattlePlans {
     this.save();
   }
 
-  /** Pone (o saca, con null) lo de un momento del plan que llevas. */
+  /** Pone (o saca, con null) lo de una casilla de la tríada que llevas. */
   set(moment: PlanMoment, slot: PlanSlot | null): void {
-    // Cambiarlo a mano cierra la prueba de ese momento: ya elegiste.
+    // Cambiarlo a mano cierra la prueba de esa casilla: ya elegiste.
     const t = this.testing;
     if (t && t.plan === this.current && t.moment === moment) this.testing = null;
     this.put(this.current, moment, slot);
@@ -130,8 +120,8 @@ export class BattlePlans {
   }
 
   /**
-   * "Probar en el plan": pone el hechizo en el momento (sacándolo de otro si estaba) y recuerda
-   * lo de antes, para preguntar después de la próxima partida.
+   * "Probar": pone el hechizo en la casilla (sacándolo de otra si estaba) y recuerda lo de antes,
+   * para preguntar después de la próxima partida.
    */
   startTrial(moment: PlanMoment, weave: Weave, played: number): void {
     const before = this.active[moment];
@@ -147,7 +137,7 @@ export class BattlePlans {
     this.save();
   }
 
-  /** Vuelve lo de antes al momento que probaste. */
+  /** Vuelve lo de antes a la casilla que probaste. */
   undoTrial(): void {
     const t = this.testing;
     if (!t) return;
@@ -155,12 +145,27 @@ export class BattlePlans {
     this.put(t.plan, t.moment, t.before);
   }
 
+  /** Si sacaste este hechizo de tu tríada hace poco (y no lo volviste a poner). */
+  wasTakenOut(weave: Weave): boolean {
+    return this.takenOut.includes(weaveKey(weave));
+  }
+
   private put(index: number, moment: PlanMoment, slot: PlanSlot | null): void {
+    const old = this.list[index]?.[moment];
+    // Lo que sale se recuerda; lo que entra se olvida de esa lista.
+    if (old?.kind === 'spell' && !(slot?.kind === 'spell' && sameKey(slot.weave, old.weave))) {
+      const key = weaveKey(old.weave);
+      this.takenOut = [...this.takenOut.filter((k) => k !== key), key].slice(-TAKEN_OUT_MEMORY);
+    }
+    if (slot?.kind === 'spell') {
+      const key = weaveKey(slot.weave);
+      this.takenOut = this.takenOut.filter((k) => k !== key);
+    }
     this.list = this.list.map((plan, i) => (i === index ? { ...plan, [moment]: slot } : plan));
     this.save();
   }
 
-  /** En qué momento del plan que llevas está un hechizo, si está. */
+  /** En qué casilla de la tríada que llevas está un hechizo, si está. */
   momentOf(weave: Weave): PlanMoment | null {
     const key = weaveKey(weave);
     const plan = this.active;
@@ -172,9 +177,8 @@ export class BattlePlans {
   }
 
   /**
-   * La primera vez, el plan 1 se arma con lo que enseña el tutorial de tu linaje: un golpe para
-   * el Ataque, Paso (o lo que te mueva) para la Defensa y el combo del linaje para el Remate.
-   * Así nadie empieza con el plan vacío.
+   * La primera vez, la tríada 1 se arma con lo que enseña el tutorial de tu linaje: un golpe,
+   * Paso (o lo que te mueva) y el combo del linaje. Así nadie empieza en blanco.
    */
   seed(school: School, hasCombo: (combo: Combo) => boolean): void {
     if (!this.fresh) return;
@@ -208,11 +212,18 @@ export class BattlePlans {
         b: toSaved(t.before),
         p: t.played,
       };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ active: this.current, plans, trial }));
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ active: this.current, plans, trial, out: this.takenOut }),
+      );
     } catch {
-      // Sin almacenamiento: el plan dura solo esta visita.
+      // Sin almacenamiento: la tríada dura solo esta visita.
     }
   }
+}
+
+function sameKey(a: Weave, b: Weave): boolean {
+  return weaveKey(a) === weaveKey(b);
 }
 
 function isEmpty(plan: Plan): boolean {
@@ -238,7 +249,12 @@ function fromSaved(raw: unknown): PlanSlot | null {
   return null;
 }
 
-function load(): { plans: Plan[]; active: number; trial: PlanTrial | null } | null {
+function load(): {
+  plans: Plan[];
+  active: number;
+  trial: PlanTrial | null;
+  takenOut: string[];
+} | null {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
     if (!raw || typeof raw !== 'object' || !('plans' in raw) || !Array.isArray(raw.plans)) {
@@ -259,7 +275,9 @@ function load(): { plans: Plan[]; active: number; trial: PlanTrial | null } | nu
         ? Math.min(PLAN_COUNT - 1, Math.floor(raw.active))
         : 0;
     const trial = 'trial' in raw ? loadTrial(raw.trial) : null;
-    return { plans, active, trial };
+    const out = 'out' in raw && Array.isArray(raw.out) ? raw.out : [];
+    const takenOut = out.filter((k): k is string => typeof k === 'string').slice(-TAKEN_OUT_MEMORY);
+    return { plans, active, trial, takenOut };
   } catch {
     return null;
   }
@@ -276,7 +294,7 @@ function loadTrial(raw: unknown): PlanTrial | null {
   return { plan, moment, weave, before: fromSaved(rec.b), played };
 }
 
-/** El bolsillo de antes pasa al plan 1: cada hechizo al momento que calza con su uso. */
+/** El bolsillo de antes pasa a la tríada 1, en orden. */
 function fromPocket(): Plan {
   let keys: unknown;
   try {
@@ -290,9 +308,7 @@ function fromPocket(): Plan {
     const weave = ALL_WEAVES.find((w) => weaveKey(w) === key);
     const id = weave ? spellOf(weave) : null;
     if (!weave || !id) continue;
-    const intent = SPELL_INTENTS[id];
-    const moment = PLAN_MOMENTS.find((m) => !plan[m] && MOMENT_INTENTS[m].includes(intent));
-    const free = moment ?? PLAN_MOMENTS.find((m) => !plan[m]);
+    const free = PLAN_MOMENTS.find((m) => !plan[m]);
     if (free) plan[free] = { kind: 'spell', weave };
   }
   return plan;

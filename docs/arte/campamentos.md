@@ -188,19 +188,20 @@ y lo pinta `src/grimoire-book.css`, que se carga después de `styles.css`.
 - **Solo lo que sirve.** Cada renglón lleva el tejido, el nombre y, en una columna al margen
   derecho, para qué sirve. Lo nuevo lleva una estrella de lacre y su nombre se escribe al abrir.
   El total del libro, los conteos por grupo, la guía de la primera vez y el bolsillo como sección
-  se quitaron. Lo que va en tu plan se elige solo en la pestaña Tu plan (la página de un
+  se quitaron. Lo que va en tu tríada se elige solo en la pestaña Tu tríada (la página de un
   hechizo ya no trae "A tu plan: Ataque · Defensa · Remate", que cargaba la explicación) y se
   marca en el renglón.
-- **Tu plan.** La primera cinta, de cuero rojo (`cinta-plan.webp`, la de combos teñida), con el
-  marcador de tela. Arriba, Plan 1 · Plan 2 · Plan 3 (el subrayado es el que llevas); abajo, los
-  tres momentos. Tocar un momento escribe a la derecha para qué es y lo tuyo que calza (hechizos
-  de esos usos y, en Ataque y Remate, tus seguidillas). En la página del plan, **"El libro lee tu
-  plan"**: hasta tres notas de una línea al margen, con una raya de la tinta del plan (huecos, un
-  hechizo en un momento que no le calza, una Defensa que se cansa con el Ataque, una sinergia).
-  Las que se arreglan llevan "›" y abren el momento; "Plan listo" va en verde y la sinergia que no
-  descubriste, en cursiva y sin nombrarla. Debajo, **"El libro propone"** (o "El libro pregunta"
-  tras probar algo): una nota con raya de lacre y dos palabras subrayadas para decidir. Mientras
-  algo está a prueba, la nota va con raya punteada y en cursiva.
+- **Tu tríada.** La primera cinta, de cuero rojo (`cinta-plan.webp`, la de combos teñida), con
+  el marcador de tela. Arriba, Tríada 1 · Tríada 2 · Tríada 3 (el subrayado es la que llevas);
+  abajo, "Tus tres casillas", sin nombres de rol. Tocar una escribe a la derecha todo lo tuyo,
+  con un filtro por tipo, y "En lugar de Chispa" como título si ya tenía algo. En la página de
+  la tríada, bajo su nombre, **"Tu estilo: …"**, y **"El libro lee tu tríada"**: hasta tres
+  notas de una línea al margen, con una raya de la tinta de la cinta (casillas libres, lo que le
+  falta a la tríada, dos que se cansan entre sí, una sinergia). Las que se arreglan llevan "›" y
+  abren la casilla; "Tríada lista" va en verde y la sinergia que no descubriste, en cursiva y sin
+  nombrarla. Debajo, **"El libro propone"** (o "El libro pregunta" tras probar algo): una nota
+  con raya de lacre y dos palabras subrayadas para decidir. Mientras algo está a prueba, la nota
+  va con raya punteada y en cursiva. Al final, "Lo que llevas": cada uno se toca para leerlo.
 - **Marcadores de uso.** Por el borde izquierdo del libro asoman cinco cintas de tela teñida,
   metidas entre las hojas, con el signo de para qué sirve (Daño, Control, Cura, Apoyo,
   Movimiento), sin palabras. Hacen juego con las cintas de los elementos arriba. Tocar una la saca

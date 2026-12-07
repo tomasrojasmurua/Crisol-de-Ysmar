@@ -54,49 +54,57 @@ es lo vigente.
   - **Lo que tejes:** en partida, abajo al centro y solo en tu pantalla, el nombre del hechizo que
     vas a lanzar, para corregir con ✕ antes de lanzar. Si todavía no lo descubres cambia al color
     de la Trama y dice "Nuevo", sin nombre: el nombre se gana lanzándolo.
-  - **Tu plan** (reemplazó al bolsillo): tres momentos del duelo, **Ataque, Defensa y Remate**,
-    cada uno con un hechizo o una seguidilla que ya conoces. Se guardan tres planes y se elige cuál
-    llevar, en la primera cinta del Grimorio ("Tu plan"); un hechizo se pone desde su página ("A tu
-    plan: Ataque · Defensa · Remate"). En partida, bajo tu vida, se ve la receta de cada momento.
-    Es solo un recordatorio: se teje igual, con los botones. La primera vez, el plan 1 se arma con
-    lo del linaje (un golpe, Paso y el combo del linaje), y quien tenía bolsillo lo ve pasar al
-    plan 1, cada hechizo al momento que calza con su uso (`game/BattlePlan.ts`, `crisol.planes`).
-    Sin cambios en la red. **El libro lee tu plan** (`game/planNotes.ts`): hasta tres notas de una
-    línea, de la más urgente a la menos: un momento vacío, un hechizo que no calza con su momento,
-    una Defensa que comparte elemento con el Ataque o el Remate (tras atacar no te defiendes por
-    el descanso de ese elemento) o un Remate que espera al Ataque, y una sinergia (un par que es
-    seguidilla o reacción, o un Ataque que es el primer paso de la seguidilla del Remate). Si no hay
-    nada que arreglar dice "Plan listo". Tocar una nota abre el momento que la arregla; la sinergia
-    que no descubriste se insinúa sin nombrarla. **El libro propone** (`game/planAdvice.ts`), una
-    cosa a la vez: un hechizo que conoces y hace el mismo trabajo que uno de tu plan (mismo uso y
-    misma clase en el campo según la prueba de `probeSpell`: proyectil, carga, muro…), primero los
-    que nunca lanzaste; si repites mucho uno (15 lanzamientos o más), uno del mismo uso que nunca
-    lanzaste. Dice la diferencia concreta y lo que cuesta (daño, alcance, cuánto tarda, cuánto
-    descansa, qué elemento nuevo cansa), nunca "mejor". "Probar en Ataque" lo pone a prueba para
-    la próxima partida (el entrenamiento no cuenta) y después el libro pregunta "¿Te lo quedas?"
-    ("Me lo quedo" o vuelve lo de antes). "No, gracias" la descarta para siempre
-    (`crisol.propuestas`). Una propuesta sin leer o una pregunta pendiente ponen una gota de lacre
-    en la cinta del plan. Una seguidilla que ya conoces y no está en el plan se propone para el
-    Remate ("Ponerla en Remate"); las de equipo no, porque piden un aliado. Lo que va en el plan se
-    elige solo aquí, en la pestaña del plan: las páginas de hechizos y seguidillas no traen botones
-    para ponerlo, para no cargar de texto la explicación.
+  - **Tu tríada** (reemplazó al bolsillo y después al plan de Ataque, Defensa y Remate): **tres
+    casillas sin rol**, cada una con un hechizo o una seguidilla que ya conoces. Con tantos
+    hechizos, tres no alcanzan para cubrir roles: la idea es llevar tres que se lleven bien entre
+    sí y sostengan un estilo. Se guardan tres tríadas y se elige cuál llevar, en la primera cinta
+    del Grimorio ("Tu tríada"); solo ahí se elige qué va en cada casilla (las páginas de hechizos
+    y seguidillas no traen botones para ponerlo, para no cargar de texto la explicación). Al
+    elegir, todo lo que conoces con un filtro por tipo (los cinco usos y Seguidillas). En partida,
+    bajo tu vida, se ve la receta de cada uno: es solo un recordatorio, se teje igual con los
+    botones. La primera vez, la tríada 1 se arma con lo del linaje (un golpe, Paso y el combo del
+    linaje), y quien tenía bolsillo lo ve pasar, en orden (`game/BattlePlan.ts`, `crisol.planes`;
+    las casillas se guardan con sus nombres de antes). Sin cambios en la red. **El estilo**
+    (`triadStyle` en `game/planNotes.ts`): el libro lo lee en lo que llevas y lo escribe bajo el
+    nombre ("Tu estilo: Atar y castigar", "Golpear y moverse"…), según para qué sirve cada hechizo
+    y cada paso de tus seguidillas. **El libro lee tu tríada** (`game/planNotes.ts`): hasta tres
+    notas de una línea, de la más urgente a la menos: casillas libres, lo que le falta a la
+    tríada entera (nada que dañe ni frene, o nada que te mueva, te cubra ni te cure), dos
+    hechizos que piden el mismo elemento (tras uno, el otro espera su descanso; salvo que juntos
+    sean una seguidilla) y una sinergia (un par que es seguidilla o reacción, o un hechizo que es
+    el primer paso de tu seguidilla). Si no hay nada que arreglar dice "Tríada lista". Tocar una
+    nota abre la casilla que la arregla; la sinergia que no descubriste se insinúa sin nombrarla.
+    **El libro propone** (`game/planAdvice.ts`), una cosa a la vez: un hechizo que conoces y hace
+    el mismo trabajo que uno de tu tríada (mismo uso y misma clase en el campo según la prueba de
+    `probeSpell`: proyectil, carga, muro…), primero los que nunca lanzaste; si repites mucho uno
+    (15 lanzamientos o más), uno del mismo uso que nunca lanzaste. Nunca propone **lo que acabas
+    de sacar** de tu tríada (recuerda los últimos 6, `out` en `crisol.planes`): así no hay ida y
+    vuelta entre Chispa y Bola ígnea. Dice la diferencia concreta y lo que cuesta (daño, alcance,
+    cuánto tarda, cuánto descansa, qué elemento nuevo cansa), nunca "mejor". "Probar en lugar de
+    Chispa" lo pone a prueba para la próxima partida (el entrenamiento no cuenta) y después el
+    libro pregunta "¿Te lo quedas?" ("Me lo quedo" o vuelve lo de antes). "No, gracias" la
+    descarta para siempre (`crisol.propuestas`). Una propuesta sin leer o una pregunta pendiente
+    ponen una gota de lacre en la cinta. Una seguidilla que ya conoces y no está en tu tríada se
+    propone si te queda una casilla libre ("Llevarla"); las de equipo no, porque piden un aliado.
+    Lo que sigue (el maestro de tu aldea que aconseja después de cada partida, según cómo te
+    ganaron y cómo jugaste) está acordado con Tomás y va por partes.
   - **Huellas de seguidillas** (`game/ComboLog.ts`): una seguidilla aparece en el Grimorio con
     **2 aciertos** en partidas (`needed` del catálogo). Con el primero deja una **huella**: en
     partida se lee "Huella · 1 de 2" sobre el rival, sin el nombre (en Entrenamiento solo
     "Huella", porque no cuenta), y en la pestaña de Combos va primero, bajo "Huellas", con **los
     pasos que hiciste**, para repetirlos (y Probar frente al muñeco). Sin pistas: el libro te dice
     lo que hiciste, no te lo esconde. Con el segundo acierto se celebra con su nombre y recién ahí
-    se puede llevar en el plan.
+    se puede llevar en tu tríada.
   - **La partida te devuelve al libro** (`game/matchLesson.ts`): el resultado trae una sola
     lección, primera en "Para tu Grimorio" (reemplaza a "Te derribó"). En orden: **lo que más te
     dolió** (un hechizo rival con más de un tercio del daño que recibiste; abre su página con
-    "Cómo responderle" y, si no lo descubriste, sin su tejido), **un momento de tu plan que no
-    usaste**, **el estado que más te duró** (8 s o más; abre su página con "Cómo salir") y, si no,
-    **lo que te salió bien** ("Tu Ataque salió 9 veces"). Sin resultado (te saliste antes) o en
+    "Cómo responderle" y, si no lo descubriste, sin su tejido), **algo de tu tríada que no
+    usaste** ("No usaste Paso"), **el estado que más te duró** (8 s o más; abre su página con
+    "Cómo salir") y, si no, **lo que te salió bien** ("Chispa salió 9 veces"). Sin resultado (te saliste antes) o en
     Entrenamiento no hay lección.
-  - **Cambiar de plan entre rondas:** en la pantalla del Glifo, "Tu plan: 1 · 2" (los planes con
-    algo puesto); en la pausa de 4 s, si sigues en pie, "Plan 1 ⇄" bajo tu vida se toca para pasar
-    al siguiente. El plan es del celular: cambiarlo no va por la red.
+  - **Cambiar de tríada entre rondas:** en la pantalla del Glifo, "Tu tríada: 1 · 2" (las que
+    tienen algo puesto); en la pausa de 4 s, si sigues en pie, "Tríada 1 ⇄" bajo tu vida se toca
+    para pasar a la siguiente. La tríada es del celular: cambiarla no va por la red.
   - **La receta de dos elementos** (`packages/content/src/recipes.ts`): el primer elemento dice de
     qué está hecho y el segundo, qué hace. Brasa golpea, Tormenta te mueve, Marea protege o
     estorba, Raíz se queda en el campo y Umbra engaña o maldice. El Grimorio muestra siempre los
