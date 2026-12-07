@@ -90,39 +90,54 @@ const UPPER_BONES = /Spine|Neck|Head|Shoulder|Arm|Hand/;
 
 let clips: Clips | null = null;
 const scenes = new Map<string, THREE.Object3D>();
-let loading: Promise<boolean> | null = null;
-/** Cuándo falló la última descarga, y cuánto esperar antes de reintentar. */
-let failedAt = Number.NEGATIVE_INFINITY;
+/** Lo que está bajando, por Ropa. */
+const pending = new Map<string, Promise<boolean>>();
+/** Cuándo falló la última descarga de cada Ropa, para no reintentar en cada cuadro. */
+const failedAt = new Map<string, number>();
 const RETRY_MS = 5000;
+let loader: GLTFLoader | null = null;
 
 /**
- * Empieza a bajar los modelos (el Errante, con las animaciones, pesa unos 730 kB; cada Ropa más,
- * unos 420 kB). Se llama al abrir el juego: cuando alguien entra a una partida o al Vestidor ya
- * están listos. Si uno no llega, ese mago usa el Errante; mientras ninguno baja, se ve solo su
- * anillo y el modelo aparece apenas llega (ver `WizardView`).
+ * Baja un hechicero (el Errante trae las animaciones de todos). Cada uno se pide recién cuando
+ * hace falta: al abrir el juego solo el Errante y el tuyo, en el Vestidor el que eliges y en
+ * partida los de los rivales. Bajar los 12 al abrir (unos 5 MB) atrasaba el menú en el celular.
  */
-export function preloadSkinnedWizard(): Promise<boolean> {
-  if (!loading && performance.now() - failedAt < RETRY_MS) return Promise.resolve(false);
-  loading ??= (async () => {
-    const loader = new GLTFLoader();
-    const results = await Promise.allSettled(
-      Object.entries(MODELS)
-        .filter(([outfit]) => !scenes.has(outfit))
-        .map(async ([outfit, url]) => {
-          const gltf = await loader.loadAsync(url);
-          if (gltf.animations.length > 0) clips = prepareClips(gltf.animations);
-          scenes.set(outfit, shareResources(gltf.scene));
-        }),
-    );
-    const ok = results.every((result) => result.status === 'fulfilled');
-    // Si alguno no bajó (sin señal), se vuelve a pedir más tarde: lo pide `WizardView`.
-    if (!ok) {
-      loading = null;
-      failedAt = performance.now();
-    }
-    return ok;
-  })();
-  return loading;
+function loadOutfit(outfit: string): Promise<boolean> {
+  if (scenes.has(outfit)) return Promise.resolve(true);
+  const url = MODELS[outfit];
+  if (!url) return Promise.resolve(false);
+  const running = pending.get(outfit);
+  if (running) return running;
+  if (performance.now() - (failedAt.get(outfit) ?? Number.NEGATIVE_INFINITY) < RETRY_MS) {
+    return Promise.resolve(false);
+  }
+  loader ??= new GLTFLoader();
+  const done = loader.loadAsync(url).then(
+    (gltf) => {
+      if (gltf.animations.length > 0) clips = prepareClips(gltf.animations);
+      scenes.set(outfit, shareResources(gltf.scene));
+      pending.delete(outfit);
+      return true;
+    },
+    () => {
+      // Sin señal: se vuelve a pedir más tarde (lo pide `WizardView`).
+      pending.delete(outfit);
+      failedAt.set(outfit, performance.now());
+      return false;
+    },
+  );
+  pending.set(outfit, done);
+  return done;
+}
+
+/**
+ * Baja el Errante (con las animaciones, unos 730 kB) y los hechiceros de `outfits` (unos 420 kB
+ * cada uno). Si uno no llega, ese mago usa el Errante; mientras ni el Errante bajó, se ve solo
+ * su anillo y el modelo aparece apenas llega (ver `WizardView`).
+ */
+export async function preloadSkinnedWizard(outfits: readonly string[] = []): Promise<boolean> {
+  const results = await Promise.all([FALLBACK_OUTFIT, ...outfits].map(loadOutfit));
+  return results.every(Boolean);
 }
 
 /**
@@ -297,6 +312,8 @@ export class SkinnedWizard {
     rimStrength: number,
   ): SkinnedWizard | null {
     const own = scenes.get(look.outfit);
+    // Si el suyo no bajó, se pide; mientras, va el Errante (y se cambia al llegar).
+    if (!own) void loadOutfit(look.outfit);
     const scene = own ?? scenes.get(FALLBACK_OUTFIT);
     if (!clips || !scene) return null;
     const wizard = new SkinnedWizard(scene, clips, look, teamColor, rimStrength);

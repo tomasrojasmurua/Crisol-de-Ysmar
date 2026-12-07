@@ -220,7 +220,7 @@ const pocketStrip = new PocketStrip(hud.playerColumn, plans);
 preloadTitleArt();
 // El Errante de Meshy baja en segundo plano: si no llega a tiempo, ese mago se arma en código.
 // Al llegar, el retrato del menú se vuelve a armar por si lo lleva puesto.
-void preloadSkinnedWizard().then(() => menuPortrait.setLook(ownLook(profile)));
+void preloadSkinnedWizard([profile.look.outfit]).then(() => menuPortrait.setLook(ownLook(profile)));
 const menu = new Menu(
   uiRoot,
   (options) => startMatch(options),
@@ -1213,12 +1213,16 @@ renderer.setAnimationLoop((now) => {
     view.zone.update(rules.arenaRadius, elapsed);
   }
 
-  view.render(
-    elapsed,
-    delta,
-    pausedHere ? 0 : delta,
-    current && current.state.wizards.length > 0 ? (replay ?? current).player.pos : null,
-  );
+  // En el menú con campamento la pintura tapa la arena 3D entera: no se dibuja (solo el retrato).
+  const hidden = !current && !view.previewing && menu.campCovers;
+  if (!hidden) {
+    view.render(
+      elapsed,
+      delta,
+      pausedHere ? 0 : delta,
+      current && current.state.wizards.length > 0 ? (replay ?? current).player.pos : null,
+    );
+  }
   if (current && !pausedHere && !flow.finished) {
     const moment =
       current.stage.kind === 'playing'
@@ -1230,7 +1234,8 @@ renderer.setAnimationLoop((now) => {
   }
   // Tu mago en la tarjeta del menú, encima de la arena, solo mientras el menú está a la vista.
   const portraitRect = menu.portraitRect;
-  view.setMenuSharp(portraitRect !== null);
+  // Más fino solo mientras la arena no se dibuja: así el retrato sale nítido sin costo extra.
+  view.setMenuSharp(hidden && portraitRect !== null);
   if (portraitRect) {
     menuPortrait.render(renderer, portraitRect, elapsed, delta, menu.portraitBackdrop);
   }

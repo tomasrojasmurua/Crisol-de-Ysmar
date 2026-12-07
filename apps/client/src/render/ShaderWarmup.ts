@@ -1,4 +1,3 @@
-import { OUTFITS } from '@crisol/content';
 import {
   createMatch,
   type GameEvent,
@@ -154,7 +153,7 @@ export class ShaderWarmup {
   /**
    * Magos, bestias y santuarios. Antes se compilaban al empezar cada partida (y la primera vez
    * que alguien quedaba con Velo, congelado o caído): unos cuatro sombreadores en el primer
-   * cuadro. Un mago por cada hechicero del Vestidor, propio y rival, y uno con Velo (su ropa
+   * cuadro. Un mago propio y uno rival, uno de ellos con Velo (su ropa
    * pasa a un material de humo).
    */
   private buildCreatures(state: MatchState): void {
@@ -295,18 +294,17 @@ function programKey(renderer: THREE.WebGLRenderer, material: THREE.Material): st
 const ELEMENTS = ['brasa', 'tormenta', 'marea', 'raiz', 'umbra'] as const;
 
 /**
- * Un mago de cada hechicero, como jugador y como rival (los colores no cambian el sombreador). El
- * primero se muestra con Velo, para compilar también el humo.
+ * Un mago como jugador y otro como rival (los colores no cambian el sombreador). El primero se
+ * muestra con Velo, para compilar también el humo. Todos los hechiceros de Meshy comparten un
+ * mismo sombreador, así que basta el Errante: armar uno de cada uno los bajaba todos al abrir.
  */
 function sampleLooks(): WizardLook[] {
-  return OUTFITS.flatMap((outfit, i) =>
-    [i === 0, false].map((isPlayer) => ({
-      teamColor: '#e8d7a8',
-      isPlayer,
-      robe: '#5a4a6a',
-      outfit: outfit.id,
-    })),
-  );
+  return [true, false].map((isPlayer) => ({
+    teamColor: '#e8d7a8',
+    isPlayer,
+    robe: '#5a4a6a',
+    outfit: 'errante',
+  }));
 }
 
 interface Deadline {
