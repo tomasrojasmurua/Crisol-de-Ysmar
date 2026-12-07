@@ -122,6 +122,12 @@ export function requestBeastModel(element: ElementId): void {
 }
 
 /**
+ * Luz propia de frente, la misma que los magos en partida (ver `WizardView`): sin ella, en la
+ * arena oscura las bestias se veían como una mancha.
+ */
+const BEAST_FILL = 0.6;
+
+/**
  * La piel de una bestia de Meshy: el material del modelo, con patas y alas que se mueven en el
  * sombreador. Todas comparten el mismo programa; cada una tiene sus propios valores.
  */
@@ -184,7 +190,9 @@ transformed = limbRotation * (transformed - _limb.xyz) + _limb.xyz;`,
       .replace('#include <common>', '#include <common>\nuniform vec3 beastTint;')
       .replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += beastTint;',
+        `#include <emissivemap_fragment>
+totalEmissiveRadiance += beastTint;
+totalEmissiveRadiance += diffuseColor.rgb * ${BEAST_FILL.toFixed(2)} * clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);`,
       );
   };
   material.customProgramCacheKey = () => 'beast-limbs';

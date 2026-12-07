@@ -2,7 +2,7 @@ import { createMatch, type ElementId, type GameRules, type Wizard } from '@criso
 import * as THREE from 'three';
 import { gpuInfo } from '../platform/gpuTier';
 import { CAMP_LIGHTS, type CampLight, STUDIO_LIGHT } from './campLight';
-import { PORTRAIT_RIM_STRENGTH, type WizardLook, WizardView } from './WizardView';
+import { PORTRAIT_LIGHTING, type WizardLook, WizardView } from './WizardView';
 import { skinnedWizardsLoaded } from './wizard/SkinnedWizard';
 
 /**
@@ -72,7 +72,7 @@ export class MenuPortrait {
       this.rules,
     );
     this.wizard = state.wizards[0] ?? null;
-    this.view = new WizardView(look, this.rules, PORTRAIT_RIM_STRENGTH);
+    this.view = new WizardView(look, this.rules, PORTRAIT_LIGHTING);
     this.view.showRing = false;
     this.scene.add(this.view.group);
   }

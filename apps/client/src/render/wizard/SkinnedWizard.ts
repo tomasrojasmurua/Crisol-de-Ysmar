@@ -14,7 +14,7 @@ import polillaUrl from '../../assets/modelos/polilla.glb?url';
 import profetaUrl from '../../assets/modelos/profeta.glb?url';
 import sapoUrl from '../../assets/modelos/sapo.glb?url';
 import { shared } from '../dispose';
-import { addRimLight } from './rim';
+import { addRimLight, type WizardLighting } from './rim';
 
 /**
  * Los hechiceros hechos en Meshy, con esqueleto y animaciones de verdad (ver
@@ -366,14 +366,14 @@ export class SkinnedWizard {
   static create(
     look: SkinnedLook,
     teamColor: THREE.Color,
-    rimStrength: number,
+    lighting: WizardLighting,
   ): SkinnedWizard | null {
     const own = scenes.get(look.outfit);
     // Si el suyo no bajó, se pide; mientras, va el Errante (y se cambia al llegar).
     if (!own) void loadOutfit(look.outfit);
     const scene = own ?? scenes.get(FALLBACK_OUTFIT);
     if (!clips || !scene) return null;
-    const wizard = new SkinnedWizard(scene, clips, look, teamColor, rimStrength);
+    const wizard = new SkinnedWizard(scene, clips, look, teamColor, lighting);
     wizard.standIn = !own && look.outfit in MODELS;
     return wizard;
   }
@@ -394,7 +394,7 @@ export class SkinnedWizard {
     model: Clips,
     look: SkinnedLook,
     teamColor: THREE.Color,
-    rimStrength: number,
+    lighting: WizardLighting,
   ) {
     const robe = new THREE.Color(look.robe);
     this.root = cloneSkinned(scene);
@@ -406,7 +406,7 @@ export class SkinnedWizard {
     if (!found) throw new Error('Un modelo de Meshy no trae una malla con esqueleto');
     this.mesh = found;
     this.material = (this.mesh.material as THREE.MeshStandardMaterial).clone();
-    addRimLight(this.material, teamColor, rimStrength);
+    addRimLight(this.material, teamColor, lighting);
     addRobeTint(this.material, robe);
     this.mesh.material = this.material;
     this.mesh.castShadow = true;
