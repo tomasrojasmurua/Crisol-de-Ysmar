@@ -1,4 +1,4 @@
-import { masterOf } from '@crisol/content';
+import { masterOf, masterPortrait } from '@crisol/content';
 import type { Weave } from '@crisol/core';
 import type { WizardStory } from '../game/MatchStory';
 import type { LessonPage, MatchLesson } from '../game/matchLesson';
@@ -643,22 +643,32 @@ export class ResultScreen {
     if (counsel) {
       const master = masterOf(counsel.master);
       this.counsel.style.setProperty('--master', colorOf(counsel.master));
+      // Su retrato a un lado, en un marco de arco: quien te habla tiene cara.
+      const portrait = el('img', 'hud-result-counsel-portrait') as HTMLImageElement;
+      portrait.alt = master.name;
+      portrait.decoding = 'async';
+      portrait.src = `/historia/retratos/${masterPortrait(counsel.master)}.webp`;
+      portrait.addEventListener('error', () => portrait.remove());
       const kicker = el('span', 'hud-result-counsel-kicker');
       kicker.innerHTML = elementIcon(counsel.master);
       kicker.append(el('span', '', `${master.name.split(',')[0]} te aconseja`));
-      this.counsel.append(
+      const words = el('div', 'hud-result-counsel-words');
+      words.append(
         kicker,
         el('h3', 'hud-result-counsel-line', counsel.line),
         withRecipes(counsel.todo, 'hud-result-counsel-text'),
         this.counselButton({ kind: 'counsel' }),
       );
+      this.counsel.append(portrait, words);
     } else if (lesson) {
       this.counsel.style.removeProperty('--master');
-      this.counsel.append(
+      const words = el('div', 'hud-result-counsel-words');
+      words.append(
         el('span', 'hud-result-counsel-kicker', lesson.kicker),
         el('h3', 'hud-result-counsel-line', lesson.text),
         this.counselButton(lesson.page),
       );
+      this.counsel.append(words);
     }
     this.root.classList.toggle('with-counsel', !this.counsel.hidden);
     for (const combo of grimoire?.combos ?? []) {

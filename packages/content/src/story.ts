@@ -649,3 +649,8 @@ export function storyFor(school: ElementId): readonly StoryBeat[] {
   ];
   return beats.map(withPortraits);
 }
+
+/** El retrato de un maestro (archivo en `historia/retratos/`, sin extensión). */
+export function masterPortrait(element: ElementId): string {
+  return MASTER_STORIES[element].portrait;
+}

@@ -64,6 +64,7 @@ export { SCHOOLS, type School, schoolOf, schoolSpellbook } from './schools';
 export { blindedFrom, veiledFromTeam, visibleEnemies } from './sight';
 export { SPELL_LORE } from './spellLore';
 export {
+  masterPortrait,
   STORY_CONTINUES,
   type StoryBeat,
   type StoryFight,
