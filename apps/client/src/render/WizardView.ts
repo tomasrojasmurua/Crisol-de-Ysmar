@@ -30,9 +30,10 @@ export interface WizardLook {
 const RIM_STRENGTH = 0.75;
 /**
  * En el Vestidor y la tarjeta del menú el mago está cerca y bien iluminado: con el contorno de
- * partida se veía lavado, casi blanco aunque la túnica fuera oscura.
+ * partida se veía lavado, casi blanco aunque la túnica fuera oscura, y con 0,3 todavía
+ * parecía que el mago emanaba un brillo amarillo.
  */
-export const PORTRAIT_RIM_STRENGTH = 0.3;
+export const PORTRAIT_RIM_STRENGTH = 0.12;
 
 /** Con Velo y demás sigilos, los tuyos te ven como humo: un solo material para todos los magos. */
 let ghostMaterial: THREE.MeshStandardMaterial | null = null;
