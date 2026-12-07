@@ -130,21 +130,25 @@ const castsAt =
 describe('Tutorial por linaje', () => {
   it('recorre lo básico y el linaje, del objetivo al examen; Más técnicas va aparte', () => {
     expect(MAREA.map((c) => c.id)).toEqual([
-      'objetivo',
+      'bienvenida',
       'moverse',
       'camara',
       'elemento',
       'tejer',
-      'gran',
+      'triada',
       'esquivar',
       'apuntar',
       'combos',
-      'grimorio',
       'examen',
+      'rivales',
       'defensa',
       'reacciones',
     ]);
-    expect(MAREA.filter((c) => c.extra).map((c) => c.id)).toEqual(['defensa', 'reacciones']);
+    expect(MAREA.filter((c) => c.extra).map((c) => c.id)).toEqual([
+      'rivales',
+      'defensa',
+      'reacciones',
+    ]);
   });
 
   it('cada linaje enseña sus 4 hechizos y Paso, y ningún otro', () => {
@@ -171,10 +175,12 @@ describe('Tutorial por linaje', () => {
       return tutorial.hud;
     };
     expect([...(at('moverse') ?? [])]).toEqual([]);
-    expect([...(at('elemento') ?? [])].sort()).toEqual(['cast', 'duel', 'marea'].sort());
-    // Géiser trae Brasa y Pararrayos trae Tormenta y Raíz: al terminar Tejer ya están.
-    expect([...(at('gran') ?? [])].sort()).toEqual(
-      ['brasa', 'cast', 'duel', 'marea', 'raiz', 'tormenta', 'undo'].sort(),
+    expect([...(at('elemento') ?? [])].sort()).toEqual(['cast', 'marea'].sort());
+    // Géiser trae Brasa y Pararrayos trae Tormenta y Raíz: al terminar Tejer ya están. El
+    // botón de duelo es de Más técnicas (varios rivales): en el recorrido no aparece.
+    expect([...(at('triada') ?? [])].sort()).toEqual(
+      // Ahogo, el Gran hechizo de Marea, trae Umbra.
+      ['brasa', 'cast', 'marea', 'raiz', 'tormenta', 'umbra', 'undo'].sort(),
     );
     expect(at('examen')?.has('raiz')).toBe(true);
     expect(at('examen')?.has('umbra')).toBe(true);
@@ -202,7 +208,7 @@ describe('Tutorial por linaje', () => {
     expect(tutorial.step?.title).toBe('Fijar');
   });
 
-  it('la cámara: fijar, saltar al segundo muñeco (que después se va) y soltar', () => {
+  it('varios rivales: fijar, saltar al segundo muñeco (que después se va) y soltar', () => {
     const { tutorial, reached, match, withSecond } = play(
       (tick, state) => {
         // El botón de duelo, como en el celular: solo fija lo que está a tiro. El muñeco se
@@ -222,9 +228,8 @@ describe('Tutorial por linaje', () => {
         if (tick === 170) return [{ kind: 'lockTarget', targetId: null }];
         return [];
       },
-      'camara',
+      'rivales',
       200,
-      1,
     );
     expect(reached).toEqual(['Fijar', 'Saltar entre rivales', 'Soltar']);
     expect([...withSecond]).toEqual(['Saltar entre rivales', 'Soltar']);
@@ -291,10 +296,11 @@ describe('Tutorial por linaje', () => {
 
   it('un paso que no nombra botón hace brillar el primero de la receta al trabarse', () => {
     // Era de hielo no estrena botón: sin trabarse no brilla nada; trabado, Marea.
-    const fresh = play(() => [], 'gran', 10);
+    const ice = MAREA[chapterIndex('tejer')]?.steps.findIndex((s) => s.spell === 'iceAge') ?? -1;
+    const fresh = play(() => [], 'tejer', 10, ice);
     expect(fresh.tutorial.step?.title).toBe('Gran hechizo: Era de hielo');
     expect(fresh.tutorial.glow).toBeNull();
-    const { tutorial } = play(() => [], 'gran', STUCK_TICKS + 1);
+    const { tutorial } = play(() => [], 'tejer', STUCK_TICKS + 1, ice);
     expect(tutorial.glow).toBe('marea');
   });
 
@@ -345,7 +351,8 @@ describe('Tutorial por linaje', () => {
     expect(play(plan, 'tejer', 60).tutorial.step?.title).toBe('Géiser');
     const { tutorial, reached } = play(plan, 'tejer', 400);
     expect(reached).toEqual(['Combinar elementos', 'Géiser', 'Pararrayos']);
-    expect(tutorial.finished).toEqual(['tejer']);
+    // El Gran hechizo cierra el mismo capítulo.
+    expect(tutorial.step?.title).toBe('Gran hechizo: Era de hielo');
   });
 
   it('apuntar: arrastrar ✦ y dejar el hechizo de suelo de tu linaje', () => {
@@ -550,6 +557,44 @@ describe('Tutorial por linaje', () => {
       tutorial.skipChapter();
     }
     expect(seen).toEqual(MAREA.filter((c) => !c.extra).map((c) => c.id));
-    expect(tutorial.mainCount).toBe(11);
+    expect(tutorial.mainCount).toBe(10);
+  });
+
+  it('el maestro te recibe, abre cada lección y la cierra con una frase suya', () => {
+    const [welcome] = MAREA;
+    expect(welcome?.steps.every((s) => s.scene && s.goal.kind === 'read')).toBe(true);
+    expect(welcome?.steps.at(-1)?.text).toContain('Gana 2 rondas');
+    const moverse = MAREA[chapterIndex('moverse')];
+    expect(moverse?.steps[0]?.say).toBeTruthy();
+    expect(moverse?.close).toBeTruthy();
+    const { tutorial } = play((_, state) => approach(state, 1), 'moverse', 200);
+    expect(tutorial.finished).toEqual(['moverse']);
+    expect(tutorial.takeSpeech()).toBe(moverse?.close);
+    // Se entrega una sola vez.
+    expect(tutorial.takeSpeech()).toBeNull();
+  });
+
+  it('tu tríada: aparece en su capítulo y pide lanzar leyendo la receta bajo tu vida', () => {
+    const chapters = tutorialChapters('marea', 'geyser');
+    const triad = chapters[chapterIndex('triada', chapters)];
+    const cast = triad?.steps[1];
+    expect(cast?.triad).toBe(true);
+    // La receta no va en la guía: se lee en la tríada.
+    expect(cast?.spell).toBeUndefined();
+    expect(cast?.goal).toEqual({ kind: 'release', spell: 'geyser', land: true });
+    const tutorial = new Tutorial(1, DUMMY_ID, chapters);
+    expect(tutorial.showsTriad).toBe(false);
+    while (tutorial.chapter?.id !== 'triada') tutorial.skipChapter();
+    expect(tutorial.showsTriad).toBe(true);
+    // Sin hechizo en la tríada, solo se presenta.
+    const empty = tutorialChapters('marea');
+    expect(empty[chapterIndex('triada', empty)]?.steps).toHaveLength(1);
+  });
+
+  it('una mano muestra los gestos que no son tocar un botón', () => {
+    const tutorial = new Tutorial(1, DUMMY_ID, MAREA, chapterIndex('moverse'));
+    expect(tutorial.gesture).toBe('move');
+    tutorial.skipChapter();
+    expect(tutorial.gesture).toBe('look');
   });
 });

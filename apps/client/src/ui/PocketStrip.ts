@@ -36,6 +36,24 @@ export class PocketStrip {
     parent.append(this.root);
   }
 
+  /**
+   * En el tutorial, antes de su lección, la tríada no se ve: mostraría recetas con botones que
+   * todavía no aparecen.
+   */
+  set suppressed(value: boolean) {
+    if (value === this.isSuppressed) return;
+    this.isSuppressed = value;
+    this.lastKey = undefined;
+    if (value) this.root.hidden = true;
+  }
+
+  /** En el tutorial, cuando el maestro la señala: brilla para que la mires. */
+  set focused(value: boolean) {
+    this.root.classList.toggle('tutorial-focus', value);
+  }
+
+  private isSuppressed = false;
+
   /** Lo que se vino a probar (null vuelve al bolsillo). */
   setPractice(practice: Practice | null): void {
     this.practice = practice;
@@ -47,6 +65,7 @@ export class PocketStrip {
    * "Tríada N" se toca para pasar a la siguiente que tenga algo: un toque, sin salir.
    */
   render(wizard: Wizard | null, between = false): void {
+    if (this.isSuppressed) return;
     if (this.practice) {
       this.renderPractice(this.practice, wizard);
       return;

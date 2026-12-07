@@ -1,4 +1,11 @@
-import { ELEMENTS, masterOf, SCHOOLS, type School, SPELL_NAMES } from '@crisol/content';
+import {
+  ELEMENTS,
+  masterOf,
+  masterTutorial,
+  SCHOOLS,
+  type School,
+  SPELL_NAMES,
+} from '@crisol/content';
 import { type ElementId, SPELL_WEAVES } from '@crisol/core';
 import { el, query } from './dom';
 import { weaveGlyphs } from './GrimoireBook';
@@ -17,6 +24,8 @@ export class SchoolPicker {
   private readonly confirm: HTMLButtonElement;
   private readonly hint: HTMLElement;
   private readonly master: HTMLElement;
+  /** El retrato del maestro que te recibe: el mismo que te guía en el tutorial. */
+  private readonly face: HTMLImageElement;
   private chosen: ElementId | null = null;
 
   constructor(
@@ -35,6 +44,7 @@ export class SchoolPicker {
         </header>
         <div class="school-cards"></div>
         <footer class="school-picker-foot">
+          <img class="school-picker-face" alt="" hidden />
           <div class="school-picker-say">
             <span class="school-picker-hint">Toca un linaje</span>
             <span class="school-picker-master" hidden></span>
@@ -47,6 +57,7 @@ export class SchoolPicker {
     this.confirm = query(this.root, '.school-confirm');
     this.hint = query(this.root, '.school-picker-hint');
     this.master = query(this.root, '.school-picker-master');
+    this.face = query(this.root, '.school-picker-face');
     for (const school of SCHOOLS) this.cards.append(this.card(school));
     this.confirm.addEventListener('click', () => {
       if (!this.chosen) return;
@@ -109,7 +120,10 @@ export class SchoolPicker {
     this.hint.textContent = school ? `${school.name} · ${school.style}` : 'Toca un linaje';
     // Su maestro te recibe: una línea con su voz, firmada.
     this.master.hidden = !school;
+    this.face.hidden = !school;
     if (school) {
+      this.face.src = `/historia/retratos/${masterTutorial(school.element).portrait}.webp`;
+      this.face.style.setProperty('--element', colorOf(school.element));
       const master = masterOf(school.element);
       this.master.textContent = `«${master.lines.welcome}» ${master.name}`;
       this.master.style.setProperty('--element', colorOf(school.element));

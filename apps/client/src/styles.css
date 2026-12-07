@@ -6147,7 +6147,8 @@ body {
     .hud,
     .training-panel,
     .tutorial-card,
-    .tutorial-look-hint,
+    .tutorial-hand,
+    .tutorial-scene,
     .watch-badge,
     .pause-button
   ) {
@@ -6428,12 +6429,214 @@ body {
   text-align: left;
 }
 
+/* "3/9 · ", delante del nombre de la lección. */
 .tutorial-chapter {
+  font-family: var(--display);
+  letter-spacing: 0.06em;
+}
+
+/* El retrato chico del maestro: quien te habla, siempre a la vista en la línea. */
+.tutorial-face {
   flex: none;
+  width: 28px;
+  height: 28px;
+  margin-left: -4px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--master, var(--gold)) 75%, var(--gold-bright));
+  object-fit: cover;
+  object-position: 50% 18%;
+  background: #16131d;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--master, var(--gold)) 45%, transparent);
+}
+
+.tutorial-face[hidden] {
+  display: none;
+}
+
+/* Lo que dice el maestro al abrir el paso: su voz, en cursiva, antes de la orden. */
+.tutorial-say {
+  margin: 1px 0 2px;
+  font-size: 12.5px;
+  font-style: italic;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.tutorial-say strong {
+  font-style: normal;
   font-family: var(--display);
   font-size: 11px;
   letter-spacing: 0.06em;
-  color: var(--trama);
+  color: color-mix(in srgb, var(--master, var(--gold)) 65%, var(--gold-bright));
+}
+
+.tutorial-say[hidden] {
+  display: none;
+}
+
+/* Lo que dice al cumplir un paso: un momento bajo la guía, sin tapar al muñeco. */
+.tutorial-speech {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  width: max-content;
+  max-width: min(360px, 70vw);
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(216, 191, 138, 0.35);
+  border-left: 3px solid var(--master, var(--gold));
+  background: rgba(11, 10, 16, 0.82);
+  transform: translateX(-50%);
+  font-size: 12.5px;
+  font-style: italic;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.tutorial-speech strong {
+  font-style: normal;
+  font-family: var(--display);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--master, var(--gold)) 65%, var(--gold-bright));
+}
+
+.tutorial-speech[hidden] {
+  display: none;
+}
+
+.tutorial-speech.in {
+  animation: tutorial-speech-in 3.2s ease both;
+}
+
+@keyframes tutorial-speech-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-4px);
+  }
+  10%,
+  85% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/*
+ * La bienvenida: la arena se oscurece y el maestro aparece grande a la izquierda, fundido con la
+ * sombra, como en la Historia sobre negro. La guía baja a su lado, con letra más grande.
+ */
+.tutorial-scene {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 28% 70%, rgba(20, 16, 26, 0.55), rgba(5, 5, 9, 0.92) 70%),
+    rgba(5, 5, 9, 0.5);
+  pointer-events: auto;
+  animation: story-line-in 0.6s ease both;
+}
+
+.tutorial-scene[hidden] {
+  display: none;
+}
+
+.tutorial-scene-portrait {
+  position: absolute;
+  left: var(--safe-left);
+  bottom: 0;
+  height: 92%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  -webkit-mask-image:
+    linear-gradient(90deg, #000 55%, transparent 100%),
+    linear-gradient(180deg, transparent 0%, #000 25%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(90deg, #000 55%, transparent 100%),
+    linear-gradient(180deg, transparent 0%, #000 25%);
+  mask-composite: intersect;
+  pointer-events: none;
+}
+
+.tutorial-card.scene {
+  top: auto;
+  bottom: calc(var(--safe-bottom) + 18px);
+  left: auto;
+  right: calc(var(--safe-right) + 22px);
+  transform: none;
+  width: min(470px, calc(100vw - var(--safe-left) - var(--safe-right) - 69vh - 30px));
+  max-width: none;
+  text-align: left;
+}
+
+.tutorial-card.scene.advance {
+  animation: tutorial-scene-in 0.45s ease both;
+}
+
+@keyframes tutorial-scene-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.tutorial-card.scene .tutorial-face,
+.tutorial-card.scene .tutorial-kicker {
+  display: none;
+}
+
+#ui .tutorial-card.scene .tutorial-bar {
+  justify-content: flex-start;
+  padding: 8px 16px 0;
+}
+
+.tutorial-card.scene .tutorial-goal {
+  font-size: 15px;
+  color: color-mix(in srgb, var(--master, var(--gold)) 55%, var(--gold-bright));
+}
+
+.tutorial-card.scene .tutorial-more {
+  align-items: stretch;
+  padding: 2px 16px 12px;
+}
+
+.tutorial-card.scene .tutorial-text {
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.tutorial-card.scene .tutorial-actions {
+  justify-content: flex-end;
+}
+
+/* La tríada, cuando el maestro la señala: un halo que late bajo tu vida. */
+.pocket-strip.tutorial-focus {
+  padding: 4px 6px;
+  margin-left: -6px;
+  border-radius: 8px;
+  animation: tutorial-focus 1.6s ease-in-out infinite;
+}
+
+@keyframes tutorial-focus {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1.5px rgba(216, 191, 138, 0.5);
+    background: rgba(216, 191, 138, 0.06);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1.5px rgba(244, 228, 190, 0.95),
+      0 0 16px rgba(244, 228, 190, 0.5);
+    background: rgba(216, 191, 138, 0.14);
+  }
+}
+
+/* Mientras el tutorial guía, el detalle de lo que tejes no va (ver TrainingPanel.guided). */
+.training-spell.guided {
+  display: none;
 }
 
 .tutorial-goal {
@@ -6652,40 +6855,186 @@ body {
   text-decoration: underline;
 }
 
-/* Dónde arrastrar para girar la cámara: el centro, lejos del joystick y de los botones. */
-.tutorial-look-hint {
+/*
+ * La mano del tutorial: un dedo de luz que hace el gesto del paso hasta que lo intentas. Los
+ * gestos libres van a su zona (caminar en la mitad izquierda, girar la cámara en el centro); los
+ * de tocar al muñeco o arrastrar ✦ se llevan desde el código hasta ese punto.
+ */
+.tutorial-hand {
   position: absolute;
-  top: 50%;
-  left: 52%;
-  transform: translate(-50%, -50%);
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 8px 16px;
-  border-radius: 999px;
-  border: 1px dashed rgba(216, 191, 138, 0.55);
-  background: rgba(11, 10, 16, 0.35);
-  color: var(--gold-bright);
-  font-size: 22px;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  z-index: 3;
   pointer-events: none;
 }
 
-.tutorial-look-finger {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: rgba(244, 228, 190, 0.85);
-  box-shadow: 0 0 10px rgba(244, 228, 190, 0.7);
-  animation: tutorial-look 1.6s ease-in-out infinite;
+.tutorial-hand[hidden] {
+  display: none;
 }
 
-@keyframes tutorial-look {
+.tutorial-hand[data-gesture="move"] {
+  transform: translate(calc(var(--safe-left) + 17vw), 70vh);
+}
+
+.tutorial-hand[data-gesture="look"] {
+  transform: translate(52vw, 50vh);
+}
+
+.tutorial-hand-finger,
+.tutorial-hand-trail {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.tutorial-hand-finger {
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 246, 220, 0.95);
+  background: radial-gradient(
+    circle,
+    rgba(255, 246, 220, 0.75) 0 35%,
+    rgba(255, 246, 220, 0.2) 70%
+  );
+  box-shadow:
+    0 0 14px rgba(244, 228, 190, 0.8),
+    0 0 0 6px rgba(11, 10, 16, 0.25);
+}
+
+/* El rastro: por dónde va a pasar el dedo, en punteado dorado. */
+.tutorial-hand-trail {
+  border: 0 dashed rgba(216, 191, 138, 0.7);
+}
+
+.tutorial-hand[data-gesture="move"] .tutorial-hand-trail {
+  height: 56px;
+  margin-top: -56px;
+  border-left-width: 2px;
+}
+
+.tutorial-hand[data-gesture="look"] .tutorial-hand-trail,
+.tutorial-hand[data-gesture="dragCast"] .tutorial-hand-trail {
+  width: 92px;
+  margin-left: -46px;
+  border-top-width: 2px;
+}
+
+.tutorial-hand[data-gesture="dragCast"] .tutorial-hand-trail {
+  margin-left: -78px;
+  width: 78px;
+}
+
+.tutorial-hand[data-gesture="move"] .tutorial-hand-finger {
+  animation: tutorial-hand-up 1.5s ease-in-out infinite;
+}
+
+.tutorial-hand[data-gesture="look"] .tutorial-hand-finger {
+  animation: tutorial-hand-side 1.7s ease-in-out infinite;
+}
+
+.tutorial-hand[data-gesture="tapDummy"] .tutorial-hand-finger {
+  animation: tutorial-hand-tap 1.2s ease-out infinite;
+}
+
+.tutorial-hand[data-gesture="dragCast"] .tutorial-hand-finger {
+  animation: tutorial-hand-drag 1.6s ease-in-out infinite;
+}
+
+.tutorial-hand[data-gesture="holdCast"] .tutorial-hand-finger {
+  animation: tutorial-hand-hold 2.2s ease-in-out infinite;
+}
+
+@keyframes tutorial-hand-up {
+  0%,
+  15% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  75% {
+    transform: translateY(-56px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-56px);
+    opacity: 0;
+  }
+}
+
+@keyframes tutorial-hand-side {
   0%,
   100% {
-    transform: translateX(-28px);
+    transform: translateX(-46px);
   }
   50% {
-    transform: translateX(28px);
+    transform: translateX(46px);
+  }
+}
+
+@keyframes tutorial-hand-tap {
+  0% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+  30% {
+    transform: scale(0.85);
+    opacity: 1;
+  }
+  45% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes tutorial-hand-drag {
+  0%,
+  10% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  75% {
+    transform: translateX(-78px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-78px);
+    opacity: 0;
+  }
+}
+
+/* Mantener: el dedo se aprieta un momento sobre ✦ y después arrastra. */
+@keyframes tutorial-hand-hold {
+  0% {
+    transform: translate(0, 0) scale(1.3);
+    opacity: 0;
+  }
+  12% {
+    transform: translate(0, 0) scale(0.85);
+    opacity: 1;
+  }
+  40% {
+    transform: translate(0, 0) scale(0.85);
+    box-shadow: 0 0 22px rgba(244, 228, 190, 1);
+  }
+  80% {
+    transform: translate(-70px, -54px) scale(0.85);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-70px, -54px) scale(0.85);
+    opacity: 0;
   }
 }
 
@@ -6737,7 +7086,9 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .tutorial-card.advance,
-  .tutorial-look-finger {
+  .tutorial-hand-finger,
+  .tutorial-speech.in,
+  .pocket-strip.tutorial-focus {
     animation: none;
   }
 }
@@ -7241,10 +7592,28 @@ body {
 
 /* La voz del maestro al tocar un Linaje: cursiva, con su nombre en el color del elemento. */
 .school-picker-say {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+}
+
+/* El maestro que te recibe: su cara junto a su frase (el mismo retrato que te guía después). */
+.school-picker-face {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--element) 70%, var(--gold-bright));
+  object-fit: cover;
+  object-position: 50% 18%;
+  background: #16131d;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--element) 40%, transparent);
+}
+
+.school-picker-face[hidden] {
+  display: none;
 }
 
 .school-picker-master {

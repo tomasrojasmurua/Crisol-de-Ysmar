@@ -52,6 +52,13 @@ export { HIGHLIGHT_RULES } from './highlights';
 export { INTENT_HINTS, INTENT_NAMES, SPELL_INTENTS, type SpellIntent } from './intents';
 export { MAP, MAP_DECOR, MAP_RADIUS, PLAZA_ARENA_RADIUS, PLAZA_MAP } from './map';
 export { MASTERS, type Master, type MasterLines, masterOf } from './masters';
+export {
+  type LessonLines,
+  type MasterTutorial,
+  masterTutorial,
+  TUTORIAL_LESSONS,
+  type TutorialLesson,
+} from './masterTutorial';
 export { WIZARD_NAMES } from './names';
 export { REACTION_TEXT } from './reactions';
 export { RECIPE_RULE, SECOND_ELEMENT_ROLES } from './recipes';

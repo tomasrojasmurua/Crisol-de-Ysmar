@@ -1,9 +1,11 @@
 import {
   ARCHETYPES,
+  COMBOS,
   DEFAULT_LOOK,
   DUEL_RULES,
   GAME_RULES,
   masterOf,
+  masterTutorial,
   NO_OMEN,
   PLAZA_ARENA_RADIUS,
   rulesForMode,
@@ -22,6 +24,7 @@ import {
   roundPhase,
   SeededRng,
   SPELL_WEAVES,
+  spellOf,
 } from '@crisol/core';
 import {
   isValidRoomCode,
@@ -302,8 +305,15 @@ const trainingChooser = new TrainingChooser(
       ? startTraining({ chapter: choice.chapter, onlyOne: choice.onlyOne })
       : startTraining(),
   (chapterId) => tutorialProgress.has(chapterId),
-  () => tutorialChapters(profile.school ?? 'brasa'),
+  () => schoolChapters(),
 );
+
+/** Los capítulos del tutorial de tu linaje, con el primer hechizo de tu tríada para leerlo. */
+function schoolChapters() {
+  const first = plans.filled.find((f) => f.slot.kind === 'spell')?.slot;
+  const triadSpell = first?.kind === 'spell' ? spellOf(first.weave) : null;
+  return tutorialChapters(profile.school ?? 'brasa', triadSpell);
+}
 const schoolPicker = new SchoolPicker(
   uiRoot,
   (school) => chooseSchool(school),
@@ -783,6 +793,8 @@ function closeOverlays(): void {
 function chooseSchool(school: ElementId): void {
   profile = { ...profile, school, affinity: school };
   saveProfile(profile);
+  // Tu primera tríada sale de tu linaje: el tutorial te enseña a leerla.
+  plans.seed(schoolOf(school), (combo) => comboLog.isUnlocked(combo));
   screens.refreshIdentity(profile, grimoire);
   refreshStory();
   if (pendingInvite) {
@@ -903,14 +915,15 @@ function startTraining(lesson?: { readonly chapter: number; readonly onlyOne: bo
     tutorial = new Tutorial(
       current.playerId,
       DUMMY_ID,
-      tutorialChapters(school),
+      schoolChapters(),
       lesson.chapter,
       lesson.onlyOne,
     );
+    tutorial.master = masterTutorial(school);
     current.examSpellbook = schoolSpellbook(examSchool(school).element);
     current.setDummy(tutorial.dummy);
     current.setSecondDummy(tutorial.secondDummy);
-    tutorialCard.show(tutorial);
+    tutorialCard.show(tutorial, school);
   }
   showTutorialHud();
   obstacles.invalidate();
@@ -939,9 +952,14 @@ function afterTutorialAdvance(): void {
     const gift = profile.school ? schoolOf(profile.school).combo : null;
     if (chapterId === GIFT_CHAPTER && gift && !comboLog.isGifted(gift)) {
       comboLog.gift(gift);
+      const combo = COMBOS.find((c) => c.id === gift);
+      if (combo) plans.placeGift(combo);
       audio.discover();
     }
   }
+  // El maestro cierra la lección (o felicita): un momento bajo la guía.
+  const line = tutorial.takeSpeech();
+  if (line) tutorialCard.speak(line);
   if (match instanceof TrainingMatch) {
     match.setDummy(tutorial.dummy);
     match.setSecondDummy(tutorial.secondDummy);
@@ -949,9 +967,16 @@ function afterTutorialAdvance(): void {
   showTutorialHud();
 }
 
-/** La barra de botones que deja ver el tutorial y el botón que brilla (sin tutorial: todo). */
+/**
+ * La barra de botones que deja ver el tutorial y el botón que brilla (sin tutorial: todo). La
+ * tríada aparece desde su lección y brilla cuando el maestro la señala; el detalle de lo que
+ * tejes de Entrenamiento no va en el tutorial, donde la guía ya dice qué tocar.
+ */
 function showTutorialHud(): void {
   controls.reveal(tutorial?.hud ?? null, tutorial?.glow ?? null);
+  pocketStrip.suppressed = tutorial !== null && !tutorial.showsTriad;
+  pocketStrip.focused = tutorial?.step?.triad === true;
+  trainingPanel.guided = tutorial !== null && !tutorial.done;
 }
 
 /** Cumpliste un paso del tutorial jugando: un ✓ y una campanita. */
@@ -1190,6 +1215,17 @@ function stepMatch(current: MatchView): void {
       showTutorialHud();
     }
   }
+  if (current instanceof TrainingMatch && tutorial && tutorialCard.anchoring) {
+    // La mano del gesto sigue al muñeco (tocarlo) o se pone sobre ✦ (arrastrarlo).
+    const head = labels.screenOf(DUMMY_ID);
+    const cast = document.querySelector('.cast-button:not([hidden])')?.getBoundingClientRect();
+    tutorialCard.place(
+      head ? { x: head.x, y: head.y + 44 } : null,
+      cast && cast.width > 0
+        ? { x: cast.left + cast.width / 2, y: cast.top + cast.height / 2 }
+        : null,
+    );
+  }
   if (current instanceof TrainingMatch) {
     for (const event of events) {
       if (event.type === 'release' && event.wizardId === current.playerId) {
@@ -1232,7 +1268,8 @@ renderer.setAnimationLoop((now) => {
   }
   const delta = frameMs / 1000;
   elapsed += delta;
-  if (live && screenCap.capped && !capNoticeShown && elapsed >= capNoticeAt) {
+  // En el tutorial el aviso esperaría encima de la guía: sale después.
+  if (live && screenCap.capped && !capNoticeShown && elapsed >= capNoticeAt && !tutorial) {
     capNoticeShown = true;
     hud.announce(
       'Tu celular va a 30 cuadros',

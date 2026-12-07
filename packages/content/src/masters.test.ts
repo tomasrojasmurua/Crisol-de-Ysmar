@@ -40,3 +40,20 @@ describe('lore de los hechizos', () => {
     for (const line of Object.values(SPELL_LORE)) expect(line.length).toBeLessThanOrEqual(100);
   });
 });
+
+describe('el maestro en el tutorial', () => {
+  it('cada maestro te recibe, abre y cierra cada lección, en frases que caben', async () => {
+    const { masterTutorial, TUTORIAL_LESSONS } = await import('./masterTutorial');
+    for (const element of ELEMENT_IDS) {
+      const t = masterTutorial(element);
+      expect(t.portrait).toBeTruthy();
+      expect(t.intro[2]).toContain('Gana 2 rondas');
+      const lines = [...t.intro, ...t.cheers, t.stuck];
+      for (const lesson of TUTORIAL_LESSONS) {
+        lines.push(t.lessons[lesson].open, t.lessons[lesson].close);
+      }
+      for (const line of lines) expect(line.length).toBeLessThanOrEqual(76);
+      expect(t.cheers.length).toBeGreaterThan(0);
+    }
+  });
+});

@@ -1,4 +1,6 @@
-import type { Tutorial } from '../game/Tutorial';
+import { ELEMENTS } from '@crisol/content';
+import type { ElementId } from '@crisol/core';
+import type { Tutorial, TutorialGesture } from '../game/Tutorial';
 import { comboStepsView, spellStepsView } from './comboSteps';
 import { el, query } from './dom';
 import { MENU_ICONS } from './menuIcons';
@@ -6,9 +8,18 @@ import { richText } from './richText';
 
 /** Recién aparecido un paso, jugar todavía no lo recoge: alcanza a leerse. */
 const READ_GRACE_MS = 1500;
+/** Cuánto queda a la vista lo que dice el maestro al cumplir un paso. */
+const SPEECH_MS = 3200;
+
+/** Un punto de la pantalla, en píxeles desde arriba a la izquierda. */
+export interface ScreenPoint {
+  readonly x: number;
+  readonly y: number;
+}
 
 /**
- * La guía del tutorial, arriba al centro, en dos tamaños:
+ * La guía del tutorial, en la voz del maestro de tu aldea (su retrato y su nombre, como en la
+ * Historia). Arriba al centro, en dos tamaños:
  *
  * - Recogida: una sola línea con el capítulo, la orden corta, los signos del hechizo o combo y
  *   cuánto llevas. Es lo que queda mientras juegas, para no tapar el muñeco ni los botones.
@@ -18,10 +29,28 @@ const READ_GRACE_MS = 1500;
  * cámara), nunca por tiempo: así alcanza a leerse con calma. Tocar la línea la despliega o la
  * recoge. Los pasos que solo se leen quedan desplegados: ahí no hay nada que hacer en la partida.
  * Si llevas rato sin lograr un paso, se despliega con una pista y ya no se recoge sola.
+ *
+ * La bienvenida es una escena: el retrato grande sobre la arena oscurecida y una línea por toque.
+ * Al cumplir un paso, el maestro a veces dice algo bajo la guía. Y en los pasos que piden un
+ * gesto (caminar, girar la cámara, tocar al muñeco, arrastrar ✦) una mano lo dibuja hasta que lo
+ * logras.
  */
 export class TutorialCard {
   private readonly root: HTMLElement;
   private readonly bar: HTMLButtonElement;
+  /** El retrato chico del maestro en la línea. */
+  private readonly face: HTMLImageElement;
+  /** La escena de la bienvenida: oscurece la arena y pone el retrato grande. */
+  private readonly scene: HTMLElement;
+  private readonly scenePortrait: HTMLImageElement;
+  /** Lo que dice el maestro al abrir el paso, en cursiva sobre la orden. */
+  private readonly say: HTMLElement;
+  /** Lo que dice el maestro al cumplir un paso, un momento bajo la guía. */
+  private readonly speech: HTMLElement;
+  private speechTimer = 0;
+  /** La mano que dibuja el gesto del paso. */
+  private readonly hand: HTMLElement;
+  private handShown = false;
   private readonly chapterBadge: HTMLElement;
   private readonly goal: HTMLElement;
   private readonly signs: HTMLElement;
@@ -34,9 +63,8 @@ export class TutorialCard {
   private readonly next: HTMLButtonElement;
   private readonly actions: HTMLElement;
   private readonly finish: HTMLElement;
-  /** La marca de dónde arrastrar para girar la cámara (solo en ese paso). */
-  private readonly lookHint: HTMLElement;
   private tutorial: Tutorial | null = null;
+  private element: ElementId = 'brasa';
   private expanded = true;
   private shownAt = 0;
   /** La pista para quien se trabó (ver `Tutorial.hint`). */
@@ -58,20 +86,20 @@ export class TutorialCard {
     this.root.hidden = true;
     this.root.innerHTML = `
       <button type="button" class="tutorial-bar" aria-expanded="true">
-        <span class="tutorial-chapter"></span>
+        <img class="tutorial-face" alt="" />
         <span class="tutorial-goal"></span>
         <span class="tutorial-signs"></span>
         <span class="tutorial-progress" hidden></span>
         <span class="tutorial-toggle" aria-hidden="true"></span>
       </button>
       <div class="tutorial-more">
-        <span class="tutorial-kicker"><span class="tutorial-kicker-title"></span><span class="tutorial-dots" aria-hidden="true"></span></span>
+        <span class="tutorial-kicker"><span class="tutorial-chapter"></span><span class="tutorial-kicker-title"></span><span class="tutorial-dots" aria-hidden="true"></span></span>
+        <p class="tutorial-say" hidden></p>
         <span class="tutorial-fresh" hidden></span>
         <p class="tutorial-hint" hidden></p>
         <p class="tutorial-text"></p>
         <div class="tutorial-actions">
           <button type="button" class="primary tutorial-next">Siguiente</button>
-          <button type="button" class="secondary tutorial-skip">Saltar capítulo</button>
         </div>
         <div class="tutorial-finish" hidden>
           <button type="button" class="secondary tutorial-free">Práctica libre</button>
@@ -81,13 +109,25 @@ export class TutorialCard {
     this.check = el('span', 'tutorial-check', '✓');
     this.check.setAttribute('aria-hidden', 'true');
     this.root.append(this.check);
-    this.lookHint = el('div', 'tutorial-look-hint');
-    this.lookHint.hidden = true;
-    this.lookHint.setAttribute('aria-hidden', 'true');
-    this.lookHint.innerHTML =
-      '<span class="tutorial-look-arrow">‹</span><span class="tutorial-look-finger"></span><span class="tutorial-look-arrow">›</span>';
-    parent.append(this.lookHint, this.root);
+    this.speech = el('p', 'tutorial-speech');
+    this.speech.hidden = true;
+    this.speech.setAttribute('aria-live', 'polite');
+    this.root.append(this.speech);
+    this.hand = el('div', 'tutorial-hand');
+    this.hand.hidden = true;
+    this.hand.setAttribute('aria-hidden', 'true');
+    this.hand.innerHTML =
+      '<span class="tutorial-hand-trail"></span><span class="tutorial-hand-finger"></span>';
+    this.scene = el('div', 'tutorial-scene');
+    this.scene.hidden = true;
+    this.scene.setAttribute('aria-hidden', 'true');
+    this.scenePortrait = el('img', 'tutorial-scene-portrait') as HTMLImageElement;
+    this.scenePortrait.alt = '';
+    this.scene.append(this.scenePortrait);
+    parent.append(this.scene, this.hand, this.root);
     this.bar = query(this.root, '.tutorial-bar');
+    this.face = query(this.root, '.tutorial-face');
+    this.say = query(this.root, '.tutorial-say');
     this.chapterBadge = query(this.root, '.tutorial-chapter');
     this.goal = query(this.root, '.tutorial-goal');
     this.signs = query(this.root, '.tutorial-signs');
@@ -111,17 +151,29 @@ export class TutorialCard {
       this.onAdvance();
       this.render();
     });
-    query(this.root, '.tutorial-skip').addEventListener('click', () => {
-      this.tutorial?.skipChapter();
-      this.onAdvance();
-      this.render();
+    // En la escena, tocar en cualquier parte avanza, como en la Historia.
+    this.scene.addEventListener('click', () => {
+      if (!this.tutorial?.step?.scene) return;
+      this.next.click();
     });
     query(this.root, '.tutorial-free').addEventListener('click', onFreePlay);
     query(this.root, '.tutorial-menu').addEventListener('click', onGrimoire);
   }
 
-  show(tutorial: Tutorial): void {
+  /** Empieza a guiar, con el maestro del linaje del jugador. */
+  show(tutorial: Tutorial, element: ElementId): void {
     this.tutorial = tutorial;
+    this.element = element;
+    const color = ELEMENTS.find((e) => e.id === element)?.color ?? '#d8bf8a';
+    this.root.style.setProperty('--master', color);
+    this.speech.style.setProperty('--master', color);
+    const master = tutorial.master;
+    const url = master ? `/historia/retratos/${master.portrait}.webp` : '';
+    this.face.hidden = !master;
+    if (master && this.face.getAttribute('src') !== url) {
+      this.face.src = url;
+      this.scenePortrait.src = url;
+    }
     this.render();
     this.root.hidden = false;
   }
@@ -129,7 +181,15 @@ export class TutorialCard {
   hide(): void {
     this.tutorial = null;
     this.root.hidden = true;
-    this.lookHint.hidden = true;
+    this.scene.hidden = true;
+    this.speech.hidden = true;
+    this.root.classList.remove('scene');
+    this.showHand(false);
+  }
+
+  /** El linaje que guía (para la tarjeta de fin). */
+  get school(): ElementId {
+    return this.element;
   }
 
   /** Vuelve a dibujar el paso actual (al avanzar): aparece desplegado. */
@@ -156,13 +216,20 @@ export class TutorialCard {
       this.progress.hidden = true;
       this.actions.hidden = true;
       this.finish.hidden = false;
-      this.lookHint.hidden = true;
+      this.say.hidden = true;
+      this.setScene(false);
+      this.showHand(false);
       this.setExpanded(true);
       return;
     }
     const reading = step.goal.kind === 'read';
     const extra = tutorial.chapter?.extra === true;
-    this.chapterBadge.textContent = extra ? '✦' : `${tutorial.chapterNumber}/${tutorial.mainCount}`;
+    // La bienvenida no cuenta como lección: el "1/9" empieza en Moverse.
+    const welcome = tutorial.chapters[0]?.steps[0]?.scene === true;
+    const number = tutorial.chapterNumber - (welcome ? 1 : 0);
+    const total = tutorial.mainCount - (welcome ? 1 : 0);
+    this.chapterBadge.textContent = extra || step.scene ? '' : `${number}/${total} · `;
+    this.setScene(step.scene === true);
     this.goal.replaceChildren(richText(step.short ?? step.title));
     const signs = step.combo
       ? [comboStepsView(step.combo)]
@@ -172,9 +239,9 @@ export class TutorialCard {
     this.signs.replaceChildren(...signs);
     // Un solo contador: el capítulo va en la línea ("4/11"); los pasos del capítulo, en puntitos.
     this.kicker.textContent = chapter.title;
-    const total = chapter.steps.length;
+    const steps = chapter.steps.length;
     this.dots.replaceChildren(
-      ...(total > 1
+      ...(steps > 1
         ? chapter.steps.map((_, i) =>
             el('span', i < tutorial.stepNumber ? 'tutorial-dot done' : 'tutorial-dot'),
           )
@@ -182,7 +249,13 @@ export class TutorialCard {
     );
     this.dots.parentElement?.setAttribute(
       'aria-label',
-      total > 1 ? `${chapter.title}, paso ${tutorial.stepNumber} de ${total}` : chapter.title,
+      steps > 1 ? `${chapter.title}, paso ${tutorial.stepNumber} de ${steps}` : chapter.title,
+    );
+    const master = tutorial.master;
+    const say = step.scene ? '' : (step.say ?? '');
+    this.say.hidden = say === '' || !master;
+    this.say.replaceChildren(
+      ...(say && master ? [el('strong', '', master.shortName), ` ${say}`] : []),
     );
     const fresh = step.fresh ?? [];
     this.fresh.hidden = fresh.length === 0;
@@ -199,17 +272,90 @@ export class TutorialCard {
     this.actions.hidden = false;
     this.next.hidden = !reading;
     this.finish.hidden = true;
-    this.lookHint.hidden = !(step.goal.kind === 'signal' && step.goal.signal === 'look');
+    this.next.textContent = step.scene && this.isLastScene() ? 'Empezar' : 'Siguiente';
+    this.handShown = false;
+    this.showHand(true);
     this.root.classList.toggle('reading', reading);
     this.setExpanded(true);
     this.shownAt = performance.now();
   }
 
-  /** Cumpliste un paso que se hace jugando: salta un ✓ junto a la guía. */
-  celebrate(): void {
+  /**
+   * Cumpliste un paso que se hace jugando: salta un ✓ junto a la guía y, si tiene algo que
+   * decir, el maestro lo dice un momento bajo ella.
+   */
+  celebrate(line: string | null = null): void {
     this.check.classList.remove('pop');
     void this.check.offsetWidth;
     this.check.classList.add('pop');
+    if (line) this.speak(line);
+  }
+
+  /** Lo que dice el maestro, un momento bajo la guía. */
+  speak(line: string): void {
+    const master = this.tutorial?.master;
+    if (!master) return;
+    this.speech.replaceChildren(el('strong', '', master.shortName), ` ${line}`);
+    this.speech.hidden = false;
+    this.speech.classList.remove('in');
+    void this.speech.offsetWidth;
+    this.speech.classList.add('in');
+    window.clearTimeout(this.speechTimer);
+    this.speechTimer = window.setTimeout(() => {
+      this.speech.hidden = true;
+    }, SPEECH_MS);
+  }
+
+  /** Si la mano de este paso va pegada a algo de la pantalla (el muñeco o ✦). */
+  get anchoring(): boolean {
+    const gesture = this.tutorial?.gesture;
+    return (
+      this.handShown && (gesture === 'tapDummy' || gesture === 'dragCast' || gesture === 'holdCast')
+    );
+  }
+
+  /**
+   * Cada cuadro: lleva la mano adonde está el muñeco en pantalla (el paso de tocarlo) o a ✦.
+   * Sin muñeco a la vista, la mano no se muestra en ese paso.
+   */
+  place(dummy: ScreenPoint | null, cast: ScreenPoint | null): void {
+    const gesture = this.tutorial?.gesture ?? null;
+    if (!this.handShown || gesture === null) return;
+    const at =
+      gesture === 'tapDummy'
+        ? dummy
+        : gesture === 'dragCast' || gesture === 'holdCast'
+          ? cast
+          : null;
+    const anchored = gesture === 'tapDummy' || gesture === 'dragCast' || gesture === 'holdCast';
+    if (anchored) {
+      this.hand.style.visibility = at ? 'visible' : 'hidden';
+      if (at) this.hand.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
+    }
+  }
+
+  /** Muestra (o esconde) la mano del gesto del paso actual. */
+  private showHand(on: boolean): void {
+    const gesture: TutorialGesture | null = on ? (this.tutorial?.gesture ?? null) : null;
+    this.handShown = gesture !== null;
+    this.hand.hidden = gesture === null;
+    if (gesture === null) return;
+    this.hand.dataset.gesture = gesture;
+    const anchored = gesture === 'tapDummy' || gesture === 'dragCast' || gesture === 'holdCast';
+    this.hand.style.transform = '';
+    this.hand.style.visibility = anchored ? 'hidden' : 'visible';
+  }
+
+  /** La bienvenida: el retrato grande y la arena oscura detrás. */
+  private setScene(on: boolean): void {
+    this.scene.hidden = !on;
+    this.root.classList.toggle('scene', on);
+  }
+
+  private isLastScene(): boolean {
+    const tutorial = this.tutorial;
+    const next = tutorial?.chapter?.steps[tutorial.stepNumber];
+    return next === undefined || !next.scene;
   }
 
   /**
@@ -234,9 +380,15 @@ export class TutorialCard {
     const hint = this.tutorial?.hint ?? '';
     if (hint === '' || this.hinted) return false;
     this.hinted = true;
-    this.hint.replaceChildren(el('strong', '', 'Pista: '), richText(hint));
+    const master = this.tutorial?.master;
+    this.hint.replaceChildren(
+      el('strong', '', master ? `${master.shortName}: ` : 'Pista: '),
+      ...(master ? [`${master.stuck} `] : []),
+      richText(hint),
+    );
     this.hint.hidden = false;
     this.setExpanded(true);
+    this.showHand(true);
     return true;
   }
 
