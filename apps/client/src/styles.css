@@ -7365,11 +7365,11 @@ body {
 
 /* Impacto nuevo: el número pesa según el golpe. */
 .combo-callout.damage.medium {
-  font-size: 19px;
+  font-size: 18px;
 }
 
 .combo-callout.damage.heavy {
-  font-size: 25px;
+  font-size: 21px;
   color: #ffe2a8;
   -webkit-text-stroke: 1px #c8261b;
   text-shadow:

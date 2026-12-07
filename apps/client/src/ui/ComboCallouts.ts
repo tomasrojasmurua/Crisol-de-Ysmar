@@ -3,6 +3,7 @@ import type { ComboId, Vec2 } from '@crisol/core';
 import * as THREE from 'three';
 import { IMPACT_HEAVY, IMPACT_MEDIUM, impact } from '../render/impact';
 import { el } from './dom';
+import type { UiObstacles } from './UiObstacles';
 import { viewportSize } from './viewport';
 
 const LIFE_SECONDS = 1.3;
@@ -31,18 +32,18 @@ interface Callout {
   readonly lift: number;
   /** Corrimiento de lado, en píxeles: los números seguidos no se pisan. */
   readonly dx?: number;
-  /** Lo que dura; por defecto `LIFE_SECONDS`. Un número de daño que sube se alarga. */
-  life?: number;
+  /** Lo que dura; por defecto `LIFE_SECONDS`. */
+  readonly life?: number;
   /** Cuánto se pasa de tamaño al nacer antes de asentarse (el rebote de un golpe grande). */
-  punch?: number;
-  /** Es un número de daño (los que se juntan cuando los golpes siguen). */
+  readonly punch?: number;
+  /** Es un número de daño: sobre un botón se vuelve casi transparente. */
   readonly damage?: boolean;
 }
 
 /** Lo que dura un número de daño: más corto que una reacción, para no ensuciar la pelea. */
 const DAMAGE_LIFE = 0.85;
-/** La pausa más larga entre dos golpes que todavía se juntan (la misma de la mejor jugada). */
-const RUN_GAP_SECONDS = 2;
+/** Lo que ocupa más o menos un número de daño grande, en píxeles, para ver si tapa un botón. */
+const DAMAGE_BOX = { width: 44, height: 28 } as const;
 
 /** El tamaño del número según el daño: mediano o grande (ver `render/impact.ts`). */
 function damageTier(total: number): string {
@@ -69,12 +70,12 @@ export class ComboCallouts {
   private readonly callouts: Callout[] = [];
   private readonly projected = new THREE.Vector3();
   private damageCount = 0;
-  /** El reloj de los avisos, en segundos, para saber si un golpe sigue a otro. */
-  private clock = 0;
-  /** La suma de golpes seguidos a cada rival y cuándo fue el último. */
-  private readonly runs = new Map<number, { total: number; last: number }>();
 
-  constructor(parent: HTMLElement) {
+  constructor(
+    parent: HTMLElement,
+    /** Dónde están los botones: un número encima de uno casi no se ve, para no taparlo. */
+    private readonly obstacles: UiObstacles | null = null,
+  ) {
     this.layer = el('div', 'combo-callouts');
     parent.append(this.layer);
   }
@@ -109,26 +110,10 @@ export class ComboCallouts {
 
   /** Un número rojo, chico y efímero, sobre quien recibió tu daño. */
   showDamage(amount: number, targetId: number): void {
-    // Impacto nuevo: los golpes seguidos al mismo rival (sin pausas de más de 2 s, como una
-    // ráfaga) se juntan en un número que sube. Si el número todavía se ve, salta de nuevo con
-    // la suma; si ya se apagó, nace otro con la suma.
-    let total = amount;
-    if (impact.on) {
-      const run = this.runs.get(targetId);
-      if (run && this.clock - run.last <= RUN_GAP_SECONDS) total += run.total;
-      this.runs.set(targetId, { total, last: this.clock });
-      const live = this.callouts.find((c) => c.damage && c.targetId === targetId);
-      if (live && total !== amount) {
-        live.root.textContent = String(Math.round(total));
-        live.root.className = `combo-callout damage${damageTier(total)}`;
-        live.age = 0;
-        live.punch = punchFor(total);
-        live.life = damageLife(total);
-        return;
-      }
-    }
-    const tier = impact.on ? damageTier(total) : '';
-    const root = el('div', `combo-callout damage${tier}`, String(Math.round(total)));
+    // Impacto nuevo: cada golpe con su número, que pesa según el golpe (mediano, algo más
+    // grande; grande, más grande, dorado al centro y con rebote).
+    const tier = impact.on ? damageTier(amount) : '';
+    const root = el('div', `combo-callout damage${tier}`, String(Math.round(amount)));
     root.style.setProperty('--combo', '#ff5a4f');
     this.layer.append(root);
     const dx = DAMAGE_OFFSETS[this.damageCount++ % DAMAGE_OFFSETS.length] ?? 0;
@@ -139,8 +124,8 @@ export class ComboCallouts {
       age: 0,
       lift: 0,
       dx,
-      life: impact.on ? damageLife(total) : DAMAGE_LIFE,
-      punch: impact.on ? punchFor(total) : 0,
+      life: impact.on ? damageLife(amount) : DAMAGE_LIFE,
+      punch: impact.on ? punchFor(amount) : 0,
       damage: true,
     });
   }
@@ -163,11 +148,9 @@ export class ComboCallouts {
   clear(): void {
     for (const callout of this.callouts) callout.root.remove();
     this.callouts.length = 0;
-    this.runs.clear();
   }
 
   update(camera: THREE.Camera, positionOf: (id: number) => Vec2 | undefined, delta: number): void {
-    this.clock += delta;
     for (let i = this.callouts.length - 1; i >= 0; i--) {
       const callout = this.callouts[i];
       if (!callout) continue;
@@ -192,7 +175,11 @@ export class ComboCallouts {
           : t < 0.12
             ? 0.6 + (t / 0.12) * 0.5
             : 1.1 - Math.min(0.1, (t - 0.12) * 0.3);
-      callout.root.style.opacity = behind ? '0' : String(t > 0.7 ? (1 - t) / 0.3 : 1);
+      const covering =
+        callout.damage === true &&
+        this.obstacles?.coversControl(x, y, DAMAGE_BOX.width, DAMAGE_BOX.height) === true;
+      const fade = t > 0.7 ? (1 - t) / 0.3 : 1;
+      callout.root.style.opacity = behind ? '0' : String(covering ? fade * 0.15 : fade);
       callout.root.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%) scale(${scale})`;
     }
   }
