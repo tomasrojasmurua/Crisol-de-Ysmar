@@ -2,6 +2,7 @@ import { type Combo, ELEMENTS, SPELL_INTENTS, spellName, weaveKey } from '@criso
 import {
   type ElementId,
   type GameRules,
+  SPELL_WEAVES,
   type SpellId,
   spellOf,
   TICK_RATE,
@@ -133,16 +134,25 @@ function useWhatYouCarry(input: CounselInput): Omit<Counsel, 'master' | 'opener'
   const hurt = taken >= COUNSEL_MIN_TAKEN;
   const worth = (amount: number, share: number) =>
     hurt && amount >= COUNSEL_MIN_AMOUNT && amount >= taken * share;
-  const move = spells.find((s) => SPELL_INTENTS[s.id] === 'movement');
-  if (move && worth(read.dodgeable, DODGE_SHARE)) {
+  // Lo que te mueve: de tu tríada si llevas algo; si no, Paso, que se teje igual. La tríada no
+  // se toca: el problema no es lo que llevas sino que no esquivaste.
+  const carried = spells.find((s) => SPELL_INTENTS[s.id] === 'movement');
+  const move = carried ?? { id: 'step' as SpellId, weave: SPELL_WEAVES.step };
+  if (worth(read.dodgeable, DODGE_SHARE)) {
     const name = spellName(move.weave);
+    const knows = input.known.some((w) => weaveKey(w) === weaveKey(move.weave));
+    const how = knows ? `${name} (${recipe(move.weave)})` : name;
     out.push({
       key: `use:dodge:${weaveKey(move.weave)}`,
       kind: 'use',
-      line: `Usa ${name} contra los proyectiles`,
+      line: `Usa ${name} cuando veas venir el proyectil`,
       saw: `Te comiste ${read.dodgeable} de daño de proyectiles teniendo ${name} listo.`,
-      why: `${name} te saca del camino: el proyectil que no te toca no te baja vida, y el rival queda cansado.`,
-      todo: `Cuando veas salir uno, teje ${name} (${recipe(move.weave)}) hacia un costado, no hacia atrás.`,
+      why: carried
+        ? `Tu tríada sirve, pero no la aprovechaste. ${name} te saca del camino: el proyectil que no te toca no te baja vida, y el rival queda cansado.`
+        : `Tu tríada sirve: no hay que cambiarla. ${name} se teje aunque no esté en ella, y el proyectil que no te toca no te baja vida.`,
+      todo: knows
+        ? `Cuando veas salir uno, teje ${how} hacia un costado, no hacia atrás.`
+        : `Cuando veas salir uno, muévete hacia un costado. Para eso existe ${name}: búscalo en tu Grimorio.`,
       spell: weaveKey(move.weave),
     });
   }

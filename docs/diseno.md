@@ -104,12 +104,14 @@ es lo vigente.
     patrón. Guarda también el último consejo (vale hasta la próxima partida).
   - **El maestro te aconseja** (`game/mentorAdvice.ts`, parte 3): tras cada partida (no en
     Entrenamiento ni en el Linaje), el maestro de tu aldea da **un solo consejo**, firmado con su
-    nombre. En el resultado reemplaza a la lección ("Vesk te aconseja · Usa Paso contra los
-    proyectiles"); tocarlo abre su página en "Tu tríada" (grupo "Tu maestro"), donde te habla:
+    nombre. En el resultado reemplaza a la lección ("Vesk te aconseja · Usa Paso cuando veas
+    venir el proyectil"); tocarlo abre su página en "Tu tríada" (grupo "Tu maestro"), donde te habla:
     una frase según cómo terminó ("No está mal para un aprendiz, pero…"), **Lo que vi** (con
     números de la partida), **Por qué te conviene** y **Qué hacer** (con la receta de lo que
     nombra si la sabes), más "Probarlo en mi tríada" cuando propone un cambio. Dos clases por
-    ahora: **usa lo que llevas** (moverte contra los proyectiles que podías esquivar, cubrirte
+    ahora: **usa lo que llevas** (tu tríada sirve pero no la aprovechaste; no la cambia: moverte
+    contra los proyectiles que podías esquivar, con lo de tu tríada que te mueve o con Paso, que se
+    teje aunque no esté en ella, y su receta solo si ya la sabes; cubrirte
     tras árboles o rocas los primeros 45 s, buscar al que no veías o se escondía, el alcance,
     esperar a que descanse un elemento que toda tu tríada comparte, ganarle los campamentos) y
     **sinergia** (un hechizo que conoces forma seguidilla con uno de tu tríada; va en la casilla

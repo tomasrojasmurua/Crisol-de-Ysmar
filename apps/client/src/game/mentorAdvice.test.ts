@@ -53,11 +53,23 @@ describe('counsel', () => {
   it('si perdiste comiéndote proyectiles con Paso listo, te dice que lo uses (con su receta)', () => {
     const c = counsel(input({}, { taken: 200, byJob: { projectile: 150 }, dodgeable: 120 }));
     expect(c?.kind).toBe('use');
-    expect(c?.line).toBe('Usa Paso contra los proyectiles');
+    expect(c?.line).toBe('Usa Paso cuando veas venir el proyectil');
     expect(c?.saw).toContain('120');
     expect(c?.todo).toContain('Tormenta');
     expect(c?.spell).toBe(weaveKey(W.step));
     expect(c?.opener).toMatch(/aprendiz/);
+  });
+
+  it('sin nada que te mueva en la tríada, te dice que tejas Paso sin cambiarla; la receta, solo si la sabes', () => {
+    const triad: Plan = { ...TRIAD, defense: { kind: 'spell', weave: W.fireball } };
+    const read = { taken: 200, dodgeable: 120 };
+    const knows = counsel(input({ triad, known: [W.spark, W.fireball, W.step] }, read));
+    expect(knows?.line).toBe('Usa Paso cuando veas venir el proyectil');
+    expect(knows?.why).toContain('no hay que cambiarla');
+    expect(knows?.todo).toContain('Tormenta');
+    expect(knows?.trial).toBeUndefined();
+    const not = counsel(input({ triad, known: [W.spark, W.fireball] }, read));
+    expect(not?.todo).not.toContain('Tormenta');
   });
 
   it('con los números de una partida real (daño de todos lados), igual ve lo esquivable', () => {
