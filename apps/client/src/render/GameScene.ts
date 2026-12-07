@@ -119,6 +119,8 @@ export class GameScene {
   private readonly previewRim = new THREE.PointLight('#9fb6ff', 0, 12, 1.4);
   /** El mago del Vestidor: quieto en el centro de la arena, girando despacio. */
   private preview: { view: WizardView; wizard: Wizard } | null = null;
+  /** Cuánto está girado el mago del Vestidor (radianes, 0 de frente). */
+  private previewTurn = 0;
   /** El último tamaño aplicado al dibujo, en píxeles CSS. */
   private size = { width: 0, height: 0 };
 
@@ -319,10 +321,19 @@ export class GameScene {
    * pantalla (0 a 1). La distancia se calcula con la proporción de la pantalla, así el mago no
    * queda cortado ni debajo del panel en ningún celular.
    */
-  updatePreview(time: number, delta: number, rules: GameRules, stageWidth: number): void {
+  updatePreview(
+    time: number,
+    delta: number,
+    rules: GameRules,
+    stageWidth: number,
+    turntable: { readonly touched: boolean; step(deltaSeconds: number): number },
+  ): void {
     if (!this.preview) return;
     const { view, wizard } = this.preview;
-    const angle = Math.PI + Math.sin(time * 0.35) * 0.9;
+    // Se mece solo hasta que el jugador lo gira con el dedo; desde ahí manda el dedo.
+    const turn = turntable.step(delta);
+    this.previewTurn = turntable.touched ? this.previewTurn + turn : Math.sin(time * 0.35) * 0.9;
+    const angle = Math.PI + this.previewTurn;
     wizard.facing = { x: Math.sin(angle), z: Math.cos(angle) };
     view.update(wizard, 0, 0, time, delta, rules);
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
