@@ -49,7 +49,7 @@ export class LastBlow {
   }
 
   /** El hechizo que más probablemente causó un golpe: el último de esa familia, o el último. */
-  private guess(sourceId: EntityId, form: string, tick: number): SpellId | null {
+  blame(sourceId: EntityId, form: string, tick: number): SpellId | null {
     const list = (this.recent.get(sourceId) ?? []).filter((r) => tick - r.tick <= RECENT_TICKS);
     const pick = [...list].reverse().find((r) => r.form === form) ?? list[list.length - 1];
     return pick?.spell ?? null;
@@ -68,12 +68,12 @@ export class LastBlow {
         blow = { sourceId: event.sourceId, form: event.form };
         if (event.form !== 'zone' && event.form !== 'beast' && rival(event.sourceId)) {
           this.total += event.amount;
-          const spell = this.guess(event.sourceId, event.form, tick);
+          const spell = this.blame(event.sourceId, event.form, tick);
           if (spell) this.byspell.set(spell, (this.byspell.get(spell) ?? 0) + event.amount);
         }
       } else if (event.type === 'defeated' && event.wizardId === this.playerId && blow) {
         if (blow.form === 'zone' || blow.form === 'beast' || !rival(blow.sourceId)) continue;
-        const spell = this.guess(blow.sourceId, blow.form, tick);
+        const spell = this.blame(blow.sourceId, blow.form, tick);
         if (spell) this.last = spell;
       }
     }

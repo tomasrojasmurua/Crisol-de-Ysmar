@@ -88,6 +88,21 @@ es lo vigente.
     propone si te queda una casilla libre ("Llevarla"); las de equipo no, porque piden un aliado.
     Lo que sigue (el maestro de tu aldea que aconseja después de cada partida, según cómo te
     ganaron y cómo jugaste) está acordado con Tomás y va por partes.
+  - **Lo que el maestro ve de una partida** (`game/MatchReading.ts`, parte 2): mientras juegas
+    contra la IA o en red (no en Entrenamiento), se anota solo lo tuyo, sin tocar la partida ni la
+    red. **Cómo te ganaron:** el daño según la clase de hechizo que te pegó (proyectil,
+    invocación, zona, carga…, la misma prueba que "Cómo responderle"), el que vino de rivales que
+    no veías (niebla, árboles en medio, Velo) o que estaban escondidos justo antes, el que te
+    hicieron desde más lejos de lo que alcanza lo tuyo, el de proyectiles en los primeros 45 s de
+    cada ronda (cuando cubrirse tras algo sólido rinde más) y el tiempo con dos o más invocaciones
+    rivales a 8 m o menos. **Cómo jugaste:** el tiempo en pelea (un rival visto a 14 m o menos) y
+    de ese, cuánto pegado a un árbol, roca o ruina y cuánto con toda tu tríada esperando a que
+    descanse su elemento; el daño de proyectiles que recibiste teniendo con qué moverte listo;
+    los golpes que te atajó un escudo; los hechizos que lanzaste con el rival fuera de alcance; y
+    los campamentos que cayeron por tu equipo y por el rival. **La memoria del maestro**
+    (`game/MentorMemory.ts`, `crisol.maestro`): las últimas 5 partidas con su resultado. La clase
+    de hechizo con más de un tercio del daño es lo que te ganó; si se repite en 2 derrotas, es un
+    patrón. Todavía no se muestra nada: lo usa el maestro en las partes 3 y 4.
   - **Huellas de seguidillas** (`game/ComboLog.ts`): una seguidilla aparece en el Grimorio con
     **2 aciertos** en partidas (`needed` del catálogo). Con el primero deja una **huella**: en
     partida se lee "Huella · 1 de 2" sobre el rival, sin el nombre (en Entrenamiento solo

@@ -45,6 +45,7 @@ import { MatchLoader } from './game/MatchLoader';
 import type { QualityName } from './game/MatchPerfLog';
 import { MatchRenderer } from './game/MatchRenderer';
 import type { MatchView } from './game/MatchView';
+import { MentorMemory } from './game/MentorMemory';
 import { PlayerStats } from './game/PlayerStats';
 import { loadProfile, randomAppearance, saveProfile } from './game/Profile';
 import type { ReplayClip } from './game/ReplayRecorder';
@@ -354,6 +355,7 @@ const flow = new MatchFlow({
   grimoire,
   comboLog,
   plans,
+  mentor: new MentorMemory(),
   comboCallouts,
   renderer: matchRenderer,
   diagnostics,

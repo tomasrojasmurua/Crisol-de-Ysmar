@@ -6,6 +6,7 @@ import {
   type GameRules,
   type Highlight,
   SPELL_WEAVES,
+  type SpellId,
   type StatusId,
   spellOf,
   TICK_RATE,
@@ -21,6 +22,7 @@ import type { ComboCallouts } from '../ui/ComboCallouts';
 import { comboStepsView } from '../ui/comboSteps';
 import type { GlyphPicker } from '../ui/GlyphPicker';
 import { weaveOrbs } from '../ui/GrimoireBook';
+import { spellJob } from '../ui/grimoireAnswers';
 import type { HighlightView } from '../ui/HighlightCard';
 import type { Hud, WizardBadge } from '../ui/Hud';
 import { intentTag } from '../ui/intentTag';
@@ -32,6 +34,7 @@ import type {
   ResultPlayer,
   ResultTeam,
 } from '../ui/ResultScreen';
+import { spellNumbers } from '../ui/spellFacts';
 import type { BattlePlans } from './BattlePlan';
 import { ComboDetector } from './ComboDetector';
 import { ComboLog } from './ComboLog';
@@ -41,8 +44,10 @@ import { highlightView } from './highlightView';
 import { LastBlow } from './LastBlow';
 import { MatchFeed } from './MatchFeed';
 import { MatchMoments } from './MatchMoments';
+import { MatchReading } from './MatchReading';
 import type { MatchRenderer } from './MatchRenderer';
 import type { MatchView } from './MatchView';
+import type { MentorMemory } from './MentorMemory';
 import { masterQuote } from './masterLine';
 import { chooseLesson, statusElement } from './matchLesson';
 import type { ModeGroup, PlayerStats } from './PlayerStats';
@@ -63,6 +68,8 @@ export interface MatchFlowDeps {
   readonly comboLog: ComboLog;
   /** Tu tríada: la lección del final mira si usaste cada casilla. */
   readonly plans: BattlePlans;
+  /** Lo que tu maestro recuerda de tus últimas partidas. */
+  readonly mentor: MentorMemory;
   readonly comboCallouts: ComboCallouts;
   readonly renderer: MatchRenderer;
   readonly diagnostics: Diagnostics;
@@ -110,6 +117,10 @@ export class MatchFlow {
   private statusTick = -1;
   private casts = new Map<string, number>();
   private comboHits = new Map<string, number>();
+  /** Lo que el maestro ve de esta partida (null en Entrenamiento). */
+  private reading: MatchReading | null = null;
+  /** Qué trabajo hace cada hechizo, según la prueba (se calcula una vez por hechizo). */
+  private readonly jobs = new Map<SpellId, string | null>();
 
   constructor(private readonly deps: MatchFlowDeps) {}
 
@@ -136,6 +147,13 @@ export class MatchFlow {
     this.statusTick = -1;
     this.casts = new Map();
     this.comboHits = new Map();
+    this.reading = null;
+  }
+
+  /** Qué trabajo hace un hechizo (proyectil, invocación, zona…), guardado tras la primera vez. */
+  private jobOf(spell: SpellId, rules: GameRules): string | null {
+    if (!this.jobs.has(spell)) this.jobs.set(spell, spellJob(rules, SPELL_WEAVES[spell]));
+    return this.jobs.get(spell) ?? null;
   }
 
   /** Avisos de la partida según lo que pasó en el paso. */
@@ -160,6 +178,20 @@ export class MatchFlow {
         (id) => id !== me && current.state.wizards.find((w) => w.id === id)?.team !== myTeam,
       );
       this.countStatuses(current);
+      this.reading ??= new MatchReading({
+        playerId: me,
+        rules,
+        triad: this.deps.plans.active,
+        blame: (source, form, tick) => this.lastBlow?.blame(source, form, tick) ?? null,
+        jobOf: (spell) => this.jobOf(spell, rules),
+        reachOf: (spell) => spellNumbers(spell, rules).range,
+      });
+      this.reading.onStep({
+        events,
+        state: current.state,
+        playing: current.stage.kind === 'playing',
+        round: current.roundNumber,
+      });
       for (const event of events) {
         if (event.type !== 'cast' || event.wizardId !== me) continue;
         const key = weaveKey(event.weave);
@@ -378,6 +410,7 @@ export class MatchFlow {
         grimoire: this.forGrimoire(),
       });
       this.addToProfile(current, outcome);
+      if (this.reading && current.matchSummary()) this.deps.mentor.add(outcome, this.reading.read);
       this.deps.hud.showPerf(this.deps.diagnostics.report());
       this.reportPerformance(current);
       this.deps.controls.visible = false;
