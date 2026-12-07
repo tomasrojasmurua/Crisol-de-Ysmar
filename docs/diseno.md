@@ -104,7 +104,7 @@ es lo vigente.
     patrón. Guarda también el último consejo (vale hasta la próxima partida).
   - **El maestro te aconseja** (`game/mentorAdvice.ts`, parte 3): tras cada partida (no en
     Entrenamiento ni en el Linaje), el maestro de tu aldea da **un solo consejo**, firmado con su
-    nombre. En el resultado reemplaza a la lección ("Vesk te aconseja · Usa Paso cuando veas
+    nombre. En el resultado reemplaza a la lección ("Tu maestro te aconseja · Usa Paso cuando veas
     venir el proyectil"); tocarlo abre su página en "Tu tríada" (grupo "Tu maestro"), donde te habla:
     una frase según cómo terminó ("No está mal para un aprendiz, pero…"), **Lo que vi** (con
     números de la partida), **Recomendación** y **Qué hacer** (con la receta de lo que
@@ -243,7 +243,7 @@ y a pantalla completa:
    en los últimos 5 s) y **Hechizos** (los 4 más usados de cada uno, con cuántas veces, y sus
    reacciones). Lo cuenta `game/MatchStory.ts` mirando a todos los magos, sin tocar la partida
    ni la red. "Seguir" lleva al último paso. En Entrenamiento no hay este paso.
-3. **Lo que sigue:** el consejo de tu maestro al frente, en grande ("Vesk te aconseja", el
+3. **Lo que sigue:** el consejo de tu maestro al frente, en grande ("Tu maestro te aconseja", con su retrato y su nombre debajo, el
    consejo, qué hacer con la receta en signos y "Ver en el Grimorio"); sin consejo, la lección.
    Al lado, lo nuevo para tu Grimorio, Revancha, Menú y "Ver la partida" (vuelve al paso 2).
 
