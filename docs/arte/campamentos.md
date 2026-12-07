@@ -188,8 +188,9 @@ y lo pinta `src/grimoire-book.css`, que se carga después de `styles.css`.
 - **Solo lo que sirve.** Cada renglón lleva el tejido, el nombre y, en una columna al margen
   derecho, para qué sirve. Lo nuevo lleva una estrella de lacre y su nombre se escribe al abrir.
   El total del libro, los conteos por grupo, la guía de la primera vez y el bolsillo como sección
-  se quitaron. Lo que va en tu plan se pone desde la página ("A tu plan: Ataque · Defensa ·
-  Remate") y se marca en el renglón.
+  se quitaron. Lo que va en tu plan se elige solo en la pestaña Tu plan (la página de un
+  hechizo ya no trae "A tu plan: Ataque · Defensa · Remate", que cargaba la explicación) y se
+  marca en el renglón.
 - **Tu plan.** La primera cinta, de cuero rojo (`cinta-plan.webp`, la de combos teñida), con el
   marcador de tela. Arriba, Plan 1 · Plan 2 · Plan 3 (el subrayado es el que llevas); abajo, los
   tres momentos. Tocar un momento escribe a la derecha para qué es y lo tuyo que calza (hechizos

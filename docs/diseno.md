@@ -77,8 +77,9 @@ es lo vigente.
     ("Me lo quedo" o vuelve lo de antes). "No, gracias" la descarta para siempre
     (`crisol.propuestas`). Una propuesta sin leer o una pregunta pendiente ponen una gota de lacre
     en la cinta del plan. Una seguidilla que ya conoces y no está en el plan se propone para el
-    Remate ("Ponerla en Remate"); las de equipo no, porque piden un aliado. Desde la página de una
-    seguidilla: "A tu plan: Ataque · Remate".
+    Remate ("Ponerla en Remate"); las de equipo no, porque piden un aliado. Lo que va en el plan se
+    elige solo aquí, en la pestaña del plan: las páginas de hechizos y seguidillas no traen botones
+    para ponerlo, para no cargar de texto la explicación.
   - **Huellas de seguidillas** (`game/ComboLog.ts`): una seguidilla aparece en el Grimorio con
     **2 aciertos** en partidas (`needed` del catálogo). Con el primero deja una **huella**: en
     partida se lee "Huella · 1 de 2" sobre el rival, sin el nombre (en Entrenamiento solo
