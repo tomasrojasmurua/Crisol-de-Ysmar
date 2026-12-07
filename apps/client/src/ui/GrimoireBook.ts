@@ -552,19 +552,12 @@ export class GrimoireBook {
       entry.append(note);
     }
     const actions = el('div', 'grimoire-entry-actions');
-    if (known) entry.append(this.planButtons(weave));
-    else if (hidden) {
-      entry.append(
-        el(
-          'p',
-          'grimoire-entry-foreign',
-          'Te lo lanzó un rival. Su tejido se escribe aquí cuando lo descubras tú.',
-        ),
-      );
-    } else {
-      entry.append(
-        el('p', 'grimoire-entry-foreign', 'Aún no lo descubres: lánzalo y quedará en tu Grimorio.'),
-      );
+    // Lo que va en tu plan se elige en la pestaña del plan: la página solo explica el hechizo.
+    if (!known) {
+      const note = hidden
+        ? 'Te lo lanzó un rival. Su tejido se escribe aquí cuando lo descubras tú.'
+        : 'Aún no lo descubres: lánzalo y quedará en tu Grimorio.';
+      entry.append(el('p', 'grimoire-entry-foreign', note));
     }
     if (this.canTry) actions.append(this.tryButton({ kind: 'spell', weave }));
     if (actions.childElementCount > 0) entry.append(actions);
@@ -592,10 +585,6 @@ export class GrimoireBook {
     );
     if (combo.team)
       entry.append(el('p', 'grimoire-entry-facts', 'En equipo: un paso lo pone un aliado'));
-    // Una seguidilla tuya va directo al plan: abre el Ataque o cierra con el Remate.
-    else if (!combo.reaction && this.comboLog?.isUnlocked(combo)) {
-      entry.append(this.comboPlanButtons(combo));
-    }
     // En equipo no se puede probar: frente al muñeco no hay compañero.
     if (this.canTry && !combo.team) {
       const actions = el('div', 'grimoire-entry-actions');
@@ -638,31 +627,6 @@ export class GrimoireBook {
       ),
     );
     return box;
-  }
-
-  /** "A tu plan: Ataque · Remate" para una seguidilla (en Defensa no va una seguidilla). */
-  private comboPlanButtons(combo: Combo): HTMLElement {
-    const row = el('div', 'grimoire-plan-put');
-    row.append(el('span', 'grimoire-entry-facts', 'A tu plan:'));
-    const plan = this.plans.active;
-    for (const moment of ['attack', 'finish'] as const) {
-      const slot = plan[moment];
-      const inside = slot?.kind === 'combo' && slot.combo.id === combo.id;
-      const button = el('button', 'grimoire-ink-button grimoire-plan-word', MOMENT_NAMES[moment]);
-      button.type = 'button';
-      button.classList.toggle('inside', inside);
-      button.setAttribute('aria-pressed', String(inside));
-      button.addEventListener('click', () => {
-        for (const m of PLAN_MOMENTS) {
-          const other = this.plans.active[m];
-          if (other?.kind === 'combo' && other.combo.id === combo.id) this.plans.set(m, null);
-        }
-        if (!inside) this.plans.set(moment, { kind: 'combo', combo });
-        this.render(true);
-      });
-      row.append(button);
-    }
-    return row;
   }
 
   /**
@@ -712,33 +676,6 @@ export class GrimoireBook {
     button.setAttribute('aria-label', 'Probar frente al muñeco');
     button.addEventListener('click', () => this.onTry?.(practice));
     return button;
-  }
-
-  /**
-   * Ponerlo en tu plan: tres palabras, una por momento (Ataque, Defensa, Remate). La que ya lo
-   * tiene va marcada y tocarla lo saca.
-   */
-  private planButtons(weave: Weave): HTMLElement {
-    const row = el('div', 'grimoire-plan-put');
-    row.append(el('span', 'grimoire-entry-facts', 'A tu plan:'));
-    const current = this.plans.momentOf(weave);
-    for (const moment of PLAN_MOMENTS) {
-      const button = el('button', 'grimoire-ink-button grimoire-plan-word', MOMENT_NAMES[moment]);
-      button.type = 'button';
-      const inside = current === moment;
-      button.classList.toggle('inside', inside);
-      button.setAttribute('aria-pressed', String(inside));
-      button.addEventListener('click', () => {
-        if (inside) this.plans.set(moment, null);
-        else {
-          if (current) this.plans.set(current, null);
-          this.plans.set(moment, { kind: 'spell', weave });
-        }
-        this.render(true);
-      });
-      row.append(button);
-    }
-    return row;
   }
 
   /** La cabecera de la hoja izquierda: el sello, el nombre y cuántos llevas. */
@@ -1417,12 +1354,7 @@ export class GrimoireBook {
       }
       entry.append(list);
     }
-    if (use !== null && use !== 'combo') {
-      entry.append(
-        el('p', 'grimoire-entry-facts', 'Cualquier hechizo se pone desde su página: "A tu plan".'),
-      );
-      return entry;
-    }
+    if (use !== null && use !== 'combo') return entry;
     if (chains.length > 0) {
       entry.append(el('h4', 'grimoire-entry-label', 'Tus seguidillas'));
       const combos = el('div', 'grimoire-entry-links');
@@ -1436,9 +1368,6 @@ export class GrimoireBook {
       }
       entry.append(combos);
     }
-    entry.append(
-      el('p', 'grimoire-entry-facts', 'Cualquier hechizo se pone desde su página: "A tu plan".'),
-    );
     return entry;
   }
 
