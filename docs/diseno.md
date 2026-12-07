@@ -337,3 +337,12 @@ siete modos), así ningún menú obliga a deslizar en un celular horizontal.
   brazos (si no, se estiraban como alas al alzarlos) y se quitan los triángulos que Meshy funde
   entre la mano y la túnica. La cabeza y las manos nunca toman el color de la ropa, aunque su piel
   sea gris o pálida.
+- **Bestias 3D (en prueba):** una por elemento, diseñadas con Tomás para que cada una tenga su
+  silueta y un solo rasgo que manda: Wyvern de fragua (brasa, pecho de horno), Corcel de los
+  vientos (tormenta, crin de relámpago), El que sube de la fosa (marea, corona de tentáculos),
+  Guardián de piedra y musgo (raíz, árbol en la espalda) y El sin forma (umbra, un ojo entre
+  pliegues, flota y siempre mira a la cámara). Las arma `scripts/bestia-3d.py` desde el GLB de
+  Meshy sin esqueleto: cada vértice guarda su miembro (pata o ala) y desde dónde gira, y el
+  sombreador las mueve (`render/BeastModel.ts`). Una malla y una llamada de dibujo por bestia, de
+  cerca y de lejos; ~2.700 triángulos, textura de 512 y mapa de brillo de 256, ~200 kB. Bajan en
+  el menú; si una no llegó, esa ronda usa la bestia de piezas. El Guardián es la misma, más grande.

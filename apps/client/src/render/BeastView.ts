@@ -1,6 +1,13 @@
 import type { Beast, ElementId, Vec2 } from '@crisol/core';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import {
+  BEAST_MOTION,
+  type BeastUniforms,
+  beastModel,
+  beastSkin,
+  requestBeastModel,
+} from './BeastModel';
 import { disposeTree, shared } from './dispose';
 import { ELEMENT_COLORS, elementColor, glow } from './palette';
 import { turnToward } from './turn';
@@ -20,6 +27,8 @@ const FAR_LEAVE_M = 22;
 interface BeastTemplate {
   readonly group: THREE.Group;
   readonly skin: THREE.MeshStandardMaterial;
+  /** Si es de Meshy (su piel mueve las patas en el sombreador; ver `BeastModel.ts`). */
+  readonly model: boolean;
 }
 
 /**
@@ -54,17 +63,32 @@ export class BeastView {
   private far = false;
   /** El anillo del suelo (se esconde de lejos). */
   private ring: THREE.Mesh | null = null;
+  /** Lo que mueve el sombreador, si la bestia es de Meshy (si no, `null`: es de piezas). */
+  private readonly limbs: BeastUniforms | null = null;
+  /** Destello de daño y tinte de enojo de este cuadro. */
+  private readonly tint = new THREE.Color();
+  /** Altura de las esquirlas del Guardián. */
+  private shardsHeight = 1.45;
 
   constructor(
     readonly element: ElementId,
     readonly guardian = false,
   ) {
-    const key = `${element}|${guardian}`;
+    const model = beastModel(element);
+    if (!model) requestBeastModel(element);
+    const key = `${element}|${guardian}|${model ? 'meshy' : 'piezas'}`;
     const template = TEMPLATES.get(key);
     if (template) {
       // Copia: las mallas se comparten; la piel es propia (cada una brilla al recibir daño).
       this.group = template.group.clone(true);
-      this.skin = template.skin.clone();
+      if (model) {
+        const skin = beastSkin(model, element);
+        this.skin = skin.material;
+        this.limbs = skin.uniforms;
+        this.shardsHeight = model.height + 0.25;
+      } else {
+        this.skin = template.skin.clone();
+      }
       let body: THREE.Group | null = null;
       let shards: THREE.Group | null = null;
       let farSkin: THREE.Mesh | null = null;
@@ -87,6 +111,19 @@ export class BeastView {
       return;
     }
     const color = elementColor(element);
+    if (model) {
+      // De Meshy: una sola malla que mueve sus patas y alas en el sombreador.
+      const skin = beastSkin(model, element);
+      this.skin = skin.material;
+      this.limbs = skin.uniforms;
+      this.shardsHeight = model.height + 0.25;
+      const mesh = new THREE.Mesh(model.geometry, this.skin);
+      mesh.castShadow = true;
+      this.body.add(mesh);
+      this.farSkin = null;
+      this.finish(guardian, color, key, true);
+      return;
+    }
     this.skin = new THREE.MeshStandardMaterial({
       color: new THREE.Color('#4a453f').lerp(color, 0.2),
       roughness: 0.8,
@@ -206,6 +243,11 @@ export class BeastView {
       this.farSkin.visible = false;
       this.body.add(this.farSkin);
     }
+    this.finish(guardian, color, key, false);
+  }
+
+  /** Lo común a las de piezas y las de Meshy: esquirlas del Guardián, anillo y plantilla. */
+  private finish(guardian: boolean, color: THREE.Color, key: string, model: boolean): void {
     this.group.add(this.body);
 
     if (guardian) {
@@ -223,10 +265,10 @@ export class BeastView {
         this.shards.add(shard);
         i++;
       }
-      this.shards.position.y = 1.45;
+      this.shards.position.y = this.shardsHeight;
       this.body.add(this.shards);
       this.group.scale.setScalar(GUARDIAN_SCALE);
-      this.skin.color.multiplyScalar(0.8);
+      if (!model) this.skin.color.multiplyScalar(0.8);
     }
 
     const ring = new THREE.Mesh(
@@ -242,11 +284,11 @@ export class BeastView {
     ring.position.y = 0.03;
     this.group.add(ring);
     this.ring = ring;
-    this.keepAsTemplate(key);
+    this.keepAsTemplate(key, model);
   }
 
   /** Marca qué es cada pieza y guarda una copia para las próximas de este tipo. */
-  private keepAsTemplate(key: string): void {
+  private keepAsTemplate(key: string, model: boolean): void {
     const mark = (object: THREE.Object3D, role: keyof BeastRole): void => {
       (object.userData as BeastRole)[role] = true;
     };
@@ -261,7 +303,7 @@ export class BeastView {
     this.group.traverse((object) => {
       if (object instanceof THREE.Mesh) shared(object.geometry);
     });
-    TEMPLATES.set(key, { group: this.group.clone(true), skin: this.skin });
+    TEMPLATES.set(key, { group: this.group.clone(true), skin: this.skin, model });
   }
 
   /** `viewer`: dónde está la cámara, para dibujarla con menos detalle si está lejos. */
@@ -290,30 +332,51 @@ export class BeastView {
     this.lastX = x;
     this.lastZ = z;
     this.group.position.set(x, 0, z);
-    this.yaw = turnToward(this.yaw, Math.atan2(beast.facing.x, beast.facing.z), deltaSeconds);
+    // El sin forma no camina: flota mirando siempre a la cámara, con su ojo de frente.
+    const watcher = this.limbs !== null && BEAST_MOTION[this.element].hover > 0 && viewer;
+    const heading = watcher
+      ? Math.atan2(viewer.x - x, viewer.z - z)
+      : Math.atan2(beast.facing.x, beast.facing.z);
+    this.yaw = turnToward(this.yaw, heading, deltaSeconds);
     this.body.rotation.y = this.yaw;
 
     const moving = Math.min(1, speed / 3);
-    this.stride += deltaSeconds * (3 + moving * 10);
-    this.legs.forEach((leg, i) => {
-      leg.rotation.x = Math.sin(this.stride + (i % 2 === 0 ? 0 : Math.PI)) * 0.6 * moving;
-    });
-    const hover = this.element === 'tormenta' ? 0.35 + Math.sin(timeSeconds * 3) * 0.1 : 0;
-    this.body.position.y = hover + Math.abs(Math.sin(this.stride)) * 0.05 * moving;
-    this.shards.rotation.y = timeSeconds * 0.9;
-    this.shards.position.y = 1.45 + Math.sin(timeSeconds * 1.6) * 0.06;
-    for (const wing of this.wings) {
-      wing.rotation.z = (wing.userData.side as number) * (0.4 + Math.sin(timeSeconds * 14) * 0.5);
+    if (this.limbs) {
+      const motion = BEAST_MOTION[this.element];
+      // Quieta, respira: las patas casi no se mueven y las alas se abren despacio.
+      this.stride += deltaSeconds * (1.5 + moving * motion.pace);
+      this.limbs.stride.value = this.stride;
+      this.limbs.swing.value = motion.swing * moving;
+      this.limbs.flap.value = motion.flap * (0.5 + Math.sin(timeSeconds * (2 + moving * 6)) * 0.5);
+      this.body.position.y =
+        motion.hover > 0
+          ? motion.hover + Math.sin(timeSeconds * 1.8) * 0.08
+          : Math.abs(Math.sin(this.stride)) * 0.04 * moving;
+      if (motion.hover > 0) this.body.rotation.z = Math.sin(timeSeconds * 1.3) * 0.06;
+    } else {
+      this.stride += deltaSeconds * (3 + moving * 10);
+      this.legs.forEach((leg, i) => {
+        leg.rotation.x = Math.sin(this.stride + (i % 2 === 0 ? 0 : Math.PI)) * 0.6 * moving;
+      });
+      const hover = this.element === 'tormenta' ? 0.35 + Math.sin(timeSeconds * 3) * 0.1 : 0;
+      this.body.position.y = hover + Math.abs(Math.sin(this.stride)) * 0.05 * moving;
+      for (const wing of this.wings) {
+        wing.rotation.z = (wing.userData.side as number) * (0.4 + Math.sin(timeSeconds * 14) * 0.5);
+      }
     }
+    this.shards.rotation.y = timeSeconds * 0.9;
+    this.shards.position.y = this.shardsHeight + Math.sin(timeSeconds * 1.6) * 0.06;
 
     if (this.lastHp >= 0 && beast.hp < this.lastHp) this.flash = 1;
     this.lastHp = beast.hp;
     this.flash = Math.max(0, this.flash - deltaSeconds * 6);
-    this.skin.emissive.setScalar(this.flash * 0.8);
+    this.tint.setScalar(this.flash * 0.8);
     // Enojada, la bestia se tiñe de su color.
     if (beast.targetId !== null) {
-      this.skin.emissive.add(elementColor(this.element).clone().multiplyScalar(0.18));
+      this.tint.add(elementColor(this.element).clone().multiplyScalar(0.18));
     }
+    if (this.limbs) this.limbs.tint.value.copy(this.tint);
+    else this.skin.emissive.copy(this.tint);
   }
 
   dispose(): void {
