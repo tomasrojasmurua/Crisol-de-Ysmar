@@ -6118,9 +6118,10 @@ body {
 }
 
 /*
- * La Pausa, como el menú: la partida queda detrás a oscuras y encima va texto suelto, sin cuadro.
- * A la izquierda los ajustes con su nudo; a la derecha Grimorio y Salir colgando de su hilo, y
- * abajo Continuar, la única placa, al alcance del pulgar.
+ * La Pausa, como el menú: la partida queda detrás bien a oscuras (el HUD apenas se adivina) y
+ * encima va texto suelto, sin cuadro. Bajo el título, dos columnas parejas y centradas, separadas
+ * por un hilo: a la izquierda los ajustes con su nudo; a la derecha Grimorio y Salir colgando de
+ * su hilo, y al pie Continuar, la única placa, al alcance del pulgar.
  */
 .pause {
   position: absolute;
@@ -6130,11 +6131,27 @@ body {
   --menu-shadow:
     0 1px 0 rgba(0, 0, 0, 0.9), 0 0 4px rgba(0, 0, 0, 0.9), 0 0 16px rgba(0, 0, 0, 0.8);
   background:
-    linear-gradient(180deg, rgba(7, 7, 12, 0.94), transparent 26%),
-    radial-gradient(ellipse at 50% 45%, rgba(7, 7, 12, 0.62), rgba(7, 7, 12, 0.9) 75%),
-    rgba(7, 7, 12, 0.35);
+    linear-gradient(180deg, rgba(7, 7, 12, 0.6), transparent 30%),
+    radial-gradient(ellipse at 50% 55%, rgba(7, 7, 12, 0.86), rgba(7, 7, 12, 0.95) 80%);
   pointer-events: auto;
   animation: fade-in 0.18s ease both;
+}
+
+/* Con la Pausa abierta el HUD de la partida se oculta del todo: nada asoma entre los ajustes. */
+#ui:has(> .pause:not([hidden]))
+  > :is(
+    .world-labels,
+    .controls,
+    .minimap,
+    .combo-callouts,
+    .hud,
+    .training-panel,
+    .tutorial-card,
+    .tutorial-look-hint,
+    .watch-badge,
+    .pause-button
+  ) {
+  visibility: hidden;
 }
 
 .pause-panel {
@@ -6143,17 +6160,15 @@ body {
   bottom: var(--safe-bottom);
   left: var(--safe-left);
   right: var(--safe-right);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
-  grid-template-rows: auto auto minmax(0, 1fr);
-  column-gap: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-shadow: var(--menu-shadow);
   animation: enter-rise 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
 
 .pause-title {
-  grid-column: 1 / -1;
-  justify-self: center;
+  flex: none;
   margin: 0;
   padding: 0 28px 11px;
   background: url("/ui/separador.webp") center bottom / min(200px, 80%) auto no-repeat;
@@ -6166,37 +6181,44 @@ body {
 }
 
 .pause-note {
-  grid-column: 1 / -1;
-  justify-self: center;
+  flex: none;
   margin: 4px 0 0;
   font-size: 12.5px;
   font-style: italic;
   color: var(--ink-quiet);
 }
 
+.pause-body {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 360px) minmax(0, 270px);
+  justify-content: center;
+  align-content: center;
+  column-gap: clamp(24px, 5vw, 48px);
+  padding: 10px 0 2px;
+}
+
 .pause-settings {
-  grid-row: 3;
-  grid-column: 1;
-  align-self: center;
-  justify-self: start;
-  width: min(100%, 440px);
   min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  justify-content: center;
+  gap: 6px;
   text-align: left;
 }
 
 .pause-sound-line {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 4px 10px;
   min-height: 40px;
 }
 
 .pause-label {
+  min-width: 31px;
   font-size: 13px;
   font-style: italic;
   color: var(--ink-quiet);
@@ -6242,17 +6264,21 @@ body {
 .pause-sound-name {
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
   color: var(--ink);
 }
 
-/* Cada ajuste se marca con un nudo: hueco apagado, lleno y encendido cuando está activo. */
+/*
+ * Cada ajuste se marca con un nudo: hueco apagado, lleno y encendido cuando está activo. La
+ * aclaración va en su propia línea, más chica, para que la columna no se estire.
+ */
 .pause-toggle {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 36px;
-  font-size: 14px;
-  line-height: 1.3;
+  min-height: 40px;
+  font-size: 14.5px;
+  line-height: 1.25;
   color: var(--ink);
   pointer-events: auto;
   cursor: pointer;
@@ -6279,24 +6305,39 @@ body {
 }
 
 .pause-toggle small {
+  display: block;
+  margin-top: 1px;
   font-size: 12px;
   font-style: italic;
   color: var(--ink-quiet);
 }
 
+/* El hilo que separa las columnas: dorado en el medio, se pierde arriba y abajo. */
 .pause-actions {
-  grid-row: 3;
-  grid-column: 2;
-  width: min(340px, 42vw);
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: flex-end;
+  gap: 4px;
+  padding-left: clamp(16px, 3.5vw, 32px);
+  border-left: 1px solid transparent;
+  border-image: linear-gradient(
+      180deg,
+      transparent,
+      color-mix(in srgb, var(--gold) 45%, transparent) 30%,
+      color-mix(in srgb, var(--gold) 45%, transparent) 70%,
+      transparent
+    )
+    1;
+}
+
+#ui .pause-actions .menu-entry {
+  padding-left: 40px;
 }
 
 #ui .pause-resume {
   align-self: stretch;
-  margin-top: 10px;
+  margin-top: 12px;
   min-height: 54px;
   border-width: 10px 34px;
   border-image-width: 10px 34px;
@@ -6314,7 +6355,7 @@ body {
 
 @media (max-height: 380px) {
   .pause-toggle {
-    min-height: 32px;
+    min-height: 36px;
   }
 
   #ui .pause-resume {
