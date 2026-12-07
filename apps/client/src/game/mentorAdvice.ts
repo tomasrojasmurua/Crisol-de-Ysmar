@@ -90,6 +90,13 @@ const OPENERS: Readonly<Record<Outcome, string>> = {
 };
 
 /**
+ * El nombre de un hechizo o seguidilla entre comillas: así, en una primera lectura, se ve que el
+ * maestro habla de un hechizo y no de una palabra cualquiera ("Usa “Paso” cuando…").
+ */
+const quoted = (name: string): string => `“${name}”`;
+const named = (weave: Weave): string => quoted(spellName(weave));
+
+/**
  * La receta como marca `[[brasa-tormenta]]`: el libro la pinta con los mismos signos de los botones
  * de la partida, para que el jugador la asocie con lo que toca (nunca con el nombre escrito).
  */
@@ -140,7 +147,7 @@ function useWhatYouCarry(input: CounselInput): Omit<Counsel, 'master' | 'opener'
   const carried = spells.find((s) => SPELL_INTENTS[s.id] === 'movement');
   const move = carried ?? { id: 'step' as SpellId, weave: SPELL_WEAVES.step };
   if (worth(read.dodgeable, DODGE_SHARE)) {
-    const name = spellName(move.weave);
+    const name = named(move.weave);
     const knows = input.known.some((w) => weaveKey(w) === weaveKey(move.weave));
     const how = knows ? `${name} (${recipe(move.weave)})` : name;
     out.push({
@@ -174,7 +181,7 @@ function useWhatYouCarry(input: CounselInput): Omit<Counsel, 'master' | 'opener'
       key: 'use:hiding',
       kind: 'use',
       line: 'Ojo con quien se esconde',
-      saw: `${read.fromHiding} del daño te lo hicieron saliendo del Velo o de un escondite.`,
+      saw: `${read.fromHiding} del daño te lo hicieron saliendo de “Velo” o de un escondite.`,
       why: 'El primer golpe desde el escondite pega más fuerte, y llega cuando bajaste la guardia.',
       todo: 'Si un rival desaparece, muévete: no te quedes donde te vio por última vez.',
     });
@@ -220,7 +227,7 @@ function useWhatYouCarry(input: CounselInput): Omit<Counsel, 'master' | 'opener'
       line: 'No canses tu tríada entera',
       saw: `Pasaste ${seconds(read.tiredTicks)} s peleando con todo lo tuyo esperando a descansar.`,
       why: shared
-        ? `${spellName(shared.a)} y ${spellName(shared.b)} piden [[${shared.element}]]: tras uno, el otro espera.`
+        ? `${named(shared.a)} y ${named(shared.b)} piden [[${shared.element}]]: tras uno, el otro espera.`
         : 'Cada elemento descansa después de tejerlo: si gastas todo junto, te quedas sin nada.',
       todo: 'Alterna: lanza lo de otro elemento mientras el primero descansa, y guarda algo para escapar.',
     });
@@ -268,21 +275,21 @@ function synergy(input: CounselInput): Omit<Counsel, 'master' | 'opener'> | null
       const replaced = input.triad[moment];
       const instead =
         replaced?.kind === 'spell'
-          ? spellName(replaced.weave)
+          ? named(replaced.weave)
           : replaced?.kind === 'combo'
-            ? replaced.combo.name
+            ? quoted(replaced.combo.name)
             : null;
-      const a = spellName(mine.weave);
-      const b = spellName(other);
+      const a = named(mine.weave);
+      const b = named(other);
       const known = input.discovered(combo);
       const where = instead ? `en lugar de ${instead}` : 'en tu casilla libre';
       return {
         key: `synergy:${weaveKey(mine.weave)}:${weaveKey(other)}`,
         kind: 'synergy',
-        line: known ? `${a} y ${b} hacen ${combo.name}` : `${a} esconde algo con ${b}`,
+        line: known ? `${a} y ${b} hacen ${quoted(combo.name)}` : `${a} esconde algo con ${b}`,
         saw: `Llevas ${a}${used(mine.weave) > 0 ? ` y lo lanzaste ${used(mine.weave)} veces` : ''}.`,
         why: known
-          ? `Juntos son ${combo.name}: ${combo.detail}`
+          ? `Juntos son ${quoted(combo.name)}: ${combo.detail}`
           : `${a} y ${b}, uno tras otro, hacen algo que todavía no está en tu libro.`,
         todo: `Prueba ${b} (${recipe(other)}) ${where} y lánzalos seguidos.`,
         spell: weaveKey(other),

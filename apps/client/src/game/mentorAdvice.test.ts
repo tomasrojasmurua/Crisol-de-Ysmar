@@ -53,9 +53,9 @@ describe('counsel', () => {
   it('si perdiste comiéndote proyectiles con Paso listo, te dice que lo uses (con su receta)', () => {
     const c = counsel(input({}, { taken: 200, byJob: { projectile: 150 }, dodgeable: 120 }));
     expect(c?.kind).toBe('use');
-    expect(c?.line).toBe('Usa Paso cuando veas venir el proyectil');
+    expect(c?.line).toBe('Usa “Paso” cuando veas venir el proyectil');
     expect(c?.saw).toContain('120');
-    expect(c?.todo).toContain('Paso ([[tormenta]])');
+    expect(c?.todo).toContain('“Paso” ([[tormenta]])');
     expect(c?.spell).toBe(weaveKey(W.step));
     expect(c?.opener).toMatch(/aprendiz/);
   });
@@ -64,7 +64,7 @@ describe('counsel', () => {
     const triad: Plan = { ...TRIAD, defense: { kind: 'spell', weave: W.fireball } };
     const read = { taken: 200, dodgeable: 120 };
     const knows = counsel(input({ triad, known: [W.spark, W.fireball, W.step] }, read));
-    expect(knows?.line).toBe('Usa Paso cuando veas venir el proyectil');
+    expect(knows?.line).toBe('Usa “Paso” cuando veas venir el proyectil');
     expect(knows?.why).toContain('no hay que cambiarla');
     expect(knows?.todo).toContain('[[tormenta]]');
     expect(knows?.trial).toBeUndefined();
@@ -106,7 +106,7 @@ describe('counsel', () => {
   it('si ganaste, propone una sinergia con lo que llevas, en la casilla libre', () => {
     const c = counsel(input({ outcome: 'win', known: [W.spark, W.step, W.splash] }));
     expect(c?.kind).toBe('synergy');
-    expect(c?.line).toBe('Chispa y Salpicón hacen Vapor');
+    expect(c?.line).toBe('“Chispa” y “Salpicón” hacen “Vapor”');
     expect(c?.trial).toEqual({ weave: weaveKey(W.splash), moment: 'finish' });
   });
 
@@ -121,7 +121,7 @@ describe('counsel', () => {
       input({ outcome: 'win', triad: full, known: [W.spark, W.step, W.fireball, W.splash], casts }),
     );
     expect(c?.trial?.moment).toBe('defense');
-    expect(c?.todo).toContain('en lugar de Paso');
+    expect(c?.todo).toContain('en lugar de “Paso”');
   });
 
   it('nunca te devuelve lo que acabas de sacar', () => {
@@ -134,7 +134,7 @@ describe('counsel', () => {
     const c = counsel(
       input({ outcome: 'win', known: [W.spark, W.step, W.splash], discovered: () => false }),
     );
-    expect(c?.line).toBe('Chispa esconde algo con Salpicón');
+    expect(c?.line).toBe('“Chispa” esconde algo con “Salpicón”');
     expect(c?.why).not.toContain('Vapor');
     expect(c?.combo).toBeUndefined();
   });
