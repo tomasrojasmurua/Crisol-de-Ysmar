@@ -98,6 +98,8 @@ export class WizardView {
   /** Segundos desde que cayó: se ve su caída antes de dejar solo la marca. */
   private fallenFor = 0;
   private ghostly = false;
+  /** El Gemelo sombrío: el mismo hechicero, oscurecido y con brillo de Umbra. */
+  private shadowDouble = false;
   /** El anillo de equipo en el suelo; el retrato del menú lo apaga (ahí va una sombra). */
   showRing = true;
 
@@ -323,6 +325,20 @@ export class WizardView {
     }
   }
 
+  /**
+   * Lo vuelve el Gemelo sombrío: su mismo modelo, textura y túnica, pero en sombra. Antes se
+   * dibujaba como el humo del Velo, que tapaba la ropa y los accesorios.
+   */
+  makeShadowDouble(): void {
+    this.shadowDouble = true;
+    if (this.skinned) this.skinned.material.color.copy(SHADOW_DOUBLE);
+  }
+
+  /** Suelta un hechizo sin haberlo tejido (el Gemelo sombrío al disparar). */
+  throwCast(gesture: CastGesture = 'soltar'): void {
+    this.skinned?.release(gesture);
+  }
+
   dispose(): void {
     this.skinned?.dispose();
     this.group.removeFromParent();
@@ -338,6 +354,7 @@ export class WizardView {
       return;
     }
     this.body.add(this.skinned.root);
+    if (this.shadowDouble) this.skinned.material.color.copy(SHADOW_DOUBLE);
     // Si estaba con Velo antes de que llegara el modelo, que también se vea como humo.
     if (this.ghostly) {
       this.ghostly = false;
@@ -359,6 +376,9 @@ export class WizardView {
     if (st.panther) emissive.add(TMP.copy(UMBRA).multiplyScalar(0.08));
     // Detenido en el tiempo: la ropa queda pálida, sin color.
     if (st.halted) emissive.add(TMP.copy(HALTED).multiplyScalar(0.35));
+    if (this.shadowDouble) {
+      emissive.add(TMP.copy(UMBRA).multiplyScalar(0.05 + 0.02 * Math.sin(timeSeconds * 3)));
+    }
   }
 
   /** Con Velo y demás sigilos, los tuyos te ven como humo translúcido. */
@@ -378,6 +398,8 @@ const BRASA = elementColor('brasa');
 const UMBRA = elementColor('umbra');
 const MAGMA = new THREE.Color('#ff5a1f');
 const HALTED = new THREE.Color('#9aa6c0');
+/** El Gemelo sombrío multiplica su textura por esto: se reconoce la ropa, pero en sombra. */
+const SHADOW_DOUBLE = new THREE.Color('#77708c');
 
 /** Lo que dura en pantalla la caída del mago antes de quedar solo la marca en el suelo. */
 const FALL_SECONDS = 2.6;

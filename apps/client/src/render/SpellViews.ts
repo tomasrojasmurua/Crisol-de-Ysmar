@@ -95,6 +95,8 @@ export class SpellViews {
   private readonly sparkGeometry = shared(new THREE.SphereGeometry(0.08, 8, 6));
   private readonly glowTexture = shared(createGlowTexture());
   private readonly decoys = new Map<number, WizardView>();
+  /** La espera del Gemelo sombrío en el último cuadro: si sube, acaba de disparar. */
+  private readonly twinCooldowns = new Map<number, number>();
   private readonly trails: Trails;
   private readonly teamRings: TeamRings;
 
@@ -139,10 +141,15 @@ export class SpellViews {
     this.teamRings.end();
     for (const [id, view] of this.views) {
       if (!alive.has(id)) {
-        view.removeFromParent();
-        disposeTree(view);
+        const decoy = this.decoys.get(id);
+        if (decoy) decoy.dispose();
+        else {
+          view.removeFromParent();
+          disposeTree(view);
+        }
         this.views.delete(id);
         this.decoys.delete(id);
+        this.twinCooldowns.delete(id);
       }
     }
     this.trails.update(world.delta);
@@ -219,6 +226,10 @@ export class SpellViews {
   private createDecoy(decoy: Summon): THREE.Object3D {
     const view = this.makeDecoy(decoy.ownerId);
     if (!view) return new THREE.Group();
+    if (decoy.summon === 'shadowTwin') {
+      view.makeShadowDouble();
+      this.twinCooldowns.set(decoy.id, decoy.cooldown);
+    }
     this.decoys.set(decoy.id, view);
     return view.group;
   }
@@ -404,7 +415,11 @@ export class SpellViews {
     }
   }
 
-  /** El Señuelo y el Gemelo sombrío se dibujan como su dueño, sin estados ni tejido. */
+  /**
+   * El Señuelo, el Gemelo sombrío y las copias del Espejismo se dibujan con el mismo hechicero de
+   * Meshy que su dueño (ropa, túnica y bando), sin estados ni tejido. El Gemelo, en sombra, y al
+   * disparar suelta el dardo con el mismo gesto que un mago.
+   */
   private updateDecoy(decoy: Summon, world: SpellWorld): void {
     const view = this.decoys.get(decoy.id);
     const owner = world.wizard(decoy.ownerId);
@@ -415,9 +430,7 @@ export class SpellViews {
       pos,
       facing: decoy.facing,
       hp: owner.maxHp,
-      // El Gemelo sombrío se ve como tu sombra: medio transparente.
-      statuses:
-        decoy.summon === 'shadowTwin' ? { veiled: { ticks: 1, sourceId: decoy.ownerId } } : {},
+      statuses: {},
       weave: [],
       channel: null,
       leap: null,
@@ -426,6 +439,12 @@ export class SpellViews {
       moveInput: decoy.summon === 'mirage' ? owner.moveInput : decoy.facing,
     };
     view.update(double, pos.x, pos.z, world.time, world.delta, this.rules);
+    // La espera vuelve a llenarse justo al disparar (ver `updateShadowTwin` en el núcleo).
+    const before = this.twinCooldowns.get(decoy.id);
+    if (before !== undefined) {
+      if (decoy.cooldown > before) view.throwCast('soltar');
+      this.twinCooldowns.set(decoy.id, decoy.cooldown);
+    }
   }
 
   private updateProjectile(
