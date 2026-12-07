@@ -651,7 +651,7 @@ export class ResultScreen {
       portrait.addEventListener('error', () => portrait.remove());
       const kicker = el('span', 'hud-result-counsel-kicker');
       kicker.innerHTML = elementIcon(counsel.master);
-      kicker.append(el('span', '', `${master.name.split(',')[0]} te aconseja`));
+      kicker.append(el('span', '', 'Tu maestro te aconseja'));
       const words = el('div', 'hud-result-counsel-words');
       words.append(
         kicker,
@@ -659,7 +659,10 @@ export class ResultScreen {
         withRecipes(counsel.todo, 'hud-result-counsel-text'),
         this.counselButton({ kind: 'counsel' }),
       );
-      this.counsel.append(portrait, words);
+      // Bajo el retrato, quién es: "Vesk, la Salamandra".
+      const figure = el('figure', 'hud-result-counsel-figure');
+      figure.append(portrait, el('figcaption', '', master.name));
+      this.counsel.append(figure, words);
     } else if (lesson) {
       this.counsel.style.removeProperty('--master');
       const words = el('div', 'hud-result-counsel-words');

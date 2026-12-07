@@ -9994,6 +9994,28 @@ body {
   min-width: 0;
 }
 
+/* El retrato y, debajo, el nombre del maestro, en el color de su elemento. */
+.hud-result-counsel-figure {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: clamp(96px, 28vh, 132px);
+  margin: 0;
+}
+
+.hud-result-counsel-figure figcaption {
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: var(--master);
+  text-shadow: 0 1px 3px #000;
+}
+
 /* El retrato del maestro, en un marco de arco con filo de su color, como un camafeo. */
 .hud-result-counsel-portrait {
   flex: none;
@@ -10204,6 +10226,14 @@ body {
 
   .hud-result-counsel-portrait {
     width: 72px;
+  }
+
+  .hud-result-counsel-figure {
+    max-width: 88px;
+  }
+
+  .hud-result-counsel-figure figcaption {
+    font-size: 10px;
   }
 
   .hud-result-counsel-line {
