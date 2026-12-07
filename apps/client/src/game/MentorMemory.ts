@@ -1,9 +1,11 @@
 import type { Outcome } from '../ui/ResultScreen';
 import type { MatchRead } from './MatchReading';
+import type { Counsel } from './mentorAdvice';
 
 /**
  * Lo que tu maestro recuerda de tus últimas partidas: cómo terminaron y lo que vio en cada una
- * (`MatchRead`). Con eso distingue una mala tarde de una estrategia que te gana una y otra vez.
+ * (`MatchRead`), y el último consejo que te dio (vale hasta la próxima partida). Con eso distingue
+ * una mala tarde de una estrategia que te gana una y otra vez.
  * Se guarda en `crisol.maestro` (viaja en el respaldo como toda clave `crisol.*`).
  */
 const STORAGE_KEY = 'crisol.maestro';
@@ -51,9 +53,17 @@ export function repeatedThreat(matches: readonly RememberedMatch[]): string | nu
 
 export class MentorMemory {
   private list: RememberedMatch[];
+  private last: Counsel | null;
 
   constructor() {
-    this.list = load();
+    const saved = load();
+    this.list = saved.matches;
+    this.last = saved.counsel;
+  }
+
+  /** El consejo de tu última partida (el que se ve en el resultado y en el libro). */
+  get counsel(): Counsel | null {
+    return this.last;
   }
 
   /** Las últimas partidas, de la más vieja a la más nueva. */
@@ -61,22 +71,30 @@ export class MentorMemory {
     return this.list;
   }
 
-  /** Suma una partida terminada (el entrenamiento no cuenta). */
-  add(outcome: Outcome, read: MatchRead): void {
+  /** Suma una partida terminada (el entrenamiento no cuenta) y su consejo. */
+  add(outcome: Outcome, read: MatchRead, counsel: Counsel | null = null): void {
     this.list = [...this.list, { outcome, read }].slice(-REMEMBERED_MATCHES);
+    this.last = counsel;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.list));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ matches: this.list, counsel: this.last }));
     } catch {
       // Sin almacenamiento: el maestro recuerda solo esta visita.
     }
   }
 }
 
-function load(): RememberedMatch[] {
+function load(): { matches: RememberedMatch[]; counsel: Counsel | null } {
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
-    if (!Array.isArray(raw)) return [];
-    return raw
+    const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+    const box = (saved && typeof saved === 'object' ? saved : {}) as Record<string, unknown>;
+    const raw = Array.isArray(saved) ? saved : box.matches;
+    const c = box.counsel as Counsel | null | undefined;
+    const counsel =
+      c && typeof c === 'object' && typeof c.key === 'string' && typeof c.line === 'string'
+        ? c
+        : null;
+    if (!Array.isArray(raw)) return { matches: [], counsel };
+    const matches = raw
       .filter(
         (m): m is RememberedMatch =>
           !!m &&
@@ -86,7 +104,8 @@ function load(): RememberedMatch[] {
           typeof (m as RememberedMatch).read?.byJob === 'object',
       )
       .slice(-REMEMBERED_MATCHES);
+    return { matches, counsel };
   } catch {
-    return [];
+    return { matches: [], counsel: null };
   }
 }

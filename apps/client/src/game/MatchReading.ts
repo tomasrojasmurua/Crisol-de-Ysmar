@@ -53,7 +53,10 @@ export interface MatchRead {
   readonly reach: number | null;
   /** Daño de proyectiles en los primeros segundos de cada ronda. */
   readonly earlyProjectiles: number;
-  /** Daño de proyectiles que recibiste teniendo con qué moverte, listo y sin cansar. */
+  /**
+   * Daño de proyectiles que recibiste teniendo con qué moverte, listo y sin cansar: lo de tu
+   * tríada que te mueve, o Paso (se teje aunque no esté en la tríada).
+   */
   readonly dodgeable: number;
   /** Golpes rivales que te atajó un escudo (o el Ataúd, el Espejo…). */
   readonly saves: number;
@@ -149,10 +152,13 @@ export class MatchReading {
       return reach ? [reach] : [];
     });
     this.reach = reaches.length > 0 ? Math.max(...reaches) : null;
-    this.moves = weaves.filter((w) => {
-      const id = spellOf(w);
-      return id !== null && SPELL_INTENTS[id] === 'movement';
-    });
+    this.moves = [
+      ...weaves.filter((w) => {
+        const id = spellOf(w);
+        return id !== null && SPELL_INTENTS[id] === 'movement';
+      }),
+      SPELL_WEAVES.step,
+    ];
   }
 
   /** Lo que pasó en un paso. */

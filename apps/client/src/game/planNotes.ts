@@ -94,7 +94,7 @@ function sharedElement(a: Weave, b: Weave): ElementId | null {
 }
 
 /** Si un par de hechizos, en ese orden, es una seguidilla o reacción de dos pasos. */
-function pairCombo(first: SpellId, second: SpellId): Combo | null {
+export function pairCombo(first: SpellId, second: SpellId): Combo | null {
   return (
     COMBOS.find((combo) => {
       if (combo.team || combo.steps.length !== 2) return false;

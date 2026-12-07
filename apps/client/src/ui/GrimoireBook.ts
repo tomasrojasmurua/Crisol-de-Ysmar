@@ -39,6 +39,7 @@ import {
 import type { ComboLog, OwnCombo } from '../game/ComboLog';
 import type { Grimoire } from '../game/Grimoire';
 import { comboPage, type GrimoireSeen, spellPage } from '../game/GrimoireSeen';
+import type { MentorMemory } from '../game/MentorMemory';
 import type { PlayerRecord } from '../game/PlayerStats';
 import { adviseOne, type PlanAdvice } from '../game/planAdvice';
 import { readPlan, triadStyle } from '../game/planNotes';
@@ -111,6 +112,8 @@ export interface GrimoireOpening {
   readonly rival?: Weave | undefined;
   /** Abre la página de un estado, con "Cómo salir". */
   readonly status?: { readonly status: StatusId; readonly element: ElementId } | undefined;
+  /** Abre el consejo de tu maestro (en Tu tríada). */
+  readonly counsel?: boolean | undefined;
   /** Si se ofrece Probar (ir a practicarlo frente al muñeco). */
   readonly canTry?: boolean | undefined;
   /** Vuelve donde quedó: la misma pestaña, la misma página y el mismo marcador de uso. */
@@ -135,8 +138,10 @@ type Reading =
   | { readonly kind: 'trace'; readonly combo: Combo }
   | { readonly kind: 'idea'; readonly element: ElementId }
   | { readonly kind: 'status'; readonly element: ElementId; readonly status: StatusId }
-  /** El plan entero, o elegir qué va en uno de sus momentos. */
+  /** La tríada entera, o elegir qué va en una de sus casillas. */
   | { readonly kind: 'plan' }
+  /** El consejo de tu maestro tras la última partida. */
+  | { readonly kind: 'counsel' }
   | { readonly kind: 'moment'; readonly moment: PlanMoment };
 
 /** Las bolitas de un tejido, en orden: así se lee cómo se teje cada conjuro. */
@@ -212,6 +217,8 @@ export class GrimoireBook {
   onRead: (() => void) | null = null;
   /** Tu historial (partidas jugadas y hechizos lanzados): de ahí salen las propuestas. */
   stats: (() => PlayerRecord) | null = null;
+  /** Lo que recuerda tu maestro (su último consejo se lee en Tu tríada). */
+  mentor: MentorMemory | null = null;
   private readonly advice = new AdviceMemory();
   /** El filtro de la página de elegir: qué uso se ve (null, todos) en qué momento. */
   private momentFilter: { moment: PlanMoment; use: SpellIntent | 'combo' | null } = {
@@ -295,6 +302,9 @@ export class GrimoireBook {
     } else if (status) {
       this.tab = status.element;
       this.reading = { kind: 'status', element: status.element, status: status.status };
+    } else if (opening.counsel && this.mentor?.counsel) {
+      this.tab = 'plan';
+      this.reading = { kind: 'counsel' };
     }
     this.render();
     this.root.hidden = false;
@@ -477,6 +487,7 @@ export class GrimoireBook {
     else if (reading.kind === 'idea') entry = this.ideaEntry(reading.element);
     else if (reading.kind === 'status') entry = this.statusEntry(reading.element, reading.status);
     else if (reading.kind === 'plan') entry = this.planEntry();
+    else if (reading.kind === 'counsel') entry = this.counselEntry();
     else if (reading.kind === 'moment') entry = this.momentEntry(reading.moment);
     else entry = this.spellEntry(reading.weave, reading.anonymous ?? false, reading.foreign);
     if (animate) entry.classList.add('writing');
@@ -1029,6 +1040,77 @@ export class GrimoireBook {
       this.readable.push(reading);
       section.append(line);
     }
+    const counsel = this.mentor?.counsel;
+    if (counsel) {
+      const said = this.group('Tu maestro', undefined, '');
+      const reading: Reading = { kind: 'counsel' };
+      const line = el('button', 'grimoire-line page-counsel');
+      line.type = 'button';
+      line.dataset.reading = readingKey(reading);
+      line.append(el('span', 'grimoire-line-name', counsel.line));
+      line.addEventListener('click', () => this.read(reading));
+      this.readable.push(reading);
+      said.append(line);
+    }
+  }
+
+  /**
+   * El consejo de tu maestro tras la última partida: lo que vio (con los números), por qué te
+   * conviene y qué hacer. Si es una sinergia, se puede probar en tu tríada; si habla de un
+   * hechizo o una seguidilla, se toca para leerlo.
+   */
+  private counselEntry(): HTMLElement {
+    const entry = el('div', 'grimoire-entry counsel');
+    const counsel = this.mentor?.counsel;
+    if (!counsel) return entry;
+    const master = masterOf(counsel.master);
+    const opener = el('p', 'grimoire-entry-lore');
+    opener.append(
+      el('q', '', counsel.opener),
+      el('span', 'grimoire-entry-lore-author', master.name.split(',')[0] ?? ''),
+    );
+    entry.append(
+      el('h3', 'grimoire-entry-name', counsel.line),
+      el('p', 'grimoire-entry-intent', `${master.name}, tras tu última partida`),
+      opener,
+      el('h4', 'grimoire-entry-label', 'Lo que vi'),
+      el('p', 'grimoire-entry-text', counsel.saw),
+      el('h4', 'grimoire-entry-label', 'Por qué te conviene'),
+      el('p', 'grimoire-entry-text', counsel.why),
+      el('h4', 'grimoire-entry-label', 'Qué hacer'),
+      el('p', 'grimoire-entry-text', counsel.todo),
+    );
+    const links = el('div', 'grimoire-entry-links');
+    const weave = counsel.spell ? ALL_WEAVES.find((w) => weaveKey(w) === counsel.spell) : null;
+    if (weave && this.grimoire?.has(weave)) {
+      const link = el('button', 'grimoire-ink-button grimoire-entry-link');
+      link.type = 'button';
+      link.append(weaveGlyphs(weave), el('span', '', spellName(weave)));
+      link.addEventListener('click', () => this.read({ kind: 'spell', weave }));
+      links.append(link);
+    }
+    const combo = counsel.combo ? COMBOS.find((c) => c.id === counsel.combo) : null;
+    if (combo) {
+      const link = el('button', 'grimoire-ink-button grimoire-entry-link');
+      link.type = 'button';
+      link.append(el('span', '', combo.name), comboTrail(combo));
+      link.addEventListener('click', () => this.read({ kind: 'combo', combo }));
+      links.append(link);
+    }
+    const trial = counsel.trial;
+    const tried = trial ? ALL_WEAVES.find((w) => weaveKey(w) === trial.weave) : null;
+    if (trial && tried && !this.plans.trial && this.plans.momentOf(tried) === null) {
+      const go = el('button', 'grimoire-ink-button grimoire-entry-link', 'Probarlo en mi tríada');
+      go.type = 'button';
+      go.addEventListener('click', () => {
+        this.plans.startTrial(trial.moment, tried, this.played());
+        this.reading = { kind: 'plan' };
+        this.render(true);
+      });
+      links.append(go);
+    }
+    if (links.childElementCount > 0) entry.append(links);
+    return entry;
   }
 
   /** Lo que hay en una casilla de la tríada, como se lee en un renglón. */
@@ -1539,6 +1621,8 @@ function readingKey(reading: Reading): string {
       return `e:${reading.status}`;
     case 'plan':
       return 'p:';
+    case 'counsel':
+      return 'k:';
     case 'moment':
       return `m:${reading.moment}`;
     default:

@@ -1,5 +1,7 @@
+import { masterOf } from '@crisol/content';
 import type { Weave } from '@crisol/core';
 import type { LessonPage, MatchLesson } from '../game/matchLesson';
+import type { Counsel } from '../game/mentorAdvice';
 import { comboStepsView } from './comboSteps';
 import { el, query } from './dom';
 import { weaveOrbs } from './GrimoireBook';
@@ -44,6 +46,8 @@ export type ResultPage =
   | { readonly kind: 'spell'; readonly weave: Weave }
   | { readonly kind: 'combo'; readonly id: string }
   | { readonly kind: 'book' }
+  /** El consejo de tu maestro, con su página en Tu tríada. */
+  | { readonly kind: 'counsel' }
   /** La lección: un hechizo rival (Cómo responderle), un estado (Cómo salir) o tu plan. */
   | LessonPage;
 
@@ -51,6 +55,8 @@ export type ResultPage =
 export interface ResultGrimoire {
   /** Lo que la partida te devuelve al libro: una sola lección (ver `chooseLesson`). */
   readonly lesson: MatchLesson | null;
+  /** El consejo de tu maestro: si hay, va en lugar de la lección (una sola voz). */
+  readonly counsel?: Counsel | null | undefined;
   /** Los hechizos que descubriste en la partida, en orden. */
   readonly discovered: readonly { readonly weave: Weave; readonly name: string }[];
   /** Los combos que aparecieron en el Grimorio con esta partida. */
@@ -463,8 +469,22 @@ export class ResultScreen {
    */
   private renderGrimoire(grimoire: ResultGrimoire | undefined): void {
     const chips: { kicker: string; signs: HTMLElement; name: string; page: ResultPage }[] = [];
-    const lesson = grimoire?.lesson;
+    const counsel = grimoire?.counsel;
+    const lesson = counsel ? null : grimoire?.lesson;
+    let lead: ResultPage | null = null;
+    if (counsel) {
+      const signs = el('span', 'hud-result-grimoire-lesson');
+      signs.innerHTML = MENU_ICONS.grimoire;
+      lead = { kind: 'counsel' };
+      chips.push({
+        kicker: `${masterOf(counsel.master).name.split(',')[0]} te aconseja`,
+        signs,
+        name: counsel.line,
+        page: lead,
+      });
+    }
     if (lesson) {
+      lead = lesson.page;
       // Sin los signos del tejido: un hechizo rival que no descubriste no regala su receta.
       const signs = el('span', 'hud-result-grimoire-lesson');
       signs.innerHTML = MENU_ICONS.grimoire;
@@ -507,7 +527,7 @@ export class ResultScreen {
     const items = shown.map((chip) => {
       const button = el('button', 'hud-result-grimoire-chip') as HTMLButtonElement;
       button.type = 'button';
-      button.classList.toggle('lesson', chip.page === lesson?.page);
+      button.classList.toggle('lesson', chip.page === lead);
       const text = el('span', 'hud-result-grimoire-text');
       text.append(
         el('span', 'hud-result-grimoire-kicker', chip.kicker),
