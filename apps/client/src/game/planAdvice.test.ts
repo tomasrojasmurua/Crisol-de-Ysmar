@@ -17,6 +17,7 @@ const input = (over: Partial<AdviceInput> = {}): AdviceInput => ({
   jobOf: (w: Weave) => (projectiles.has(weaveKey(w)) ? 'projectile' : 'close'),
   casts: { spark: 30, step: 12 },
   dismissed: () => false,
+  takenOut: () => false,
   rules: GAME_RULES,
   ...over,
 });
@@ -43,6 +44,16 @@ describe('adviseOne', () => {
     const advice = adviseOne(input({ dismissed: () => true }));
     expect(advice).toBeNull();
     expect(adviseOne(input({ known: [W.spark, W.step], casts: {} }))).toBeNull();
+  });
+
+  it('no propone de vuelta lo que acabas de sacar (sin ida y vuelta)', () => {
+    const swapped: Plan = { ...plan, attack: { kind: 'spell', weave: W.fireball } };
+    const back = adviseOne(input({ plan: swapped, casts: {} }));
+    expect(back?.weave).toEqual(W.spark);
+    const out = adviseOne(
+      input({ plan: swapped, casts: {}, takenOut: (w) => weaveKey(w) === weaveKey(W.spark) }),
+    );
+    expect(out?.weave).not.toEqual(W.spark);
   });
 
   it('dice qué elemento nuevo cansa', () => {

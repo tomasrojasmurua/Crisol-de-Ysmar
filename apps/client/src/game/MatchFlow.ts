@@ -61,7 +61,7 @@ export interface MatchFlowDeps {
   readonly glyphPicker: GlyphPicker;
   readonly grimoire: Grimoire;
   readonly comboLog: ComboLog;
-  /** Tu plan: la lección del final mira si usaste cada momento. */
+  /** Tu tríada: la lección del final mira si usaste cada casilla. */
   readonly plans: BattlePlans;
   readonly comboCallouts: ComboCallouts;
   readonly renderer: MatchRenderer;

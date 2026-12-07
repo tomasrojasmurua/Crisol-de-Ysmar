@@ -48,9 +48,9 @@ describe('chooseLesson', () => {
     expect(spread?.kicker).not.toBe('Lo que más te dolió');
   });
 
-  it('después, un momento del plan que no usaste', () => {
+  it('después, algo de tu tríada que no usaste', () => {
     const lesson = chooseLesson(input({ casts: new Map([[weaveKey(SPELL_WEAVES.spark), 4]]) }));
-    expect(lesson?.text).toBe('No usaste tu Defensa: Paso');
+    expect(lesson?.text).toBe('No usaste Paso');
     expect(lesson?.page).toEqual({ kind: 'plan' });
   });
 
@@ -71,7 +71,7 @@ describe('chooseLesson', () => {
   });
 
   it('si no, lo que te salió bien (también una seguidilla)', () => {
-    expect(chooseLesson(input())?.text).toBe('Tu Ataque salió 9 veces');
+    expect(chooseLesson(input())?.text).toBe('Chispa salió 9 veces');
     const combo = COMBOS.find((c) => !c.reaction);
     if (!combo) throw new Error('sin seguidillas');
     const lesson = chooseLesson(
@@ -81,10 +81,10 @@ describe('chooseLesson', () => {
         comboHits: new Map([[combo.id, 3]]),
       }),
     );
-    expect(lesson?.text).toBe('Tu Remate entró 3 veces');
+    expect(lesson?.text).toBe(`${combo.name} entró 3 veces`);
   });
 
-  it('sin plan ni nada que decir, nada', () => {
+  it('sin tríada ni nada que decir, nada', () => {
     expect(
       chooseLesson(
         input({ plan: { attack: null, defense: null, finish: null }, casts: new Map() }),

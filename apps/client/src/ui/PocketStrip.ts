@@ -1,6 +1,6 @@
 import { type Combo, spellName } from '@crisol/content';
 import { SPELL_WEAVES, type Weave, type Wizard, weaveKey } from '@crisol/core';
-import { type BattlePlans, MOMENT_NAMES, type PlanSlot } from '../game/BattlePlan';
+import type { BattlePlans, PlanSlot } from '../game/BattlePlan';
 import { comboStepsView } from './comboSteps';
 import { el, setHidden } from './dom';
 import { weaveGlyphs } from './GrimoireBook';
@@ -12,10 +12,10 @@ export type Practice =
   | { readonly kind: 'combo'; readonly combo: Combo };
 
 /**
- * Tu plan en partida: debajo de tu vida, los tres momentos (Ataque, Defensa, Remate) con la
- * receta de lo que pusiste en cada uno, o los pasos de la seguidilla. Es solo para leer (no se
- * toca: el hechizo se teje con los botones) y se apaga un poco lo que tiene un elemento
- * cansado. Sin nada en el plan no aparece.
+ * Tu tríada en partida: debajo de tu vida, lo que llevas en sus tres casillas con la receta de
+ * cada hechizo, o los pasos de la seguidilla. Es solo para leer (no se toca: el hechizo se teje
+ * con los botones) y se apaga un poco lo que tiene un elemento cansado. Sin nada puesto no
+ * aparece.
  */
 export class PocketStrip {
   private readonly root: HTMLElement;
@@ -44,7 +44,7 @@ export class PocketStrip {
 
   /**
    * Null lo esconde (caíste, o la pantalla está tapada). Con `between` (la pausa entre rondas),
-   * "Plan N" se toca para pasar al siguiente plan que tenga algo: un toque, sin salir.
+   * "Tríada N" se toca para pasar a la siguiente que tenga algo: un toque, sin salir.
    */
   render(wizard: Wizard | null, between = false): void {
     if (this.practice) {
@@ -59,20 +59,19 @@ export class PocketStrip {
       const others = this.otherPlans();
       const head = el(between && others.length > 0 ? 'button' : 'span', 'pocket-strip-head');
       head.innerHTML = BOOKMARK_ICON;
-      head.append(el('span', '', `Plan ${this.plans.activeIndex + 1}`));
+      head.append(el('span', '', `Tríada ${this.plans.activeIndex + 1}`));
       if (head instanceof HTMLButtonElement) {
         head.type = 'button';
         head.classList.add('switch');
-        head.setAttribute('aria-label', `Cambiar al plan ${(others[0] ?? 0) + 1}`);
+        head.setAttribute('aria-label', `Cambiar a la tríada ${(others[0] ?? 0) + 1}`);
         head.append(el('span', 'pocket-strip-switch', '⇄'));
         head.addEventListener('click', () => {
           const next = this.otherPlans()[0];
           if (next !== undefined) this.plans.choose(next);
         });
       }
-      const rows = filled.map(({ moment, slot }) => {
+      const rows = filled.map(({ slot }) => {
         const row = el('div', 'pocket-strip-row');
-        row.append(el('span', 'pocket-strip-moment', MOMENT_NAMES[moment]));
         if (slot.kind === 'spell') {
           row.append(
             weaveGlyphs(slot.weave),
@@ -103,7 +102,7 @@ export class PocketStrip {
     });
   }
 
-  /** Los otros planes con algo puesto, empezando por el que sigue al de ahora. */
+  /** Las otras tríadas con algo puesto, empezando por la que sigue a la de ahora. */
   private otherPlans(): number[] {
     const count = this.plans.plans.length;
     const out: number[] = [];

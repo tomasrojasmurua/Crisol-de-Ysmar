@@ -8,10 +8,10 @@ import {
 } from '@crisol/content';
 import { type GameRules, type SpellId, spellOf, type Weave } from '@crisol/core';
 import { meters, seconds, spellNumbers } from '../ui/spellFacts';
-import { MOMENT_INTENTS, PLAN_MOMENTS, type Plan, type PlanMoment } from './BattlePlan';
+import { PLAN_MOMENTS, type Plan, type PlanMoment } from './BattlePlan';
 
 /**
- * Una propuesta del libro para tu plan: probar un hechizo que ya conoces en un momento. Dice la
+ * Una propuesta del libro para tu tríada: probar un hechizo que ya conoces en una casilla. Dice la
  * diferencia concreta y lo que cuesta, nunca "mejor": decide el jugador.
  */
 export interface PlanAdvice {
@@ -35,6 +35,11 @@ export interface AdviceInput {
   /** Cuántas veces lanzaste cada hechizo en partidas. */
   readonly casts: Readonly<Partial<Record<SpellId, number>>>;
   readonly dismissed: (key: string) => boolean;
+  /**
+   * Si lo sacaste de tu tríada hace poco: no se te propone de vuelta (así no hay ida y vuelta
+   * entre dos hechizos que hacen lo mismo).
+   */
+  readonly takenOut: (weave: Weave) => boolean;
   readonly rules: GameRules;
 }
 
@@ -109,14 +114,14 @@ function inPlan(plan: Plan, weave: Weave): boolean {
 
 /**
  * La propuesta del libro, una a la vez: primero un hechizo que conoces y nunca lanzaste que hace
- * el mismo trabajo que uno de tu plan; después cualquiera que haga ese trabajo; y si repites
+ * el mismo trabajo que uno de tu tríada; después cualquiera que haga ese trabajo; y si repites
  * mucho un hechizo, uno del mismo uso que nunca lanzaste. Sin nada que proponer, `null`.
  */
 export function adviseOne(input: AdviceInput): PlanAdvice | null {
-  const { plan, known, jobOf, casts, dismissed, rules } = input;
+  const { plan, known, jobOf, casts, dismissed, takenOut, rules } = input;
   const order = new Map(ALL_WEAVES.map((w, i) => [weaveKey(w), i]));
   const pool = known
-    .filter((w) => spellOf(w) !== null && !inPlan(plan, w))
+    .filter((w) => spellOf(w) !== null && !inPlan(plan, w) && !takenOut(w))
     .sort((p, q) => (order.get(weaveKey(p)) ?? 0) - (order.get(weaveKey(q)) ?? 0));
   const neverCast = (w: Weave): boolean => {
     const id = spellOf(w);
@@ -156,7 +161,7 @@ export function adviseOne(input: AdviceInput): PlanAdvice | null {
       const other = spellOf(next);
       if (!other || !neverCast(next) || dismissed(adviceKey(now, next))) continue;
       const intent = SPELL_INTENTS[other];
-      if (!MOMENT_INTENTS[moment].includes(intent)) continue;
+      if (intent !== SPELL_INTENTS[id]) continue;
       const diff = spellDifference(now, next, rules);
       const how = diff.length > 0 ? `: ${diff.join(', ')}` : '';
       const text = `Llevas ${times} ${spellName(now)} y nunca lanzaste ${spellName(next)}, que ${INTENT_VERBS[intent]}${how}.`;

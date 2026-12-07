@@ -1,4 +1,11 @@
-import { COMBOS, type Combo, ELEMENTS, SPELL_INTENTS, spellName } from '@crisol/content';
+import {
+  COMBOS,
+  type Combo,
+  ELEMENTS,
+  SPELL_INTENTS,
+  type SpellIntent,
+  spellName,
+} from '@crisol/content';
 import {
   type ElementId,
   type GameRules,
@@ -8,20 +15,14 @@ import {
   TICK_RATE,
   type Weave,
 } from '@crisol/core';
-import {
-  MOMENT_INTENTS,
-  MOMENT_NAMES,
-  PLAN_MOMENTS,
-  type Plan,
-  type PlanMoment,
-} from './BattlePlan';
+import { PLAN_MOMENTS, type Plan, type PlanMoment, type PlanSlot } from './BattlePlan';
 
 /**
- * Una nota del libro sobre tu plan: una línea, y a dónde lleva tocarla para arreglarla (el
- * momento a cambiar o la seguidilla a leer). Sin `moment` ni `combo` es solo para leer.
+ * Una nota del libro sobre tu tríada: una línea, y a dónde lleva tocarla para arreglarla (la
+ * casilla a cambiar o la seguidilla a leer). Sin `moment` ni `combo` es solo para leer.
  */
 export interface PlanNote {
-  readonly kind: 'empty' | 'mismatch' | 'tired' | 'synergy' | 'hidden' | 'ready';
+  readonly kind: 'empty' | 'gap' | 'tired' | 'synergy' | 'hidden' | 'ready';
   readonly text: string;
   readonly moment?: PlanMoment;
   readonly combo?: Combo;
@@ -30,30 +31,52 @@ export interface PlanNote {
 /** Cuántas notas escribe el libro como mucho: apoyo, no un sermón. */
 export const MAX_PLAN_NOTES = 3;
 
-const EMPTY_TEXT: Readonly<Record<PlanMoment, string>> = {
-  attack: 'Sin Ataque: elige con qué abres el intercambio.',
-  defense: 'Sin Defensa: ¿qué usas cuando te encima o te queda poca vida?',
-  finish: 'Sin Remate: elige con qué cierras la ronda.',
-};
-
-const MISMATCH_TEXT: Readonly<Record<PlanMoment, string>> = {
-  attack: '{spell} no daña ni frena: en Ataque va algo que pegue o controle.',
-  defense: '{spell} no te saca de apuros: en Defensa va algo que te mueva, te cubra o te cure.',
-  finish: '{spell} no cierra: en Remate va algo que pegue o controle.',
-};
-
-/** Lo que la mano teje primero en un momento: el hechizo, o el primer paso de la seguidilla. */
-function firstSpell(plan: Plan, moment: PlanMoment): SpellId | null {
-  const slot = plan[moment];
+/** Lo que la mano teje primero en una casilla: el hechizo, o el primer paso de la seguidilla. */
+function firstSpell(slot: PlanSlot | null): SpellId | null {
   if (!slot) return null;
   if (slot.kind === 'spell') return spellOf(slot.weave);
   const step = slot.combo.steps[0];
   return step && 'spell' in step ? step.spell : null;
 }
 
-function weaveOf(plan: Plan, moment: PlanMoment): Weave | null {
-  const slot = plan[moment];
-  return slot?.kind === 'spell' ? slot.weave : null;
+/** Los usos de lo que llevas: el de cada hechizo y el de cada paso de las seguidillas. */
+function intentsOf(plan: Plan): SpellIntent[] {
+  return PLAN_MOMENTS.flatMap((moment) => {
+    const slot = plan[moment];
+    if (!slot) return [];
+    if (slot.kind === 'spell') {
+      const id = spellOf(slot.weave);
+      return id ? [SPELL_INTENTS[id]] : [];
+    }
+    return slot.combo.steps.flatMap((step) => ('spell' in step ? [SPELL_INTENTS[step.spell]] : []));
+  });
+}
+
+/** El nombre de lo que se lee en una casilla. */
+function slotName(slot: PlanSlot): string {
+  return slot.kind === 'spell' ? spellName(slot.weave) : slot.combo.name;
+}
+
+/**
+ * El estilo que el libro lee en tu tríada, en pocas palabras: sale de para qué sirve lo que
+ * llevas (y lo que hacen los pasos de tus seguidillas). Sin nada puesto, null.
+ */
+export function triadStyle(plan: Plan): string | null {
+  const intents = intentsOf(plan);
+  if (intents.length === 0) return null;
+  const count = (intent: SpellIntent): number => intents.filter((i) => i === intent).length;
+  const damage = count('damage');
+  const control = count('control');
+  const move = count('movement');
+  const keep = count('heal') + count('support');
+  if (damage === 0 && control === 0) return 'Aguantar sin atacar';
+  if (control > 0 && damage > 0 && move === 0 && keep === 0) return 'Atar y castigar';
+  if (control >= 2 && damage === 0) return 'Dominar el campo';
+  if (keep > 0 && damage > 0) return 'Aguantar y responder';
+  if (move > 0 && damage > 0) return control > 0 ? 'Entrar, atar y salir' : 'Golpear y moverse';
+  if (move > 0) return 'Escurridizo y molesto';
+  if (keep > 0) return 'Frenar y aguantar';
+  return 'Pegar primero y fuerte';
 }
 
 /** Cuántos segundos descansa un elemento después de tejer este hechizo (sin el linaje). */
@@ -91,10 +114,10 @@ function stepFits(step: Combo['steps'][number], spell: SpellId): boolean {
 }
 
 /**
- * El libro lee tu plan: hasta tres notas de una línea, de la más urgente a la menos (huecos,
- * hechizos en un momento que no les calza, elementos que se cansan entre sí y sinergias). Si no
- * hay nada que arreglar, dice que el plan está listo. Una sinergia que todavía no descubriste se
- * insinúa sin nombrarla.
+ * El libro lee tu tríada: hasta tres notas de una línea, de la más urgente a la menos (casillas
+ * libres, lo que le falta, elementos que se cansan entre sí y sinergias). Las casillas no tienen
+ * rol: lo que importa es qué puedes hacer con las tres juntas. Si no hay nada que arreglar, dice
+ * que la tríada está lista. Una sinergia que todavía no descubriste se insinúa sin nombrarla.
  */
 export function readPlan(
   plan: Plan,
@@ -102,103 +125,121 @@ export function readPlan(
   discovered: (combo: Combo) => boolean,
 ): PlanNote[] {
   const notes: PlanNote[] = [];
-  if (PLAN_MOMENTS.every((m) => plan[m] === null)) {
+  const free = PLAN_MOMENTS.filter((m) => !plan[m]);
+  const first = free[0];
+  if (free.length === PLAN_MOMENTS.length && first) {
     return [
-      { kind: 'empty', text: 'Tu plan está en blanco: empieza por el Ataque.', moment: 'attack' },
+      {
+        kind: 'empty',
+        text: 'Tu tríada está en blanco: elige tres hechizos o seguidillas.',
+        moment: first,
+      },
     ];
   }
-  for (const moment of PLAN_MOMENTS) {
-    if (!plan[moment]) notes.push({ kind: 'empty', text: EMPTY_TEXT[moment], moment });
+  if (first) {
+    const text =
+      free.length === 1
+        ? 'Te queda una casilla libre.'
+        : `Te quedan ${free.length} casillas libres.`;
+    notes.push({ kind: 'empty', text, moment: first });
   }
-  for (const moment of PLAN_MOMENTS) {
-    const weave = weaveOf(plan, moment);
-    const id = weave ? spellOf(weave) : null;
-    if (!weave || !id || MOMENT_INTENTS[moment].includes(SPELL_INTENTS[id])) continue;
-    const text = MISMATCH_TEXT[moment].replace('{spell}', spellName(weave));
-    notes.push({ kind: 'mismatch', text, moment });
-  }
+  const gap = gapNote(plan);
+  if (gap) notes.push(gap);
   const tired = tiredNote(plan, rules);
   if (tired) notes.push(tired);
   const synergy = synergyNote(plan, discovered);
-  const problems = notes.length;
-  if (problems === 0) {
-    notes.push({ kind: 'ready', text: 'Plan listo: cubre los tres momentos.' });
-  }
+  if (notes.length === 0) notes.push({ kind: 'ready', text: 'Tríada lista.' });
   if (synergy) notes.push(synergy);
   return notes.slice(0, MAX_PLAN_NOTES);
 }
 
 /**
- * La Defensa no puede quedar cansada justo después de atacar: si comparte elemento con el Ataque
- * o el Remate, avisa. Si no, avisa si el Remate espera al Ataque.
+ * Lo que le falta a la tríada entera (no a una casilla): algo que dañe para cerrar una ronda, o
+ * algo que te saque de apuros. Con casillas libres todavía no se dice.
  */
-function tiredNote(plan: Plan, rules: GameRules): PlanNote | null {
-  const defense = weaveOf(plan, 'defense');
-  for (const moment of ['attack', 'finish'] as const) {
-    const other = weaveOf(plan, moment);
-    if (!defense || !other) continue;
-    const element = sharedElement(other, defense);
-    if (!element) continue;
-    const seconds = restSeconds(rules, other, element);
+function gapNote(plan: Plan): PlanNote | null {
+  if (PLAN_MOMENTS.some((m) => !plan[m])) return null;
+  const intents = intentsOf(plan);
+  if (!intents.includes('damage') && !intents.includes('control')) {
     return {
-      kind: 'tired',
-      text: `Tu ${MOMENT_NAMES[moment]} y tu Defensa piden ${elementName(element)}: tras ${spellName(other)}, no te defiendes por ${seconds} s.`,
-      moment: 'defense',
+      kind: 'gap',
+      text: 'Nada en tu tríada daña ni frena: te va a costar cerrar una ronda.',
     };
   }
-  const attack = weaveOf(plan, 'attack');
-  const finish = weaveOf(plan, 'finish');
-  if (!attack || !finish) return null;
-  const element = sharedElement(attack, finish);
-  if (!element) return null;
-  // Si juntos son una seguidilla, el diseño ya cuenta con el descanso: no es un error.
-  const attackId = spellOf(attack);
-  const finishId = spellOf(finish);
-  if (attackId && finishId && pairCombo(attackId, finishId)) return null;
-  return {
-    kind: 'tired',
-    text: `Tu Ataque y tu Remate piden ${elementName(element)}: el Remate espera ${restSeconds(rules, attack, element)} s tras atacar.`,
-    moment: 'finish',
-  };
+  if (!intents.some((i) => i === 'movement' || i === 'support' || i === 'heal')) {
+    return {
+      kind: 'gap',
+      text: 'Nada en tu tríada te mueve, te cubre ni te cura: si te encima, no tienes salida.',
+    };
+  }
+  return null;
 }
 
-/** Lo que tu plan ya hace bien junto: un par que es seguidilla, o un Ataque que abre el Remate. */
-function synergyNote(plan: Plan, discovered: (combo: Combo) => boolean): PlanNote | null {
-  const finish = plan.finish;
-  const attack = firstSpell(plan, 'attack');
-  if (finish?.kind === 'combo' && attack && plan.attack?.kind === 'spell') {
-    const first = finish.combo.steps[0];
-    if (first && stepFits(first, attack)) {
+/**
+ * Dos hechizos de la tríada que piden el mismo elemento: tras uno, el otro espera. Si juntos son
+ * una seguidilla, el diseño ya cuenta con el descanso y no es un error.
+ */
+function tiredNote(plan: Plan, rules: GameRules): PlanNote | null {
+  for (const [i, a] of PLAN_MOMENTS.entries()) {
+    for (const b of PLAN_MOMENTS.slice(i + 1)) {
+      const x = plan[a];
+      const y = plan[b];
+      if (x?.kind !== 'spell' || y?.kind !== 'spell') continue;
+      const element = sharedElement(x.weave, y.weave);
+      if (!element) continue;
+      const xId = spellOf(x.weave);
+      const yId = spellOf(y.weave);
+      if (xId && yId && (pairCombo(xId, yId) || pairCombo(yId, xId))) continue;
       return {
-        kind: 'synergy',
-        text: `Tu Ataque abre tu Remate: es el primer paso de ${finish.combo.name}.`,
-        combo: finish.combo,
+        kind: 'tired',
+        text: `${spellName(x.weave)} y ${spellName(y.weave)} piden ${elementName(element)}: tras uno, el otro espera ${restSeconds(rules, x.weave, element)} s.`,
+        moment: b,
       };
     }
   }
-  const pairs: readonly [PlanMoment, PlanMoment][] = [
-    ['attack', 'finish'],
-    ['defense', 'attack'],
-    ['defense', 'finish'],
-    ['finish', 'attack'],
-  ];
-  for (const [a, b] of pairs) {
-    const first = plan[a]?.kind === 'spell' ? firstSpell(plan, a) : null;
-    const second = plan[b]?.kind === 'spell' ? firstSpell(plan, b) : null;
-    if (!first || !second) continue;
-    const combo = pairCombo(first, second);
-    if (!combo) continue;
-    if (discovered(combo)) {
+  return null;
+}
+
+/** Lo que tu tríada ya hace bien junto: un hechizo que abre tu seguidilla, o un par que es una. */
+function synergyNote(plan: Plan, discovered: (combo: Combo) => boolean): PlanNote | null {
+  for (const a of PLAN_MOMENTS) {
+    const combo = plan[a];
+    if (combo?.kind !== 'combo') continue;
+    const opening = combo.combo.steps[0];
+    for (const b of PLAN_MOMENTS) {
+      const slot = plan[b];
+      const spell = slot?.kind === 'spell' ? firstSpell(slot) : null;
+      if (slot && spell && opening && stepFits(opening, spell)) {
+        return {
+          kind: 'synergy',
+          text: `${slotName(slot)} abre ${combo.combo.name}: es su primer paso.`,
+          combo: combo.combo,
+        };
+      }
+    }
+  }
+  for (const a of PLAN_MOMENTS) {
+    for (const b of PLAN_MOMENTS) {
+      const x = plan[a];
+      const y = plan[b];
+      if (a === b || x?.kind !== 'spell' || y?.kind !== 'spell') continue;
+      const first = firstSpell(x);
+      const second = firstSpell(y);
+      if (!first || !second) continue;
+      const combo = pairCombo(first, second);
+      if (!combo) continue;
+      if (discovered(combo)) {
+        return {
+          kind: 'synergy',
+          text: `${slotName(x)} y luego ${slotName(y)} son ${combo.name}.`,
+          combo,
+        };
+      }
       return {
-        kind: 'synergy',
-        text: `Tu ${MOMENT_NAMES[a]} y tu ${MOMENT_NAMES[b]}, uno tras otro, son ${combo.name}.`,
-        combo,
+        kind: 'hidden',
+        text: `${slotName(x)} y ${slotName(y)} esconden algo juntos: lánzalos seguidos.`,
       };
     }
-    return {
-      kind: 'hidden',
-      text: `Tu ${MOMENT_NAMES[a]} y tu ${MOMENT_NAMES[b]} esconden algo juntos: lánzalos seguidos.`,
-    };
   }
   return null;
 }

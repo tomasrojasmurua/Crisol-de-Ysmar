@@ -2,7 +2,7 @@ import { COMBOS, GAME_RULES } from '@crisol/content';
 import { SPELL_WEAVES, type SpellId } from '@crisol/core';
 import { describe, expect, it } from 'vitest';
 import type { Plan, PlanSlot } from './BattlePlan';
-import { readPlan } from './planNotes';
+import { readPlan, triadStyle } from './planNotes';
 
 const spell = (id: SpellId): PlanSlot => ({ kind: 'spell', weave: SPELL_WEAVES[id] });
 const combo = (id: string): PlanSlot => {
@@ -15,31 +15,46 @@ const none = () => false;
 const all = () => true;
 
 describe('readPlan', () => {
-  it('un plan en blanco pide empezar por el Ataque', () => {
+  it('una tríada en blanco pide elegir, y lleva a la primera casilla', () => {
     const notes = readPlan(plan({}), GAME_RULES, none);
     expect(notes).toHaveLength(1);
     expect(notes[0]?.moment).toBe('attack');
   });
 
-  it('avisa los huecos y lo que no calza, y lleva al momento a arreglar', () => {
+  it('las casillas no tienen rol: nada "no calza" por estar en una u otra', () => {
     const notes = readPlan(
-      plan({ attack: spell('spark'), defense: spell('fireball') }),
+      plan({ attack: spell('step'), defense: spell('spark'), finish: spell('splash') }),
       GAME_RULES,
       none,
     );
-    expect(notes.map((n) => n.kind)).toEqual(['empty', 'mismatch', 'tired']);
-    expect(notes[1]?.text).toContain('Bola');
-    expect(notes[2]?.moment).toBe('defense');
-    expect(notes[2]?.text).toContain('3 s');
+    expect(notes.map((n) => n.kind)).not.toContain('mismatch');
+    expect(notes[0]?.kind).toBe('ready');
   });
 
-  it('avisa si el Remate espera al Ataque porque piden el mismo elemento', () => {
+  it('cuenta las casillas libres en una sola nota', () => {
+    const notes = readPlan(plan({ attack: spell('spark') }), GAME_RULES, none);
+    expect(notes[0]?.text).toBe('Te quedan 2 casillas libres.');
+    expect(notes[0]?.moment).toBe('defense');
+  });
+
+  it('avisa si a la tríada entera le falta algo que te saque de apuros', () => {
+    const notes = readPlan(
+      plan({ attack: spell('spark'), defense: spell('splash'), finish: spell('fireball') }),
+      GAME_RULES,
+      none,
+    );
+    expect(notes[0]?.kind).toBe('gap');
+    expect(notes[0]?.text).toContain('no tienes salida');
+  });
+
+  it('avisa si dos de la tríada piden el mismo elemento, con cuánto espera', () => {
     const notes = readPlan(
       plan({ attack: spell('spark'), defense: spell('step'), finish: spell('fireball') }),
       GAME_RULES,
       none,
     );
     expect(notes.map((n) => n.kind)).toEqual(['tired']);
+    expect(notes[0]?.text).toContain('Chispa y Bola ígnea piden Brasa');
     expect(notes[0]?.moment).toBe('finish');
   });
 
@@ -53,21 +68,33 @@ describe('readPlan', () => {
     expect(hidden[1]?.text).not.toContain('Vapor');
   });
 
-  it('ve cuando el Ataque es el primer paso de la seguidilla del Remate', () => {
+  it('ve cuando un hechizo de la tríada es el primer paso de tu seguidilla', () => {
     const notes = readPlan(
-      plan({ attack: spell('fireRain'), defense: spell('sap'), finish: combo('blanco-quieto') }),
+      plan({ attack: combo('blanco-quieto'), defense: spell('sap'), finish: spell('fireRain') }),
       GAME_RULES,
       none,
     );
-    expect(notes.map((n) => n.kind)).toEqual(['ready', 'synergy']);
+    expect(notes.at(-1)?.kind).toBe('synergy');
+    expect(notes.at(-1)?.text).toContain('abre');
   });
 
   it('no escribe más de tres notas', () => {
     const notes = readPlan(
-      plan({ attack: spell('step'), defense: spell('fireball'), finish: null }),
+      plan({ attack: spell('spark'), defense: spell('fireball') }),
       GAME_RULES,
       none,
     );
-    expect(notes.length).toBe(3);
+    expect(notes.length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('triadStyle', () => {
+  it('lee el estilo en lo que llevas, sin importar la casilla', () => {
+    expect(triadStyle(plan({}))).toBeNull();
+    expect(triadStyle(plan({ attack: spell('spark'), finish: spell('fireball') }))).toBe(
+      'Pegar primero y fuerte',
+    );
+    const moving = triadStyle(plan({ attack: spell('spark'), defense: spell('step') }));
+    expect(moving).toBe(triadStyle(plan({ finish: spell('spark'), attack: spell('step') })));
   });
 });
