@@ -30,6 +30,16 @@ export const ROBE_COLORS: readonly LookOption[] = [
 export const OUTFITS: readonly LookOption[] = [
   { id: 'errante', name: 'Errante' },
   { id: 'chaman-3d', name: 'Pieles de chamán' },
+  { id: 'lagarto', name: 'Lagarto de las ciénagas' },
+  { id: 'polilla', name: 'Polilla de la vela' },
+  { id: 'elfa', name: 'Elfa del ocaso' },
+  { id: 'abisal', name: 'El que sueña bajo el agua' },
+  { id: 'profeta', name: 'Profeta del signo pálido' },
+  { id: 'estelar', name: 'Hijo de la estrella caída' },
+  { id: 'micelio', name: 'Micelio' },
+  { id: 'sapo', name: 'Sapo alquimista' },
+  { id: 'brasas', name: 'Aprendiz de las brasas' },
+  { id: 'farolero', name: 'Vidente del farol' },
 ];
 
 /** Lo que elige el jugador: el hechicero y el color de su ropa. */
