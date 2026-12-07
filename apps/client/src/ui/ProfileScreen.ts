@@ -125,7 +125,6 @@ export class ProfileScreen {
       ['Bestias', formatNumber(record.beasts)],
       ['Más daño en una partida', formatNumber(record.bestDamage)],
       ['Más derribos en una partida', formatNumber(record.bestKnockouts)],
-      ['Mejor ráfaga', formatNumber(record.bestBurst)],
     ]);
 
     const top = topSpells(record, 3);

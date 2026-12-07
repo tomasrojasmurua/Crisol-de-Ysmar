@@ -252,7 +252,7 @@ simulador una serie dura ~34 s; a él en 1v1 se le sintió bien).
   golpe fuerte o al caer, nunca dos en menos de 2 s, con interruptor "Vibración" en Pausa
   (`platform/haptics.ts`). Números de daño prendidos por defecto en partidas. Se compara con
   "Impacto nuevo" en Pausa (`render/impact.ts`). Cuando Tomás decida, quitar ese interruptor.
-  Más la Ráfaga en vivo, con récord personal y aviso de las grandes (`docs/diseno.md`).
+  En conversación: un contador de "Ráfaga" en vivo, con récord personal y aviso de las grandes.
 - **Familiares, maestría por elemento, desafíos, rivalidades, hechizos secretos, lore dentro del
   juego:** no existen. Esperan a después de la prueba con amigos.
 - **Historia, acto 3:** faltan el acto 3, el Guardián como jefe, los gólems, el mapa del corazón y
