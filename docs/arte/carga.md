@@ -1,9 +1,10 @@
 # Pantallas de carga: fondos ilustrados
 
 Antes de cada partida sale una pantalla con el lugar, quiénes pelean, el Presagio y un consejo
-(ver `apps/client/src/ui/MatchLoading.ts`). Lleva de fondo una ilustración del mapa. Mientras no
-lleguen las propias, las dos usan la del Crisol visto desde afuera de la Historia
-(`historia/escenas/03-crisol-afuera.webp`), que es la referencia de estilo.
+(ver `apps/client/src/ui/MatchLoading.ts`). Lleva de fondo una ilustración del mapa
+(`apps/client/public/carga/plaza.webp` y `jungla.webp`), y la pantalla de arranque al abrir el
+juego lleva `arranque.webp` (5 KB, para que salga al instante). Las generó Tomás con ChatGPT el 7
+de diciembre de 2026 con los prompts de abajo.
 
 ## Cómo generarlas
 

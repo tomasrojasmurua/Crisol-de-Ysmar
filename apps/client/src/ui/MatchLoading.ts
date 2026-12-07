@@ -22,14 +22,10 @@ export interface LoadingInfo {
   readonly tip: string;
 }
 
-/**
- * La ilustración de fondo de cada mapa. Mientras no lleguen las propias (ver
- * `docs/arte/carga.md`), las dos usan la del Crisol visto desde afuera de la Historia, que ya
- * está en el celular de quien jugó la Historia.
- */
+/** La ilustración de fondo de cada mapa (ver `docs/arte/carga.md`). */
 const MAP_ART: Readonly<Record<LoadingInfo['map'], string>> = {
-  plaza: '/historia/escenas/03-crisol-afuera.webp',
-  jungle: '/historia/escenas/03-crisol-afuera.webp',
+  plaza: '/carga/plaza.webp',
+  jungle: '/carga/jungla.webp',
 };
 
 /**
