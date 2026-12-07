@@ -50,37 +50,39 @@ export class PauseMenu {
 
     this.overlay = el('div', 'pause');
     this.overlay.hidden = true;
-    // Como el menú: texto suelto sobre la partida a oscuras, sin cuadro. A la izquierda los
-    // ajustes, cada uno con su nudo; a la derecha Grimorio y Salir colgando de su hilo, y abajo
-    // Continuar, la única placa, al alcance del pulgar.
+    // Como el menú: texto suelto sobre la partida a oscuras, sin cuadro. Debajo del título, dos
+    // columnas parejas separadas por un hilo: los ajustes, cada uno con su nudo y su aclaración
+    // debajo; y Grimorio y Salir colgando de su hilo, con Continuar, la única placa, al pie.
     this.overlay.innerHTML = `
       <div class="pause-panel">
         <h2 class="pause-title" data-title-art>Pausa</h2>
         <p class="pause-note" hidden>En línea la partida sigue mientras estás aquí.</p>
-        <div class="pause-settings">
-          <div class="pause-sound-line">
-            <span class="pause-label">Sonido</span>
-            <div class="pause-sound"></div>
-            <span class="pause-sound-name"></span>
+        <div class="pause-body">
+          <div class="pause-settings">
+            <div class="pause-sound-line">
+              <span class="pause-label">Sonido</span>
+              <div class="pause-sound"></div>
+              <span class="pause-sound-name"></span>
+            </div>
+            <label class="pause-toggle">
+              <input type="checkbox" class="pause-damage" />
+              <span>Números de daño <small>En partidas; en el entrenamiento, siempre</small></span>
+            </label>
+            <label class="pause-toggle">
+              <input type="checkbox" class="pause-light" />
+              <span>Gráficos livianos <small>Más fluido: sin sombras, resplandor ni estelas</small></span>
+            </label>
+            <label class="pause-toggle">
+              <input type="checkbox" class="pause-diagnostics" />
+              <span>Datos de rendimiento <small>Muestra los FPS y la conexión</small></span>
+            </label>
           </div>
-          <label class="pause-toggle">
-            <input type="checkbox" class="pause-damage" />
-            <span>Números de daño <small>(en partidas; en entrenamiento siempre)</small></span>
-          </label>
-          <label class="pause-toggle">
-            <input type="checkbox" class="pause-light" />
-            <span>Gráficos livianos <small>(más fluido: sin sombras, resplandor ni estelas)</small></span>
-          </label>
-          <label class="pause-toggle">
-            <input type="checkbox" class="pause-diagnostics" />
-            <span>Mostrar datos de rendimiento <small>(FPS y conexión)</small></span>
-          </label>
+          <nav class="pause-actions" aria-label="Pausa">
+            <button type="button" class="menu-entry pause-grimoire"><span>Grimorio</span></button>
+            <button type="button" class="menu-entry pause-menu"><span>Salir al menú</span></button>
+            <button type="button" class="primary pause-resume"><span>Continuar</span></button>
+          </nav>
         </div>
-        <nav class="pause-actions" aria-label="Pausa">
-          <button type="button" class="menu-entry pause-grimoire"><span>Grimorio</span></button>
-          <button type="button" class="menu-entry pause-menu"><span>Salir al menú</span></button>
-          <button type="button" class="primary pause-resume"><span>Continuar</span></button>
-        </nav>
       </div>`;
     applyTitleArt(this.overlay);
     parent.append(this.button, this.overlay);
