@@ -43,6 +43,8 @@ export interface FeedLine {
 
 /** Cuántos avisos caben a la vez bajo la ronda. */
 const FEED_MAX = 2;
+/** Lo que dura en pantalla la celebración de una Ráfaga: corta, para no tapar la pelea. */
+const BURST_CELEBRATION_MS = 1400;
 
 /** Lo que el HUD necesita saber de cada mago para dibujarlo. */
 export interface WizardBadge {
@@ -80,6 +82,9 @@ export class Hud {
   private readonly discovery: HTMLElement;
   /** Avisos cortos bajo la ronda: quién derribó a quién, dobles derribos, último en pie. */
   private readonly feed: HTMLElement;
+  private readonly burst: HTMLElement;
+  /** La celebración de la última Ráfaga en pantalla (su reloj), o null. */
+  private burstDone: ReturnType<typeof setTimeout> | null = null;
   private readonly allyRows = new Map<number, HTMLElement>();
   private lastScoreKey = '';
   private lastHp = -1;
@@ -108,6 +113,7 @@ export class Hud {
         <div class="hud-phase"></div>
         <div class="hud-score"></div>
       </div>
+      <div class="hud-burst" hidden></div>
       <div class="hud-feed" aria-live="polite"></div>
       <div class="hud-discovery" hidden>
         <span class="hud-discovery-kicker">Nuevo conjuro</span>
@@ -132,6 +138,7 @@ export class Hud {
     this.allies = query(this.root, '.hud-allies');
     this.discovery = query(this.root, '.hud-discovery');
     this.feed = query(this.root, '.hud-feed');
+    this.burst = query(this.root, '.hud-burst');
     this.roundLabel = query(this.root, '.hud-round-label');
     this.phase = query(this.root, '.hud-phase');
     this.score = query(this.root, '.hud-score');
@@ -152,6 +159,48 @@ export class Hud {
    * Suma avisos a la franja bajo la ronda. Caben dos a la vez (el más nuevo abajo) para no
    * bajar hasta el aviso de descubrimiento; cada uno se va solo a los pocos segundos.
    */
+  /**
+   * La Ráfaga en vivo, chica bajo el letrero de la ronda: "Ráfaga ×3 · 96". Solo se reescribe
+   * cuando cambia, con un pulso corto. Mientras dura la celebración de la anterior, espera.
+   */
+  showBurst(spells: number, damage: number): void {
+    if (this.burstDone !== null) return;
+    const text = `Ráfaga ×${spells} · ${damage}`;
+    if (!this.burst.hidden && this.burst.textContent === text) return;
+    this.burst.className = 'hud-burst';
+    this.burst.textContent = text;
+    this.setBurstVisible(true);
+    this.burst.animate([{ scale: 1.18 }, { scale: 1 }], { duration: 160, easing: 'ease-out' });
+  }
+
+  /** La Ráfaga terminó: en dorado un momento corto (1,4 s), y si es récord, lo dice. */
+  celebrateBurst(spells: number, damage: number, record: boolean): void {
+    this.burst.className = 'hud-burst done';
+    this.burst.textContent = `¡Ráfaga de ${spells} hechizos · ${damage}!${record ? ' · Nuevo récord' : ''}`;
+    this.setBurstVisible(true);
+    this.burst.animate([{ scale: 1.25 }, { scale: 1 }], { duration: 220, easing: 'ease-out' });
+    if (this.burstDone !== null) clearTimeout(this.burstDone);
+    this.burstDone = setTimeout(() => {
+      this.burstDone = null;
+      this.setBurstVisible(false);
+    }, BURST_CELEBRATION_MS);
+  }
+
+  /** Sin ráfaga en curso: el contador se va (salvo que esté celebrando). */
+  hideBurst(force = false): void {
+    if (force && this.burstDone !== null) {
+      clearTimeout(this.burstDone);
+      this.burstDone = null;
+    }
+    if (this.burstDone === null && !this.burst.hidden) this.setBurstVisible(false);
+  }
+
+  private setBurstVisible(visible: boolean): void {
+    this.burst.hidden = !visible;
+    // Los avisos de la partida bajan un renglón para no quedar debajo del contador.
+    this.feed.classList.toggle('below-burst', visible);
+  }
+
   pushFeed(lines: readonly FeedLine[]): void {
     for (const line of lines) {
       const row = el('div', `hud-feed-line ${line.tone}${line.big ? ' big' : ''}`, line.text);

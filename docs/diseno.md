@@ -207,6 +207,16 @@ reacciones, cuánto duró y si cerró la ronda.
   desenlace: los últimos 5 s. Las rondas muestran solo su tarjeta: repetirlas alargaría la pausa
   de todos. Cómo se guarda sin costo, en `docs/arquitectura.md`, "Repetición".
 
+### La Ráfaga (en prueba)
+
+La misma cuenta de la jugada, vista mientras pasa. Desde tu segundo hechizo de la ráfaga, bajo el
+letrero de la ronda sale chico "Ráfaga ×3 · 96" (cuenta hechizos, no golpes). Al cortarse, si
+fueron 3 hechizos o más, sale en dorado 1,4 s "¡Ráfaga de 3 hechizos · 130!", y si es tu mejor
+ráfaga, "Nuevo récord" (se guarda en el Perfil; el Entrenamiento no cuenta). Las ráfagas de otros
+de 100 o más salen en los avisos de la partida. Solo lee los eventos que ya llegan al celular
+(`apps/client/src/game/BurstMeter.ts`): no toca la partida ni la red. Que nada tape: es del tamaño
+de un aviso y dura poco.
+
 ## Linajes
 
 Uno por elemento, con nombre simple: "Linaje de Brasa", "Linaje de Tormenta", etc.

@@ -39,6 +39,8 @@ export interface PlayerRecord {
   /** Récords de una sola partida. */
   readonly bestDamage: number;
   readonly bestKnockouts: number;
+  /** La ráfaga de más daño (3 hechizos o más, fuera del Entrenamiento). */
+  readonly bestBurst: number;
   readonly spells: Readonly<Partial<Record<SpellId, number>>>;
   readonly recent: readonly string[];
 }
@@ -62,6 +64,7 @@ export const EMPTY_RECORD: PlayerRecord = {
   beasts: 0,
   bestDamage: 0,
   bestKnockouts: 0,
+  bestBurst: 0,
   spells: {},
   recent: [],
 };
@@ -124,6 +127,7 @@ export function parseRecord(text: string | null): PlayerRecord {
     beasts: count(raw.beasts),
     bestDamage: count(raw.bestDamage),
     bestKnockouts: count(raw.bestKnockouts),
+    bestBurst: count(raw.bestBurst),
     spells,
     recent: Array.isArray(raw.recent)
       ? raw.recent.filter((id): id is string => typeof id === 'string').slice(-RECENT_MAX)
@@ -164,6 +168,7 @@ export function addMatch(record: PlayerRecord, match: FinishedMatch): PlayerReco
     beasts: record.beasts + count(own.beasts),
     bestDamage: Math.max(record.bestDamage, damage),
     bestKnockouts: Math.max(record.bestKnockouts, count(own.knockouts)),
+    bestBurst: record.bestBurst,
     spells,
     recent: [...record.recent, match.id].slice(-RECENT_MAX),
   };
@@ -198,16 +203,28 @@ export class PlayerStats {
     return this.current;
   }
 
+  /** Una ráfaga tuya terminó: si supera tu récord, lo guarda y devuelve true. */
+  recordBurst(damage: number): boolean {
+    if (damage <= this.current.bestBurst) return false;
+    this.current = { ...this.current, bestBurst: Math.round(damage) };
+    this.save();
+    return true;
+  }
+
   /** Suma la partida y la guarda. Devuelve true si era nueva. */
   add(match: FinishedMatch): boolean {
     const next = addMatch(this.current, match);
     if (next === this.current) return false;
     this.current = next;
+    this.save();
+    return true;
+  }
+
+  private save(): void {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.current));
     } catch {
       // No es grave: se pierde solo si se cierra la app.
     }
-    return true;
   }
 }

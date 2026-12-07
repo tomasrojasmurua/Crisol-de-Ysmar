@@ -22,7 +22,7 @@ import { comboStepsView } from '../ui/comboSteps';
 import type { GlyphPicker } from '../ui/GlyphPicker';
 import { weaveOrbs } from '../ui/GrimoireBook';
 import type { HighlightView } from '../ui/HighlightCard';
-import type { Hud, WizardBadge } from '../ui/Hud';
+import type { FeedLine, Hud, WizardBadge } from '../ui/Hud';
 import { intentTag } from '../ui/intentTag';
 import type { Minimap } from '../ui/Minimap';
 import type {
@@ -33,6 +33,12 @@ import type {
   ResultTeam,
 } from '../ui/ResultScreen';
 import type { BattlePlans } from './BattlePlan';
+import {
+  BURST_ANNOUNCE_DAMAGE,
+  BURST_CELEBRATE_SPELLS,
+  BURST_LIVE_SPELLS,
+  BurstMeter,
+} from './BurstMeter';
 import { ComboDetector } from './ComboDetector';
 import { ComboLog } from './ComboLog';
 import type { Diagnostics } from './Diagnostics';
@@ -97,6 +103,8 @@ export class MatchFlow {
   private announcedPause = -1;
   /** Quién derribó a quién y otros avisos cortos, arriba al centro. */
   private readonly feed = new MatchFeed();
+  /** La Ráfaga: tus golpes seguidos contados en vivo, y las grandes de los demás. */
+  private readonly burst = new BurstMeter();
   /** Los momentos del tejido que se cuentan para el informe de la partida. */
   private readonly moments = new MatchMoments();
   /** El último paso visto de la ronda en curso, para medir cuánto duró. */
@@ -127,6 +135,8 @@ export class MatchFlow {
     this.firstFallRound = 0;
     this.announcedPause = -1;
     this.feed.reset();
+    this.burst.reset();
+    this.deps.hud.hideBurst(true);
     this.moments.reset();
     this.roundTick = 0;
     this.discovered = [];
@@ -138,6 +148,44 @@ export class MatchFlow {
     this.comboHits = new Map();
   }
 
+  /**
+   * La Ráfaga: tu contador en vivo desde el segundo hechizo; al cortarse, la celebración (desde
+   * 3 hechizos) y el récord (fuera del Entrenamiento). Las de otros de 100 o más van a los avisos.
+   */
+  private countBurst(
+    events: readonly GameEvent[],
+    current: MatchView,
+    badges: ReadonlyMap<number, WizardBadge>,
+  ): void {
+    const me = current.playerId;
+    const training = current instanceof TrainingMatch;
+    const { hud, stats } = this.deps;
+    const step = this.burst.onStep(events, current.state, me, current.roundNumber);
+    if (step.live && step.live.spells >= BURST_LIVE_SPELLS) {
+      hud.showBurst(step.live.spells, step.live.damage);
+    } else if (!step.live) {
+      hud.hideBurst();
+    }
+    const lines: FeedLine[] = [];
+    for (const done of step.finished) {
+      if (done.wizardId === me) {
+        if (done.spells < BURST_CELEBRATE_SPELLS) continue;
+        const record = !training && stats.recordBurst(done.damage);
+        hud.celebrateBurst(done.spells, done.damage, record);
+      } else if (!training && done.damage >= BURST_ANNOUNCE_DAMAGE) {
+        const ally =
+          current.state.wizards.find((w) => w.id === done.wizardId)?.team === current.player.team;
+        const name = badges.get(done.wizardId)?.name ?? 'Hechicero';
+        lines.push({
+          text: `${name} · ráfaga de ${done.damage}`,
+          tone: ally ? 'own' : 'foe',
+          big: false,
+        });
+      }
+    }
+    if (lines.length > 0) hud.pushFeed(lines);
+  }
+
   /** Avisos de la partida según lo que pasó en el paso. */
   announce(
     events: readonly GameEvent[],
@@ -147,6 +195,7 @@ export class MatchFlow {
   ): void {
     const me = current.playerId;
     this.detectCombos(events, current);
+    this.countBurst(events, current, badges);
     if (!(current instanceof TrainingMatch)) {
       // Solo la ronda ya anunciada: el primer paso de la siguiente no pisa la duración de esta.
       if (current.stage.kind === 'playing' && current.roundNumber === this.shownRound)
