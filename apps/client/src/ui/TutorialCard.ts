@@ -88,13 +88,15 @@ export class TutorialCard {
     this.root.innerHTML = `
       <button type="button" class="tutorial-bar" aria-expanded="true">
         <img class="tutorial-face" alt="" />
-        <span class="tutorial-goal"></span>
+        <span class="tutorial-head">
+          <span class="tutorial-kicker"><span class="tutorial-chapter"></span><span class="tutorial-kicker-title"></span><span class="tutorial-dots" aria-hidden="true"></span></span>
+          <span class="tutorial-goal"></span>
+        </span>
         <span class="tutorial-signs"></span>
         <span class="tutorial-progress" hidden></span>
         <span class="tutorial-toggle" aria-hidden="true"></span>
       </button>
       <div class="tutorial-more">
-        <span class="tutorial-kicker"><span class="tutorial-chapter"></span><span class="tutorial-kicker-title"></span><span class="tutorial-dots" aria-hidden="true"></span></span>
         <p class="tutorial-say" hidden></p>
         <span class="tutorial-fresh" hidden></span>
         <p class="tutorial-hint" hidden></p>
@@ -256,9 +258,8 @@ export class TutorialCard {
     const master = tutorial.master;
     const say = step.scene ? '' : (step.say ?? '');
     this.say.hidden = say === '' || !master;
-    this.say.replaceChildren(
-      ...(say && master ? [el('strong', '', master.shortName), ` ${say}`] : []),
-    );
+    // Sin su nombre: su cara ya está en la línea de arriba.
+    this.say.textContent = say && master ? say : '';
     const fresh = step.fresh ?? [];
     this.fresh.hidden = fresh.length === 0;
     this.fresh.replaceChildren(
@@ -388,11 +389,12 @@ export class TutorialCard {
     this.hinted = true;
     const master = this.tutorial?.master;
     this.hint.replaceChildren(
-      el('strong', '', master ? `${master.shortName}: ` : 'Pista: '),
-      ...(master ? [`${master.stuck} `] : []),
+      master ? `${master.stuck} ` : el('strong', '', 'Pista: '),
       richText(hint),
     );
     this.hint.hidden = false;
+    // La pista toma el lugar de lo que dijo al abrir el paso: la guía no crece.
+    this.say.hidden = true;
     this.setExpanded(true);
     this.showHand(true);
     return true;

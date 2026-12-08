@@ -499,6 +499,30 @@ describe('Tutorial por linaje', () => {
     expect(tutorial.finished).toEqual(['combos']);
   });
 
+  /**
+   * El Drenaje alcanza 7 m y la Ceguera 12: quien lanza el combo de Umbra desde lejos ve que la
+   * Ceguera pega y el Drenaje no. El tutorial le avisa que se acerque, y de cerca sale.
+   */
+  it.each([
+    [6, 3, ''],
+    [10, 1, 'Muy lejos: acércate al muñeco'],
+  ])('el combo de Umbra desde %i m', (meters, steps, notice) => {
+    const tap = (state: MatchState, spell: SpellId): Intent[] => [
+      ...castAt(state, spell).slice(0, -1),
+      { kind: 'cast', dirX: 0, dirZ: 0 },
+    ];
+    // Camina hasta quedar a esa distancia y se queda quieto, como un jugador.
+    const plan = (tick: number, state: MatchState): Intent[] => {
+      if (tick === 170) return tap(state, 'blinding');
+      if (tick === 240) return tap(state, 'drain');
+      const walk = approach(state, meters);
+      return walk.length > 0 ? walk : [{ kind: 'move', x: 0, z: 0 }];
+    };
+    const { reached, tutorial } = play(plan, 'combos', 260, 0, tutorialChapters('umbra'), 'umbra');
+    expect(reached).toHaveLength(steps);
+    expect(tutorial.progress).toBe(notice);
+  });
+
   it('el examen lleva a una partida de verdad: su paso cierra el tutorial', () => {
     const tutorial = new Tutorial(1, DUMMY_ID, MAREA, chapterIndex('examen'));
     expect(tutorial.step?.exam).toBe(true);

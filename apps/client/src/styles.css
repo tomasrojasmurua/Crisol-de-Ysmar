@@ -6266,8 +6266,9 @@ body {
 /* ---------- Tutorial ---------- */
 
 /*
- * Arriba al centro. Recogida es una sola línea (la orden y los signos); desplegada suma la
- * explicación y los botones. Nunca baja tanto como para tapar al muñeco o los elementos.
+ * Arriba al centro. Recogida es una sola línea (el capítulo, la orden y los signos); desplegada
+ * suma lo que dice el maestro y la explicación, con Siguiente al lado y no debajo. Es baja a
+ * propósito: el muñeco queda al centro de la pantalla y no se puede tapar.
  */
 .tutorial-card {
   position: absolute;
@@ -6286,7 +6287,7 @@ body {
   box-shadow:
     inset 0 0 0 3px rgba(7, 7, 12, 0.7),
     0 8px 22px rgba(0, 0, 0, 0.45);
-  text-align: center;
+  text-align: left;
   pointer-events: auto;
 }
 
@@ -6305,15 +6306,25 @@ body {
 #ui .tutorial-bar {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 7px;
   min-height: 34px;
-  padding: 4px 10px;
+  padding: 5px 10px 3px;
   border: none;
   background: none;
   font: inherit;
   color: var(--ink);
   text-align: left;
+}
+
+/* El capítulo, chico, sobre la orden: así la línea dice dónde vas sin sumar otra fila. */
+.tutorial-head {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
 }
 
 /* "3/9 · ", delante del nombre de la lección. */
@@ -6339,10 +6350,10 @@ body {
   display: none;
 }
 
-/* Lo que dice el maestro al abrir el paso: su voz, en cursiva, antes de la orden. */
+/* Lo que dice el maestro al abrir el paso: su voz, en cursiva, antes de la explicación. */
 .tutorial-say {
-  margin: 1px 0 2px;
-  font-size: 12.5px;
+  margin: 0;
+  font-size: 12px;
   font-style: italic;
   line-height: 1.3;
   color: var(--ink);
@@ -6610,9 +6621,47 @@ body {
 .tutorial-more {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   gap: 3px;
-  padding: 0 12px 8px;
+  padding: 0 12px 7px;
+}
+
+/* En los pasos de leer, Siguiente va a la derecha del texto: una fila menos de alto. */
+.tutorial-card.reading:not(.scene) .tutorial-more {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: center;
+}
+
+.tutorial-card.reading:not(.scene) .tutorial-more > * {
+  grid-column: 1 / -1;
+}
+
+.tutorial-card.reading:not(.scene) .tutorial-text {
+  grid-column: 1;
+}
+
+.tutorial-card.reading:not(.scene) .tutorial-actions {
+  grid-column: 2;
+  margin: 0;
+}
+
+/* En celulares angostos la guía mide 220 px: ahí no cabe al lado y Siguiente vuelve abajo. */
+@media (max-width: 759px) {
+  .tutorial-card.reading:not(.scene) .tutorial-actions {
+    grid-column: 1 / -1;
+    margin-top: 2px;
+  }
+}
+
+/* Al lado del texto, Siguiente es una placa más chica: le deja ancho a la explicación. */
+#ui .tutorial-card.reading:not(.scene) .tutorial-next {
+  min-height: 30px;
+  min-width: 0;
+  padding: 1px 2px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
 }
 
 .tutorial-card.collapsed .tutorial-more {
@@ -6623,7 +6672,8 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 9.5px;
+  font-size: 9px;
+  line-height: 1.1;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--trama);
@@ -6647,6 +6697,7 @@ body {
 
 /* "Botón nuevo: Tormenta": una pastilla dorada sobre la explicación. */
 .tutorial-fresh {
+  align-self: flex-start;
   padding: 1px 8px;
   border-radius: 999px;
   border: 1px solid var(--gold);
