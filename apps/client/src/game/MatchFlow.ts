@@ -22,7 +22,8 @@ import {
 } from '@crisol/core';
 import type { GameAudio } from '../audio/GameAudio';
 import type { TouchControls } from '../input/TouchControls';
-import { reportProblem } from '../platform/ErrorReporter';
+import { BLACK_BOX_EVERY_MS, blackBox } from '../platform/BlackBox';
+import { reportContext, reportProblem } from '../platform/ErrorReporter';
 import { sendMatchLog } from '../platform/matchLog';
 import type { GameScene } from '../render/GameScene';
 import type { ComboCallouts } from '../ui/ComboCallouts';
@@ -62,6 +63,7 @@ import { chooseLesson, statusElement } from './matchLesson';
 import { type Counsel, counsel } from './mentorAdvice';
 import type { ModeGroup, PlayerStats } from './PlayerStats';
 import type { ReplayClip } from './ReplayRecorder';
+import { RoundFinale } from './RoundFinale';
 import { TrainingMatch } from './TrainingMatch';
 
 const elementName = (element: string): string =>
@@ -133,12 +135,34 @@ export class MatchFlow {
   private story: MatchStory | null = null;
   /** Qué trabajo hace cada hechizo, según la prueba (se calcula una vez por hechizo). */
   private readonly jobs = new Map<SpellId, string | null>();
+  /** El cierre de la ronda: cámara lenta, la cámara al que cayó y quién se la llevó. */
+  private readonly finale = new RoundFinale();
+  /** La mejor jugada de la ronda, que espera a que termine el cierre para salir. */
+  private pendingHighlight: HighlightView | null = null;
+
+  /** Cuándo guardó la caja negra por última vez (ver `keepBlackBox`). */
+  private boxSavedAt = 0;
 
   constructor(private readonly deps: MatchFlowDeps) {}
 
   /** Ya terminó la serie y se ve el resultado. */
   get finished(): boolean {
     return this.resultShown;
+  }
+
+  /** A qué velocidad se dibuja la partida: más lento en el cierre de una ronda. */
+  get slowMotion(): number {
+    return this.finale.timeScale;
+  }
+
+  /** A quién mira la cámara en el cierre de la ronda (null fuera de él). */
+  finaleFocus(subjectId: number): number | null {
+    return this.finale.focusFor(subjectId);
+  }
+
+  /** Avanza el cierre de la ronda con el tiempo real del cuadro. */
+  advanceFinale(deltaSeconds: number): void {
+    this.finale.advance(deltaSeconds);
   }
 
   /** Una partida nueva (o revancha) empieza de cero. */
@@ -161,6 +185,9 @@ export class MatchFlow {
     this.comboHits = new Map();
     this.reading = null;
     this.story = null;
+    this.finale.reset();
+    this.pendingHighlight = null;
+    this.boxSavedAt = performance.now();
   }
 
   /** Qué trabajo hace un hechizo (proyectil, invocación, zona…), guardado tras la primera vez. */
@@ -178,6 +205,7 @@ export class MatchFlow {
   ): void {
     const me = current.playerId;
     this.detectCombos(events, current);
+    this.finale.onStep(events);
     if (!(current instanceof TrainingMatch)) {
       // Solo la ronda ya anunciada: el primer paso de la siguiente no pisa la duración de esta.
       if (current.stage.kind === 'playing' && current.roundNumber === this.shownRound)
@@ -309,10 +337,13 @@ export class MatchFlow {
   update(current: MatchView, badges: ReadonlyMap<number, WizardBadge>, rules: GameRules): void {
     const playerTeam = current.player.team;
     const stage = current.stage;
+    this.keepBlackBox(current);
     if (stage.kind === 'playing' && current.roundNumber !== this.shownRound) {
       this.shownRound = current.roundNumber;
       if (this.shownRound > 1) this.moments.roundEnded(this.roundTick);
       this.roundTick = 0;
+      this.finale.reset();
+      this.pendingHighlight = null;
       this.feed.reset();
       this.deps.audio.reset();
       this.deps.audio.setMood('hunt');
@@ -363,28 +394,37 @@ export class MatchFlow {
     if (stage.kind === 'intermission') this.deps.controls.visible = false;
     if (stage.kind === 'intermission' && this.announcedPause !== current.series.roundsPlayed) {
       this.announcedPause = current.series.roundsPlayed;
-      // La mejor jugada de la ronda queda a la vista hasta que termina la pausa.
-      if (stage.highlight)
-        this.deps.hud.showHighlight(
-          this.highlightOf(stage.highlight, false, current, badges),
-          Math.max(1, stage.ticksLeft / TICK_RATE),
-        );
+      // Primero el cierre (quién cayó y quién se llevó la ronda); la mejor jugada, después.
+      this.finale.start();
+      this.pendingHighlight = stage.highlight
+        ? this.highlightOf(stage.highlight, false, current, badges)
+        : null;
       const winner = stage.roundWinner;
       this.lastWinner = winner;
       if (winner >= 0) this.deps.audio.say('voice.crisol.roundWon');
-      if (winner < 0) this.deps.hud.announce('Ronda empatada', 'Nadie suma', 3.5);
-      else if (winner === playerTeam) this.deps.hud.announce('Ganaste la ronda', '', 3.5);
-      else
-        this.deps.hud.announce(
-          'Ronda perdida',
-          `Para ${this.teamName(current, winner, badges)}`,
-          3.5,
-        );
+      this.announceRound(current, winner, badges);
     }
-    if (stage.kind === 'finished' && !this.resultShown) {
+    // La mejor jugada de la ronda queda a la vista hasta que termina la pausa.
+    if (stage.kind === 'intermission' && this.pendingHighlight && !this.finale.running) {
+      this.deps.hud.showHighlight(this.pendingHighlight, Math.max(1, stage.ticksLeft / TICK_RATE));
+      this.pendingHighlight = null;
+    }
+    // La última ronda también tiene su cierre: el resultado espera a que se entienda qué pasó.
+    if (stage.kind === 'finished' && !this.resultShown && !this.finale.started) {
+      this.finale.start();
+      this.deps.controls.visible = false;
+      const winner = current.series.winnerTeam ?? -1;
+      this.lastWinner = winner;
+      this.deps.audio.finish(winner === playerTeam);
+      // El Crisol dice el resultado en el cierre y, con el resultado, tu maestro lo comenta.
+      this.deps.audio.say(
+        `voice.crisol.${winner === playerTeam ? 'victory' : winner < 0 ? 'draw' : 'defeat'}`,
+      );
+      this.announceRound(current, winner, badges);
+    }
+    if (stage.kind === 'finished' && !this.resultShown && !this.finale.running) {
       this.resultShown = true;
       const winner = current.series.winnerTeam ?? -1;
-      this.deps.audio.finish(winner === playerTeam);
       const ffa = solo(current);
       const outcome: Outcome = winner === playerTeam ? 'win' : winner < 0 ? 'draw' : 'loss';
       const school = this.deps.school();
@@ -408,10 +448,6 @@ export class MatchFlow {
           voice: `voice.${school}.examRetry`,
         };
       }
-      // El Crisol dice el resultado y, cuando termina, tu maestro lo comenta.
-      this.deps.audio.say(
-        `voice.crisol.${outcome === 'win' ? 'victory' : outcome === 'loss' ? 'defeat' : 'draw'}`,
-      );
       if (master) this.deps.audio.say(master.voice, true);
       const counsel = this.closeReading(current, outcome, school, rules);
       const players = this.resultPlayers(current, badges, winner);
@@ -441,7 +477,33 @@ export class MatchFlow {
       // Primero la repetición, sola; el resultado aparece al terminar o al tocar Saltar.
       if (clip) this.deps.replay(clip, clip.highlight ? (best ?? null) : null);
     }
-    if (stage.kind === 'finished') this.deps.hud.setRematch(current.rematchStatus?.() ?? null);
+    if (stage.kind === 'finished' && this.resultShown)
+      this.deps.hud.setRematch(current.rematchStatus?.() ?? null);
+  }
+
+  /**
+   * El letrero del cierre: quién se llevó la ronda, grande y del color del resultado, con el
+   * marcador para saber cómo va la serie.
+   */
+  private announceRound(
+    current: MatchView,
+    winner: number,
+    badges: ReadonlyMap<number, WizardBadge>,
+  ): void {
+    const team = current.player.team;
+    const wins = current.series.wins;
+    const mine = wins[team] ?? 0;
+    const theirs = Math.max(0, ...wins.filter((_, i) => i !== team));
+    const score = `${mine} – ${theirs}`;
+    if (winner < 0) this.deps.hud.announce('Ronda empatada', `Nadie suma · ${score}`, 3.5, 'draw');
+    else if (winner === team) this.deps.hud.announce('Ganaste la ronda', score, 3.5, 'win');
+    else
+      this.deps.hud.announce(
+        'Perdiste la ronda',
+        solo(current) ? `Para ${this.teamName(current, winner, badges)} · ${score}` : score,
+        3.5,
+        'loss',
+      );
   }
 
   /**
@@ -542,28 +604,54 @@ export class MatchFlow {
    * saber de dónde viene el lag sin pedir capturas.
    */
   private reportPerformance(current: MatchView): void {
-    const network = current.networkSummary?.();
-    // Sin datos de red (una revancha que terminó al toque) no hay nada que contar.
-    if (!network || network.length === 0) return;
-    const series = current.series;
-    const winner = series.winnerTeam ?? -1;
-    const result = winner < 0 ? 'empate' : winner === current.player.team ? 'ganó' : 'perdió';
-    const game = `Partida: ${current.state.wizards.length} magos · ${series.roundsPlayed} rondas · ${result} · marcador ${series.wins.join('-')}`;
     this.moments.roundEnded(this.roundTick);
-    const lines = [
-      ...network,
-      game,
-      ...this.moments.report(),
-      ...this.deps.diagnostics.fullReport(),
-    ];
-    reportProblem('rendimiento', network[0] ?? 'Resumen de la partida', lines.join('\n'));
+    const lines = this.performanceLines(current, false);
+    // Sin datos de red (una revancha que terminó al toque) no hay nada que contar.
+    if (!lines) return;
+    blackBox().clear();
+    reportProblem('rendimiento', lines[0] ?? 'Resumen de la partida', lines.join('\n'));
     // Y se pregunta a cada uno cómo se jugó: lo que sintió junto a lo que midió su celular.
-    const ping = network[0] ?? '';
+    const ping = lines[0] ?? '';
     this.deps.hud.askOpinion((opinion, comment) => {
       if (comment)
         reportProblem('opinion', `Comentario: ${comment}`, [opinion ?? '', ping].join('\n').trim());
       else if (opinion) reportProblem('opinion', `Se jugó: ${opinion}`, ping);
     });
+  }
+
+  /**
+   * El resumen de la partida en red (null sin datos de red): conexión, la partida, los momentos
+   * y los cuadros. `ongoing`: la partida sigue (para la caja negra).
+   */
+  private performanceLines(current: MatchView, ongoing: boolean): string[] | null {
+    const network = current.networkSummary?.();
+    if (!network || network.length === 0) return null;
+    const series = current.series;
+    const winner = series.winnerTeam ?? -1;
+    const result = ongoing
+      ? `en juego, ronda ${current.roundNumber}`
+      : winner < 0
+        ? 'empate'
+        : winner === current.player.team
+          ? 'ganó'
+          : 'perdió';
+    const game = `Partida: ${current.state.wizards.length} magos · ${series.roundsPlayed} rondas · ${result} · marcador ${series.wins.join('-')}`;
+    return [...network, game, ...this.moments.report(), ...this.deps.diagnostics.fullReport()];
+  }
+
+  /**
+   * Cada 10 s de partida en red, la caja negra guarda el resumen: si el celular se cae o alguien
+   * cierra el juego a la mitad, el informe llega igual (ver platform/BlackBox.ts).
+   */
+  private keepBlackBox(current: MatchView): void {
+    if (!current.networkSummary || this.resultShown) return;
+    const now = performance.now();
+    if (now - this.boxSavedAt < BLACK_BOX_EVERY_MS) return;
+    this.boxSavedAt = now;
+    const lines = this.performanceLines(current, true);
+    if (!lines) return;
+    const where = reportContext();
+    blackBox().save(where.room, where.match, lines, document.hidden);
   }
 
   /** Los combos de hechizos del catálogo: su nombre sobre el blanco y, en partidas, el acierto. */

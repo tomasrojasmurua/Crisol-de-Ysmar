@@ -75,6 +75,7 @@ import type { NetMatch } from './net/NetMatch';
 import { openRoom } from './net/openRoom';
 import { chooseRoomServer, newRoomServer, quickMatchUrls, warmUpRooms } from './net/serverUrl';
 import { BackGuard } from './platform/BackGuard';
+import { blackBox } from './platform/BlackBox';
 import { BootScreen } from './platform/BootScreen';
 import { ProfileBackup } from './platform/backup';
 import { confirmBoot } from './platform/bootGuard';
@@ -135,6 +136,12 @@ startErrorReports(() => ({ room: net?.code ?? '', match: describeMatch() }));
 // Avisa al guardia de `index.html` que el código llegó; si antes tuvo que recargar, queda anotado.
 const rebooted = confirmBoot();
 if (rebooted) reportProblem('error', `Arranque: ${rebooted}; se recargó y ahora sí arrancó`);
+// Una partida en red que no terminó la vez anterior (caída, cerrada a la mitad): su informe sale ahora.
+const leftover = blackBox().takeLeftover();
+if (leftover) {
+  const { room, match: where } = leftover;
+  reportProblem('rendimiento', leftover.message, leftover.detail, { room, match: where });
+}
 blockBrowserGestures();
 // Abierto desde el ícono recién agregado a inicio: trae el progreso que tenía Safari.
 adoptCarriedProgress();
@@ -645,7 +652,17 @@ function showMenu(): void {
   masterBubble.hide();
   examCoach = null;
   // Salir a propósito de una sala: al recargar ya no se vuelve sola.
-  if (net) leftRoom();
+  if (net) {
+    leftRoom();
+    // A mitad de partida: lo que guardó la caja negra sale ya (al terminar ya se vació).
+    const left = blackBox().takeLeft();
+    if (left) {
+      reportProblem('rendimiento', left.message, left.detail, {
+        room: left.room,
+        match: left.match,
+      });
+    }
+  }
   net?.close();
   net = null;
   if (location.search) history.replaceState(null, '', location.pathname);
@@ -1285,6 +1302,9 @@ function renderMatch(current: MatchView, alpha: number, delta: number): void {
     rules,
     badges,
     covered: flow.finished || glyphPicker.isOpen,
+    // La repetición va a su propio ritmo; el cierre de la ronda, solo a la partida.
+    slowMotion: current === replay ? 1 : flow.slowMotion,
+    finaleFocus: (id) => (current === replay ? null : flow.finaleFocus(id)),
   });
 }
 
@@ -1411,7 +1431,10 @@ renderer.setAnimationLoop((now) => {
     simMs = performance.now() - simStart;
     if (current.state.wizards.length > 0) {
       // El anuncio de la ronda espera a que se levante la pantalla de carga.
-      if (!loading) flow.update(current, badges, rules);
+      if (!loading) {
+        flow.advanceFinale(delta);
+        flow.update(current, badges, rules);
+      }
       renderMatch(replay ?? current, alpha, delta);
     }
     if (replay) {
@@ -1433,7 +1456,7 @@ renderer.setAnimationLoop((now) => {
     view.render(
       elapsed,
       delta,
-      pausedHere ? 0 : delta,
+      pausedHere ? 0 : delta * (replay ? 1 : flow.slowMotion),
       current && current.state.wizards.length > 0 ? (replay ?? current).player.pos : null,
     );
   }
