@@ -90,3 +90,53 @@ describe('CameraRig', () => {
     expect(r.forward().z).toBeCloseTo(-1, 2);
   });
 });
+
+describe('la cámara de la repetición', () => {
+  /** Un celular en horizontal (844×390). */
+  function landscape(): CameraRig {
+    const camera = new THREE.PerspectiveCamera(55, 844 / 390, 0.1, 400);
+    return new CameraRig(camera);
+  }
+
+  /** Dónde cae un punto en la pantalla, de -1 a 1. */
+  function onScreen(r: CameraRig, at: { x: number; z: number }, height = 0) {
+    r.camera.updateMatrixWorld();
+    return new THREE.Vector3(at.x, height, at.z).project(r.camera);
+  }
+
+  it.each([4, 10, 18])('encuadra a quien lanza y a su blanco a %i m, sobre la tarjeta', (gap) => {
+    const r = landscape();
+    const caster = { x: 3, z: 5 };
+    const target = { x: 3 + gap * 0.6, z: 5 - gap * 0.8 };
+    for (let t = 0; t < 3; t += STEP) r.frameExchange(caster, target, STEP);
+    for (const at of [caster, target]) {
+      for (const height of [0, 2]) {
+        const p = onScreen(r, at, height);
+        expect(Math.abs(p.x)).toBeLessThan(0.8);
+        // Abajo está la tarjeta de la jugada.
+        expect(p.y).toBeGreaterThan(-0.45);
+        expect(p.y).toBeLessThan(0.75);
+      }
+    }
+    // De costado: uno a cada lado de la pantalla, no uno detrás del otro.
+    const a = onScreen(r, caster, 1);
+    const b = onScreen(r, target, 1);
+    expect(Math.abs(a.x - b.x)).toBeGreaterThan(0.25);
+  });
+
+  it('al cambiar de blanco no salta al otro lado de la línea', () => {
+    const r = landscape();
+    const caster = { x: 0, z: 0 };
+    for (let t = 0; t < 2; t += STEP) r.frameExchange(caster, { x: 10, z: 0 }, STEP);
+    const before = r.camera.position.clone();
+    // El blanco nuevo está un poco más allá: la cámara se acomoda sin cruzar la arena.
+    for (let t = 0; t < 2; t += STEP) r.frameExchange(caster, { x: 10, z: 2 }, STEP);
+    expect(r.camera.position.distanceTo(before)).toBeLessThan(6);
+  });
+
+  it('sin blanco vuelve a la cámara sobre el hombro', () => {
+    const r = landscape();
+    r.frameExchange({ x: 0, z: 10 }, null, STEP);
+    expect(r.forward().z).toBeCloseTo(-1, 2);
+  });
+});
