@@ -12,6 +12,7 @@ import {
 } from '@crisol/core';
 import { describe, expect, it } from 'vitest';
 import { nextLockTarget } from '../input/lockTargets';
+import { ComboDetector } from './ComboDetector';
 import { DUMMY_ID, SECOND_DUMMY_ID, TrainingMatch } from './TrainingMatch';
 import {
   type HudPart,
@@ -556,6 +557,39 @@ describe('Tutorial por linaje', () => {
       match.state,
     );
     expect(tutorial.press(['umbra'])).toBe('marea');
+  });
+
+  /**
+   * En una partida de verdad (con descanso y sin Afinidad de Umbra): Umbra vuelve a los 3 s y la
+   * Ceguera dura 4, así que queda 1 s para tejer el Drenaje. Con 0,8 s de reacción, sale.
+   */
+  it('Hilo a ciegas sale sin Afinidad, esperando que Umbra descanse', () => {
+    let drainSent = false;
+    const match = new TrainingMatch(
+      DUEL_RULES,
+      new Script((tick, state) => {
+        if (tick === 150) return castAt(state, 'blinding');
+        // Umbra vuelve 3 s después de tejer la Ceguera; 0,8 s más para ver que volvió y tocar
+        // Umbra, Brasa y ✦.
+        if (!drainSent && me(state).fatigue.umbra <= 0 && tick >= 150 + 90 + 24) {
+          drainSent = true;
+          return castAt(state, 'drain');
+        }
+        const walk = approach(state);
+        return walk.length > 0 ? walk : [{ kind: 'move', x: 0, z: 0 }];
+      }),
+      null,
+    );
+    match.restless = false;
+    const detector = new ComboDetector(match.playerId);
+    let found = false;
+    for (let t = 0; t < 400 && !found; t++) {
+      found = detector
+        .onStep(match.step(), match.state)
+        .some((hit) => hit.combo.id === 'hilo-a-ciegas');
+    }
+    expect(drainSent).toBe(true);
+    expect(found).toBe(true);
   });
 
   it('el examen lleva a una partida de verdad: su paso cierra el tutorial', () => {

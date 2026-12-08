@@ -46,8 +46,9 @@ export const GAME_RULES: GameRules = {
     silenced: { ticks: 36 },
     // Esporas: 30% menos de daño por 3 segundos.
     weak: { ticks: 90, damageMultiplier: 0.6 },
-    // Ceguera: 3 segundos viendo solo 3 m alrededor.
-    blind: { ticks: 90, sightRadius: 3 },
+    // Ceguera: 4 segundos viendo solo 3 m alrededor. Umbra descansa 3 s y el Drenaje (Hilo a
+    // ciegas) también la lleva: con 3 s la ceguera se acababa justo cuando salía el Drenaje.
+    blind: { ticks: 120, sightRadius: 3 },
     // Corriente: 50% más rápido mientras vas a favor del río.
     haste: { ticks: 6, moveMultiplier: 1.5 },
     // Era de hielo: 1,2 segundos congelado.
