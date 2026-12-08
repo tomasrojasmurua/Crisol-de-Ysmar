@@ -2,6 +2,7 @@ import { createMatch, type GameRules, type Vec2, type Wizard } from '@crisol/cor
 import * as THREE from 'three';
 import { CameraRig } from '../camera/CameraRig';
 import type { QualityName, SceneLoad } from '../game/MatchPerfLog';
+import { reportProblem } from '../platform/ErrorReporter';
 import { gpuInfo } from '../platform/gpuTier';
 import { AdaptiveResolution } from './AdaptiveResolution';
 import { AimGuide } from './AimGuide';
@@ -139,6 +140,7 @@ export class GameScene {
     // espera la respuesta (tres esperas por sombreador): en un Android, varios milisegundos al
     // empezar la partida. En el juego publicado no se revisa; en desarrollo sí.
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
+    watchContext(canvas);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.3;
     this.renderer.shadowMap.enabled = true;
@@ -400,4 +402,22 @@ export class GameScene {
     this.particles.update(simDelta);
     if (!this.holding) this.post.render();
   }
+}
+
+/**
+ * Safari en iPhone puede quitarle la tarjeta gráfica a la página cuando le falta memoria: el
+ * dibujo queda negro y la interfaz sigue viva, sin ninguna excepción que lo delate. three.js pide
+ * recuperarla y vuelve a subir todo si el navegador la devuelve; aquí solo se anota en el registro
+ * de errores cuándo se perdió y si volvió, para saber cuánto pasa y en qué celulares.
+ */
+function watchContext(canvas: HTMLCanvasElement): void {
+  let lostAt = 0;
+  canvas.addEventListener('webglcontextlost', () => {
+    lostAt = performance.now();
+    reportProblem('error', 'Se perdió el dibujo (WebGL): pantalla negra');
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    const seconds = ((performance.now() - lostAt) / 1000).toFixed(1);
+    reportProblem('error', 'Volvió el dibujo (WebGL)', `tras ${seconds} s`);
+  });
 }
