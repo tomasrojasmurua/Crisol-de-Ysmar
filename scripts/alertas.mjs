@@ -47,6 +47,10 @@ function seconds(detail) {
 export function matchAlerts(detail) {
   const alerts = [];
   const long = seconds(detail) >= MIN_SECONDS;
+  // La caja negra (apps/client/src/platform/BlackBox.ts): la partida no terminó en ese celular.
+  const cut = lineOf(detail, 'Corte:');
+  if (cut.startsWith('la página se cayó')) alerts.push('la página se cayó en plena partida');
+  else if (cut.startsWith('salió a mitad')) alerts.push('salió a mitad de partida');
 
   const hitches = number(
     lineOf(detail, 'Tirones (cuadros de más de 50 ms):'),

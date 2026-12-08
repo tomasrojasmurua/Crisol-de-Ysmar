@@ -17,6 +17,14 @@ interface LongFrameEntry extends PerformanceEntry {
   readonly scripts: readonly { readonly duration: number }[];
 }
 
+/** Lo que Chrome dice de la memoria de JavaScript (`performance.memory`); Safari no lo tiene. */
+interface HeapInfo {
+  readonly usedJSHeapSize: number;
+  readonly jsHeapSizeLimit: number;
+}
+/** Cada cuánto se mira la memoria de JavaScript (leerla no cuesta, pero no hace falta más). */
+const HEAP_EVERY_MS = 2000;
+
 /** Un cuadro que llega después de esto (ms) es un congelón: el juego se detuvo a la vista. */
 const FREEZE_MS = 1000;
 /** Tope de congelones anotados por partida, para no inundar el registro si el celular se arrastra. */
@@ -63,6 +71,9 @@ export class Diagnostics {
   private lastMatchFrame: FrameSnapshot | null = null;
   private freezes = 0;
   private quality: QualityName = 'alta';
+  /** Memoria de JavaScript en la partida (MB): al empezar, la última y la mayor. Solo Chrome. */
+  private heap: { first: number; last: number; max: number; limit: number } | null = null;
+  private heapAt = Number.NEGATIVE_INFINITY;
 
   constructor(
     parent: HTMLElement,
@@ -136,6 +147,26 @@ export class Diagnostics {
     this.quality = quality;
     this.lastMatchFrame = null;
     this.freezes = 0;
+    this.heap = null;
+    this.heapAt = Number.NEGATIVE_INFINITY;
+  }
+
+  /**
+   * La memoria de JavaScript (solo Chrome la dice): si crece toda la partida, algo no se libera
+   * y el celular termina frenándose o cerrando la pestaña.
+   */
+  private sampleHeap(now: number): void {
+    if (now - this.heapAt < HEAP_EVERY_MS) return;
+    this.heapAt = now;
+    const memory = (performance as Performance & { memory?: HeapInfo }).memory;
+    if (!memory?.usedJSHeapSize) return;
+    const used = Math.round(memory.usedJSHeapSize / 1e6);
+    const limit = Math.round(memory.jsHeapSizeLimit / 1e6);
+    if (!this.heap) this.heap = { first: used, last: used, max: used, limit };
+    else {
+      this.heap.last = used;
+      this.heap.max = Math.max(this.heap.max, used);
+    }
   }
 
   /** Empieza un cuadro: se mide desde aquí. */
@@ -175,6 +206,7 @@ export class Diagnostics {
       expectedMs,
     };
     this.perfLog.frame(frameMs, work, moment);
+    this.sampleHeap(this.frameStart);
     countSkinnedFrame();
     if (this.gapMs >= FREEZE_MS) this.reportFreeze(work, load, moment);
     this.lastMatchFrameAt = performance.now();
@@ -250,7 +282,11 @@ export class Diagnostics {
     // La línea de tiempo va al final: es la más larga y la que menos importa si se corta.
     // Cuántos Errantes de Meshy hubo a la vez: para comparar cuadros con y sin ellos.
     const errantes = skinnedPeak();
+    const heap = this.heap;
     const extra = [
+      ...(heap
+        ? [`Memoria JS: ${heap.first}→${heap.last} MB (máx. ${heap.max} de ${heap.limit})`]
+        : []),
       ...this.device.lines(),
       ...(errantes > 0 ? [`Errantes 3D a la vez: ${errantes}`] : []),
     ];

@@ -42,7 +42,8 @@ export class ErrorReporter {
     private readonly now: () => number,
   ) {}
 
-  report(kind: ReportKind, message: string, detail = ''): void {
+  /** `place`: dónde ocurrió, si no es donde se está ahora (lo de una visita anterior). */
+  report(kind: ReportKind, message: string, detail = '', place?: ReportContext): void {
     const text = message.trim() || '(sin mensaje)';
     const key = `${kind}|${text}`;
     const at = this.now();
@@ -51,9 +52,9 @@ export class ErrorReporter {
     this.lastSeen.set(key, at);
     if (this.count >= MAX_PER_VISIT) return;
     this.count++;
-    let where: ReportContext = { room: '', match: '' };
+    let where: ReportContext = place ?? { room: '', match: '' };
     try {
-      where = this.context();
+      if (!place) where = this.context();
     } catch {
       // Si leer el contexto falla, el informe sale igual.
     }
@@ -66,6 +67,11 @@ export class ErrorReporter {
       uptime: Math.round(at / 1000),
     });
     if (!this.timer) this.timer = setTimeout(() => this.flush(), FLUSH_MS);
+  }
+
+  /** Dónde se está jugando ahora. */
+  where(): ReportContext {
+    return this.context();
   }
 
   /** Manda lo pendiente ya (también al cerrar o esconder la página). */
@@ -85,8 +91,22 @@ export class ErrorReporter {
 let active: ErrorReporter | null = null;
 
 /** Anota un problema. No hace nada si el registro no se encendió (pruebas, entrenamiento local…). */
-export function reportProblem(kind: ReportKind, message: string, detail = ''): void {
-  active?.report(kind, message, detail);
+export function reportProblem(
+  kind: ReportKind,
+  message: string,
+  detail = '',
+  place?: ReportContext,
+): void {
+  active?.report(kind, message, detail, place);
+}
+
+/** Dónde se está jugando ahora, como lo anota el registro (vacío si no se encendió). */
+export function reportContext(): ReportContext {
+  try {
+    return active?.where() ?? { room: '', match: '' };
+  } catch {
+    return { room: '', match: '' };
+  }
 }
 
 /** Enciende el registro: escucha los errores de la página y manda los informes al servidor. */
