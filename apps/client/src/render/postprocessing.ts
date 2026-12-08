@@ -28,6 +28,12 @@ export class PostProcessing {
     // media esa sola pasada era cerca de un 12% del cuadro con calidad Alta.
     const output = new OutputPass();
     output.material.fragmentShader = withGrade(output.material.fragmentShader);
+    // La pasada final dibuja en la pantalla: no hace falta turnar las texturas intermedias.
+    // Turnándolas, cada cuadro la escena caía en una distinta y las dos vivían en la tarjeta
+    // gráfica con su suavizado de bordes (unos 40 MB cada una en un iPhone). Con una sola, la
+    // otra nunca se crea. Esa memoria de más puede bastar para que Safari le quite el dibujo a la
+    // página en plena partida (todo negro con la interfaz viva; ver `watchContext`).
+    output.needsSwap = false;
     this.composer.addPass(output);
   }
 
@@ -43,6 +49,7 @@ export class PostProcessing {
    * 0 lo apaga. Cambiarlo rehace las texturas intermedias, no los sombreadores.
    */
   setSamples(samples: number): void {
+    // Las dos: la que no se usa no ocupa memoria, pero queda lista igual si algo la pide.
     for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) {
       if (target.samples === samples) continue;
       target.samples = samples;
@@ -53,10 +60,11 @@ export class PostProcessing {
   /**
    * Dónde se dibuja la escena: en Alta, en la textura intermedia del resplandor (color lineal y
    * sin tono, que se aplica al final); en Liviana, directo en la pantalla. Los sombreadores
-   * dependen de eso, así que se compilan de antemano apuntando aquí (ver `ShaderWarmup`).
+   * dependen de eso, así que se compilan de antemano apuntando aquí (ver `ShaderWarmup`). Es la
+   * de lectura del compositor: sin turnos, la misma en cada cuadro.
    */
   get sceneTarget(): THREE.WebGLRenderTarget | null {
-    return this.enabled ? this.composer.renderTarget1 : null;
+    return this.enabled ? this.composer.readBuffer : null;
   }
 
   render(): void {
