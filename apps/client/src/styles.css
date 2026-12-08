@@ -6526,8 +6526,8 @@ body {
 
 /*
  * La bienvenida: el cuadro entero del maestro (con su vela) cubre la pantalla y se mueve lento,
- * como las ilustraciones de la Historia. El diálogo es la franja baja de la Historia: su cara en
- * un círculo junto al nombre, la línea y "Siguiente". Tocar en cualquier parte avanza.
+ * como las ilustraciones de la Historia. El diálogo es la franja baja de la Historia: su nombre,
+ * la línea y "Siguiente" (sin otra cara: ya está en el cuadro). Tocar en cualquier parte avanza.
  */
 .tutorial-scene {
   position: absolute;
@@ -6595,15 +6595,9 @@ body {
   display: none;
 }
 
-/* La cara, más grande y con un aro del color del Linaje, junto al nombre. */
+/* El maestro ya ocupa la pantalla: junto al texto va solo su nombre, sin otra cara. */
 .tutorial-card.scene .tutorial-face {
-  width: 50px;
-  height: 50px;
-  margin-left: 0;
-  border-width: 2px;
-  box-shadow:
-    0 0 0 3px rgba(5, 5, 8, 0.6),
-    0 0 16px color-mix(in srgb, var(--master, var(--gold)) 55%, transparent);
+  display: none;
 }
 
 #ui .tutorial-card.scene .tutorial-bar {
@@ -6623,7 +6617,7 @@ body {
   flex-direction: row;
   align-items: flex-end;
   gap: 16px;
-  padding: 2px 0 0 62px;
+  padding: 2px 0 0;
 }
 
 .tutorial-card.scene .tutorial-text {

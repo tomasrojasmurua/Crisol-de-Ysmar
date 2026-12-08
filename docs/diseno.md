@@ -318,7 +318,7 @@ salen de los originales en los archivos del proyecto.
 En Entrenamiento, por capítulos que se pueden repetir (`apps/client/src/game/Tutorial.ts`),
 armados para el linaje del jugador:
 
-1. **Tu maestro:** una escena con su cuadro de fondo y la franja de diálogo de la Historia, tres
+1. **Tu maestro:** una escena con su cuadro de fondo y la franja de diálogo de la Historia (su nombre, sin otra cara), tres
    líneas que avanzan con un toque: quién es, qué es el Crisol y cómo se gana (2 rondas).
 2. **Moverse**, 3. **La cámara** (mirar y fijar; girar a mano suelta), 4. **Tu elemento** (su
    básico, deshacer y el descanso), 5. **Tejer** (los hechizos del linaje y su Gran hechizo),
