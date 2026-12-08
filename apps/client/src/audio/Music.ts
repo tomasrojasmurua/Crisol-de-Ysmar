@@ -28,20 +28,35 @@ const MOODS: Readonly<Record<Exclude<MusicMood, 'silent'>, MoodSettings>> = {
 
 const LOOKAHEAD_S = 0.25;
 const SCHEDULE_MS = 60;
+/**
+ * Las pistas se decodifican a 24 kHz: 90 s en estéreo ocupan unos 17 MB en vez de 34 MB, y para
+ * una música de fondo bajo los efectos no se nota.
+ */
+const TRACK_RATE = 24000;
+/** Fundido de entrada de una pista (s) y constante de tiempo del de salida. */
+const TRACK_FADE_IN = 1.5;
+const TRACK_FADE_OUT = 0.5;
 
 /**
  * Música generada en vivo con la escala del Crisol: un bordón grave, notas punteadas al azar
  * y, desde la Convergencia, un latido que se acelera en el Duelo final. Si llega una pista de
- * ElevenLabs para el ánimo (`music.hunt`…), suena esa en bucle en su lugar, leída de a poco desde
- * un elemento `<audio>` para no tener la pista entera decodificada en memoria.
+ * ElevenLabs para el ánimo (`music.hunt`…), suena esa en bucle en su lugar.
+ *
+ * La pista se decodifica a un búfer y suena con un `AudioBufferSourceNode`, que corre en el hilo
+ * de audio. Antes salía de un `<audio>` conectado al contexto (`createMediaElementSource`): en
+ * Safari del iPhone ese puente se queda sin datos cuando la página se exige (partidas de 3, la
+ * pantalla que se recupera) y la música se trababa o repetía un pedacito.
  */
 export class Music {
   private mood: MusicMood = 'silent';
   private drone: { osc: OscillatorNode[]; filter: BiquadFilterNode; gain: GainNode } | null = null;
-  private track: { element: HTMLAudioElement; gain: GainNode } | null = null;
-  /** Un elemento por pista: un `<audio>` solo se puede conectar al contexto una vez. */
-  private readonly elements = new Map<string, { element: HTMLAudioElement; gain: GainNode }>();
-  private readonly pauseTimers = new Map<HTMLAudioElement, number>();
+  private track: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+  /** Los mp3 sin decodificar (1,2 MB cada uno): así un cambio de fase no espera a la red. */
+  private readonly files = new Map<string, Promise<ArrayBuffer | null>>();
+  /** Solo la última pista decodificada queda en memoria. */
+  private decoded: { url: string; buffer: AudioBuffer } | null = null;
+  /** Sube con cada cambio de ánimo: una decodificación que llega tarde no pisa a la nueva. */
+  private request = 0;
   private nextBeat = 0;
   private beat = 0;
   private timer: number | null = null;
@@ -51,27 +66,19 @@ export class Music {
     private readonly bank: SoundBank,
   ) {
     engine.onReady(() => {
-      this.unlockTracks();
+      this.prefetch();
       const wanted = this.mood;
       this.mood = 'silent';
       this.set(wanted);
     });
     // Si la pista llega después de que empezó la música generada, se cambia a la pista.
     bank.onManifest(() => {
+      if (this.engine.ctx) this.prefetch();
       const wanted = this.mood;
       if (wanted === 'silent' || this.track || !bank.url(`music.${wanted}`)) return;
       this.mood = 'silent';
       this.set(wanted);
     });
-    // Si el celular no dejó sonar la pista, cada toque la reintenta.
-    window.addEventListener(
-      'pointerdown',
-      () => {
-        const element = this.track?.element;
-        if (element?.paused) element.play().catch(() => {});
-      },
-      { capture: true },
-    );
   }
 
   set(mood: MusicMood): void {
@@ -79,6 +86,7 @@ export class Music {
     this.mood = mood;
     const ctx = this.engine.ctx;
     if (!ctx) return;
+    this.request++;
     this.stopTrack(ctx);
     if (mood === 'silent') {
       this.stopDrone(ctx);
@@ -86,9 +94,10 @@ export class Music {
       return;
     }
     const url = this.bank.url(`music.${mood}`);
-    if (url && this.startTrack(ctx, url)) {
+    if (url) {
       this.stopDrone(ctx);
       this.stopScheduler();
+      this.startTrack(ctx, url);
       return;
     }
     this.startGenerated(ctx, mood);
@@ -228,89 +237,107 @@ export class Music {
     for (const o of drone.osc) o.stop(ctx.currentTime + 3);
   }
 
-  /**
-   * iOS solo deja sonar un `<audio>` que partió durante un toque. En el primer toque se prende y
-   * se apaga cada pista, y así después pueden cambiar con las fases sin que nadie toque nada.
-   */
-  private unlockTracks(): void {
-    const ctx = this.engine.ctx;
-    if (!ctx) return;
+  /** Baja de antemano los mp3 de todas las fases (sin decodificarlos). */
+  private prefetch(): void {
     for (const mood of ['menu', 'hunt', 'convergence', 'final'] as const) {
       const url = this.bank.url(`music.${mood}`);
-      const track = url ? this.trackFor(ctx, url) : null;
-      if (!track || mood === this.mood) continue;
-      const { element } = track;
-      element
-        .play()
-        .then(() => {
-          if (this.track?.element !== element) element.pause();
-        })
-        .catch(() => {});
+      if (url) void this.file(url);
     }
   }
 
-  private trackFor(
-    ctx: AudioContext,
-    url: string,
-  ): { element: HTMLAudioElement; gain: GainNode } | null {
-    const dest = this.engine.music;
-    if (!dest) return null;
-    let track = this.elements.get(url);
-    if (!track) {
-      const element = new Audio(url);
-      element.loop = true;
-      element.preload = 'auto';
-      const gain = ctx.createGain();
-      gain.gain.value = 0.0001;
-      try {
-        ctx.createMediaElementSource(element).connect(gain).connect(dest);
-      } catch {
-        return null;
-      }
-      track = { element, gain };
-      this.elements.set(url, track);
-      // Si el archivo no carga, vuelve la música generada.
-      element.addEventListener('error', () => {
-        const mood = this.mood;
-        if (this.track?.element !== element || mood === 'silent') return;
-        this.track = null;
-        this.startGenerated(ctx, mood);
+  private file(url: string): Promise<ArrayBuffer | null> {
+    let file = this.files.get(url);
+    if (!file) {
+      file = fetch(url)
+        .then((response) => (response.ok ? response.arrayBuffer() : null))
+        .catch(() => null);
+      this.files.set(url, file);
+      // Si falló la red, el próximo intento vuelve a pedirlo.
+      void file.then((data) => {
+        if (!data) this.files.delete(url);
       });
     }
-    return track;
+    return file;
   }
 
-  private startTrack(ctx: AudioContext, url: string): boolean {
-    const track = this.trackFor(ctx, url);
-    if (!track) return false;
-    const { element, gain } = track;
-    window.clearTimeout(this.pauseTimers.get(element));
-    gain.gain.cancelScheduledValues(ctx.currentTime);
-    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(1, ctx.currentTime + 1.5);
-    element.currentTime = 0;
-    element.play().catch(() => {
-      // Sin permiso para sonar todavía: lo intenta de nuevo cuando el contexto despierte.
+  private async decode(url: string): Promise<AudioBuffer | null> {
+    if (this.decoded?.url === url) return this.decoded.buffer;
+    const data = await this.file(url);
+    if (!data) return null;
+    // `decodeAudioData` entrega el búfer a la frecuencia del contexto: uno fuera de línea a
+    // TRACK_RATE lo deja a la mitad del tamaño. El búfer suena igual en el contexto principal.
+    let decoder: BaseAudioContext | null = null;
+    try {
+      decoder = new OfflineAudioContext(2, 1, TRACK_RATE);
+    } catch {
+      decoder = this.engine.ctx;
+    }
+    if (!decoder) return null;
+    try {
+      // `slice`: decodificar se queda con el ArrayBuffer y hay que guardar el mp3 para después.
+      const buffer = await decoder.decodeAudioData(data.slice(0));
+      this.decoded = { url, buffer };
+      return buffer;
+    } catch {
+      return null;
+    }
+  }
+
+  private startTrack(ctx: AudioContext, url: string): void {
+    const request = this.request;
+    void this.decode(url).then((buffer) => {
+      const mood = this.mood;
+      if (request !== this.request || mood === 'silent') return;
+      const dest = this.engine.music;
+      if (!buffer || !dest) {
+        // El archivo no cargó: vuelve la música generada.
+        this.startGenerated(ctx, mood);
+        return;
+      }
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const [loopStart, loopEnd] = loopBounds(buffer);
+      source.loopStart = loopStart;
+      source.loopEnd = loopEnd;
+      const gain = ctx.createGain();
+      const now = ctx.currentTime;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(1, now + TRACK_FADE_IN);
+      source.connect(gain).connect(dest);
+      source.addEventListener('ended', () => gain.disconnect());
+      source.start(now, loopStart);
+      this.track = { source, gain };
     });
-    this.track = track;
-    return true;
   }
 
   private stopTrack(ctx: AudioContext): void {
     const track = this.track;
     if (!track) return;
     this.track = null;
-    track.gain.gain.cancelScheduledValues(ctx.currentTime);
-    track.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.5);
-    const element = track.element;
-    this.pauseTimers.set(
-      element,
-      window.setTimeout(() => element.pause(), 2500),
-    );
+    const now = ctx.currentTime;
+    track.gain.gain.cancelScheduledValues(now);
+    track.gain.gain.setTargetAtTime(0.0001, now, TRACK_FADE_OUT);
+    track.source.stop(now + TRACK_FADE_OUT * 5);
   }
 
   private stopScheduler(): void {
     if (this.timer !== null) window.clearInterval(this.timer);
     this.timer = null;
   }
+}
+
+/**
+ * Dónde empieza y termina el sonido de verdad: el mp3 puede traer unas milésimas de silencio del
+ * codificador al principio o al final, y en el bucle se oirían como un saltito.
+ */
+function loopBounds(buffer: AudioBuffer): [number, number] {
+  const data = buffer.getChannelData(0);
+  const edge = Math.min(data.length, Math.floor(buffer.sampleRate * 0.2));
+  let first = 0;
+  while (first < edge && Math.abs(data[first] ?? 0) < 1e-4) first++;
+  let last = data.length - 1;
+  while (last > data.length - edge && Math.abs(data[last] ?? 0) < 1e-4) last--;
+  if (first >= edge || last <= data.length - edge) return [0, buffer.duration];
+  return [first / buffer.sampleRate, (last + 1) / buffer.sampleRate];
 }

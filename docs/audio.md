@@ -37,9 +37,10 @@ respaldo. No hay que tocar código para cambiar un sonido.
 
 Hoy están los 40 efectos y pistas menos `guardianAwake` y `stepDone`, que siguen sintetizados.
 
-La música no se decodifica entera (90 s ocuparían unos 30 MB por pista en el celular): suena desde
-un `<audio>` conectado al bus de música. En el primer toque se prende y apaga cada pista, porque
-iOS solo deja sonar un `<audio>` que partió durante un toque.
+La música se decodifica a 24 kHz (unos 17 MB por pista de 90 s; solo la que suena queda en
+memoria) y suena en bucle desde un búfer en el hilo de audio. Los mp3 de las cuatro fases se bajan
+al primer toque para que un cambio de fase no espere a la red. Antes sonaba desde un `<audio>`
+conectado al contexto, y en el iPhone ese puente se trababa cuando el juego se exigía.
 
 ## Voces
 
