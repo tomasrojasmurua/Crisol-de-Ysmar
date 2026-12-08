@@ -404,20 +404,31 @@ export class GameScene {
   }
 }
 
+/** Cuánto se espera a que el navegador devuelva el dibujo antes de ofrecer recargar. */
+const LOST_GRACE_MS = 3000;
+/** Los avisos que oye `main`: el dibujo se perdió y no volvió, o volvió. */
+export const DRAWING_LOST = 'crisol-dibujo-perdido';
+export const DRAWING_BACK = 'crisol-dibujo-vuelto';
+
 /**
  * Safari en iPhone puede quitarle la tarjeta gráfica a la página cuando le falta memoria: el
  * dibujo queda negro y la interfaz sigue viva, sin ninguna excepción que lo delate. three.js pide
- * recuperarla y vuelve a subir todo si el navegador la devuelve; aquí solo se anota en el registro
- * de errores cuándo se perdió y si volvió, para saber cuánto pasa y en qué celulares.
+ * recuperarla y vuelve a subir todo si el navegador la devuelve. Aquí se anota en el registro de
+ * errores cuándo se perdió y si volvió, y si a los 3 s no volvió se avisa para ofrecer recargar.
  */
 function watchContext(canvas: HTMLCanvasElement): void {
   let lostAt = 0;
+  let timer = 0;
   canvas.addEventListener('webglcontextlost', () => {
     lostAt = performance.now();
     reportProblem('error', 'Se perdió el dibujo (WebGL): pantalla negra');
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => window.dispatchEvent(new Event(DRAWING_LOST)), LOST_GRACE_MS);
   });
   canvas.addEventListener('webglcontextrestored', () => {
+    window.clearTimeout(timer);
     const seconds = ((performance.now() - lostAt) / 1000).toFixed(1);
     reportProblem('error', 'Volvió el dibujo (WebGL)', `tras ${seconds} s`);
+    window.dispatchEvent(new Event(DRAWING_BACK));
   });
 }

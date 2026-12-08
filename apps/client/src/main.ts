@@ -79,7 +79,7 @@ import { adoptCarriedProgress } from './platform/homeScreen';
 import { enterImmersive, ScreenAwake } from './platform/mobile';
 import { AutoQuality } from './render/AutoQuality';
 import { CALM_FPS, CapGuard, FrameLimiter, PLAY_FPS } from './render/FrameLimiter';
-import { GameScene } from './render/GameScene';
+import { DRAWING_BACK, DRAWING_LOST, GameScene } from './render/GameScene';
 import { MenuPortrait } from './render/MenuPortrait';
 import { readQuality, saveQuality } from './render/Quality';
 import { ScreenCap } from './render/ScreenCap';
@@ -98,6 +98,7 @@ import type { HighlightView } from './ui/HighlightCard';
 import { Hud, PHASE_NAMES, type WizardBadge } from './ui/Hud';
 import { HurtEdge } from './ui/HurtEdge';
 import { Lobby } from './ui/Lobby';
+import { LostDrawing } from './ui/LostDrawing';
 import { MasterBubble } from './ui/MasterBubble';
 import { MatchLoading } from './ui/MatchLoading';
 import { Menu } from './ui/Menu';
@@ -336,6 +337,14 @@ const tutorialCard = new TutorialCard(
 let tutorial: Tutorial | null = null;
 /** El maestro que habla en el examen del tutorial (tu primera partida de verdad). */
 const masterBubble = new MasterBubble(uiRoot);
+// Si el celular le quita el dibujo a la página y no lo devuelve, se ofrece recargar.
+const lostDrawing = new LostDrawing(uiRoot);
+window.addEventListener(DRAWING_LOST, () => {
+  lostDrawing.visible = true;
+});
+window.addEventListener(DRAWING_BACK, () => {
+  lostDrawing.visible = false;
+});
 /** Qué dice el maestro en el examen y cuándo; null fuera del examen. */
 let examCoach: ExamCoach | null = null;
 /** El recorrido del campamento: el maestro muestra el menú tras ganar el examen. */
