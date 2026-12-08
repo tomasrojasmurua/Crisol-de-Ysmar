@@ -2659,16 +2659,6 @@ body {
   }
 }
 
-.hud-result-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  max-height: 100%;
-  overflow-y: auto;
-  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
-  text-align: center;
-}
-
 .hud-result-crest {
   width: clamp(40px, 12vh, 60px);
   height: clamp(40px, 12vh, 60px);
@@ -3014,87 +3004,6 @@ body {
   .hud-result-crest,
   #ui .hud-result-actions .primary.called {
     animation: none;
-  }
-}
-
-/*
- * Con resumen: el resultado a la izquierda y un cuadro por mago a la derecha, para que todo
- * quepa en un celular en horizontal sin tapar Revancha ni Menú.
- */
-.hud-result-main,
-.hud-result-side {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-}
-
-.hud-result-card.with-players {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  align-items: center;
-  gap: 0 clamp(12px, 3vw, 28px);
-  width: min(920px, 100%);
-}
-
-.hud-result-card.with-players .hud-result-crest {
-  width: clamp(32px, 10vh, 48px);
-  height: clamp(32px, 10vh, 48px);
-}
-
-.hud-result-card.with-players h2 {
-  font-size: clamp(30px, 11vh, 56px);
-  letter-spacing: 0.08em;
-}
-
-.hud-result-card.with-players .hud-result-score {
-  margin: clamp(6px, 2.5vh, 14px) 0 clamp(8px, 3vh, 16px);
-}
-
-.hud-result-card.with-players .hud-result-master {
-  max-width: 100%;
-  margin: 0 0 clamp(8px, 3vh, 14px);
-}
-
-.hud-result-card.with-players .hud-result-master blockquote {
-  font-size: 13px;
-}
-
-.hud-result-card.with-players .hud-result-actions {
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-#ui .hud-result-card.with-players .hud-result-actions .primary,
-#ui .hud-result-card.with-players .hud-result-actions .secondary {
-  min-width: 128px;
-}
-
-/*
- * Por equipos en un celular bajo (740×360), la columna del resultado suma marcador, maestro y
- * cuenta de revancha: el emblema se guarda y los márgenes se aprietan para que Revancha y Menú
- * queden a la vista sin deslizar.
- */
-@media (max-height: 400px) {
-  .hud-result-card.with-teams .hud-result-crest {
-    display: none;
-  }
-
-  .hud-result-card.with-teams .hud-result-score {
-    margin: 6px 0 8px;
-  }
-
-  .hud-result-card.with-teams .hud-result-team {
-    gap: 4px;
-    padding: 6px 12px 5px;
-  }
-
-  .hud-result-card.with-teams .hud-result-master {
-    margin-bottom: 6px;
-  }
-
-  .hud-result-card.with-teams .hud-result-rematch {
-    margin-bottom: 6px;
   }
 }
 
@@ -5626,28 +5535,6 @@ body {
 /* En el resultado: una franja sobre los cuadros, más apretada y en dos líneas si cabe. */
 .hud-result-highlight {
   width: 100%;
-}
-
-/*
- * En un celular bajo, con dos filas de cuadros la columna no cabe centrada sin meterse bajo
- * Pausa (arriba a la derecha): se apoya justo debajo y los cuadros se aprietan un poco.
- */
-@media (max-height: 520px) {
-  .hud-result-card.with-highlight.two-rows {
-    align-items: start;
-  }
-
-  .hud-result-card.with-highlight.two-rows .hud-result-main {
-    align-self: center;
-  }
-
-  .hud-result-card.with-highlight.two-rows .hud-result-side {
-    padding-top: 40px;
-  }
-
-  .hud-result-card.with-highlight.two-rows .hud-result-player-stats > div {
-    line-height: 1.15;
-  }
 }
 
 .hud-result-highlight:empty {
@@ -8931,12 +8818,6 @@ body {
   }
 }
 
-@media (max-height: 400px) {
-  .hud-result-card.with-grimoire .hud-result-crest {
-    display: none;
-  }
-}
-
 /* ---------- Grimorio conectado ---------- */
 
 /* Filtro por para qué sirve: una fila de botones bajo el título de la pestaña. */
@@ -9108,10 +8989,6 @@ body {
 
 .hud-result h2 {
   --title-h: clamp(54px, 20vh, 104px);
-}
-
-.hud-result-card.with-players h2 {
-  --title-h: clamp(46px, 15vh, 84px);
 }
 
 @media (max-height: 380px) {
@@ -9971,5 +9848,1077 @@ body {
   .camp-tour-strip.in {
     animation: none;
     transition: none;
+  }
+}
+
+/* ---------- Resultado por pasos: veredicto, la partida y lo que sigue ---------- */
+
+/*
+ * Tres pasos que ocupan la pantalla entera, uno a la vez (`data-step` en `.hud-result`): primero
+ * el veredicto con la frase de tu maestro; después la partida en pestañas, para compararla con
+ * los demás; al final el consejo al frente, con Revancha y Menú. Usan las piezas del resto del
+ * juego: el marco labrado, la textura, las pestañas del menú con su hilo y su rombo, la letra
+ * Cinzel para nombres y cifras, la cursiva para lo que explica, y la placa de bronce.
+ */
+.hud-result-verdict,
+.hud-result-match,
+.hud-result-close {
+  position: absolute;
+  inset: 0;
+  display: none;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  min-height: 0;
+}
+
+/* La partida y lo que sigue tapan la arena: lo de la ronda (vida, cinta) no se cuela detrás. */
+.hud-result[data-step="match"],
+.hud-result[data-step="close"] {
+  background:
+    radial-gradient(
+      ellipse at 50% 0%,
+      color-mix(in srgb, var(--outcome) 10%, transparent),
+      transparent 55%
+    ),
+    rgba(7, 7, 12, 0.96);
+}
+
+/* --- 1. El veredicto --- */
+
+.hud-result[data-step="verdict"] .hud-result-verdict {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  cursor: pointer;
+}
+
+.hud-result-verdict .hud-result-master {
+  max-width: min(560px, 90%);
+  margin: clamp(6px, 3vh, 16px) 0 0;
+}
+
+.hud-result-verdict .hud-result-master blockquote {
+  font-size: clamp(15px, 4.6vh, 19px);
+}
+
+.hud-result-verdict .hud-result-score {
+  margin: clamp(6px, 3vh, 14px) 0 0;
+}
+
+.hud-result-tap {
+  position: absolute;
+  bottom: var(--safe-bottom);
+  left: 0;
+  right: 0;
+  margin: 0;
+  font-family: var(--display);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-quiet);
+  animation: result-tap 2.4s ease-in-out 1.2s infinite both;
+}
+
+@keyframes result-tap {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@media (max-height: 380px) {
+  .hud-result-verdict .hud-result-crest {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+/* El título pequeño de los pasos 2 y 3: la misma letra labrada del veredicto. */
+.hud-result-mini {
+  flex: none;
+  display: block;
+  --title-h: 34px;
+  font-family: var(--display);
+  font-size: 18px;
+  letter-spacing: 0.1em;
+  color: var(--outcome);
+}
+
+/* --- 2. La partida --- */
+
+.hud-result[data-step="match"] .hud-result-match {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hud-result-match-head {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 3vw, 28px);
+  min-width: 0;
+  min-height: 40px;
+  /* Pausa queda arriba a la derecha: las pestañas no se meten debajo. */
+  padding-right: 62px;
+}
+
+.hud-result-tabs {
+  display: flex;
+  gap: clamp(14px, 3vw, 26px);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 6px;
+}
+
+.hud-result-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.hud-result-tabs[hidden] {
+  display: none;
+}
+
+/* Las pestañas del menú: Cinzel, y la elegida con un hilo dorado y su rombo. */
+#ui .hud-result-tab {
+  position: relative;
+  flex: none;
+  border: none;
+  background: none;
+  padding: 7px 0 10px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 13.5px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: var(--ink-quiet);
+  text-shadow: 0 1px 3px #000;
+  touch-action: manipulation;
+  transition: color 160ms ease;
+}
+
+#ui .hud-result-tab.selected {
+  color: var(--gold-bright);
+}
+
+#ui .hud-result-tab::after {
+  content: "";
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  bottom: 3px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  scale: 0 1;
+  transition: scale 240ms ease;
+}
+
+#ui .hud-result-tab.selected::after {
+  scale: 1 1;
+}
+
+#ui .hud-result-tab.selected::before {
+  content: "";
+  position: absolute;
+  left: calc(50% - 3px);
+  bottom: 1px;
+  width: 5px;
+  height: 5px;
+  rotate: 45deg;
+  background: var(--gold-bright);
+  box-shadow: 0 0 6px var(--gold);
+}
+
+/* El cuadro de la partida: el marco labrado de los cuadros grandes, sobre la textura. */
+.hud-result-panel {
+  --frame: 30px;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 2px 4px;
+  padding: 2px 6px;
+  overflow-y: auto;
+  border-style: solid;
+  border-image: url("/ui/marco.webp") 145 / var(--frame) / calc(var(--frame) * 0.31) stretch;
+  background:
+    linear-gradient(180deg, rgba(26, 22, 34, 0.5), rgba(7, 7, 12, 0.3)),
+    url("/ui/textura.webp") 0 0 / 192px repeat,
+    #0e0c14;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+  scrollbar-width: none;
+}
+
+.hud-result-summary {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.hud-result-summary-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: auto 0;
+}
+
+/* Con pocos magos, la tabla de cada pestaña queda al medio del cuadro y no pegada arriba. */
+.result-bars,
+.result-lanes,
+.result-spells {
+  margin: auto 0;
+}
+
+.hud-result-summary[hidden],
+.hud-result-detail-tab[hidden] {
+  display: none;
+}
+
+.hud-result-detail-tab {
+  height: 100%;
+  animation: fade-in 0.3s ease both;
+}
+
+.hud-result-match-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+
+#ui .hud-result-continue {
+  min-width: 150px;
+  min-height: 40px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.1em;
+}
+
+/* --- Cada pestaña --- */
+
+.result-tab {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  text-align: left;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.result-tab-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  background:
+    linear-gradient(90deg, rgba(216, 191, 138, 0.45), transparent 70%) left bottom / 100% 1px
+    no-repeat;
+}
+
+.result-tab-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--gold-bright);
+}
+
+.result-tab-note {
+  margin: 0;
+  font-size: 12px;
+  font-style: italic;
+  color: var(--ink-quiet);
+}
+
+/* Cada mago: un rombo de su color y su nombre en Cinzel (nunca el color solo). */
+.result-tab-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.result-tab-swatch {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 1px;
+  rotate: 45deg;
+  background: var(--team);
+  box-shadow:
+    0 0 0 1px rgba(7, 7, 12, 0.9),
+    0 0 6px color-mix(in srgb, var(--team) 60%, transparent);
+}
+
+.result-tab-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+.result-tab-who.own .result-tab-name {
+  color: var(--gold-bright);
+}
+
+/* La línea de cada ronda: un hilo de puntos con su rombo arriba. */
+.result-tab-round {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed rgba(216, 191, 138, 0.28);
+  pointer-events: none;
+}
+
+.result-tab-round-label {
+  position: absolute;
+  top: -1px;
+  left: 4px;
+  font-family: var(--display);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+}
+
+/* Daño en el tiempo: el gráfico y, al lado, las cifras de cada uno. */
+.result-tab-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: clamp(14px, 3vw, 26px);
+  flex: 1;
+  min-height: 0;
+}
+
+.result-chart-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 6px 0 0 38px;
+}
+
+.result-chart {
+  position: relative;
+  flex: 1;
+  min-height: 110px;
+  margin-bottom: 18px;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.result-chart svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.result-chart path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.result-chart-line {
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+.result-chart-line.own {
+  stroke-width: 3;
+  opacity: 1;
+  filter: drop-shadow(0 0 4px rgba(243, 223, 176, 0.35));
+}
+
+.result-chart path.result-chart-veil {
+  stroke: none;
+}
+
+.result-chart path.result-chart-veil {
+  fill: url(#result-veil);
+}
+
+.result-chart-grid {
+  stroke: rgba(216, 191, 138, 0.1);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+.result-chart-base {
+  stroke: rgba(216, 191, 138, 0.4);
+  stroke-width: 1;
+}
+
+/* Un derribo: un rombo del color de quien lo hizo, con un filo dorado. */
+.result-chart-ko {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--gold-bright);
+  background: var(--team);
+  rotate: 45deg;
+  translate: -50% -50%;
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}
+
+.result-chart-max,
+.result-chart-mid,
+.result-chart-start,
+.result-chart-end {
+  position: absolute;
+  font-family: var(--display);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--ink-quiet);
+  font-variant-numeric: tabular-nums;
+}
+
+.result-chart-max,
+.result-chart-mid {
+  right: calc(100% + 7px);
+  translate: 0 -50%;
+}
+
+.result-chart-max {
+  top: 0;
+}
+
+.result-chart-mid {
+  top: 50%;
+}
+
+.result-chart-start {
+  top: calc(100% + 4px);
+  left: 0;
+}
+
+.result-chart-end {
+  top: calc(100% + 4px);
+  right: 0;
+}
+
+.result-chart-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    var(--gold-bright) 20%,
+    var(--gold-bright) 80%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+/* El detalle al tocar: un cuadrito oscuro con filo dorado, como los avisos del juego. */
+.result-chart-tip {
+  position: absolute;
+  top: 0;
+  display: grid;
+  gap: 4px;
+  min-width: 140px;
+  padding: 7px 10px 8px;
+  border: 1px solid var(--panel-edge);
+  border-top-color: var(--gold);
+  background: linear-gradient(180deg, rgba(26, 22, 34, 0.97), rgba(10, 9, 15, 0.97));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  transform: translateX(12px);
+  pointer-events: none;
+}
+
+.result-chart-tip.left {
+  transform: translateX(calc(-100% - 12px));
+}
+
+.result-chart-tip strong {
+  font-family: var(--display);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--gold-bright);
+}
+
+.result-chart-tip-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+
+.result-chart-tip-value {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.result-chart-cursor[hidden],
+.result-chart-tip[hidden] {
+  display: none;
+}
+
+/* Las cifras al lado del gráfico, como las del Perfil: el número grande y lo demás en cursiva. */
+.result-chart-legend {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  min-width: 120px;
+  max-width: 210px;
+  margin: 0;
+  padding: 0 4px 0 16px;
+  list-style: none;
+  background:
+    linear-gradient(180deg, transparent, rgba(216, 191, 138, 0.3), transparent) left / 1px 100%
+    no-repeat;
+}
+
+.result-chart-legend li {
+  display: grid;
+  gap: 1px;
+}
+
+.result-chart-legend-numbers {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding-left: 18px;
+  font-size: 11.5px;
+  font-style: italic;
+  color: var(--ink-quiet);
+}
+
+.result-chart-legend-numbers strong {
+  font-family: var(--display);
+  font-style: normal;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.result-chart-legend li.best .result-chart-legend-numbers strong {
+  color: var(--gold-bright);
+  text-shadow: 0 0 10px rgba(243, 223, 176, 0.35);
+}
+
+/* Vida: barras comparables entre todos, con las cifras en Cinzel. */
+.result-bars {
+  display: grid;
+  grid-template-columns: minmax(72px, auto) repeat(var(--columns, 3), minmax(0, 1fr));
+  align-items: center;
+  gap: 12px 20px;
+  padding: 2px 4px 0 0;
+}
+
+.result-bars-head {
+  font-family: var(--display);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.result-bars-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.result-bars-bar {
+  position: relative;
+  flex: none;
+  min-width: 3px;
+  max-width: calc(100% - 48px);
+  height: 6px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--team) 35%, transparent), var(--team));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--team) 35%, transparent);
+}
+
+/* La punta de la barra: un rombo, como los del marcador de rondas. */
+.result-bars-bar::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: -1px;
+  width: 6px;
+  height: 6px;
+  rotate: 45deg;
+  background: var(--team);
+}
+
+.result-bars-value {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.result-bars-cell.best .result-bars-value {
+  color: var(--gold-bright);
+  text-shadow: 0 0 10px rgba(243, 223, 176, 0.35);
+}
+
+/* Bestias: una línea de tiempo por mago, con cada bestia en su medallón. */
+.result-lanes {
+  display: grid;
+  grid-template-columns: minmax(72px, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 16px;
+  padding-top: 6px;
+}
+
+.result-lane-track {
+  position: relative;
+  height: 32px;
+}
+
+.result-lane-track::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(216, 191, 138, 0.45), rgba(216, 191, 138, 0.15));
+}
+
+.result-beast {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid rgba(216, 191, 138, 0.55);
+  border-radius: 50%;
+  background: radial-gradient(circle, #1d1826, #0b0a10);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+  translate: -50% -50%;
+  --icon-size: 13px;
+}
+
+.result-beast.guardian {
+  width: 30px;
+  height: 30px;
+  border: 1.5px solid var(--gold-bright);
+  box-shadow:
+    0 0 0 2px rgba(7, 7, 12, 0.9),
+    0 0 0 3px rgba(216, 191, 138, 0.5),
+    0 0 12px rgba(243, 223, 176, 0.3);
+  --icon-size: 18px;
+}
+
+.result-beast.stolen {
+  border-color: var(--gold-bright);
+  box-shadow:
+    0 0 0 2px rgba(7, 7, 12, 0.9),
+    0 0 0 3.5px var(--gold-bright);
+}
+
+.result-lane-total {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11.5px;
+  font-style: italic;
+  color: var(--ink-quiet);
+}
+
+.result-lane-total strong {
+  font-family: var(--display);
+  font-style: normal;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.result-lanes-axis {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--display);
+  font-size: 10px;
+  color: var(--ink-quiet);
+}
+
+/* Hechizos: con qué jugó cada uno, como los favoritos del Perfil. */
+.result-spells {
+  display: grid;
+  grid-template-columns: minmax(72px, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 18px;
+  padding-top: 2px;
+}
+
+.result-spells-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  min-width: 0;
+}
+
+.result-spells-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-style: italic;
+}
+
+.result-spells-count {
+  font-family: var(--display);
+  font-style: normal;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--gold);
+}
+
+.result-spells-none {
+  font-style: italic;
+  color: var(--ink-quiet);
+}
+
+.result-spells-totals {
+  font-size: 11.5px;
+  font-style: italic;
+  color: var(--ink-quiet);
+  white-space: nowrap;
+}
+
+.result-spells-totals strong {
+  font-family: var(--display);
+  font-style: normal;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* --- 3. Lo que sigue: el consejo al frente, con Revancha y Menú --- */
+
+.hud-result[data-step="close"] .hud-result-close {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  align-items: center;
+  gap: clamp(16px, 4vw, 44px);
+}
+
+.hud-result:not(.with-counsel)[data-step="close"] .hud-result-close {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+
+/* El consejo, en un cuadro labrado: lo que el maestro quiere que leas antes de volver. */
+.hud-result-counsel {
+  --master: var(--gold);
+  --frame: 34px;
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2.5vw, 20px);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 10px 18px 14px;
+  border-style: solid;
+  border-image: url("/ui/marco.webp") 145 / var(--frame) / calc(var(--frame) * 0.31) stretch;
+  background:
+    radial-gradient(
+      ellipse at 0% 0%,
+      color-mix(in srgb, var(--master) 16%, transparent),
+      transparent 60%
+    ),
+    url("/ui/textura.webp") 0 0 / 192px repeat,
+    #0e0c14;
+  box-shadow: 0 16px 50px rgba(0, 0, 0, 0.6);
+  text-align: left;
+  scrollbar-width: none;
+  animation: fade-in 0.5s ease both;
+}
+
+.hud-result-counsel[hidden] {
+  display: none;
+}
+
+.hud-result-counsel-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* El retrato y, debajo, el nombre del maestro, en el color de su elemento. */
+.hud-result-counsel-figure {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: clamp(96px, 28vh, 132px);
+  margin: 0;
+}
+
+.hud-result-counsel-figure figcaption {
+  font-family: var(--display);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: var(--master);
+  text-shadow: 0 1px 3px #000;
+}
+
+/* El retrato del maestro, en un marco de arco con filo de su color, como un camafeo. */
+.hud-result-counsel-portrait {
+  flex: none;
+  align-self: center;
+  width: clamp(78px, 24vh, 118px);
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  object-position: center top;
+  border: 1.5px solid color-mix(in srgb, var(--master) 70%, var(--gold));
+  border-radius: 999px 999px 6px 6px;
+  background: #0b0a10;
+  box-shadow:
+    0 0 0 3px rgba(7, 7, 12, 0.85),
+    0 0 0 4px rgba(216, 191, 138, 0.45),
+    0 10px 24px rgba(0, 0, 0, 0.6),
+    0 0 18px color-mix(in srgb, var(--master) 25%, transparent);
+  animation: fade-in 0.6s ease 0.15s both;
+}
+
+/* Quién aconseja: el signo de su elemento y su nombre, sobre el separador labrado. */
+.hud-result-counsel-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: stretch;
+  padding-bottom: 15px;
+  background: url("/ui/separador.webp") left bottom / min(220px, 80%) auto no-repeat;
+  font-family: var(--display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--master);
+  --icon-size: 20px;
+}
+
+.hud-result-counsel-kicker .icon {
+  color: var(--master);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--master) 60%, transparent));
+}
+
+.hud-result-counsel-line {
+  margin: 2px 0 0;
+  font-family: var(--display);
+  font-size: clamp(18px, 5.4vh, 23px);
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: 0.02em;
+  color: var(--gold-bright);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+}
+
+.hud-result-counsel-text {
+  margin: 0;
+  font-size: 15px;
+  font-style: italic;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.hud-result-counsel-text .inline-recipe {
+  vertical-align: -0.15em;
+  margin: 0 1px;
+  font-style: normal;
+  --icon-size: 1.05em;
+}
+
+#ui .hud-result-counsel-open {
+  gap: 8px;
+  min-height: 40px;
+  margin-top: 6px;
+  padding: 4px 16px 4px 12px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+
+#ui .hud-result-counsel-open .icon {
+  --icon-size: 18px;
+}
+
+.hud-result-end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.hud-result-end .hud-result-mini {
+  --title-h: clamp(40px, 13vh, 56px);
+}
+
+.hud-result-end .hud-result-grimoire,
+.hud-result-end .hud-result-rematch {
+  margin: 0;
+}
+
+.hud-result-end .hud-result-actions {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+#ui .hud-result-end .hud-result-actions .primary,
+#ui .hud-result-end .hud-result-actions .secondary {
+  min-width: 136px;
+}
+
+/* "Ver la partida": como las entradas del menú, con su hilo y su rombo hueco. */
+#ui .hud-result-back {
+  position: relative;
+  border: none;
+  background: none;
+  padding: 6px 4px 6px 34px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: var(--ink-quiet);
+  text-shadow: 0 1px 3px #000;
+  touch-action: manipulation;
+}
+
+#ui .hud-result-back::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: 18px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold));
+}
+
+#ui .hud-result-back::after {
+  content: "";
+  position: absolute;
+  left: 20px;
+  top: calc(50% - 3px);
+  width: 5px;
+  height: 5px;
+  rotate: 45deg;
+  border: 1px solid var(--gold);
+  background: rgba(7, 7, 12, 0.8);
+}
+
+#ui .hud-result-back:active {
+  color: var(--gold-bright);
+}
+
+/* Sin la partida contada (entrenamiento) no hay a dónde volver. */
+.hud-result:not(.with-match) .hud-result-back {
+  display: none;
+}
+
+/* Otro ya pidió revancha mientras miras: un aviso discreto, arriba al centro. */
+.hud-result-call {
+  position: absolute;
+  top: var(--safe-top);
+  left: 50%;
+  margin: 0;
+  padding: 5px 14px;
+  border: 1px solid var(--gold);
+  background: linear-gradient(180deg, rgba(26, 22, 34, 0.96), rgba(10, 9, 15, 0.96));
+  color: var(--gold-bright);
+  font-family: var(--display);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: fade-in 0.4s ease both;
+}
+
+.hud-result-call[hidden] {
+  display: none;
+}
+
+/* Un celular bajo (667×375 y menos): todo un poco más apretado para que quepa sin deslizar. */
+@media (max-height: 380px) {
+  .hud-result-panel {
+    --frame: 26px;
+  }
+
+  .hud-result-mini {
+    --title-h: 30px;
+  }
+
+  #ui .hud-result-tab {
+    font-size: 12.5px;
+  }
+
+  .result-chart-legend-numbers strong {
+    font-size: 16px;
+  }
+}
+
+/* Angosto (667 de ancho): el consejo gana espacio y el retrato se achica, sin cortar el botón. */
+@media (max-width: 760px) {
+  .hud-result[data-step="close"] .hud-result-close {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
+    gap: 14px;
+  }
+
+  .hud-result-counsel {
+    padding: 8px 14px 12px;
+  }
+
+  .hud-result-counsel-portrait {
+    width: 72px;
+  }
+
+  .hud-result-counsel-figure {
+    max-width: 88px;
+  }
+
+  .hud-result-counsel-figure figcaption {
+    font-size: 10px;
+  }
+
+  .hud-result-counsel-line {
+    font-size: 17px;
+  }
+
+  .hud-result-counsel-text {
+    font-size: 14px;
+  }
+
+  #ui .hud-result-counsel-open {
+    white-space: nowrap;
+  }
+
+  .hud-result-end .hud-result-mini {
+    --title-h: 38px;
   }
 }

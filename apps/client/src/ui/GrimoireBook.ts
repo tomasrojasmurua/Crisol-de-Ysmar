@@ -94,7 +94,8 @@ const PLAN_INK = '#6b2418';
 /** La tinta de la pestaña de combos: un ocre hondo, que se lea sobre el pergamino. */
 const COMBO_INK = '#5a3a06';
 
-const colorOf = (id: ElementId): string => ELEMENTS.find((e) => e.id === id)?.color ?? '#fff';
+export const colorOf = (id: ElementId): string =>
+  ELEMENTS.find((e) => e.id === id)?.color ?? '#fff';
 
 export type GrimoireTab = ElementId | 'combos' | 'plan';
 type Tab = GrimoireTab;
@@ -172,8 +173,8 @@ export function weaveGlyphs(weave: Weave, className = 'weave-glyphs'): HTMLEleme
  * Un párrafo del maestro: cada receta marcada `[[brasa-tormenta]]` se pinta con los signos de los
  * botones de la partida, nunca con el nombre del elemento escrito.
  */
-function withRecipes(text: string): HTMLElement {
-  const p = el('p', 'grimoire-entry-text');
+export function withRecipes(text: string, className = 'grimoire-entry-text'): HTMLElement {
+  const p = el('p', className);
   text.split(/\[\[([a-z-]+)\]\]/).forEach((part, i) => {
     if (i % 2 === 0) p.append(part);
     else p.append(weaveGlyphs(part.split('-') as ElementId[], 'weave-glyphs inline-recipe'));
