@@ -337,10 +337,22 @@ export class Hud {
   }
 
   /** Aviso grande en el centro que se va solo. */
-  announce(title: string, subtitle = '', seconds = 2.4): void {
+  /**
+   * Un aviso grande arriba al centro. Con `verdict` es el cierre de una ronda: más grande y del
+   * color de quién se la llevó (dorado si tú, rojo si el rival).
+   */
+  announce(
+    title: string,
+    subtitle = '',
+    seconds = 2.4,
+    verdict: 'win' | 'loss' | 'draw' | null = null,
+  ): void {
     this.bannerTitle.textContent = title;
     this.bannerSubtitle.textContent = subtitle;
     this.banner.hidden = false;
+    this.banner.classList.toggle('verdict', verdict !== null);
+    this.banner.classList.toggle('loss', verdict === 'loss');
+    this.banner.classList.toggle('draw', verdict === 'draw');
     this.banner.classList.remove('show');
     void this.banner.offsetWidth;
     this.banner.classList.add('show');
