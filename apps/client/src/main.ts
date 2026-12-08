@@ -56,7 +56,13 @@ import type { ReplayClip } from './game/ReplayRecorder';
 import { ReplayView } from './game/ReplayView';
 import { StoryProgress } from './game/StoryProgress';
 import { DUMMY_ID, SECOND_DUMMY_ID, TrainingMatch } from './game/TrainingMatch';
-import { examSchool, GIFT_CHAPTER, Tutorial, tutorialChapters } from './game/Tutorial';
+import {
+  examSchool,
+  GIFT_CHAPTER,
+  type HudPart,
+  Tutorial,
+  tutorialChapters,
+} from './game/Tutorial';
 import { TutorialProgress } from './game/TutorialProgress';
 import { blockBrowserGestures } from './input/blockBrowserGestures';
 import { CameraDrag } from './input/CameraDrag';
@@ -1045,6 +1051,7 @@ function afterTutorialAdvance(): void {
   if (match instanceof TrainingMatch) {
     match.setDummy(tutorial.dummy);
     match.setSecondDummy(tutorial.secondDummy);
+    match.restless = tutorial.restless;
   }
   showTutorialHud();
 }
@@ -1055,10 +1062,21 @@ function afterTutorialAdvance(): void {
  * tejes de Entrenamiento no va en el tutorial, donde la guía ya dice qué tocar.
  */
 function showTutorialHud(): void {
-  controls.reveal(tutorial?.hud ?? null, tutorial?.glow ?? null);
+  guided = tutorialPress();
+  controls.reveal(tutorial?.hud ?? null, guided);
   pocketStrip.suppressed = tutorial !== null && !tutorial.showsTriad;
   pocketStrip.focused = tutorial?.step?.triad === true;
   trainingPanel.guided = tutorial !== null && !tutorial.done;
+}
+
+/** El botón que brilla ahora en el tutorial (ver `Tutorial.press`). */
+let guided: HudPart | null = null;
+
+/** El botón que toca apretar, según lo que llevas tejido en el entrenamiento. */
+function tutorialPress(): HudPart | null {
+  if (!tutorial) return null;
+  const me = match instanceof TrainingMatch ? match.player : null;
+  return tutorial.press(me?.weave ?? [], Boolean(me?.channel));
 }
 
 /** Cumpliste un paso del tutorial jugando: un ✓ y una campanita. */
@@ -1307,8 +1325,8 @@ function stepMatch(current: MatchView): void {
       stepDone();
       afterTutorialAdvance();
       tutorialCard.render();
-    } else if (tutorialCard.refreshProgress()) {
-      // Te trabaste: brilla el botón que toca.
+    } else if (tutorialCard.refreshProgress() || tutorialPress() !== guided) {
+      // Brilla el botón que toca apretar ahora: cambia con cada elemento que tejes.
       showTutorialHud();
     }
   }

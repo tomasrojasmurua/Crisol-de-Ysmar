@@ -1,6 +1,8 @@
 import {
+  COMBO_TIMING,
   COMBOS,
   type Combo,
+  type ComboStep,
   type MasterTutorial,
   masterTutorial,
   SCHOOLS,
@@ -191,6 +193,8 @@ const NOTICE_TICKS = Math.round(3 * TICK_RATE);
 
 /** Pasado este tiempo en un paso sin cumplirlo, la guía da una pista y hace brillar un botón. */
 export const STUCK_TICKS = Math.round(20 * TICK_RATE);
+/** Cuánto espera la guía el segundo hechizo de un combo antes de volver a pedir el primero. */
+const COMBO_WINDOW = Math.round(COMBO_TIMING.maxGap * TICK_RATE);
 
 /** La pista de cada tipo de paso, para quien lleva rato sin lograrlo. */
 const HINTS: Readonly<Record<Exclude<Goal['kind'], 'read'>, string>> = {
@@ -665,6 +669,9 @@ export class Tutorial {
   private speech: string | null = null;
   /** Pasos cumplidos jugando: el maestro felicita uno de cada dos. */
   private cheered = 0;
+  /** En un paso de combo, cuántos de sus hechizos ya lanzaste seguidos (y cuándo el último). */
+  private comboStage = 0;
+  private comboStageAt = 0;
 
   constructor(
     private readonly playerId: EntityId,
@@ -809,6 +816,70 @@ export class Tutorial {
     return first ?? null;
   }
 
+  /**
+   * Si los elementos descansan al instante en este paso: en el del combo de tu linaje. Ahí se
+   * aprende el orden de los dos hechizos; con el descanso de verdad, la Ceguera se pasaba antes
+   * de que Umbra volviera y el paso no salía (el descanso se enseña al tejer).
+   */
+  get restless(): boolean {
+    return this.step?.combo !== undefined;
+  }
+
+  /**
+   * El botón que toca apretar ahora, en orden: el elemento que sigue del hechizo que pide el
+   * paso, ✦ cuando ya está tejido, o la flecha si tejiste otra cosa. En un combo, el hechizo que
+   * pide es el que sigue de la cadena. Sin hechizo que pedir, el botón del paso (ver `glow`).
+   * `weave` es lo que llevas tejido; `channeling`, si un conjuro tuyo está saliendo.
+   */
+  press(weave: readonly ElementId[], channeling = false): HudPart | null {
+    const recipe = this.recipe;
+    if (!recipe) return this.glow;
+    if (channeling) return null;
+    const onRecipe = weave.every((element, i) => element === recipe[i]);
+    if (!onRecipe) return this.hud?.has('undo') === false ? null : 'undo';
+    return recipe[weave.length] ?? 'cast';
+  }
+
+  /** Los elementos, en orden, del hechizo que pide el paso ahora mismo; null si no pide uno. */
+  private get recipe(): readonly ElementId[] | null {
+    const step = this.step;
+    if (!step || step.goal.kind === 'read') return null;
+    if (step.combo) {
+      const next = step.combo.steps[this.comboStage] ?? step.combo.steps[0];
+      if (!next) return null;
+      if ('spell' in next) return SPELL_WEAVES[next.spell];
+      // "Cualquiera de Umbra": con el primer elemento basta para guiar.
+      return 'element' in next ? [next.element] : null;
+    }
+    const goal = step.goal;
+    if (goal.kind === 'release') return SPELL_WEAVES[goal.spell];
+    if (goal.kind === 'releaseAll') {
+      const missing = goal.spells.find((spell) => !this.released.has(spell));
+      return missing ? SPELL_WEAVES[missing] : null;
+    }
+    return step.spell ? SPELL_WEAVES[step.spell] : null;
+  }
+
+  /** Avanza la cadena del combo con lo que lanzaste; se corta si tardas más que el remate. */
+  private followCombo(released: readonly SpellId[]): void {
+    const steps = this.step?.combo?.steps;
+    if (!steps) return;
+    if (this.comboStage > 0 && this.ticks - this.comboStageAt > COMBO_WINDOW) this.comboStage = 0;
+    for (const spell of released) {
+      const fits = (step: ComboStep | undefined): boolean =>
+        step !== undefined &&
+        ('spell' in step
+          ? step.spell === spell
+          : 'element' in step
+            ? SPELL_WEAVES[spell].includes(step.element)
+            : true);
+      if (fits(steps[this.comboStage])) this.comboStage++;
+      else this.comboStage = fits(steps[0]) ? 1 : 0;
+      this.comboStageAt = this.ticks;
+      if (this.comboStage >= steps.length) this.comboStage = 0;
+    }
+  }
+
   private say(text: string): void {
     this.notice = text;
     this.noticeUntil = this.ticks + NOTICE_TICKS;
@@ -857,6 +928,7 @@ export class Tutorial {
       (e): e is Extract<GameEvent, { type: 'release' }> =>
         e.type === 'release' && e.wizardId === this.playerId,
     );
+    this.followCombo(mine.map((e) => e.spell));
     const sent = intents.find((i): i is Extract<Intent, { kind: 'cast' }> => i.kind === 'cast');
     if (sent) this.lastCast = sent;
     const cast = this.lastCast;
@@ -1061,6 +1133,7 @@ export class Tutorial {
     this.landBy = null;
     this.noticeUntil = -1;
     this.stepTicks = 0;
+    this.comboStage = 0;
     if (this.stepIndex >= (this.chapters[this.chapterIndex]?.steps.length ?? 0)) {
       this.nextChapter(true);
       return;
@@ -1076,6 +1149,7 @@ export class Tutorial {
     this.start = null;
     this.stepTicks = 0;
     this.noticeUntil = -1;
+    this.comboStage = 0;
     const next = this.chapterIndex + 1;
     // De corrido, el tutorial termina en el examen: Más técnicas se elige suelto.
     this.chapterIndex = this.onlyOne || this.chapters[next]?.extra ? this.chapters.length : next;
