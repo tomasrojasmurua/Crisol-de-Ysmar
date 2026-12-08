@@ -65,6 +65,11 @@ export interface MatchView {
   replayClip?(): ReplayClip | null;
   /** En red: si la Sala dice que no ves a ese rival. */
   isHidden?(id: number): boolean;
+  /**
+   * Solo la repetición: a quién encuadra la cámara junto a `player` (el blanco de la jugada).
+   * Si está, la cámara deja el hombro y muestra el intercambio de los dos.
+   */
+  cameraTarget?(): number | null;
   /** En red: cómo va la revancha; `null` si la serie no terminó. */
   rematchStatus?(): RematchStatus | null;
   /** En red: cómo anduvo la conexión en la partida (ping, colchón, cortes), en pocas líneas. */

@@ -200,6 +200,16 @@ export class MatchRenderer {
     this.view.rig.snap();
   }
 
+  /** Dónde está el blanco que encuadra la repetición (un mago o una bestia), interpolado. */
+  private exchangeTargetPos(current: MatchView, alpha: number): Vec2 | null {
+    const id = current.cameraTarget?.() ?? null;
+    if (id === null) return null;
+    const { state } = current;
+    const pos =
+      state.wizards.find((w) => w.id === id)?.pos ?? state.beasts.find((b) => b.id === id)?.pos;
+    return pos ? current.interpolated(id, pos, alpha) : null;
+  }
+
   render(current: MatchView, alpha: number, delta: number, context: FrameContext): void {
     const { rules, badges, covered } = context;
     const { view, ui, audio } = this;
@@ -213,7 +223,9 @@ export class MatchRenderer {
     };
     // Si caíste, la cámara sigue a quien miras.
     this.lastView = current;
-    const watched = this.watchedOf(current);
+    // En la repetición la cámara es de quien hizo la jugada, aunque haya caído.
+    const replaying = current.cameraTarget !== undefined;
+    const watched = replaying ? null : this.watchedOf(current);
     this.watchedId = watched?.id ?? -1;
     // Entre rondas y al final, la pantalla de Glifos o el resultado ocupan el centro.
     setHidden(this.watchBadge, watched === null || covered);
@@ -303,7 +315,12 @@ export class MatchRenderer {
         : null;
     // ✦ sin tejido usado como palanca: gira mientras el dedo siga corrido.
     if (this.input.lookRate !== 0) rig.rotate(this.input.lookRate * delta);
-    rig.update(playerPos, cameraFocus, delta, view.effects.shake);
+    if (replaying) {
+      // Repetición: quien lanza y su blanco a la vez, para que se lea el intercambio.
+      rig.frameExchange(playerPos, this.exchangeTargetPos(current, alpha), delta);
+    } else {
+      rig.update(playerPos, cameraFocus, delta, view.effects.shake);
+    }
     ui.controls.dueling = duel;
     const forward = rig.forward();
     WizardView.viewYaw = Math.atan2(-forward.x, -forward.z);

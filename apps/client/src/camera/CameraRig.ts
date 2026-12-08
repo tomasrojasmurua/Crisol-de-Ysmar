@@ -36,6 +36,37 @@ const MANUAL_FOLLOW_RATE = 22;
 const MANUAL_FOLLOW_SECONDS = 0.25;
 const ORIGIN = new THREE.Vector2(0, 0);
 
+/**
+ * Repetición: la cámara mira el intercambio de costado, con quien lanza y su blanco a la vista.
+ * Cuánto se corre de la línea entre los dos (radianes, ~50°): de frente uno tapa al otro; de
+ * costado del todo se pierde quién está más cerca.
+ */
+const EXCHANGE_SIDE = 0.87;
+/** Cuánto mira hacia abajo (radianes, ~34°). */
+const EXCHANGE_PITCH = 0.6;
+/** La distancia más corta y la más larga al centro del intercambio, en metros. */
+const EXCHANGE_MIN_DISTANCE = 9;
+const EXCHANGE_MAX_DISTANCE = 42;
+const EXCHANGE_DISTANCE_STEP = 0.5;
+/** Más cerca que esto no hay intercambio que mostrar: se mira sobre el hombro. */
+const EXCHANGE_MIN_GAP = 1;
+/**
+ * Dónde tienen que quedar los dos magos (de los pies a la cabeza) en la pantalla, de -1 a 1:
+ * abajo está la tarjeta de la jugada y arriba el rótulo, así que la franja útil va algo alta.
+ */
+const EXCHANGE_SAFE_X = 0.78;
+const EXCHANGE_SAFE_BOTTOM = -0.42;
+const EXCHANGE_SAFE_TOP = 0.72;
+/**
+ * Para que el intercambio quede algo arriba del centro (sobre la tarjeta), la cámara apunta un
+ * poco por debajo de él: esta fracción de la distancia, en metros hacia abajo.
+ */
+const EXCHANGE_LIFT = 0.09;
+/** Alto de un mago, para que entre la cabeza y no solo los pies. */
+const WIZARD_HEIGHT = 2;
+/** Qué tan rápido se acomoda: suave, para que un cambio de blanco no dé un tirón. */
+const EXCHANGE_FOLLOW_RATE = 3;
+
 /** Lo que sigue la cámara este cuadro. */
 export interface CameraFocus {
   readonly id: number;
@@ -81,6 +112,11 @@ export class CameraRig {
    * ese rato, el mago sigue yendo hacia donde iba.
    */
   private moveBasis: THREE.Vector2 | null = null;
+  /** Repetición: de qué lado del intercambio está la cámara (1 o -1), para no saltar al otro. */
+  private exchangeSide = 0;
+  /** Para probar el encuadre de la repetición sin mover la cámara de verdad. */
+  private probe: THREE.PerspectiveCamera | null = null;
+  private readonly probePoint = new THREE.Vector3();
 
   constructor(readonly camera: THREE.PerspectiveCamera) {}
 
@@ -127,6 +163,83 @@ export class CameraRig {
       this.camera.position.x += (Math.random() - 0.5) * amount;
       this.camera.position.y += (Math.random() - 0.5) * amount;
     }
+  }
+
+  /**
+   * Repetición: encuadra a quien lanza y a su blanco a la vez, mirando el intercambio de costado
+   * y desde arriba, lo bastante lejos para que los dos queden enteros sobre la tarjeta de la
+   * jugada. Sin blanco (o pegados) vuelve a la cámara sobre el hombro.
+   */
+  frameExchange(caster: Vec2, target: Vec2 | null, deltaSeconds: number): void {
+    const gap = target ? Math.hypot(target.x - caster.x, target.z - caster.z) : 0;
+    if (!target || gap < EXCHANGE_MIN_GAP) {
+      this.exchangeSide = 0;
+      this.update(caster, null, deltaSeconds);
+      return;
+    }
+    const along = { x: (target.x - caster.x) / gap, z: (target.z - caster.z) / gap };
+    const center = { x: (caster.x + target.x) / 2, z: (caster.z + target.z) / 2 };
+    if (this.exchangeSide === 0) {
+      // El lado más cerca de donde ya está la cámara: así no cruza la arena al empezar.
+      const toCamera = {
+        x: this.camera.position.x - center.x,
+        z: this.camera.position.z - center.z,
+      };
+      const cross = along.x * toCamera.z - along.z * toCamera.x;
+      this.exchangeSide = this.initialized && cross < 0 ? -1 : 1;
+    }
+    // La cámara queda detrás de quien lanza, corrida hacia un costado de la línea.
+    const angle = this.exchangeSide * EXCHANGE_SIDE;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const view = { x: along.x * cos - along.z * sin, z: along.x * sin + along.z * cos };
+    const look = new THREE.Vector3(center.x, WIZARD_HEIGHT / 2, center.z);
+    const aim = new THREE.Vector3();
+    const probe = this.probeCamera();
+    let distance = EXCHANGE_MIN_DISTANCE;
+    for (; distance < EXCHANGE_MAX_DISTANCE; distance += EXCHANGE_DISTANCE_STEP) {
+      this.placeExchange(probe.position, look, view, distance);
+      probe.lookAt(aim.copy(look).setY(look.y - EXCHANGE_LIFT * distance));
+      probe.updateMatrixWorld();
+      if (this.fits(probe, caster) && this.fits(probe, target)) break;
+    }
+    this.placeExchange(this.desiredPosition, look, view, distance);
+    this.desiredLook.copy(look).setY(look.y - EXCHANGE_LIFT * distance);
+    this.heading = new THREE.Vector2(view.x, view.z);
+    this.dueling = false;
+    this.blendTowards(deltaSeconds, EXCHANGE_FOLLOW_RATE);
+  }
+
+  private placeExchange(
+    out: THREE.Vector3,
+    look: THREE.Vector3,
+    view: { x: number; z: number },
+    distance: number,
+  ): void {
+    const flat = Math.cos(EXCHANGE_PITCH) * distance;
+    out.set(
+      look.x - view.x * flat,
+      look.y + Math.sin(EXCHANGE_PITCH) * distance,
+      look.z - view.z * flat,
+    );
+  }
+
+  private probeCamera(): THREE.PerspectiveCamera {
+    if (!this.probe) this.probe = this.camera.clone();
+    this.probe.fov = this.camera.fov;
+    this.probe.aspect = this.camera.aspect;
+    this.probe.updateProjectionMatrix();
+    return this.probe;
+  }
+
+  /** Si un mago (pies y cabeza) entra en la franja útil de la pantalla. */
+  private fits(probe: THREE.PerspectiveCamera, at: Vec2): boolean {
+    for (const height of [0, WIZARD_HEIGHT]) {
+      const p = this.probePoint.set(at.x, height, at.z).project(probe);
+      if (Math.abs(p.x) > EXCHANGE_SAFE_X) return false;
+      if (p.y < EXCHANGE_SAFE_BOTTOM || p.y > EXCHANGE_SAFE_TOP) return false;
+    }
+    return true;
   }
 
   /** Duelo: el rival siempre al frente, sin margen y sin esperar. */
@@ -179,6 +292,7 @@ export class CameraRig {
     this.turning = false;
     this.dueling = false;
     this.moveBasis = null;
+    this.exchangeSide = 0;
   }
 
   private blendTowards(deltaSeconds: number, rate: number): void {

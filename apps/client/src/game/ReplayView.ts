@@ -25,6 +25,8 @@ export class ReplayView implements MatchView {
   /** Pasos de reloj quieta al final. */
   private held = 0;
   readonly playerId: number;
+  /** A quién encuadra la cámara junto a quien lanza, paso guardado por paso guardado. */
+  private readonly targets: readonly (number | null)[];
 
   constructor(
     private readonly clip: ReplayClip,
@@ -32,6 +34,7 @@ export class ReplayView implements MatchView {
   ) {
     // El desenlace (sin jugada elegida) se ve desde tu mago, como la partida.
     this.playerId = clip.highlight?.wizardId ?? source.playerId;
+    this.targets = exchangeTargets(clip.frames, this.playerId);
   }
 
   get options(): MatchView['options'] {
@@ -130,7 +133,60 @@ export class ReplayView implements MatchView {
     return { x: from.x + (current.x - from.x) * t, z: from.z + (current.z - from.z) * t };
   }
 
+  cameraTarget(): number | null {
+    return this.targets[this.index] ?? null;
+  }
+
   isHidden(id: number): boolean {
     return this.frame.hidden.includes(id);
   }
+}
+
+/**
+ * Con quién se ve el intercambio en cada paso guardado: el próximo a quien golpea quien lanza
+ * (así la cámara ya lo encuadra mientras el hechizo vuela) y, después del último golpe, ese
+ * mismo. Cuentan los magos (la jugada es contra ellos); una bestia solo si no golpeó a ningún
+ * mago. Si quien lanza no golpeó a nadie (un desenlace en que caíste), el que lo golpeó a él.
+ */
+export function exchangeTargets(
+  frames: readonly ReplayFrame[],
+  casterId: number,
+): (number | null)[] {
+  const isWizard = (frame: ReplayFrame, id: number): boolean =>
+    frame.state.wizards.some((w) => w.id === id);
+  const hitBy =
+    (wizardsOnly: boolean) =>
+    (frame: ReplayFrame): number | null => {
+      let found: number | null = null;
+      for (const event of frame.state.events) {
+        if (event.type !== 'hit' || event.amount <= 0) continue;
+        if (event.sourceId !== casterId || event.targetId === casterId) continue;
+        if (!wizardsOnly || isWizard(frame, event.targetId)) found = event.targetId;
+      }
+      return found;
+    };
+  const hitOn = (frame: ReplayFrame): number | null => {
+    let found: number | null = null;
+    for (const event of frame.state.events) {
+      if (event.type !== 'hit' || event.amount <= 0) continue;
+      if (event.targetId === casterId && event.sourceId !== casterId) found = event.sourceId;
+    }
+    return found;
+  };
+  let marks = frames.map(hitBy(true));
+  if (marks.every((id) => id === null)) marks = frames.map(hitBy(false));
+  if (marks.every((id) => id === null)) marks = frames.map(hitOn);
+  const targets: (number | null)[] = new Array(frames.length).fill(null);
+  let next: number | null = null;
+  for (let i = frames.length - 1; i >= 0; i--) {
+    next = marks[i] ?? next;
+    targets[i] = next;
+  }
+  // Después del último golpe sigue encuadrado el último blanco.
+  let last: number | null = null;
+  for (let i = 0; i < frames.length; i++) {
+    last = marks[i] ?? last;
+    if (targets[i] === null) targets[i] = last;
+  }
+  return targets;
 }
