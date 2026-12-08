@@ -197,6 +197,19 @@ export class BattlePlans {
     this.save();
   }
 
+  /**
+   * El tutorial te regala el combo de tu linaje: si tu primera tríada todavía no lleva ninguna
+   * seguidilla, va en su última casilla (la que el linaje deja para él). Devuelve si lo puso.
+   */
+  placeGift(combo: Combo): boolean {
+    const first = this.list[0] ?? EMPTY;
+    if (PLAN_MOMENTS.some((m) => first[m]?.kind === 'combo')) return false;
+    this.list = [{ ...first, finish: { kind: 'combo', combo } }, ...this.list.slice(1)];
+    this.fresh = false;
+    this.save();
+    return true;
+  }
+
   private save(): void {
     const plans = this.list.map((plan) => {
       const out: Record<string, SavedSlot> = {};

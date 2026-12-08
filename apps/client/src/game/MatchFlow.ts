@@ -1,4 +1,11 @@
-import { ALL_WEAVES, type Combo, ELEMENTS, NO_OMEN, spellName } from '@crisol/content';
+import {
+  ALL_WEAVES,
+  type Combo,
+  ELEMENTS,
+  masterTutorial,
+  NO_OMEN,
+  spellName,
+} from '@crisol/content';
 import {
   type ElementId,
   favoriteSpell,
@@ -383,7 +390,7 @@ export class MatchFlow {
       const school = this.deps.school();
       // En la Historia, lo que dicen los maestros va en las escenas.
       const story = current.options.story;
-      const master =
+      let master =
         school && !story
           ? masterQuote(
               school,
@@ -393,6 +400,14 @@ export class MatchFlow {
               Math.random(),
             )
           : undefined;
+      // Si perdiste el examen del tutorial, el maestro te anima a repetirlo (sin castigo).
+      if (master && school && current.options.exam && outcome !== 'win') {
+        master = {
+          ...master,
+          line: masterTutorial(school).exam.retry,
+          voice: `voice.${school}.examRetry`,
+        };
+      }
       // El Crisol dice el resultado y, cuando termina, tu maestro lo comenta.
       this.deps.audio.say(
         `voice.crisol.${outcome === 'win' ? 'victory' : outcome === 'loss' ? 'defeat' : 'draw'}`,

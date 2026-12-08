@@ -329,28 +329,67 @@ cuenta pendiente de Vesk y Madre Musgo (los dos rivales se buscan entre ellos: `
 
 ## Tutorial
 
-En Entrenamiento, por capítulos que se pueden repetir (`apps/client/src/game/Tutorial.ts`), armados
-para el linaje del jugador: el duelo, moverse, la cámara (mirar, fijar, saltar entre rivales,
-soltar), tu elemento (su básico, deshacer y el descanso), tejer los hechizos del linaje, el Gran
-hechizo (si el linaje trae uno), esquivar con Paso, apuntar, el combo del linaje (que se
-entrega al Grimorio), el Grimorio y un examen contra un Aprendiz del linaje siguiente que solo
-teje su set. "Más técnicas" (choque y meteoro, estados y reacciones) quedan como capítulos
-opcionales en Entrenamiento. La primera vez parte del principio; después se elige el capítulo.
+Lo guía **el maestro de tu aldea** (Vesk, Iskel, Dorn, Madre Musgo o el Velado), con su retrato
+de la Historia y su forma de hablar. Las órdenes son iguales para todos (la claridad primero); el
+maestro pone la personalidad: te recibe, abre y cierra cada lección, te felicita de vez en cuando
+y te da la pista cuando te trabas. Sus frases están en `packages/content/src/masterTutorial.ts`
+(por ahora solo texto; las voces vendrán después). Su cara va recortada y centrada en los círculos
+(`public/historia/caras`) y la bienvenida usa su cuadro entero, con su vela, de fondo y
+moviéndose lento como las ilustraciones de la Historia (`public/historia/maestros`); los dos
+salen de los originales en los archivos del proyecto.
+
+En Entrenamiento, por capítulos que se pueden repetir (`apps/client/src/game/Tutorial.ts`),
+armados para el linaje del jugador:
+
+1. **Tu maestro:** una escena con su cuadro de fondo y la franja de diálogo de la Historia (su nombre, sin otra cara), tres
+   líneas que avanzan con un toque: quién es, qué es el Crisol y cómo se gana (2 rondas).
+2. **Moverse**, 3. **La cámara** (mirar y fijar; girar a mano suelta), 4. **Tu elemento** (su
+   básico, deshacer y el descanso), 5. **Tejer** (los hechizos del linaje y su Gran hechizo),
+   6. **Tu tríada** (la franja bajo tu vida brilla y se lanza un hechizo leyendo su receta ahí, sin
+   que la guía la repita), 7. **Esquivar** con Paso, 8. **Apuntar**, 9. **Tu combo** (se entrega
+   al Grimorio y va a la última casilla de tu primera tríada) y 10. el **Examen**: "Al Crisol" deja
+   el muñeco y entra a tu primera partida de verdad, un duelo al mejor de 3 en la plaza contra un
+   Aprendiz del linaje siguiente que solo teje su set (con su Afinidad y sin Presagio), con su
+   pantalla de carga, sus rondas, sus Glifos y el resultado con el consejo de tu maestro. El
+   maestro habla arriba al centro la primera vez que pasa cada cosa (al empezar, al elegir Glifo
+   y en la muerte súbita; `game/examCoach.ts`). Si pierdes, su frase te anima y Revancha lo
+   repite; el tutorial queda hecho al ganarla.
+
+Al volver al menú tras ganar el examen, **el maestro recorre el campamento** (`ui/CampTour.ts`,
+una sola vez, `crisol.tutorial.recorrido`): Entrar al Crisol con sus modos y dificultad, Partida
+rápida, Con amigos, Historia, Grimorio (y su cinta Tu tríada), Entrenamiento y tu hechicero
+(Perfil y Vestidor). Lo demás se oscurece y no se toca; lo nombrado queda en un marco dorado y
+la franja del maestro va del lado contrario (arriba si abajo lo pisaría). Termina con Entrar al
+Crisol iluminado y su despedida. La primera vez, el Vestidor muestra solo nombre y aspecto (la
+Afinidad la fija el linaje) y una línea con lo que viene después.
+
+"Más técnicas" (varios rivales: saltar con el botón de duelo y soltar; choque y meteoro; estados
+y reacciones) quedan como capítulos opcionales. La primera vez parte del principio; después se
+elige el capítulo. Tu primera tríada se arma con lo del linaje apenas lo eliges.
 
 La barra de botones se abre de a poco: al empezar solo hay movimiento y cámara; cada elemento,
-✦, deshacer y el botón de duelo aparecen con un destello en el paso que los usa, y el botón del
-que habla la guía brilla. Cada nombre de elemento en la guía lleva su ícono. En entrenamiento y
-tutorial siempre se ven números de daño rojos, pequeños y breves (y palabras como Atrapado o Ciego
-para los estados); en partidas son una opción de Pausa.
+✦ y deshacer aparecen con un destello en el paso que los usa, y el botón del que habla la guía
+brilla. La tríada aparece recién en su lección (antes mostraría recetas con botones que todavía
+no están) y el detalle de lo que tejes de Entrenamiento no se ve mientras la guía habla. Cada
+nombre de elemento en la guía lleva su ícono. En entrenamiento y tutorial siempre se ven números
+de daño; en partidas son una opción de Pausa.
+
+**A prueba de novatos.** En los pasos de gesto (caminar, girar la cámara, tocar al muñeco,
+arrastrar ✦, mantenerlo y arrastrar) un dedo de luz lo dibuja en su lugar hasta que lo logras: la
+mitad izquierda, el centro, sobre el muñeco o sobre ✦. La guía no tiene "Saltar capítulo" (se
+tocaba sin querer); para dejar el tutorial está Salir, y al volver se elige el capítulo. El aviso
+de "Tu celular va a 30 cuadros" espera a que termine el tutorial.
 
 Los pasos que se hacen jugando piden hechizos y combos concretos (los del linaje), no "cualquiera", para no adelantar el resto del Grimorio. La guía va
-arriba al centro y casi siempre recogida en una línea: la orden corta, los signos y la cuenta. Cada
-paso nuevo aparece desplegado con la explicación y se recoge solo al empezar a jugar o a los 6 s;
-tocar la línea la despliega. Los pasos de solo leer quedan desplegados con su botón Siguiente.
-En "La cámara" el muñeco se acerca a tiro para poder fijarlo, y en "Saltar entre rivales" aparece
-un segundo muñeco a su lado que se va al terminar el capítulo (fuera de esa parte está caído,
-escondido y en su propio equipo, así nada lo apunta). En "Defenderse" el muñeco muestra la Brasa medio segundo antes de soltar la Chispa y la lanza a
-donde estás, sin adelantarse: así se esquiva caminando, como se enseña.
+arriba al centro y casi siempre recogida en una línea: el retrato chico del maestro, la orden
+corta, los signos y la cuenta. Cada paso nuevo aparece desplegado con lo que dice el maestro (en
+cursiva) y la explicación, y se recoge solo al empezar a jugar; tocar la línea la despliega. Los
+pasos de solo leer quedan desplegados con su botón Siguiente. Lo que dice el maestro al cumplir
+un paso sale un momento bajo la guía. En "Varios rivales" aparece un segundo muñeco junto al
+primero que se va al terminar el capítulo (fuera de esa parte está caído, escondido y en su propio
+equipo, así nada lo apunta). En "Esquivar" el muñeco muestra la Brasa medio segundo antes de
+soltar la Chispa y la lanza a donde estás, sin adelantarse: así se esquiva caminando, como se
+enseña.
 
 ## Vestidor
 

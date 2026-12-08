@@ -84,6 +84,13 @@ export class WorldLabels {
     this.layer.hidden = !value;
   }
 
+  /** Dónde se ve en pantalla la cabeza de un mago (sobre ella va su nombre); null si no se ve. */
+  screenOf(id: number): { readonly x: number; readonly y: number } | null {
+    return this.onScreen.get(id) ?? null;
+  }
+
+  private readonly onScreen = new Map<number, { readonly x: number; readonly y: number }>();
+
   update(
     state: MatchState,
     positionOf: (id: number, current: Vec2) => Vec2,
@@ -105,6 +112,8 @@ export class WorldLabels {
       const x = ((this.projected.x + 1) / 2) * width;
       const y = ((1 - this.projected.y) / 2) * height;
       const onScreen = !behind && x > 0 && x < width && y > 0 && y < height;
+      if (onScreen && wizard.hp > 0) this.onScreen.set(wizard.id, { x, y });
+      else this.onScreen.delete(wizard.id);
       // A un rival escondido en la jungla no se le ve el nombre a través de los árboles.
       const hidden = wizard.team !== playerTeam && !seen.has(wizard.id);
 

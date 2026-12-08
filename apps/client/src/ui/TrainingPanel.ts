@@ -66,6 +66,14 @@ export class TrainingPanel {
    * En el tutorial los elementos descansan de verdad (es parte de lo que enseña), así que no se
    * ofrece "Sin cansancio".
    */
+  /**
+   * Mientras el tutorial guía, el detalle de lo que tejes no se ve: la guía ya dice qué tocar y
+   * en los primeros pasos hablaría de ✦ antes de que exista.
+   */
+  set guided(on: boolean) {
+    this.spell.classList.toggle('guided', on);
+  }
+
   set tutorial(on: boolean) {
     query(this.bar, '.training-title').textContent = on ? 'Tutorial' : 'Entrenamiento';
     query(this.bar, '.training-rest').hidden = on;

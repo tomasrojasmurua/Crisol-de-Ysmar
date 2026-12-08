@@ -67,6 +67,11 @@ export interface MatchOptions {
   readonly botLevel: BotLevel;
   /** Un combate de la Historia: fija el Presagio y quién es cada mago de la IA. */
   readonly story?: StoryFight | undefined;
+  /**
+   * El examen del tutorial: tu primera partida de verdad, sin Presagio, contra un Aprendiz que
+   * solo teje el set de este Linaje (con su Afinidad).
+   */
+  readonly exam?: { readonly rival: ElementId } | undefined;
 }
 
 export type MatchStage =
@@ -132,7 +137,8 @@ export class LocalMatch implements MatchView {
     const randomOmen = OMENS[this.rng.int(0, OMENS.length - 1)] ?? (OMENS[0] as Omen);
     const story = options.story;
     // En la Historia el Presagio es parte del reto: el fijado, o ninguno.
-    const fixedOmen = story ? story.omenId : undefined;
+    // En el examen del tutorial, sin Presagio: la primera partida, sin reglas extra.
+    const fixedOmen = story ? story.omenId : options.exam ? null : undefined;
     this.omen = fixedOmen === undefined ? randomOmen : fixedOmen ? omenById(fixedOmen) : NO_OMEN;
     const total = playerCount(options.mode);
     for (let id = 1; id <= total; id++) {
@@ -140,6 +146,10 @@ export class LocalMatch implements MatchView {
       this.affinities.set(id, id === PLAYER_ID ? options.affinity : random);
     }
     if (story) this.seatStory(story, seed);
+    const exam = options.exam;
+    if (exam) {
+      for (let id = 1; id <= total; id++) if (id !== PLAYER_ID) this.affinities.set(id, exam.rival);
+    }
     this.state = this.startRound();
     this.stats = createMatchStats(this.state.wizards.map((w) => w.id));
   }
@@ -355,6 +365,8 @@ export class LocalMatch implements MatchView {
         ...(focus !== undefined ? { focus } : {}),
       };
     }
+    const exam = this.options.exam;
+    if (exam) return { ...base, spellbook: schoolSpellbook(exam.rival) };
     return base;
   }
 

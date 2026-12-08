@@ -1,9 +1,11 @@
 import {
   ARCHETYPES,
+  COMBOS,
   DEFAULT_LOOK,
   DUEL_RULES,
   GAME_RULES,
   masterOf,
+  masterTutorial,
   NO_OMEN,
   PLAZA_ARENA_RADIUS,
   rulesForMode,
@@ -22,6 +24,7 @@ import {
   roundPhase,
   SeededRng,
   SPELL_WEAVES,
+  spellOf,
 } from '@crisol/core';
 import {
   isValidRoomCode,
@@ -35,6 +38,7 @@ import { ComboLog } from './game/ComboLog';
 import { castOf, type OtherWizard, ownLook } from './game/cast';
 import { Diagnostics } from './game/Diagnostics';
 import { readDamageNumbers, saveDamageNumbers } from './game/damageNumbers';
+import { ExamCoach } from './game/examCoach';
 import { Grimoire } from './game/Grimoire';
 import { GrimoireSeen, writtenPages } from './game/GrimoireSeen';
 import { HitFeedback } from './game/HitFeedback';
@@ -86,6 +90,7 @@ import {
 } from './render/wizard/SkinnedWizard';
 import { BackupSheet } from './ui/BackupSheet';
 import { BlindVeil } from './ui/BlindVeil';
+import { CampTour } from './ui/CampTour';
 import { ComboCallouts } from './ui/ComboCallouts';
 import { GlyphPicker } from './ui/GlyphPicker';
 import { GrimoireBook, type GrimoireOpening } from './ui/GrimoireBook';
@@ -93,6 +98,7 @@ import type { HighlightView } from './ui/HighlightCard';
 import { Hud, PHASE_NAMES, type WizardBadge } from './ui/Hud';
 import { HurtEdge } from './ui/HurtEdge';
 import { Lobby } from './ui/Lobby';
+import { MasterBubble } from './ui/MasterBubble';
 import { MatchLoading } from './ui/MatchLoading';
 import { Menu } from './ui/Menu';
 import { Minimap } from './ui/Minimap';
@@ -302,8 +308,15 @@ const trainingChooser = new TrainingChooser(
       ? startTraining({ chapter: choice.chapter, onlyOne: choice.onlyOne })
       : startTraining(),
   (chapterId) => tutorialProgress.has(chapterId),
-  () => tutorialChapters(profile.school ?? 'brasa'),
+  () => schoolChapters(),
 );
+
+/** Los capítulos del tutorial de tu linaje, con el primer hechizo de tu tríada para leerlo. */
+function schoolChapters() {
+  const first = plans.filled.find((f) => f.slot.kind === 'spell')?.slot;
+  const triadSpell = first?.kind === 'spell' ? spellOf(first.weave) : null;
+  return tutorialChapters(profile.school ?? 'brasa', triadSpell);
+}
 const schoolPicker = new SchoolPicker(
   uiRoot,
   (school) => chooseSchool(school),
@@ -321,6 +334,42 @@ const tutorialCard = new TutorialCard(
 );
 /** El tutorial en curso, si el entrenamiento es el tutorial. */
 let tutorial: Tutorial | null = null;
+/** El maestro que habla en el examen del tutorial (tu primera partida de verdad). */
+const masterBubble = new MasterBubble(uiRoot);
+/** Qué dice el maestro en el examen y cuándo; null fuera del examen. */
+let examCoach: ExamCoach | null = null;
+/** El recorrido del campamento: el maestro muestra el menú tras ganar el examen. */
+const campTour = new CampTour(uiRoot, () => uiRoot);
+/** Si el recorrido del campamento espera (`pendiente`) o ya se hizo (`hecho`). */
+const TOUR_KEY = 'crisol.tutorial.recorrido';
+/** Lo que tarda en empezar el recorrido: que el menú termine de entrar. */
+const TOUR_DELAY_MS = 1400;
+
+function tourState(): string | null {
+  try {
+    return localStorage.getItem(TOUR_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function setTourState(value: 'pendiente' | 'hecho'): void {
+  try {
+    localStorage.setItem(TOUR_KEY, value);
+  } catch {
+    // Sin almacenamiento (modo privado): el recorrido se podría repetir, nada más.
+  }
+}
+
+/** De vuelta en el menú tras ganar el examen: el maestro lo muestra, una sola vez. */
+function maybeStartTour(): void {
+  if (tourState() !== 'pendiente' || !profile.school) return;
+  const school = profile.school;
+  window.setTimeout(() => {
+    if (!menu.shown || campTour.open || match !== null) return;
+    campTour.start(school, () => setTourState('hecho'));
+  }, TOUR_DELAY_MS);
+}
 const lobby = new Lobby(
   uiRoot,
   () => void createRoom(),
@@ -578,6 +627,8 @@ function useRules(next: GameRules): void {
 let backToGrimoire = false;
 
 function showMenu(): void {
+  masterBubble.hide();
+  examCoach = null;
   // Salir a propósito de una sala: al recargar ya no se vuelve sola.
   if (net) leftRoom();
   net?.close();
@@ -600,6 +651,7 @@ function showMenu(): void {
     backToGrimoire = false;
     openGrimoire({ resume: true });
   }
+  maybeStartTour();
 }
 
 /** La Historia de tu Linaje, armada la primera vez que se pide. */
@@ -783,6 +835,8 @@ function closeOverlays(): void {
 function chooseSchool(school: ElementId): void {
   profile = { ...profile, school, affinity: school };
   saveProfile(profile);
+  // Tu primera tríada sale de tu linaje: el tutorial te enseña a leerla.
+  plans.seed(schoolOf(school), (combo) => comboLog.isUnlocked(combo));
   screens.refreshIdentity(profile, grimoire);
   refreshStory();
   if (pendingInvite) {
@@ -838,6 +892,8 @@ function loadMatch(current: MatchView, origin: LoadingOrigin): void {
 /** Contra la IA. */
 function startMatch(options: MatchOptions): void {
   enterImmersive();
+  if (!options.exam) examCoach = null;
+  masterBubble.hide();
   const seed = (Math.random() * 2 ** 32) >>> 0;
   // En la Historia, el combate dice si es en la plaza o en la jungla.
   const arena = options.story?.arena;
@@ -903,17 +959,42 @@ function startTraining(lesson?: { readonly chapter: number; readonly onlyOne: bo
     tutorial = new Tutorial(
       current.playerId,
       DUMMY_ID,
-      tutorialChapters(school),
+      schoolChapters(),
       lesson.chapter,
       lesson.onlyOne,
     );
+    tutorial.master = masterTutorial(school);
     current.examSpellbook = schoolSpellbook(examSchool(school).element);
     current.setDummy(tutorial.dummy);
     current.setSecondDummy(tutorial.secondDummy);
-    tutorialCard.show(tutorial);
+    tutorialCard.show(tutorial, school);
   }
   showTutorialHud();
   obstacles.invalidate();
+}
+
+/**
+ * El examen del tutorial: deja el muñeco y entra a tu primera partida de verdad, un duelo al
+ * mejor de 3 en la plaza contra un Aprendiz del linaje siguiente que solo teje su set, con su
+ * pantalla de carga, sus rondas, sus Glifos y su resultado (con el consejo de tu maestro). El
+ * maestro comenta la primera vez que pasa cada cosa. Si pierdes, Revancha lo repite.
+ */
+function startExam(): void {
+  const school = profile.school ?? 'brasa';
+  // Lo que se aprendió hasta aquí queda guardado (y el combo, regalado) antes de salir.
+  for (const chapterId of tutorial?.finished ?? []) {
+    if (chapterId !== 'examen') tutorialProgress.add(chapterId);
+  }
+  endTutorial();
+  trainingPanel.visible = false;
+  examCoach = new ExamCoach(masterTutorial(school).exam);
+  startMatch({
+    mode: { kind: 'duel' },
+    deathRule: 'out',
+    affinity: profile.affinity,
+    botLevel: 'apprentice',
+    exam: { rival: examSchool(school).element },
+  });
 }
 
 /** Terminado el tutorial, seguir practicando con el mismo muñeco (otra vez quieto). */
@@ -933,15 +1014,25 @@ function freePlay(): void {
  */
 function afterTutorialAdvance(): void {
   if (!tutorial) return;
+  // El paso del examen lleva a la partida de verdad: queda hecho recién al ganarla.
+  if (tutorial.finished.includes('examen')) {
+    startExam();
+    return;
+  }
   for (const chapterId of tutorial.finished) {
     if (tutorialProgress.has(chapterId)) continue;
     tutorialProgress.add(chapterId);
     const gift = profile.school ? schoolOf(profile.school).combo : null;
     if (chapterId === GIFT_CHAPTER && gift && !comboLog.isGifted(gift)) {
       comboLog.gift(gift);
+      const combo = COMBOS.find((c) => c.id === gift);
+      if (combo) plans.placeGift(combo);
       audio.discover();
     }
   }
+  // El maestro cierra la lección (o felicita): un momento bajo la guía.
+  const line = tutorial.takeSpeech();
+  if (line) tutorialCard.speak(line);
   if (match instanceof TrainingMatch) {
     match.setDummy(tutorial.dummy);
     match.setSecondDummy(tutorial.secondDummy);
@@ -949,9 +1040,16 @@ function afterTutorialAdvance(): void {
   showTutorialHud();
 }
 
-/** La barra de botones que deja ver el tutorial y el botón que brilla (sin tutorial: todo). */
+/**
+ * La barra de botones que deja ver el tutorial y el botón que brilla (sin tutorial: todo). La
+ * tríada aparece desde su lección y brilla cuando el maestro la señala; el detalle de lo que
+ * tejes de Entrenamiento no va en el tutorial, donde la guía ya dice qué tocar.
+ */
 function showTutorialHud(): void {
   controls.reveal(tutorial?.hud ?? null, tutorial?.glow ?? null);
+  pocketStrip.suppressed = tutorial !== null && !tutorial.showsTriad;
+  pocketStrip.focused = tutorial?.step?.triad === true;
+  trainingPanel.guided = tutorial !== null && !tutorial.done;
 }
 
 /** Cumpliste un paso del tutorial jugando: un ✓ y una campanita. */
@@ -1153,6 +1251,10 @@ let capNoticeShown = false;
 
 /** Dibuja la partida en curso con lo que cambia de partida en partida. */
 function renderMatch(current: MatchView, alpha: number, delta: number): void {
+  if (examCoach && current instanceof LocalMatch) {
+    const line = examCoach.onFrame(current.stage.kind);
+    if (line) masterBubble.say(profile.school ?? 'brasa', line);
+  }
   matchRenderer.render(current, alpha, delta, {
     rules,
     badges,
@@ -1171,6 +1273,17 @@ function stepMatch(current: MatchView): void {
   view.effects.onEvents(events, current.state, (id) => view.creatures.positionOf(id));
   flow.announce(events, current, badges, rules);
   audio.onEvents(events, current.state);
+  if (examCoach && current instanceof LocalMatch && current.options.exam) {
+    const line = examCoach.onStep(events, current.stage.kind);
+    if (line) masterBubble.say(profile.school ?? 'brasa', line);
+    // Ganar el examen cierra el tutorial.
+    const won = current.series.winnerTeam === current.player.team;
+    if (current.stage.kind === 'finished' && won && !tutorialProgress.has('examen')) {
+      tutorialProgress.add('examen');
+      masterBubble.hide();
+      if (tourState() !== 'hecho') setTourState('pendiente');
+    }
+  }
   if (damageNumbers || current instanceof TrainingMatch) {
     hitFeedback.onStep(events, current.state, current.playerId);
   }
@@ -1189,6 +1302,17 @@ function stepMatch(current: MatchView): void {
       // Te trabaste: brilla el botón que toca.
       showTutorialHud();
     }
+  }
+  if (current instanceof TrainingMatch && tutorial && tutorialCard.anchoring) {
+    // La mano del gesto sigue al muñeco (tocarlo) o se pone sobre ✦ (arrastrarlo).
+    const head = labels.screenOf(DUMMY_ID);
+    const cast = document.querySelector('.cast-button:not([hidden])')?.getBoundingClientRect();
+    tutorialCard.place(
+      head ? { x: head.x, y: head.y + 44 } : null,
+      cast && cast.width > 0
+        ? { x: cast.left + cast.width / 2, y: cast.top + cast.height / 2 }
+        : null,
+    );
   }
   if (current instanceof TrainingMatch) {
     for (const event of events) {
@@ -1232,7 +1356,8 @@ renderer.setAnimationLoop((now) => {
   }
   const delta = frameMs / 1000;
   elapsed += delta;
-  if (live && screenCap.capped && !capNoticeShown && elapsed >= capNoticeAt) {
+  // En el tutorial el aviso esperaría encima de la guía: sale después.
+  if (live && screenCap.capped && !capNoticeShown && elapsed >= capNoticeAt && !tutorial) {
     capNoticeShown = true;
     hud.announce(
       'Tu celular va a 30 cuadros',

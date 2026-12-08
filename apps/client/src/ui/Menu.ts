@@ -379,6 +379,11 @@ export class Menu {
     this.life.setLight(value);
   }
 
+  /** Si el menú está a la vista y al frente (no detrás de la sala o del perfil). */
+  get shown(): boolean {
+    return !this.root.hidden && !this.root.classList.contains('behind');
+  }
+
   set visible(value: boolean) {
     if (!value) Dropdown.closeAll();
     const arriving = value && this.root.hidden;

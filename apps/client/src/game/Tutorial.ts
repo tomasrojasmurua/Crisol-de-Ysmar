@@ -1,4 +1,14 @@
-import { COMBOS, type Combo, SCHOOLS, type School, SPELL_NAMES, schoolOf } from '@crisol/content';
+import {
+  COMBOS,
+  type Combo,
+  type MasterTutorial,
+  masterTutorial,
+  SCHOOLS,
+  type School,
+  SPELL_NAMES,
+  schoolOf,
+  type TutorialLesson,
+} from '@crisol/content';
 import {
   type ComboId,
   ELEMENT_IDS,
@@ -30,6 +40,13 @@ export type DummyMode =
 
 /** Una pieza de la barra de botones: un elemento, ✦ (lanzar), deshacer o el botón de duelo. */
 export type HudPart = ElementId | 'cast' | 'undo' | 'duel';
+
+/**
+ * El gesto que una mano dibuja en pantalla mientras dura el paso, hasta que lo intentas:
+ * caminar con el pulgar izquierdo, girar la cámara, tocar al muñeco, arrastrar ✦ de lado o
+ * mantenerlo y arrastrar.
+ */
+export type TutorialGesture = 'move' | 'look' | 'tapDummy' | 'dragCast' | 'holdCast';
 
 /** Lo que el tutorial no ve en la partida y le cuenta el celular (girar la cámara). */
 export type TutorialSignal = 'look';
@@ -76,6 +93,17 @@ type Goal =
 
 export interface TutorialStep {
   readonly title: string;
+  /** Lo que dice el maestro al abrir el paso (en cursiva, sobre la orden). */
+  readonly say?: string;
+  /** Una escena: el maestro habla con su retrato grande, sin partida que mirar (la bienvenida). */
+  readonly scene?: true;
+  /** Si el paso señala tu tríada, bajo tu vida: brilla y la receta no se repite en la guía. */
+  readonly triad?: true;
+  /**
+   * El paso que lleva al examen: su botón deja el muñeco y entra a una partida de verdad al
+   * mejor de 3 (la arma el celular; ver `startExam` en `main.ts`).
+   */
+  readonly exam?: true;
   /**
    * La orden en una línea, la que queda a la vista mientras juegas (la tarjeta recogida). Si
    * no se dice, se muestra el título: los pasos de leer no la necesitan.
@@ -109,6 +137,8 @@ export interface TutorialChapter {
   readonly steps: readonly TutorialStep[];
   /** Más técnicas: no es parte del recorrido, se elige suelto desde Entrenamiento. */
   readonly extra?: true;
+  /** Lo que dice el maestro al terminarla. */
+  readonly close?: string;
 }
 
 const combo = (id: string): Combo => {
@@ -184,6 +214,10 @@ const HINTS: Readonly<Record<Exclude<Goal['kind'], 'read'>, string>> = {
   undo: 'Toca un elemento: aparece arriba de ✦. Después toca {undo}.',
 };
 
+/** La pista de un paso que se lee en tu tríada. */
+const TRIAD_HINT =
+  'Mira bajo tu vida, arriba a la izquierda: toca esos botones en ese orden y después ✦.';
+
 /** El básico de cada elemento: lo que sale tocándolo solo. */
 const BASICS: Readonly<Record<ElementId, SpellId>> = {
   brasa: 'spark',
@@ -238,8 +272,13 @@ function spellStep(school: School, spell: SpellId, shown: Set<HudPart>): Tutoria
  * Al terminar el capítulo de combos se entrega el combo del linaje. Los capítulos `extra`
  * (Más técnicas) no son parte del recorrido: se eligen sueltos desde Entrenamiento.
  */
-export function tutorialChapters(element: ElementId): readonly TutorialChapter[] {
+export function tutorialChapters(
+  element: ElementId,
+  /** El primer hechizo de tu tríada, para leer su receta bajo tu vida (si llevas uno). */
+  triadSpell: SpellId | null = null,
+): readonly TutorialChapter[] {
   const school = schoolOf(element);
+  const master = masterTutorial(element);
   const basic = BASICS[element];
   const shown = new Set<HudPart>([element, 'cast']);
   const woven = school.spells.filter((s) => s !== basic && SPELL_WEAVES[s].length < 3);
@@ -249,31 +288,39 @@ export function tutorialChapters(element: ElementId): readonly TutorialChapter[]
     ...spellStep(school, spell, shown),
     title: `Gran hechizo: ${SPELL_NAMES[spell]}`,
   }));
+  const grandSteps = grand.map((step) => ({
+    ...step,
+    text: `${step.text} Los hechizos de 3 elementos tardan más en salir y apagan los 3 botones un rato.`,
+  }));
+  const triadFresh = triadSpell ? newParts(triadSpell, shown) : [];
   const dodgeFresh = newParts('step', shown);
   const placed = [...school.spells].find((s) => PLACED_SPELLS.has(s));
   const schoolCombo = combo(school.combo);
   const [first, second] = schoolCombo.steps.map((step) =>
     'spell' in step ? SPELL_NAMES[step.spell] : 'element' in step ? `{${step.element}}` : '',
   );
+  const opens = (lesson: TutorialLesson) => master.lessons[lesson].open;
+  const closes = (lesson: TutorialLesson) => master.lessons[lesson].close;
   const chapters: TutorialChapter[] = [
     {
-      id: 'objetivo',
-      title: 'El duelo',
-      steps: [
-        {
-          title: 'Cómo se gana',
-          text: `Eres del ${school.name}. Deja al rival sin vida y ganas la ronda. Gana 2 rondas y ganas el duelo.`,
-          goal: { kind: 'read' },
-          dummy: 'idle',
-        },
-      ],
+      id: 'bienvenida',
+      title: 'Tu maestro',
+      steps: master.intro.map((line, i) => ({
+        title: master.shortName,
+        text: line,
+        goal: { kind: 'read' } as const,
+        scene: true as const,
+        ...(i === 0 ? { dummy: 'idle' as const } : {}),
+      })),
     },
     {
       id: 'moverse',
       title: 'Moverse',
+      close: closes('moverse'),
       steps: [
         {
           title: 'Caminar',
+          say: opens('moverse'),
           short: 'Arrastra el pulgar izquierdo para caminar',
           text: 'Ponlo en cualquier parte de la mitad izquierda: ahí aparece el control.',
           goal: { kind: 'move', meters: 4 },
@@ -283,9 +330,11 @@ export function tutorialChapters(element: ElementId): readonly TutorialChapter[]
     {
       id: 'camara',
       title: 'La cámara',
+      close: closes('camara'),
       steps: [
         {
           title: 'Mirar',
+          say: opens('camara'),
           short: 'Arrastra en el centro para girar la cámara',
           text: 'Usa el otro dedo: la mitad izquierda es solo para caminar.',
           goal: { kind: 'signal', signal: 'look' },
@@ -294,32 +343,19 @@ export function tutorialChapters(element: ElementId): readonly TutorialChapter[]
         {
           title: 'Fijar',
           short: 'Toca al muñeco',
-          text: 'Queda marcado con un anillo y tus hechizos van solos hacia él.',
+          text: 'Queda marcado con un anillo y tus hechizos van solos hacia él. Si giras la cámara a mano, lo sueltas.',
           goal: { kind: 'lock' },
-        },
-        {
-          title: 'Saltar entre rivales',
-          short: 'Toca {duel} para cambiar de muñeco',
-          text: 'Apareció otro. Ese botón pasa al siguiente rival; también puedes tocar al que quieras.',
-          goal: { kind: 'switch' },
-          secondDummy: true,
-          reveal: ['duel'],
-          glow: 'duel',
-        },
-        {
-          title: 'Soltar',
-          short: 'Arrastra en el centro para soltar al muñeco',
-          text: 'Mover la cámara a mano lo suelta. Para marcarlo de nuevo, tócalo.',
-          goal: { kind: 'unlock' },
         },
       ],
     },
     {
       id: 'elemento',
       title: 'Tu elemento',
+      close: closes('elemento'),
       steps: [
         {
           title: `{${element}}`,
+          say: opens('elemento'),
           short: `Toca {${element}} y después ✦`,
           text: `{${element}} es tu elemento. ✦ lanza: ${BASIC_NOTES[element]}`,
           goal: releaseGoal(basic),
@@ -346,32 +382,55 @@ export function tutorialChapters(element: ElementId): readonly TutorialChapter[]
     {
       id: 'tejer',
       title: 'Tejer',
+      close: closes('tejer'),
       steps: [
         {
           title: 'Combinar elementos',
+          say: opens('tejer'),
           text: 'Si tocas 2 o 3 elementos antes de ✦, sale otro hechizo. El orden cuenta: {tormenta} y {brasa} no es lo mismo que {brasa} y {tormenta}. Ahora vienen los de tu linaje.',
           goal: { kind: 'read' },
         },
         ...tejer,
+        ...grandSteps,
       ],
     },
     {
-      id: 'gran',
-      title: 'Gran hechizo',
+      id: 'triada',
+      title: 'Tu tríada',
+      close: closes('triada'),
       steps: [
-        ...grand.map((step) => ({
-          ...step,
-          text: `${step.text} Los hechizos de 3 elementos tardan más en salir y apagan los 3 botones un rato.`,
-        })),
+        {
+          title: 'Tu tríada',
+          say: opens('triada'),
+          text: 'Bajo tu vida, arriba a la izquierda, llevas tres recetas: tu tríada. No hace falta memorizarlas: en plena pelea, mira ahí.',
+          goal: { kind: 'read' },
+          triad: true,
+        },
+        ...(triadSpell
+          ? [
+              {
+                title: 'Leer la receta',
+                short: `Lanza ${SPELL_NAMES[triadSpell]} leyendo tu tríada`,
+                text: 'Busca su receta bajo tu vida, toca esos botones en ese orden y después ✦.',
+                goal: releaseGoal(triadSpell),
+                triad: true as const,
+                ...(triadFresh.length > 0
+                  ? { reveal: triadFresh, fresh: triadFresh, glow: triadFresh[0] }
+                  : {}),
+              },
+            ]
+          : []),
       ],
     },
     {
       id: 'esquivar',
       title: 'Esquivar',
+      close: closes('esquivar'),
       steps: [
         {
           title: 'Leer al rival',
-          text: 'Ahora el muñeco te ataca. Mira sobre su cabeza: ahí aparece lo que va a lanzar. Si ves {brasa}, viene una Chispa.',
+          say: opens('esquivar'),
+          text: 'Mira sobre la cabeza del muñeco: ahí aparece lo que va a lanzar. Si ves {brasa}, viene una Chispa.',
           goal: { kind: 'read' },
           dummy: 'sparks',
         },
@@ -390,9 +449,11 @@ export function tutorialChapters(element: ElementId): readonly TutorialChapter[]
     {
       id: 'apuntar',
       title: 'Apuntar',
+      close: closes('apuntar'),
       steps: [
         {
           title: 'Elegir la dirección',
+          say: opens('apuntar'),
           short: `Toca {${element}} y arrastra ✦ hacia un lado`,
           text: 'Si solo tocas ✦, el hechizo va al muñeco. Si lo arrastras, sale hacia donde arrastraste.',
           goal: { kind: 'aimed' },
@@ -415,9 +476,11 @@ export function tutorialChapters(element: ElementId): readonly TutorialChapter[]
     {
       id: 'combos',
       title: 'Tu combo',
+      close: closes('combos'),
       steps: [
         {
           title: 'Combos',
+          say: opens('combos'),
           text: 'Un combo son dos hechizos seguidos que se ayudan. Ahora aprendes el de tu linaje.',
           goal: { kind: 'read' },
           dummy: 'idle',
@@ -433,45 +496,31 @@ export function tutorialChapters(element: ElementId): readonly TutorialChapter[]
         },
         {
           title: 'Tu primer combo',
-          text: `${schoolCombo.name} quedó guardado en tu Grimorio. Hay más combos escondidos: cuando hagas uno 3 veces en partidas, se guarda solo.`,
+          text: `${schoolCombo.name} quedó en tu Grimorio y en tu tríada. Hay más combos escondidos: el primero que hagas en una partida deja una huella, y a la segunda se guarda.`,
           goal: { kind: 'read' },
-        },
-      ],
-    },
-    {
-      id: 'grimorio',
-      title: 'El Grimorio',
-      steps: [
-        {
-          title: 'Todo es tuyo',
-          text: 'Ya tienes los 5 elementos. Los hechizos de tu linaje salen destacados en el Grimorio, pero puedes combinar cualquier elemento: hay 155 hechizos por descubrir.',
-          goal: { kind: 'read' },
-          reveal: [...ELEMENT_IDS],
+          triad: true,
         },
       ],
     },
     {
       id: 'examen',
       title: 'Examen',
+      close: closes('examen'),
       steps: [
         {
-          title: 'Un duelo de verdad',
-          text: `Último paso: un duelo contra un mago Aprendiz de la ${examSchool(element).name}. Se mueve, esquiva y ataca como un jugador. Ojo: el borde de la arena se cierra y quema.`,
+          title: 'Tu primera partida',
+          say: opens('examen'),
+          text: `Ya tienes los 5 elementos: combínalos como quieras, hay 155 hechizos por descubrir. Ahora, un duelo de verdad contra un Aprendiz del ${examSchool(element).name}: gana 2 rondas. Si pierdes, lo repites.`,
           goal: { kind: 'read' },
           dummy: 'idle',
-        },
-        {
-          title: 'Derrota al Aprendiz',
-          short: 'Derrota al Aprendiz',
-          text: 'Déjalo sin vida. Si te quedas sin vida, se vuelve a llenar: aquí no puedes perder.',
-          goal: { kind: 'defeat' },
-          dummy: 'bot',
+          reveal: [...ELEMENT_IDS],
+          exam: true,
         },
       ],
     },
     ...EXTRA_CHAPTERS,
   ];
-  // Umbra no trae Gran hechizo: sin pasos, el capítulo no va.
+  // Sin pasos (un capítulo que el linaje no trae), el capítulo no va.
   return chapters.filter((chapter) => chapter.steps.length > 0);
 }
 
@@ -483,6 +532,35 @@ export function examSchool(element: ElementId): School {
 
 /** Más técnicas: fuera del recorrido, para repetir desde Entrenamiento. */
 const EXTRA_CHAPTERS: readonly TutorialChapter[] = [
+  {
+    id: 'rivales',
+    title: 'Varios rivales',
+    extra: true,
+    steps: [
+      {
+        title: 'Fijar',
+        short: 'Toca al muñeco',
+        text: 'Queda marcado con un anillo y tus hechizos van solos hacia él.',
+        goal: { kind: 'lock' },
+        dummy: 'near',
+      },
+      {
+        title: 'Saltar entre rivales',
+        short: 'Toca {duel} para cambiar de muñeco',
+        text: 'Apareció otro. Ese botón pasa al siguiente rival; también puedes tocar al que quieras.',
+        goal: { kind: 'switch' },
+        secondDummy: true,
+        reveal: ['duel'],
+        glow: 'duel',
+      },
+      {
+        title: 'Soltar',
+        short: 'Arrastra en el centro para soltar al muñeco',
+        text: 'Mover la cámara a mano lo suelta. Para marcarlo de nuevo, tócalo.',
+        goal: { kind: 'unlock' },
+      },
+    ],
+  },
   {
     id: 'defensa',
     title: 'Choque y Meteoro',
@@ -581,6 +659,12 @@ export class Tutorial {
   dummy: DummyMode = 'idle';
   /** Si el segundo muñeco está en la arena. */
   secondDummy = false;
+  /** El maestro que guía (su retrato y sus frases); sin él, la guía va sin cara. */
+  master: MasterTutorial | null = null;
+  /** Lo que el maestro dice al cumplirse un paso, hasta que la guía lo muestra. */
+  private speech: string | null = null;
+  /** Pasos cumplidos jugando: el maestro felicita uno de cada dos. */
+  private cheered = 0;
 
   constructor(
     private readonly playerId: EntityId,
@@ -644,6 +728,45 @@ export class Tutorial {
     return parts;
   }
 
+  /**
+   * Si tu tríada ya se ve bajo tu vida: desde su capítulo en adelante (antes mostraría recetas
+   * con botones que todavía no aparecen). Terminado el tutorial, o en Más técnicas, siempre.
+   */
+  get showsTriad(): boolean {
+    const at = this.chapters.findIndex((c) => c.id === 'triada');
+    return this.done || this.chapter?.extra === true || at < 0 || this.chapterIndex >= at;
+  }
+
+  /** El gesto que la mano dibuja en este paso, si hay uno que mostrar. */
+  get gesture(): TutorialGesture | null {
+    const goal = this.step?.goal;
+    switch (goal?.kind) {
+      case 'move':
+        return 'move';
+      case 'signal':
+      case 'unlock':
+        return 'look';
+      case 'lock':
+        return 'tapDummy';
+      case 'aimed':
+        return 'dragCast';
+      case 'placed':
+        return 'holdCast';
+      default:
+        return null;
+    }
+  }
+
+  /**
+   * Lo que dice el maestro tras el último avance (al cerrar una lección, o una felicitación de
+   * vez en cuando). Se entrega una sola vez.
+   */
+  takeSpeech(): string | null {
+    const speech = this.speech;
+    this.speech = null;
+    return speech;
+  }
+
   /** Cuánto lleva del paso actual, si se cuenta ("3 de 5"); vacío si no. */
   get progress(): string {
     const goal = this.step?.goal;
@@ -664,6 +787,7 @@ export class Tutorial {
   get hint(): string {
     const goal = this.step?.goal;
     if (!this.stuck || !goal || goal.kind === 'read') return '';
+    if (this.step?.triad) return TRIAD_HINT;
     if (goal.kind === 'release' && goal.land) return `${HINTS.release} Si fallas, acércate más.`;
     return HINTS[goal.kind];
   }
@@ -914,6 +1038,14 @@ export class Tutorial {
   }
 
   private advance(): void {
+    // Cumplido jugando: una felicitación del maestro de vez en cuando (al cerrar la lección,
+    // la reemplaza su frase de cierre).
+    if (this.step?.goal.kind !== 'read' && this.master) {
+      const cheers = this.master.cheers;
+      this.speech =
+        this.cheered % 2 === 0 ? (cheers[(this.cheered / 2) % cheers.length] ?? null) : null;
+      this.cheered++;
+    }
     this.stepIndex++;
     this.start = null;
     this.lastCast = null;
@@ -934,6 +1066,7 @@ export class Tutorial {
   private nextChapter(completed: boolean): void {
     const chapter = this.chapters[this.chapterIndex];
     if (completed && chapter) this.finished.push(chapter.id);
+    if (completed && chapter?.close) this.speech = chapter.close;
     this.stepIndex = 0;
     this.start = null;
     this.stepTicks = 0;

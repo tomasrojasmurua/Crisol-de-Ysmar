@@ -89,6 +89,7 @@ export class Wardrobe {
               <span class="wardrobe-line-title">Afinidad</span>
             </div>
             <p class="wardrobe-affinity-detail"></p>
+            <p class="wardrobe-first-hint">Ponte un nombre y elige cómo te ves. Después eliges tu linaje y tu maestro te enseña a jugar.</p>
             <button type="button" class="wardrobe-restore"></button>
           </div>
         </div>
@@ -166,6 +167,9 @@ export class Wardrobe {
       profile.name === ''
         ? '¿Ya tienes un hechicero? Tráelo con tu código'
         : 'Tu código de respaldo';
+    // La primera vez, solo nombre y aspecto: la Afinidad habla de elementos que todavía no
+    // conoces, y la fija tu linaje (después se cambia aquí).
+    this.root.classList.toggle('first-time', profile.name === '');
     // Se parte por el nombre (la primera vez es obligatorio).
     this.tab = 'mago';
     this.refresh();
