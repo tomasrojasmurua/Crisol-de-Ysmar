@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { AudioEngine } from '../audio/AudioEngine';
 import { DeviceWatch } from '../platform/DeviceWatch';
+import { reportProblem } from '../platform/ErrorReporter';
 import {
   countSkinnedFrame,
   resetSkinnedPeak,
@@ -14,6 +15,22 @@ import { type FrameWork, MatchPerfLog, type QualityName, type SceneLoad } from '
 interface LongFrameEntry extends PerformanceEntry {
   readonly styleAndLayoutStart: number;
   readonly scripts: readonly { readonly duration: number }[];
+}
+
+/** Un cuadro que llega después de esto (ms) es un congelón: el juego se detuvo a la vista. */
+const FREEZE_MS = 1000;
+/** Tope de congelones anotados por partida, para no inundar el registro si el celular se arrastra. */
+const MAX_FREEZES = 4;
+
+/** Lo que había en el último cuadro de partida, para comparar con el que llega tras un congelón. */
+interface FrameSnapshot {
+  readonly at: number;
+  readonly jsMs: number;
+  readonly simMs: number;
+  readonly programs: number;
+  readonly textures: number;
+  readonly geometries: number;
+  readonly models: number;
 }
 
 /**
@@ -31,6 +48,21 @@ export class Diagnostics {
   private frameStart = 0;
   /** Cuándo terminó el último cuadro de partida: los cuadros largos del menú no cuentan. */
   private lastMatchFrameAt = Number.NEGATIVE_INFINITY;
+  /** Cuándo empezó el cuadro anterior (de partida o no) y cuánto tardó en llegar este. */
+  private lastBeginAt = Number.NEGATIVE_INFINITY;
+  private gapMs = 0;
+  /**
+   * Cuánto estuvo escondida la página desde el cuadro anterior: ese tiempo no es congelón. Si el
+   * juego estaba trabado, los avisos de esconderse y volver llegan juntos al destrabarse y no
+   * descuentan nada, que es lo justo: el congelón fue todo el hueco.
+   */
+  private hiddenAt: number | null = null;
+  private hiddenMs = 0;
+  private wentAway = false;
+  private awayInGap = false;
+  private lastMatchFrame: FrameSnapshot | null = null;
+  private freezes = 0;
+  private quality: QualityName = 'alta';
 
   constructor(
     parent: HTMLElement,
@@ -43,6 +75,16 @@ export class Diagnostics {
     this.netBadge.hidden = true;
     parent.append(this.netBadge);
     this.watchLongFrames();
+    document.addEventListener('visibilitychange', () => {
+      const now = performance.now();
+      if (document.hidden) {
+        this.hiddenAt = now;
+        this.wentAway = true;
+      } else if (this.hiddenAt !== null) {
+        this.hiddenMs += now - this.hiddenAt;
+        this.hiddenAt = null;
+      }
+    });
   }
 
   /**
@@ -91,11 +133,20 @@ export class Diagnostics {
     resetSkinnedPeak();
     this.device.start();
     this.audioCutsSeen = this.audio.interruptions;
+    this.quality = quality;
+    this.lastMatchFrame = null;
+    this.freezes = 0;
   }
 
   /** Empieza un cuadro: se mide desde aquí. */
   beginFrame(frameMs: number): void {
-    this.frameStart = performance.now();
+    const now = performance.now();
+    this.gapMs = now - this.lastBeginAt - this.hiddenMs;
+    this.awayInGap = this.wentAway;
+    this.hiddenMs = 0;
+    this.wentAway = false;
+    this.lastBeginAt = now;
+    this.frameStart = now;
     this.renderer.info.reset();
     this.fpsMeter.sample(frameMs);
   }
@@ -125,11 +176,53 @@ export class Diagnostics {
     };
     this.perfLog.frame(frameMs, work, moment);
     countSkinnedFrame();
+    if (this.gapMs >= FREEZE_MS) this.reportFreeze(work, load, moment);
     this.lastMatchFrameAt = performance.now();
+    this.lastMatchFrame = {
+      at: this.lastMatchFrameAt,
+      jsMs: work.jsMs,
+      simMs,
+      programs: work.programs ?? 0,
+      textures: work.textures ?? 0,
+      geometries: work.geometries ?? 0,
+      models: work.models ?? 0,
+    };
     while (this.audioCutsSeen < this.audio.interruptions) {
       this.audioCutsSeen += 1;
       this.perfLog.audioCut();
     }
+  }
+
+  /**
+   * El juego estuvo más de un segundo sin dar un cuadro con la página a la vista. Va al registro
+   * también contra la IA (el informe de la partida solo sale en red), con lo que sirve para saber
+   * quién lo trabó: el cuadro anterior (nuestro código), el hueco entre cuadros (el navegador, la
+   * tarjeta gráfica o la memoria) o algo nuevo en la tarjeta gráfica (sombreadores, texturas).
+   */
+  private reportFreeze(work: FrameWork, load: SceneLoad | undefined, moment?: string): void {
+    if (this.freezes >= MAX_FREEZES) return;
+    this.freezes += 1;
+    const prev = this.lastMatchFrame;
+    // El cuadro anterior fue de partida si terminó después de que empezó el anterior a este.
+    const prevIsMatch = prev !== null && prev.at >= this.lastBeginAt - this.gapMs;
+    const ms = (value: number): string => `${Math.round(value)} ms`;
+    const delta = (now: number | undefined, before: number): string => {
+      const change = (now ?? 0) - before;
+      return change > 0 ? `+${change}` : `${change}`;
+    };
+    const lines = [
+      `Hueco de ${(this.gapMs / 1000).toFixed(1)} s sin cuadros · ${moment ?? 'partida'}${this.awayInGap ? ' · salió a otra app en medio' : ''}`,
+      prev && prevIsMatch
+        ? `Cuadro anterior: ${ms(prev.jsMs)} de JavaScript (simulación ${ms(prev.simMs)}) · después, ${ms(this.frameStart - prev.at)} fuera del juego`
+        : 'Cuadro anterior: fuera de la partida (pausa o carga)',
+      `Este cuadro: ${ms(work.jsMs)} de JavaScript (simulación ${ms(work.simMs)}) · ${work.calls} dibujos`,
+      prev && prevIsMatch
+        ? `Cambios en la tarjeta: sombreadores ${delta(work.programs, prev.programs)} · texturas ${delta(work.textures, prev.textures)} · geometrías ${delta(work.geometries, prev.geometries)} · Errantes ${delta(work.models, prev.models)}`
+        : `En la tarjeta: ${work.programs ?? 0} sombreadores · ${work.textures ?? 0} texturas · ${work.geometries ?? 0} geometrías`,
+      `En pantalla: ${load?.spells ?? 0} conjuros · ${load?.particles ?? 0} partículas · gráficos ${this.quality}`,
+      `Sonido: ${this.audio.playing ? 'andando' : 'cortado'}`,
+    ];
+    reportProblem('error', 'Congelón: el juego se detuvo más de 1 s a la vista', lines.join('\n'));
   }
 
   /** El ritmo de la pantalla en este cuadro (ms entre llamadas, ver render/FrameLimiter.ts). */
@@ -147,6 +240,7 @@ export class Diagnostics {
   }
 
   qualityChanged(quality: QualityName): void {
+    this.quality = quality;
     this.perfLog.qualityChanged(quality);
   }
 
