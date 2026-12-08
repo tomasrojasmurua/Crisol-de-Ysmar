@@ -2624,6 +2624,74 @@ body {
   text-shadow: 0 1px 4px #000;
 }
 
+/*
+ * El cierre de una ronda: quién se la llevó, más grande, sobre una franja oscura para leerse
+ * encima de cualquier hechizo, y del color del resultado (dorado, rojo de brasa fría o plata).
+ * Va un poco más arriba que los avisos para dejar lugar a la mejor jugada, que sale después.
+ */
+.hud-banner.verdict {
+  top: 22%;
+  --verdict: var(--gold-bright);
+  --verdict-glow: rgba(243, 223, 176, 0.55);
+  padding: 8px 72px 10px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(7, 7, 12, 0.62) 22%,
+    rgba(7, 7, 12, 0.62) 78%,
+    transparent
+  );
+}
+
+.hud-banner.verdict.loss {
+  --verdict: #e59a8e;
+  --verdict-glow: rgba(208, 74, 82, 0.55);
+}
+
+.hud-banner.verdict.draw {
+  --verdict: #c9c3d6;
+  --verdict-glow: rgba(180, 156, 255, 0.4);
+}
+
+.hud-banner.verdict.show {
+  animation: verdict-in 3.5s ease both;
+}
+
+.hud-banner.verdict .hud-banner-title {
+  font-size: clamp(32px, 6vw, 54px);
+  color: var(--verdict);
+  text-shadow:
+    0 0 24px var(--verdict-glow),
+    0 2px 6px #000;
+}
+
+.hud-banner.verdict .hud-banner-subtitle {
+  margin-top: 2px;
+  font-family: var(--display);
+  font-size: 18px;
+  letter-spacing: 0.2em;
+  color: var(--ink);
+}
+
+@keyframes verdict-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scale(1.25);
+  }
+  8% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+  85% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) scale(1);
+  }
+}
+
 .hud-result {
   position: absolute;
   inset: 0;

@@ -1285,6 +1285,9 @@ function renderMatch(current: MatchView, alpha: number, delta: number): void {
     rules,
     badges,
     covered: flow.finished || glyphPicker.isOpen,
+    // La repetición va a su propio ritmo; el cierre de la ronda, solo a la partida.
+    slowMotion: current === replay ? 1 : flow.slowMotion,
+    finaleFocus: (id) => (current === replay ? null : flow.finaleFocus(id)),
   });
 }
 
@@ -1411,7 +1414,10 @@ renderer.setAnimationLoop((now) => {
     simMs = performance.now() - simStart;
     if (current.state.wizards.length > 0) {
       // El anuncio de la ronda espera a que se levante la pantalla de carga.
-      if (!loading) flow.update(current, badges, rules);
+      if (!loading) {
+        flow.advanceFinale(delta);
+        flow.update(current, badges, rules);
+      }
       renderMatch(replay ?? current, alpha, delta);
     }
     if (replay) {
@@ -1433,7 +1439,7 @@ renderer.setAnimationLoop((now) => {
     view.render(
       elapsed,
       delta,
-      pausedHere ? 0 : delta,
+      pausedHere ? 0 : delta * (replay ? 1 : flow.slowMotion),
       current && current.state.wizards.length > 0 ? (replay ?? current).player.pos : null,
     );
   }

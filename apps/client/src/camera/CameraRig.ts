@@ -22,6 +22,8 @@ const SETTLED = 0.05;
 const DUEL_RATE = 10;
 /** En duelo, lo más rápido que gira (radianes por segundo, ~400°): un rival a la espalda tarda medio segundo. */
 const DUEL_MAX_SPEED = 7;
+/** En el cierre de una ronda la cámara gira más despacio que en duelo: se ve el giro. */
+const FINALE_RATE = 4;
 /** En duelo, pegado al rival el ángulo salta de lado a lado: más cerca que esto no se gira. */
 const DUEL_MIN_DISTANCE = 1.2;
 /** Qué tan rápido la cámara alcanza su lugar: en duelo más firme, para que el rival no se corra. */
@@ -44,8 +46,9 @@ export interface CameraFocus {
    * `duel`: lo fijaste tú y la cámara lo mantiene siempre al frente, sin margen.
    * `watch`: caíste y miras a otro mago; la cámara solo se acomoda cuando su blanco se aleja
    * del centro.
+   * `finale`: terminó la ronda y la cámara se vuelve, sin apuro, hacia el que cayó.
    */
-  readonly kind: 'duel' | 'watch';
+  readonly kind: 'duel' | 'watch' | 'finale';
 }
 
 /** Lleva un ángulo a (-π, π]. */
@@ -110,7 +113,9 @@ export class CameraRig {
     }
     this.dueling = focus?.kind === 'duel';
     if (focus?.kind === 'duel') {
-      this.faceDuel(player, focus.pos, deltaSeconds);
+      this.faceDuel(player, focus.pos, deltaSeconds, DUEL_RATE);
+    } else if (focus?.kind === 'finale') {
+      this.faceDuel(player, focus.pos, deltaSeconds, FINALE_RATE);
     } else if (focus?.kind === 'watch' && this.manualHold === 0) {
       this.faceWatched(player, focus.pos, deltaSeconds);
     } else {
@@ -129,15 +134,15 @@ export class CameraRig {
     }
   }
 
-  /** Duelo: el rival siempre al frente, sin margen y sin esperar. */
-  private faceDuel(player: Vec2, target: Vec2, deltaSeconds: number): void {
+  /** Duelo: el rival siempre al frente, sin margen y sin esperar (en el cierre, con calma). */
+  private faceDuel(player: Vec2, target: Vec2, deltaSeconds: number, rate: number): void {
     const heading = this.heading;
     if (!heading) return;
     const dx = target.x - player.x;
     const dz = target.z - player.z;
     if (Math.hypot(dx, dz) < DUEL_MIN_DISTANCE) return;
     const offset = wrapAngle(Math.atan2(dz, dx) - Math.atan2(heading.y, heading.x));
-    const eased = offset * (1 - Math.exp(-DUEL_RATE * deltaSeconds));
+    const eased = offset * (1 - Math.exp(-rate * deltaSeconds));
     const limit = DUEL_MAX_SPEED * deltaSeconds;
     heading.rotateAround(ORIGIN, Math.max(-limit, Math.min(limit, eased)));
   }

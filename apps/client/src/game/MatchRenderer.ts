@@ -60,6 +60,10 @@ export interface FrameContext {
   readonly badges: ReadonlyMap<number, WizardBadge>;
   /** El centro de la pantalla está ocupado (resultado o elección de Glifo). */
   readonly covered: boolean;
+  /** A qué velocidad se mueve lo que se ve: menos de 1 en el cierre de una ronda. */
+  readonly slowMotion?: number;
+  /** En el cierre de una ronda, a quién mira la cámara según a quién sigue (null: a nadie). */
+  readonly finaleFocus?: (subjectId: number) => number | null;
 }
 
 const elementColorHex = (element: string): string =>
@@ -202,6 +206,8 @@ export class MatchRenderer {
 
   render(current: MatchView, alpha: number, delta: number, context: FrameContext): void {
     const { rules, badges, covered } = context;
+    // En el cierre de una ronda la caída y los hechizos van lentos; la cámara no.
+    const slowDelta = delta * (context.slowMotion ?? 1);
     const { view, ui, audio } = this;
     const { rig, camera } = view;
     const state = current.state;
@@ -247,9 +253,9 @@ export class MatchRenderer {
         base.team !== player.team && base.statuses.disguised ? disguise(base, state.tick) : base;
       if (wizard.id === watched?.id && !hidden) watchedWeave = shown;
       wizardView.local = wizard.id === player.id;
-      wizardView.update(shown, pos.x, pos.z, time, delta, rules, hidden);
+      wizardView.update(shown, pos.x, pos.z, time, slowDelta, rules, hidden);
       audio.watchWeave(shown, pos, hidden);
-      if (!hidden) view.effects.aura(wizard, pos.x, pos.z, delta);
+      if (!hidden) view.effects.aura(wizard, pos.x, pos.z, slowDelta);
     }
     const wizardOf = (id: number): Wizard | undefined => state.wizards.find((w) => w.id === id);
     const wizardPos = (id: number): Vec2 | undefined => {
@@ -266,7 +272,7 @@ export class MatchRenderer {
           : { x: 0, z: 0 },
       viewerTeam: player.team,
       time,
-      delta,
+      delta: slowDelta,
       wizard: wizardOf,
       wizardPos,
     });
@@ -278,7 +284,7 @@ export class MatchRenderer {
     const sightless = player.statuses.blind && !player.statuses.hunting;
     ui.minimap.show(!sightless && !(current instanceof TrainingMatch));
     view.zone.update(state.zoneRadius, time);
-    view.creatures.sync(state, teamColor, time, delta, view.camera.position, (id, pos) =>
+    view.creatures.sync(state, teamColor, time, slowDelta, view.camera.position, (id, pos) =>
       current.interpolated(id, pos, alpha),
     );
 
@@ -293,8 +299,16 @@ export class MatchRenderer {
     // Duelo: lo que fijaste tú sigue siendo el blanco, y la cámara lo mantiene al frente. Si
     // caíste, la cámara se acomoda (sin duelo) hacia el blanco de quien miras.
     const duel = watched === null && me.hp > 0 && aimed !== null && aimed.id === me.lockTarget;
-    const cameraFocus: CameraFocus | null =
-      aimed && targetPos
+    // Terminó la ronda: la cámara se vuelve hacia el que cayó (o hacia quien lo derribó).
+    const finaleId = context.finaleFocus?.(focus.id) ?? null;
+    const finaleTarget = finaleId === null ? undefined : wizardOf(finaleId);
+    const cameraFocus: CameraFocus | null = finaleTarget
+      ? {
+          id: finaleTarget.id,
+          pos: current.interpolated(finaleTarget.id, finaleTarget.pos, alpha),
+          kind: 'finale',
+        }
+      : aimed && targetPos
         ? duel
           ? { id: aimed.id, pos: targetPos, kind: 'duel' }
           : watched
