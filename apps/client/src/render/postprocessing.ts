@@ -22,6 +22,7 @@ export class PostProcessing {
     this.composer = new EffectComposer(renderer);
     this.composer.addPass(new RenderPass(scene, camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.5, 0.88);
+    sanitizeBloomInput(this.bloom);
     this.composer.addPass(this.bloom);
     // El toque de color va dentro de la pasada final (tono y sRGB) y no en una pasada aparte:
     // cada pasada de pantalla completa lee y escribe todos los píxeles, y en un Android de gama
@@ -98,4 +99,25 @@ function withGrade(fragmentShader: string): string {
   const end = fragmentShader.lastIndexOf('}');
   if (end < 0) return fragmentShader;
   return `${fragmentShader.slice(0, end)}${GRADE}}`;
+}
+
+/** Lo que lee el resplandor, tal como lo arma three.js. */
+const HIGH_PASS_READ = 'vec4 texel = texture2D( tDiffuse, vUv );';
+
+/**
+ * El resplandor lee solo valores sanos: entre 0 y 64, sin NaN ni infinitos. Un solo píxel NaN de
+ * la escena (un sombreador que se pasa de la raya en un iPhone) se desparrama por las pasadas de
+ * desenfoque del resplandor hasta cubrir toda la pantalla, y la escena queda negra con la
+ * interfaz viva. En la tarjeta gráfica de Apple, `min` y `max` devuelven el otro valor cuando uno
+ * es NaN, así que esto lo deja en 0.
+ */
+function sanitizeBloomInput(bloom: UnrealBloomPass): void {
+  const material = (bloom as unknown as { materialHighPassFilter?: THREE.ShaderMaterial })
+    .materialHighPassFilter;
+  if (!material?.fragmentShader.includes(HIGH_PASS_READ)) return;
+  material.fragmentShader = material.fragmentShader.replace(
+    HIGH_PASS_READ,
+    'vec4 texel = max( min( texture2D( tDiffuse, vUv ), vec4( 64.0 ) ), vec4( 0.0 ) );',
+  );
+  material.needsUpdate = true;
 }
