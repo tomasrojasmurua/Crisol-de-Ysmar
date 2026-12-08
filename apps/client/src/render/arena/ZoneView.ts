@@ -42,8 +42,11 @@ export class ZoneView {
           // Hilos verticales que suben, más intensos abajo.
           float threads = 0.5 + 0.5 * sin(vUv.x * 420.0 + sin(vUv.y * 6.0 + uTime) * 2.0);
           float rise = 0.5 + 0.5 * sin(vUv.y * 18.0 - uTime * 3.0);
-          float fade = pow(1.0 - vUv.y, 2.2);
-          float alpha = (0.25 + 0.5 * threads * rise) * fade * uStrength;
+          // En el borde de arriba, la interpolación puede dejar vUv.y apenas sobre 1: pow() de
+          // un número negativo da NaN, y en la textura del resplandor (Alta) un solo NaN se
+          // desparrama y deja toda la escena negra. Por eso el clamp.
+          float fade = pow(clamp(1.0 - vUv.y, 0.0, 1.0), 2.2);
+          float alpha = clamp((0.25 + 0.5 * threads * rise) * fade * uStrength, 0.0, 1.0);
           gl_FragColor = vec4(uColor * 1.6, alpha);
         }
       `,
