@@ -48,7 +48,7 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
   spores: 'Nube de 3 m por 4 s: los rivales dentro quedan Débiles, hacen 40% menos daño por 3 s.',
   decoy: 'Quedas invisible 1,5 s y un doble tuyo corre hacia donde apuntas.',
   blinding:
-    'Proyectil de sombra: 9 de daño, y el rival tocado solo ve 3 m a su alrededor por 3 s y se le apaga el minimapa.',
+    'Proyectil de sombra: 9 de daño, y el rival tocado solo ve 3 m a su alrededor por 4 s y se le apaga el minimapa.',
   shackle:
     'Atas al rival a su lugar por 4 s. Si se aleja más de 4 m, queda enraizado 1,5 s y recibe 15.',
   meteor: 'Tras 1,5 s de aviso cae en 5 m: 60 de daño.',

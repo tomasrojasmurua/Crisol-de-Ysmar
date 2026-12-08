@@ -1051,7 +1051,6 @@ function afterTutorialAdvance(): void {
   if (match instanceof TrainingMatch) {
     match.setDummy(tutorial.dummy);
     match.setSecondDummy(tutorial.secondDummy);
-    match.restless = tutorial.restless;
   }
   showTutorialHud();
 }

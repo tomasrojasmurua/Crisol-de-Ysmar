@@ -3,6 +3,7 @@ import {
   COMBOS,
   type Combo,
   type ComboStep,
+  ELEMENTS,
   type MasterTutorial,
   masterTutorial,
   SCHOOLS,
@@ -817,15 +818,6 @@ export class Tutorial {
   }
 
   /**
-   * Si los elementos descansan al instante en este paso: en el del combo de tu linaje. Ahí se
-   * aprende el orden de los dos hechizos; con el descanso de verdad, la Ceguera se pasaba antes
-   * de que Umbra volviera y el paso no salía (el descanso se enseña al tejer).
-   */
-  get restless(): boolean {
-    return this.step?.combo !== undefined;
-  }
-
-  /**
    * El botón que toca apretar ahora, en orden: el elemento que sigue del hechizo que pide el
    * paso, ✦ cuando ya está tejido, o la flecha si tejiste otra cosa. En un combo, el hechizo que
    * pide es el que sigue de la cadena. Sin hechizo que pedir, el botón del paso (ver `glow`).
@@ -858,6 +850,18 @@ export class Tutorial {
       return missing ? SPELL_WEAVES[missing] : null;
     }
     return step.spell ? SPELL_WEAVES[step.spell] : null;
+  }
+
+  /**
+   * En un combo, si el segundo hechizo usa un elemento que todavía descansa, la guía lo dice: hay
+   * que esperar que vuelva y lanzarlo apenas vuelva, antes de que se pase lo que hizo el primero.
+   */
+  private warnResting(fatigue: Readonly<Record<ElementId, number>> | undefined): void {
+    if (!fatigue || !this.step?.combo || this.comboStage === 0) return;
+    const resting = this.recipe?.find((element) => fatigue[element] > 0);
+    if (!resting) return;
+    const name = ELEMENTS.find((e) => e.id === resting)?.name ?? resting;
+    this.say(`${name} descansa: lanza apenas vuelva`);
   }
 
   /** Avanza la cadena del combo con lo que lanzaste; se corta si tardas más que el remate. */
@@ -929,6 +933,7 @@ export class Tutorial {
         e.type === 'release' && e.wizardId === this.playerId,
     );
     this.followCombo(mine.map((e) => e.spell));
+    this.warnResting(me?.fatigue);
     const sent = intents.find((i): i is Extract<Intent, { kind: 'cast' }> => i.kind === 'cast');
     if (sent) this.lastCast = sent;
     const cast = this.lastCast;
