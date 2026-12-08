@@ -536,8 +536,6 @@ describe('Tutorial por linaje', () => {
       1,
     );
     expect(tutorial.step?.title).toBe('Hilo a ciegas');
-    // En el paso del combo los elementos descansan al instante: se aprende el orden.
-    expect(tutorial.restless).toBe(true);
     // Ceguera: Umbra, Marea y ✦; si tejiste otra cosa, la flecha para deshacer.
     expect(tutorial.press([])).toBe('umbra');
     expect(tutorial.press(['umbra'])).toBe('marea');
@@ -551,6 +549,11 @@ describe('Tutorial por linaje', () => {
     );
     expect(tutorial.press([])).toBe('umbra');
     expect(tutorial.press(['umbra'])).toBe('brasa');
+    // Umbra todavía descansa: la guía dice que hay que esperarla y lanzar apenas vuelva.
+    match.player.fatigue.umbra = 60;
+    tutorial.onStep([], match.state);
+    expect(tutorial.progress).toBe('Umbra descansa: lanza apenas vuelva');
+    match.player.fatigue.umbra = 0;
     // Lanzar otro hechizo corta la cadena: vuelve a pedir la Ceguera.
     tutorial.onStep(
       [{ type: 'release', wizardId: match.playerId, form: 'projectile', spell: 'spark' }],
