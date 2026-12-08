@@ -106,7 +106,7 @@ export const SCHOOLS: readonly School[] = [
     },
     combo: 'hilo-a-ciegas',
     comboTip: {
-      text: 'Ciego, el rival no ve de quién alejarse y el hilo del Drenaje no se corta.',
+      text: 'Acércate: el Drenaje alcanza 7 m. Ciego, el rival no ve de quién alejarse y el hilo no se corta.',
     },
   },
 ];

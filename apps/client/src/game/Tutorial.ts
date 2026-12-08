@@ -860,6 +860,11 @@ export class Tutorial {
     const sent = intents.find((i): i is Extract<Intent, { kind: 'cast' }> => i.kind === 'cast');
     if (sent) this.lastCast = sent;
     const cast = this.lastCast;
+    // Un hechizo que se pierde (el Drenaje alcanza 7 m, el Grillete 8) no deja nada a la vista:
+    // sin este aviso, quien lo lanza de lejos no sabe por qué no pasó nada.
+    if (events.some((e) => e.type === 'fizzle' && e.wizardId === this.playerId)) {
+      this.say('Muy lejos: acércate al muñeco');
+    }
     let reached = false;
     switch (goal.kind) {
       case 'move':
