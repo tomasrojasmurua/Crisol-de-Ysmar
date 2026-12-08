@@ -16,6 +16,15 @@ en qué celular y en qué sala y partida. Así "se me cayó" se convierte en alg
 
 | `servidor` | No es un error: al terminar cada serie, cómo anduvo la Sala (`apps/server/src/roomPerf.ts`): cuántas veces se atrasó su reloj y cuánto, pasos perdidos, trabajo por vuelta, la carga de la máquina (en Santiago, también lo peor de los últimos 10 minutos y la CPU "robada" por Google, que delata si la e2-micro se quedó sin ráfaga, la CPU de la máquina entera y la pausa más larga para ordenar la memoria), el peor atraso de cada 10 s y la vuelta más lenta: cuándo fue, cuánto se llevó el núcleo, la IA y armar los estados, y qué había en la arena. Lo manda la Sala, no un celular. |
 
+**Caja negra** (`apps/client/src/platform/BlackBox.ts`): el informe de `rendimiento` sale al
+terminar la serie, así que antes se perdía justo cuando más importa: si Safari cerraba la pestaña
+por memoria, si el celular se colgaba o si alguien cerraba el juego a la mitad. Ahora, cada 10 s
+de partida en red, el celular guarda ese mismo informe. Si alguien sale a la mitad, sale al tiro;
+si la página murió, sale al abrir el juego de nuevo. Su primera línea, `Corte:`, dice cómo
+terminó: "la página se cayó a la vista, sin cerrarse" (una caída: alerta), "se cerró o recargó, o
+el sistema la descartó fuera de la app" o "salió a mitad de partida" (alerta). En Chrome para
+Android el informe trae además la memoria de JavaScript (`Memoria JS: al empezar→al final (máx.)`).
+
 Además, el resumen de `rendimiento` de cada celular trae una **línea de tiempo cada 10 s** de red
 (peor ping, veces que se vació el colchón y silencios de la Sala) y de cuadros (fps, tirones y
 conjuros en pantalla), los tirones por momento de la partida (Caza, Muerte súbita, Entre rondas…)

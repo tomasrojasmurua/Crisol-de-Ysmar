@@ -22,7 +22,8 @@ import {
 } from '@crisol/core';
 import type { GameAudio } from '../audio/GameAudio';
 import type { TouchControls } from '../input/TouchControls';
-import { reportProblem } from '../platform/ErrorReporter';
+import { BLACK_BOX_EVERY_MS, blackBox } from '../platform/BlackBox';
+import { reportContext, reportProblem } from '../platform/ErrorReporter';
 import { sendMatchLog } from '../platform/matchLog';
 import type { GameScene } from '../render/GameScene';
 import type { ComboCallouts } from '../ui/ComboCallouts';
@@ -139,6 +140,9 @@ export class MatchFlow {
   /** La mejor jugada de la ronda, que espera a que termine el cierre para salir. */
   private pendingHighlight: HighlightView | null = null;
 
+  /** Cuándo guardó la caja negra por última vez (ver `keepBlackBox`). */
+  private boxSavedAt = 0;
+
   constructor(private readonly deps: MatchFlowDeps) {}
 
   /** Ya terminó la serie y se ve el resultado. */
@@ -183,6 +187,7 @@ export class MatchFlow {
     this.story = null;
     this.finale.reset();
     this.pendingHighlight = null;
+    this.boxSavedAt = performance.now();
   }
 
   /** Qué trabajo hace un hechizo (proyectil, invocación, zona…), guardado tras la primera vez. */
@@ -332,6 +337,7 @@ export class MatchFlow {
   update(current: MatchView, badges: ReadonlyMap<number, WizardBadge>, rules: GameRules): void {
     const playerTeam = current.player.team;
     const stage = current.stage;
+    this.keepBlackBox(current);
     if (stage.kind === 'playing' && current.roundNumber !== this.shownRound) {
       this.shownRound = current.roundNumber;
       if (this.shownRound > 1) this.moments.roundEnded(this.roundTick);
@@ -598,28 +604,54 @@ export class MatchFlow {
    * saber de dónde viene el lag sin pedir capturas.
    */
   private reportPerformance(current: MatchView): void {
-    const network = current.networkSummary?.();
-    // Sin datos de red (una revancha que terminó al toque) no hay nada que contar.
-    if (!network || network.length === 0) return;
-    const series = current.series;
-    const winner = series.winnerTeam ?? -1;
-    const result = winner < 0 ? 'empate' : winner === current.player.team ? 'ganó' : 'perdió';
-    const game = `Partida: ${current.state.wizards.length} magos · ${series.roundsPlayed} rondas · ${result} · marcador ${series.wins.join('-')}`;
     this.moments.roundEnded(this.roundTick);
-    const lines = [
-      ...network,
-      game,
-      ...this.moments.report(),
-      ...this.deps.diagnostics.fullReport(),
-    ];
-    reportProblem('rendimiento', network[0] ?? 'Resumen de la partida', lines.join('\n'));
+    const lines = this.performanceLines(current, false);
+    // Sin datos de red (una revancha que terminó al toque) no hay nada que contar.
+    if (!lines) return;
+    blackBox().clear();
+    reportProblem('rendimiento', lines[0] ?? 'Resumen de la partida', lines.join('\n'));
     // Y se pregunta a cada uno cómo se jugó: lo que sintió junto a lo que midió su celular.
-    const ping = network[0] ?? '';
+    const ping = lines[0] ?? '';
     this.deps.hud.askOpinion((opinion, comment) => {
       if (comment)
         reportProblem('opinion', `Comentario: ${comment}`, [opinion ?? '', ping].join('\n').trim());
       else if (opinion) reportProblem('opinion', `Se jugó: ${opinion}`, ping);
     });
+  }
+
+  /**
+   * El resumen de la partida en red (null sin datos de red): conexión, la partida, los momentos
+   * y los cuadros. `ongoing`: la partida sigue (para la caja negra).
+   */
+  private performanceLines(current: MatchView, ongoing: boolean): string[] | null {
+    const network = current.networkSummary?.();
+    if (!network || network.length === 0) return null;
+    const series = current.series;
+    const winner = series.winnerTeam ?? -1;
+    const result = ongoing
+      ? `en juego, ronda ${current.roundNumber}`
+      : winner < 0
+        ? 'empate'
+        : winner === current.player.team
+          ? 'ganó'
+          : 'perdió';
+    const game = `Partida: ${current.state.wizards.length} magos · ${series.roundsPlayed} rondas · ${result} · marcador ${series.wins.join('-')}`;
+    return [...network, game, ...this.moments.report(), ...this.deps.diagnostics.fullReport()];
+  }
+
+  /**
+   * Cada 10 s de partida en red, la caja negra guarda el resumen: si el celular se cae o alguien
+   * cierra el juego a la mitad, el informe llega igual (ver platform/BlackBox.ts).
+   */
+  private keepBlackBox(current: MatchView): void {
+    if (!current.networkSummary || this.resultShown) return;
+    const now = performance.now();
+    if (now - this.boxSavedAt < BLACK_BOX_EVERY_MS) return;
+    this.boxSavedAt = now;
+    const lines = this.performanceLines(current, true);
+    if (!lines) return;
+    const where = reportContext();
+    blackBox().save(where.room, where.match, lines, document.hidden);
   }
 
   /** Los combos de hechizos del catálogo: su nombre sobre el blanco y, en partidas, el acierto. */

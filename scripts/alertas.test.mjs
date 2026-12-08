@@ -59,6 +59,15 @@ describe('alertas de fluidez', () => {
     expect(matchAlerts(detail)).toEqual([]);
   });
 
+  it('avisa la partida caída a la vista o abandonada (caja negra), no la cerrada afuera', () => {
+    const fell = `Corte: la página se cayó a la vista, sin cerrarse · volvió a abrir 2 min después\n${CALM}`;
+    expect(matchAlerts(fell)).toEqual(['la página se cayó en plena partida']);
+    const left = `Corte: salió a mitad de partida\n${CALM}`;
+    expect(matchAlerts(left)).toEqual(['salió a mitad de partida']);
+    const closed = `Corte: se cerró o recargó, o el sistema la descartó fuera de la app\n${CALM}`;
+    expect(matchAlerts(closed)).toEqual([]);
+  });
+
   it('una partida muy corta no cuenta tirones por minuto', () => {
     const short = A35.replace('Duración 3:22', 'Duración 0:18');
     expect(matchAlerts(short)).not.toContain('38 tirones por minuto');
