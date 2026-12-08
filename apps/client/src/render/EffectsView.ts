@@ -345,10 +345,9 @@ export class EffectsView {
             0.18,
           );
           this.ring(target.pos.x, target.pos.z, color, 1.3, 0.28);
-          if (event.form === 'mark') {
-            const source = byId(event.sourceId);
-            if (source) this.beam(source.pos, target.pos, color, 0.35);
-          }
+          // Sin haz desde el mago en los golpes de Umbra: la familia ya no dice cómo llega el
+          // golpe, y los dardos del Gemelo sombrío (o de cualquier invocación) dibujaban un
+          // rayo morado desde su dueño hasta el blanco.
           if (event.form === 'leap') {
             this.ring(target.pos.x, target.pos.z, color, 3, 0.45);
           }
