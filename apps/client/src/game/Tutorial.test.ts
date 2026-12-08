@@ -523,6 +523,41 @@ describe('Tutorial por linaje', () => {
     expect(tutorial.progress).toBe(notice);
   });
 
+  it('la guía pulsa, en orden, el botón que toca: en el combo, el hechizo que sigue', () => {
+    const chapters = tutorialChapters('umbra');
+    const match = new TrainingMatch(DUEL_RULES, new Script(() => []), 'umbra');
+    const tutorial = new Tutorial(
+      match.playerId,
+      DUMMY_ID,
+      chapters,
+      chapterIndex('combos', chapters),
+      true,
+      1,
+    );
+    expect(tutorial.step?.title).toBe('Hilo a ciegas');
+    // En el paso del combo los elementos descansan al instante: se aprende el orden.
+    expect(tutorial.restless).toBe(true);
+    // Ceguera: Umbra, Marea y ✦; si tejiste otra cosa, la flecha para deshacer.
+    expect(tutorial.press([])).toBe('umbra');
+    expect(tutorial.press(['umbra'])).toBe('marea');
+    expect(tutorial.press(['umbra', 'marea'])).toBe('cast');
+    expect(tutorial.press(['brasa'])).toBe('undo');
+    expect(tutorial.press(['umbra', 'marea'], true)).toBeNull();
+    // Salió la Ceguera: ahora el Drenaje, Umbra y después Brasa.
+    tutorial.onStep(
+      [{ type: 'release', wizardId: match.playerId, form: 'projectile', spell: 'blinding' }],
+      match.state,
+    );
+    expect(tutorial.press([])).toBe('umbra');
+    expect(tutorial.press(['umbra'])).toBe('brasa');
+    // Lanzar otro hechizo corta la cadena: vuelve a pedir la Ceguera.
+    tutorial.onStep(
+      [{ type: 'release', wizardId: match.playerId, form: 'projectile', spell: 'spark' }],
+      match.state,
+    );
+    expect(tutorial.press(['umbra'])).toBe('marea');
+  });
+
   it('el examen lleva a una partida de verdad: su paso cierra el tutorial', () => {
     const tutorial = new Tutorial(1, DUMMY_ID, MAREA, chapterIndex('examen'));
     expect(tutorial.step?.exam).toBe(true);
