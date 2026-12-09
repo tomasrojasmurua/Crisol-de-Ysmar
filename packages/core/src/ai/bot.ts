@@ -754,6 +754,14 @@ export class BotController implements Controller {
     const me = sim.wizards.find((w) => w.id === selfId);
     const foe = sim.wizards.find((w) => w.id === targetId);
     if (!me || !foe) return 0;
+    // Las bestias lejos de los dos no alcanzan a meterse en 1,5 s, y simularlas (caminos entre
+    // los árboles, choques) era la mitad del costo de cada prueba en la jungla: se quitan de la
+    // copia. En la Sala la IA hace esto en cada paso mientras juega por alguien.
+    sim.beasts = sim.beasts.filter(
+      (b) =>
+        distance(b.pos, me.pos) < ROLLOUT_BEAST_REACH ||
+        distance(b.pos, foe.pos) < ROLLOUT_BEAST_REACH,
+    );
     const rival = new BotController(sim.tick * 7 + foe.id, this.rules, ROLLOUT_RIVAL);
     const queue = plan ? [...plan.elements] : [];
     const speed = plan ? projectileSpeed(this.rules, plan.elements) : 0;
@@ -864,6 +872,12 @@ function takeRollout(state: Readonly<MatchState>): boolean {
   budget.used++;
   return true;
 }
+
+/**
+ * Hasta qué distancia de los dos magos se dejan las bestias en la copia de una prueba (m). Una
+ * bestia corre 4,2 m/s: en 1,5 s no avanza ni 7 m.
+ */
+const ROLLOUT_BEAST_REACH = 12;
 
 /** Cuántos pasos juega hacia adelante al probar una opción: 1,5 segundos. */
 const LOOKAHEAD_TICKS = 45;
