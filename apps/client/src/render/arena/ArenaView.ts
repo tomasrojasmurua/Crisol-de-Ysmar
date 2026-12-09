@@ -1,4 +1,5 @@
 import { MAP_DECOR } from '@crisol/content';
+import type { RoundPhase } from '@crisol/core';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Particles } from '../Particles';
@@ -15,6 +16,8 @@ import {
 } from './floorTextures';
 import { createGroundDecals } from './groundDecals';
 import { matte } from './matte';
+import { MoodBlend } from './mood';
+import { TramaThreads } from './TramaThreads';
 import {
   createFloorTexture,
   createGlowTexture,
@@ -33,6 +36,7 @@ const STUDIO_FOG_DENSITY = 0.085;
 /** Color de esa niebla: el del cielo a media altura, para que no quede una línea de horizonte. */
 const STUDIO_FOG_COLOR = '#131628';
 const PILLAR_COUNT = 10;
+const BACKLIGHT_INTENSITY = 1.6;
 /** Lado de la zona con sombras alrededor del jugador: en el celular no alcanza para todo el mapa. */
 const SHADOW_EXTENT = 24;
 
@@ -62,6 +66,17 @@ export class ArenaView {
   private ambience: Ambience | null = null;
   private readonly stars: THREE.Points;
   private readonly moon = new THREE.DirectionalLight('#b8c2ff', 2.4);
+  private readonly hemisphere = new THREE.HemisphereLight('#8a95c6', '#3a3024', 1.7);
+  /**
+   * Una luz fría a contraluz, del lado opuesto a la cámara y casi rasante: dibuja un borde claro
+   * en los hombros y la capucha de los magos y los despega del fondo oscuro. Siempre encendida
+   * (apagarla y prenderla obligaría a recompilar los sombreadores); en el Vestidor queda en 0.
+   */
+  private readonly backlight = new THREE.DirectionalLight('#8f9cff', BACKLIGHT_INTENSITY);
+  private readonly mood = new MoodBlend();
+  private readonly sky = createSky();
+  private readonly threads = new TramaThreads();
+  private studio = false;
   /** Lo que depende del tamaño de la arena: senderos, murete, columnas y ruinas lejanas. */
   private readonly layout = new THREE.Group();
   private readonly fog = new THREE.FogExp2(BACKGROUND, FOG_DENSITY);
@@ -81,7 +96,7 @@ export class ArenaView {
     scene.background = new THREE.Color(BACKGROUND);
     scene.fog = this.fog;
 
-    scene.add(createSky());
+    scene.add(this.sky);
     this.stars = createStars();
     scene.add(this.stars);
     scene.add(createMoon());
@@ -96,6 +111,8 @@ export class ArenaView {
     floor.position.y = 0.02;
     floor.receiveShadow = true;
     scene.add(floor);
+    scene.add(createPlazaRim(plaza + 1.2));
+    scene.add(this.threads.mesh);
 
     // La jungla: tierra con musgo que se pierde en la niebla.
     const groundTexture = jungleGround(createGroundTexture(FLOOR_IMAGE_SIZE));
@@ -212,9 +229,48 @@ export class ArenaView {
     this.fog.color.set(on ? STUDIO_FOG_COLOR : BACKGROUND);
     this.layout.visible = !on;
     this.studioPool.visible = on;
+    this.threads.mesh.visible = !on;
+    this.studio = on;
+    this.backlight.intensity = on ? 0 : BACKLIGHT_INTENSITY;
+    if (on) this.setPhase('hunt', true);
+  }
+
+  /** El ánimo de la fase de la ronda (ver `mood.ts`). `instant` salta sin transición. */
+  setPhase(phase: RoundPhase, instant = false): void {
+    this.mood.setPhase(phase, instant);
+  }
+
+  /**
+   * Lo que el ánimo pinta en la escena: luces, niebla y fondo. Devuelve el tinte y el calor para
+   * la pasada final de color (solo en Alta).
+   */
+  get moodGrade(): { readonly shadowTint: THREE.Vector3; readonly heat: number } {
+    return this.mood.current;
+  }
+
+  /** La luz de contraluz se pone del lado opuesto a la cámara, casi a ras del suelo. */
+  backlightFrom(camera: THREE.Vector3, target: THREE.Vector3): void {
+    if (this.studio) return;
+    const dx = target.x - camera.x;
+    const dz = target.z - camera.z;
+    const length = Math.hypot(dx, dz) || 1;
+    this.backlight.position.set(target.x + (dx / length) * 10, 4, target.z + (dz / length) * 10);
+    this.backlight.target.position.copy(target);
   }
 
   update(timeSeconds: number, deltaSeconds: number): void {
+    if (this.mood.step(deltaSeconds)) {
+      const mood = this.mood.current;
+      this.hemisphere.color.copy(mood.sky);
+      this.hemisphere.groundColor.copy(mood.ground);
+      this.moon.color.copy(mood.moon);
+      this.sky.material.uniforms.top?.value.copy(mood.skyTop);
+      this.sky.material.uniforms.middle?.value.copy(mood.skyMiddle);
+      this.sky.material.uniforms.bottom?.value.copy(mood.fog);
+      if (!this.studio) this.fog.color.copy(mood.fog);
+      (this.scene.background as THREE.Color).copy(mood.fog);
+    }
+    this.threads.update(timeSeconds);
     this.runeMaterial.opacity = 0.6 + 0.18 * Math.sin(timeSeconds * 0.8);
     // El círculo rúnico gira muy lento: la arena se siente viva sin distraer.
     this.rune.rotation.z = timeSeconds * 0.02;
@@ -339,7 +395,8 @@ export class ArenaView {
   }
 
   private createLights(): void {
-    this.scene.add(new THREE.HemisphereLight('#8a95c6', '#3a3024', 1.7));
+    this.scene.add(this.hemisphere);
+    this.scene.add(this.backlight, this.backlight.target);
     // La luna proyecta las sombras de los magos sobre la piedra.
     const moon = this.moon;
     moon.position.set(-12, 22, 10);
@@ -363,7 +420,7 @@ export class ArenaView {
   }
 }
 
-function createSky(): THREE.Mesh {
+function createSky(): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -410,11 +467,11 @@ function createStars(): THREE.Points {
     geometry,
     new THREE.PointsMaterial({
       color: '#c9d0ff',
-      size: 1.4,
+      size: 1.2,
       sizeAttenuation: false,
       fog: false,
       transparent: true,
-      opacity: 0.7,
+      opacity: 0.5,
     }),
   );
 }
@@ -432,6 +489,26 @@ function createMoon(): THREE.Sprite {
   moon.position.set(-60, 75, 55);
   moon.scale.setScalar(26);
   return moon;
+}
+
+/**
+ * El borde de la plaza: dos escalones bajos de piedra donde las losas terminan y empieza la
+ * tierra. Son solo de vista (la partida no tiene alturas), así que miden pocos centímetros.
+ */
+function createPlazaRim(radius: number): THREE.Mesh {
+  // Perfil de adentro hacia afuera: sube al primer escalón, al segundo y baja a la tierra.
+  const profile = [
+    [radius - 0.05, 0.0],
+    [radius - 0.05, 0.1],
+    [radius + 0.35, 0.1],
+    [radius + 0.35, 0.05],
+    [radius + 0.75, 0.05],
+    [radius + 0.8, 0.0],
+  ].map(([x, y]) => new THREE.Vector2(x, y));
+  const geometry = new THREE.LatheGeometry(profile, 120);
+  const rim = new THREE.Mesh(geometry, matte({ color: '#4a4540', side: THREE.DoubleSide }));
+  rim.receiveShadow = true;
+  return rim;
 }
 
 /** Un murete bajo marca el borde de la arena. */

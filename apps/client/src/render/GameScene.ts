@@ -89,6 +89,7 @@ export class GameScene {
   readonly zone: ZoneView;
   readonly maps: MapViews;
   readonly camera = new THREE.PerspectiveCamera(55, 1, 0.1, 400);
+  private readonly backlightTarget = new THREE.Vector3();
   readonly rig: CameraRig;
   readonly post: PostProcessing;
   readonly spells: SpellViews;
@@ -399,6 +400,13 @@ export class GameScene {
   render(elapsed: number, delta: number, simDelta: number, player: Vec2 | null): void {
     if (!player) this.maps.jungle.setBurned([]);
     this.arena.update(elapsed, delta);
+    if (player) {
+      this.backlightTarget.set(player.x, 1, player.z);
+      this.arena.backlightFrom(this.camera.position, this.backlightTarget);
+    }
+    const grade = this.arena.moodGrade;
+    this.post.shadowTint.value.copy(grade.shadowTint);
+    this.post.heat.value = grade.heat;
     this.maps.jungle.update(elapsed, this.camera.position, player);
     this.effects.update(simDelta);
     this.particles.update(simDelta);

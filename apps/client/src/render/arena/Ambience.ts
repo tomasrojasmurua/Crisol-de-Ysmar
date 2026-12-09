@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createMotes } from './Motes';
 import { matte } from './matte';
 import { createGlowTexture } from './textures';
 
@@ -40,6 +41,7 @@ export class Ambience {
     this.group.add(createCrystals(arenaRadius));
     this.banners = createBanners(arenaRadius, this.bannerBase);
     this.group.add(this.banners);
+    this.group.add(createMotes(arenaRadius, this.time));
   }
 
   update(timeSeconds: number): void {
