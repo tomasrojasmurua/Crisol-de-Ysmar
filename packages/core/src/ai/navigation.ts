@@ -200,10 +200,14 @@ export class Navigator {
     const obstacles = this.rules.map.obstacles;
     if (!lineBlocked(from, goal, obstacles, 0.5)) {
       this.path = [];
+      this.goal = null;
       return normalize(sub(goal, from));
     }
     this.age++;
-    if (!this.goal || distance(this.goal, goal) > 2 || this.age > 45 || this.path.length === 0) {
+    // Si no hubo camino (la meta quedó encerrada), no se vuelve a buscar en cada paso: cada
+    // búsqueda fallida recorre miles de celdas, y en la Sala eso trababa la partida de todos.
+    // Se reintenta como siempre: cada 1,5 s o si la meta se movió.
+    if (!this.goal || distance(this.goal, goal) > 2 || this.age > 45) {
       this.path = findPath(from, goal, this.rules);
       this.goal = goal;
       this.age = 0;
