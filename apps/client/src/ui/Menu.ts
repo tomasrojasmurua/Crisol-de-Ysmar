@@ -120,6 +120,7 @@ export class Menu {
   private campShownAt = Number.POSITIVE_INFINITY;
   private readonly grimoireEntry: HTMLElement;
   private readonly grimoireNew: HTMLElement;
+  private readonly wardrobeNew: HTMLElement;
   private readonly soundButton: HTMLButtonElement;
   /** Un desplegable de tamaño por pestaña (equipos y todos contra todos). */
   private readonly sizePickers = new Map<string, Dropdown>();
@@ -165,7 +166,7 @@ export class Menu {
           <span class="menu-wizard-affinity"><span class="menu-affinity-icon"></span><span class="menu-affinity-text"></span></span>
           <span class="menu-wizard-links">
             <button type="button" class="menu-link menu-profile">Perfil</button>
-            <button type="button" class="menu-link menu-wardrobe">Vestidor</button>
+            <button type="button" class="menu-link menu-wardrobe">Vestidor<i class="menu-wardrobe-new" hidden></i></button>
           </span>
         </div>
       </aside>
@@ -198,6 +199,7 @@ export class Menu {
     this.portrait = query(this.root, '.menu-portrait');
     this.grimoireEntry = query(this.root, '.menu-book');
     this.grimoireNew = query(this.root, '.menu-grimoire-new');
+    this.wardrobeNew = query(this.root, '.menu-wardrobe-new');
     this.camp = query(this.root, '.menu-camp');
     this.life = new CampLife(this.camp);
     // La pintura aparece suave solo cuando recién carga; al volver de otra pantalla ya está ahí.
@@ -354,6 +356,16 @@ export class Menu {
     this.grimoireNew.setAttribute(
       'aria-label',
       count === 1 ? '1 página nueva' : `${count} páginas nuevas`,
+    );
+  }
+
+  /** Hechiceros recién ganados que todavía no ves en el Vestidor: un sello junto al enlace. */
+  setWardrobeNew(count: number): void {
+    this.wardrobeNew.hidden = count === 0;
+    this.wardrobeNew.textContent = String(count);
+    this.wardrobeNew.setAttribute(
+      'aria-label',
+      count === 1 ? '1 hechicero nuevo' : `${count} hechiceros nuevos`,
     );
   }
 

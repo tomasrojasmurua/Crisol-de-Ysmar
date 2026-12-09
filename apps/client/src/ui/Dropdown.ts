@@ -88,7 +88,7 @@ export class Dropdown {
         item.style.setProperty('--swatch', option.color ?? '#888');
         item.append(el('span', 'dropdown-item-name', option.label));
       } else {
-        item.textContent = option.label;
+        item.append(el('span', 'dropdown-item-label', option.label));
         if (option.color) item.style.setProperty('--option-color', option.color);
       }
       item.addEventListener('click', () => {
@@ -125,6 +125,7 @@ export class Dropdown {
       item.classList.toggle('selected', chosen);
       item.setAttribute('aria-selected', String(chosen));
     }
+    this.lockedValue();
   }
 
   get value(): string {
@@ -140,6 +141,37 @@ export class Dropdown {
       item.disabled = off;
       item.classList.toggle('unavailable', off);
     }
+  }
+
+  /**
+   * Una línea chica bajo cada alternativa que la tenga (la meta de un hechicero que no tienes).
+   * `locked` la pinta apagada con candado, pero se puede tocar igual: quien usa el desplegable
+   * decide qué hacer con ella. `fresh` la marca como nueva.
+   */
+  setNotes(
+    noteOf: (id: string) => {
+      readonly text: string | null;
+      readonly locked: boolean;
+      readonly fresh: boolean;
+    },
+  ): void {
+    for (const [id, item] of this.items) {
+      const { text, locked, fresh } = noteOf(id);
+      item.classList.toggle('locked-option', locked);
+      item.classList.toggle('fresh-option', fresh);
+      item.querySelector('.dropdown-item-note')?.remove();
+      if (text) item.append(el('span', 'dropdown-item-note', text));
+    }
+    this.lockedValue();
+  }
+
+  /** El valor elegido lleva candado si su alternativa lo tiene. */
+  private lockedValue(): void {
+    const item = this.items.get(this.selected);
+    this.button.classList.toggle(
+      'locked-option',
+      item?.classList.contains('locked-option') ?? false,
+    );
   }
 
   /** Solo mirar: quien no creó la sala ve el ajuste pero no lo cambia. */

@@ -83,3 +83,4 @@ export {
   storyFor,
 } from './story';
 export { LOADING_TIPS, type LoadingTip, tipsFor } from './tips';
+export { OUTFIT_UNLOCKS, type OutfitUnlock, type UnlockGoal } from './unlocks';

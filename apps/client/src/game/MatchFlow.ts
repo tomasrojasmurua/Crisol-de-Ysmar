@@ -93,6 +93,11 @@ export interface MatchFlowDeps {
   readonly replay: (clip: ReplayClip, card: HighlightView | null) => void;
   /** Un combate de la Historia terminó: se guarda y dice cómo sigue (bajo el título). */
   readonly story: (won: boolean) => ResultPath;
+  /**
+   * La partida ya se sumó a tu historial: abre los hechiceros que te ganaste (los nombres de los
+   * nuevos, para el resultado).
+   */
+  readonly unlocks: (match: { readonly beatMaster: boolean }) => readonly string[];
 }
 
 /**
@@ -453,6 +458,17 @@ export class MatchFlow {
       const players = this.resultPlayers(current, badges, winner);
       const best = this.matchHighlight(current, badges);
       const clip = current.replayClip?.() ?? null;
+      // La Historia y el historial se guardan antes de mostrar: un logro puede venir de ahí.
+      const path = story ? this.deps.story(winner === playerTeam) : undefined;
+      this.addToProfile(current, outcome);
+      const online = current.rematchStatus !== undefined;
+      const unlocked = this.deps.unlocks({
+        beatMaster:
+          outcome === 'win' &&
+          !online &&
+          !current.options.exam &&
+          current.options.botLevel === 'master',
+      });
       this.deps.hud.showResult({
         outcome,
         detail:
@@ -464,13 +480,13 @@ export class MatchFlow {
         roundsToWin: rules.round.roundsToWin,
         players,
         master,
-        path: story ? this.deps.story(winner === playerTeam) : undefined,
+        path,
         highlight: best,
         replay: clip?.highlight != null,
         grimoire: this.forGrimoire(counsel),
         timeline: players.length > 0 && this.story ? timeline(this.story.data) : undefined,
+        unlocked,
       });
-      this.addToProfile(current, outcome);
       this.deps.hud.showPerf(this.deps.diagnostics.report());
       this.reportPerformance(current);
       this.deps.controls.visible = false;

@@ -994,6 +994,27 @@ body {
   color: #0b0a10;
 }
 
+.menu-wardrobe-new {
+  position: absolute;
+  top: 0;
+  right: -13px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: var(--gold-bright);
+  box-shadow: 0 0 8px rgba(243, 223, 176, 0.6);
+  font-family: var(--text);
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 14px;
+  letter-spacing: 0;
+  text-align: center;
+  color: #120d06;
+}
+
+.menu-wardrobe-new[hidden],
 .menu-grimoire-new[hidden] {
   display: none;
 }
@@ -4569,6 +4590,19 @@ body {
   }
 }
 
+/* La meta del hechicero que miras y no tienes, bajo su fila. */
+.wardrobe-goal {
+  margin: -2px 0 0 82px;
+  font-size: 11.5px;
+  font-style: italic;
+  line-height: 1.3;
+  color: var(--gold-bright);
+}
+
+.wardrobe-goal[hidden] {
+  display: none;
+}
+
 .wardrobe-affinity-detail {
   margin: -2px 0 0 82px;
   display: flex;
@@ -4816,6 +4850,47 @@ body {
   box-shadow:
     0 0 0 2px rgba(0, 0, 0, 0.6),
     0 0 14px rgba(243, 223, 176, 0.5);
+}
+
+/* Hechiceros que todavía no tienes: apagados, con candado y la meta debajo. */
+#ui .dropdown-item.locked-option {
+  color: var(--ink-quiet);
+  border-style: dashed;
+}
+
+#ui .dropdown-item.locked-option .dropdown-item-label::before,
+#ui .dropdown-value.locked-option .dropdown-label::before {
+  content: "🔒\FE0E";
+  margin-right: 5px;
+  font-size: 0.85em;
+  opacity: 0.8;
+}
+
+#ui .dropdown-value.locked-option {
+  color: var(--ink-quiet);
+}
+
+#ui .dropdown-item.fresh-option .dropdown-item-label::after {
+  content: "Nuevo";
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+  color: #120d06;
+  background: var(--gold-bright);
+}
+
+.dropdown-item-note {
+  display: block;
+  margin-top: 1px;
+  font-size: 10.5px;
+  font-style: italic;
+  line-height: 1.25;
+  color: var(--ink-quiet);
 }
 
 .dropdown-item-name {
@@ -8159,6 +8234,51 @@ body {
 .hud-result-path span {
   font-size: 12px;
   color: var(--ink-quiet);
+}
+
+/* Un hechicero ganado con esta partida: en oro, bajo el título. */
+.hud-result-unlock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  margin: 2px 0 6px;
+  padding: 4px 14px;
+  border-radius: 10px;
+  text-align: center;
+  background: radial-gradient(ellipse at center, rgba(216, 191, 138, 0.16), transparent 72%);
+  animation: unlock-glow 1.6s ease-out both;
+}
+
+.hud-result-unlock[hidden] {
+  display: none;
+}
+
+.hud-result-unlock strong {
+  font-family: var(--display);
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  color: var(--gold-bright);
+}
+
+.hud-result-unlock strong::before {
+  content: "✦ ";
+}
+
+.hud-result-unlock span {
+  font-size: 12px;
+  color: var(--ink-quiet);
+}
+
+@keyframes unlock-glow {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* ---------- Historia ---------- */

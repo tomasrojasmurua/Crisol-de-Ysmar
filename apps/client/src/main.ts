@@ -1,4 +1,5 @@
 import {
+  ALL_WEAVES,
   ARCHETYPES,
   COMBOS,
   DEFAULT_LOOK,
@@ -50,6 +51,7 @@ import type { QualityName } from './game/MatchPerfLog';
 import { MatchRenderer } from './game/MatchRenderer';
 import type { MatchView } from './game/MatchView';
 import { MentorMemory } from './game/MentorMemory';
+import { OutfitUnlocks, outfitName, type UnlockCounts } from './game/OutfitUnlocks';
 import { PlayerStats } from './game/PlayerStats';
 import { loadProfile, randomAppearance, saveProfile } from './game/Profile';
 import type { ReplayClip } from './game/ReplayRecorder';
@@ -217,6 +219,11 @@ try {
 }
 /** Por dónde vas en la Historia de tu Linaje (se arma al elegirlo). */
 let storyProgress: StoryProgress | null = null;
+/**
+ * Los hechiceros que te ganaste con logros. Quien ya jugaba se queda con el que lleva puesto y
+ * con lo que su historial ya cumple.
+ */
+const outfitUnlocks = new OutfitUnlocks(unlockCounts, profile.look.outfit);
 const obstacles = new UiObstacles(uiRoot);
 const labels = new WorldLabels(uiRoot, obstacles);
 const controls = new TouchControls(uiRoot, input);
@@ -281,7 +288,7 @@ const profileScreen = new ProfileScreen(uiRoot, (open) => {
 });
 const wardrobe = new Wardrobe(
   uiRoot,
-  (draft) => view.showPreview(ownLook(draft), rules),
+  (draft, silhouette) => view.showPreview(ownLook(draft), rules, silhouette),
   (done) => {
     profile = done;
     saveProfile(profile);
@@ -290,6 +297,7 @@ const wardrobe = new Wardrobe(
   profile,
   (restoreOnly) => backupSheet.open(restoreOnly),
 );
+wardrobe.outfits = outfitUnlocks;
 const backupSheet = new BackupSheet(menu.side, uiRoot, backup);
 const grimoireBook = new GrimoireBook(
   uiRoot,
@@ -304,6 +312,7 @@ grimoireBook.stats = () => playerStats.record;
 const mentor = new MentorMemory();
 grimoireBook.mentor = mentor;
 refreshGrimoireBadge();
+refreshWardrobeBadge();
 const glyphPicker = new GlyphPicker(uiRoot, (glyph) => match?.chooseGlyph(glyph));
 glyphPicker.plans = plans;
 const trainingPanel = new TrainingPanel(
@@ -436,6 +445,7 @@ const flow = new MatchFlow({
   school: () => profile.school,
   replay: (clip, card) => playReplay(clip, card),
   story: (won) => storyResult(won),
+  unlocks: (match) => outfitUnlocks.afterMatch(match).map(outfitName),
 });
 
 // ---------- Repetición ----------
@@ -676,6 +686,9 @@ function showMenu(): void {
   screens.menu(profile, grimoire);
   pocketStrip.setPractice(null);
   refreshGrimoireBadge();
+  // Lo que se gana fuera de una partida (el tutorial, un acto de la Historia) se abre aquí.
+  outfitUnlocks.check();
+  refreshWardrobeBadge();
   refreshStory();
   // De vuelta en el menú (al terminar una partida o el tutorial): se respalda lo nuevo.
   void backup.sync();
@@ -781,6 +794,32 @@ function openWardrobe(): void {
   menu.visible = false;
   wardrobe.show(profile);
   view.showPreview(ownLook(profile), rules);
+  // Lo recién ganado ya se ve marcado en la lista: deja de ser nuevo.
+  outfitUnlocks.markSeen();
+  refreshWardrobeBadge();
+}
+
+/** Hechiceros recién ganados, en el enlace del Vestidor. */
+function refreshWardrobeBadge(): void {
+  menu.setWardrobeNew(outfitUnlocks.freshCount);
+}
+
+/** Lo que cuenta para los logros del Vestidor, con lo que el juego ya guarda. */
+function unlockCounts(): UnlockCounts {
+  const record = playerStats.record;
+  return {
+    tutorial: comboLog.tutorialDone,
+    wins: record.wins,
+    spells: grimoire.count,
+    greatSpells: ALL_WEAVES.filter((weave) => weave.length === 3 && grimoire.has(weave)).length,
+    combos: comboLog.unlockedCount,
+    beasts: record.beasts,
+    online: record.online.played,
+    storyActs: story()?.actsDone ?? 0,
+    bestStreak: record.bestStreak,
+    reactions: record.reactions,
+    masterWins: 0,
+  };
 }
 
 /** El Grimorio desde el menú: ahí se puede ir a probar lo que leas. */

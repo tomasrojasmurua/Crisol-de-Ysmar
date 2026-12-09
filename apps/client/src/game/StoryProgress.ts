@@ -41,6 +41,20 @@ export class StoryProgress {
     return this.beats[this.index];
   }
 
+  /**
+   * El último acto que terminaste (0: ninguno): un acto está terminado cuando su último paso se
+   * vio alguna vez. Volver a empezar no lo borra.
+   */
+  get actsDone(): number {
+    let done = 0;
+    for (const [i, beat] of this.beats.entries()) {
+      const next = this.beats[i + 1];
+      const lastOfAct = !next || next.act !== beat.act;
+      if (lastOfAct && this.seen.has(beat.id)) done = Math.max(done, beat.act);
+    }
+    return done;
+  }
+
   /** Si ya llegaste al final de lo que hay. */
   get finished(): boolean {
     return this.at.startsWith(DONE);
