@@ -78,15 +78,19 @@ describe('costo de la IA en la Sala', () => {
     [1, 3],
     [6, 3],
     [2, 6],
-  ])('serie de libre (semilla %i, %i magos): ningún paso se dispara', (seed, players) => {
-    const result = playSeries(seed, players, 30 * 60 * 6);
-    expect(result.ticks).toBeGreaterThan(30 * 60);
-    expect(result.worst, `peor paso (a los ${Math.round(result.worstAt / 30)} s)`).toBeLessThan(
-      MAX_CELLS_PER_TICK,
-    );
-    expect(result.worstWindow, 'peor tercio de segundo').toBeLessThan(MAX_CELLS_PER_WINDOW);
-    expect(result.average, 'promedio por paso').toBeLessThan(MAX_CELLS_AVERAGE);
-    // Simula hasta 6 minutos de partida: en el CI la de 6 magos tarda unos 8 s, más que los 5
-    // que vitest da por defecto. Lo que se mide son celdas por paso, no el tiempo de la prueba.
-  }, 30_000);
+  ])(
+    'serie de libre (semilla %i, %i magos): ningún paso se dispara',
+    (seed, players) => {
+      const result = playSeries(seed, players, 30 * 60 * 6);
+      expect(result.ticks).toBeGreaterThan(30 * 60);
+      expect(result.worst, `peor paso (a los ${Math.round(result.worstAt / 30)} s)`).toBeLessThan(
+        MAX_CELLS_PER_TICK,
+      );
+      expect(result.worstWindow, 'peor tercio de segundo').toBeLessThan(MAX_CELLS_PER_WINDOW);
+      expect(result.average, 'promedio por paso').toBeLessThan(MAX_CELLS_AVERAGE);
+      // Simula hasta 6 minutos de partida: en el CI la de 6 magos tarda unos 8 s, más que los 5
+      // que vitest da por defecto. Lo que se mide son celdas por paso, no el tiempo de la prueba.
+    },
+    30_000,
+  );
 });
