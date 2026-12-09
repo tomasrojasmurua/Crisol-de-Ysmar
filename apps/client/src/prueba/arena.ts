@@ -108,9 +108,32 @@ async function setup() {
       view.render(time, STEP_SECONDS, STEP_SECONDS, at);
     }
     const info = view.renderer.info.render;
-    return { calls: info.calls, triangles: info.triangles };
+    // Triángulos por pieza (lo visible, sin contar si queda fuera de cuadro): dónde se va el gasto.
+    const pieces: Record<string, number> = {};
+    view.scene.traverseVisible((object) => {
+      const mesh = object as {
+        isMesh?: boolean;
+        geometry?: {
+          index: { count: number } | null;
+          attributes: { position?: { count: number } };
+        };
+        count?: number;
+        name: string;
+        type: string;
+      };
+      if (!mesh.isMesh || !mesh.geometry) return;
+      const per = (mesh.geometry.index?.count ?? mesh.geometry.attributes.position?.count ?? 0) / 3;
+      const key = mesh.name || mesh.type;
+      pieces[key] = (pieces[key] ?? 0) + Math.round(per * (mesh.count ?? 1));
+    });
+    const top = Object.entries(pieces)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 14);
+    return { calls: info.calls, triangles: info.triangles, top };
   };
 
+  // Que bajen las piezas de Meshy (ver `render/arena/props.ts`) antes de la primera captura.
+  await new Promise((resolve) => setTimeout(resolve, 4000));
   (window as Window & { crisolArena?: unknown }).crisolArena = { shot, ready: true };
 }
 

@@ -56,7 +56,7 @@ export class Ambience {
   }
 }
 
-/** Velas en grupos: al pie de cada columna y sobre algunos bloques del murete. */
+/** Velas en grupos: al pie de cada columna y del murete. */
 function candlePositions(arenaRadius: number): Candle[] {
   const candles: Candle[] = [];
   const cluster = (cx: number, cz: number, baseY: number, seed: number): void => {
@@ -77,12 +77,11 @@ function candlePositions(arenaRadius: number): Candle[] {
     const angle = -Math.PI / 2 + (i / PILLAR_COUNT) * Math.PI * 2;
     cluster(Math.cos(angle) * pillarR, Math.sin(angle) * pillarR, 0, i);
   }
-  // Sobre el murete (misma altura de cada bloque que dibuja ArenaView).
-  const wallR = arenaRadius + 0.9;
+  // Al pie del murete, del lado de la arena (los tramos de piedra tienen alturas distintas).
+  const wallR = arenaRadius + 0.9 - 0.55;
   for (let i = 2; i < WALL_SEGMENTS; i += 5) {
     const angle = (i / WALL_SEGMENTS) * Math.PI * 2;
-    const height = 0.5 + ((i * 37) % 7) * 0.06;
-    cluster(Math.cos(angle) * wallR, Math.sin(angle) * wallR, height, i + 20);
+    cluster(Math.cos(angle) * wallR, Math.sin(angle) * wallR, 0, i + 20);
   }
   return candles;
 }
