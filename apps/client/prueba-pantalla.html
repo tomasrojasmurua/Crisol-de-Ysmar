@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prueba de pantalla negra · Crisol de Ysmar</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #000;
+      }
+      canvas {
+        display: block;
+        width: 844px;
+        height: 390px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Solo para la prueba automática (apps/client/prueba/pantalla.mjs): no entra al juego. -->
+    <canvas id="game"></canvas>
+    <script type="module" src="/src/prueba/pantalla.ts"></script>
+  </body>
+</html>

@@ -51,7 +51,7 @@ uniform float rimSoft;`,
         #ifndef RIM_WEIGHT
         #define RIM_WEIGHT 1.0
         #endif
-        float rimThin = pow(1.0 - rimFacing, 3.0);
+        float rimThin = pow(max(1.0 - rimFacing, 0.0), 3.0);
         float rimBand = smoothstep(0.45, 0.9, 1.0 - rimFacing) * 0.6;
         totalEmissiveRadiance += rimColor * mix(rimThin, rimBand, rimSoft) * rimStrength * RIM_WEIGHT;
         totalEmissiveRadiance += diffuseColor.rgb * fillStrength * rimFacing;`,

@@ -8,7 +8,8 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "prueba:pantalla": "node prueba/pantalla.mjs"
   },
   "dependencies": {
     "@crisol/content": "workspace:*",
@@ -18,6 +19,7 @@
   },
   "devDependencies": {
     "@types/three": "0.187.0",
+    "playwright-core": "1.63.0",
     "vite": "8.3.6"
   }
 }

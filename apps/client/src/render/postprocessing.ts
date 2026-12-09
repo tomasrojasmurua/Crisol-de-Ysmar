@@ -108,8 +108,9 @@ const HIGH_PASS_READ = 'vec4 texel = texture2D( tDiffuse, vUv );';
  * El resplandor lee solo valores sanos: entre 0 y 64, sin NaN ni infinitos. Un solo píxel NaN de
  * la escena (un sombreador que se pasa de la raya en un iPhone) se desparrama por las pasadas de
  * desenfoque del resplandor hasta cubrir toda la pantalla, y la escena queda negra con la
- * interfaz viva. En la tarjeta gráfica de Apple, `min` y `max` devuelven el otro valor cuando uno
- * es NaN, así que esto lo deja en 0.
+ * interfaz viva. Un NaN se cambia por 0 (`isnan`); si la tarjeta gráfica se salta esa revisión,
+ * `min` y `max` igual lo dejan dentro de 0 a 64 (un brillo, nunca negro). Lo comprueba
+ * `prueba/pantalla.mjs`, con una mancha que da NaN a propósito.
  */
 function sanitizeBloomInput(bloom: UnrealBloomPass): void {
   const material = (bloom as unknown as { materialHighPassFilter?: THREE.ShaderMaterial })
@@ -117,7 +118,8 @@ function sanitizeBloomInput(bloom: UnrealBloomPass): void {
   if (!material?.fragmentShader.includes(HIGH_PASS_READ)) return;
   material.fragmentShader = material.fragmentShader.replace(
     HIGH_PASS_READ,
-    'vec4 texel = max( min( texture2D( tDiffuse, vUv ), vec4( 64.0 ) ), vec4( 0.0 ) );',
+    'vec4 texel = texture2D( tDiffuse, vUv );\n' +
+      'texel = any( isnan( texel ) ) ? vec4( 0.0 ) : max( min( texel, vec4( 64.0 ) ), vec4( 0.0 ) );',
   );
   material.needsUpdate = true;
 }

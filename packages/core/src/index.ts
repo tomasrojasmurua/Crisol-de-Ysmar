@@ -4,6 +4,7 @@ export {
   type BotLevel,
   type BotProfile,
 } from './ai/bot';
+export { navigationWork } from './ai/navigation';
 export { canAct, canWeave } from './combat/statuses';
 export type { Controller, Intent } from './controllers/intent';
 export {
