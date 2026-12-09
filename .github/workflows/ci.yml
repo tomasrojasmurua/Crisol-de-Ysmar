@@ -32,9 +32,27 @@ jobs:
           path: apps/client/dist
           retention-days: 7
 
+  # Una partida en calidad Alta, de la Caza a la muerte súbita, en el Chrome del servidor de
+  # GitHub (sin tarjeta gráfica): falla si algún cuadro queda negro. Ver apps/client/prueba.
+  pantalla:
+    name: Pantalla negra en Alta
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @crisol/client prueba:pantalla
+        env:
+          CHROME: /usr/bin/google-chrome
+
   deploy:
     name: Publicar en Cloudflare
-    needs: check
+    needs: [check, pantalla]
     runs-on: ubuntu-latest
     permissions:
       contents: write

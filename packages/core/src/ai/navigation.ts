@@ -132,6 +132,12 @@ const NEIGHBORS: readonly (readonly [number, number, number])[] = [
   [-1, -1, Math.SQRT2],
 ];
 
+/**
+ * Cuántas celdas llevan recorridas todas las búsquedas de camino. No cambia nada del juego: las
+ * pruebas lo miran para que la IA no vuelva a gastar de más (ver `apps/server/src/aiCost.test.ts`).
+ */
+export const navigationWork = { cells: 0 };
+
 /** Camino de celdas de `from` a `to` con A*, o vacío si no hay. */
 export function findPath(from: Vec2, to: Vec2, rules: GameRules): Vec2[] {
   const grid = gridFor(rules);
@@ -174,6 +180,7 @@ export function findPath(from: Vec2, to: Vec2, rules: GameRules): Vec2[] {
       }
     }
   }
+  navigationWork.cells += expanded;
   if (parent[goal] === -1 && goal !== start) return [];
   const path: Vec2[] = [];
   for (let cell = goal; cell !== -1 && cell !== start; cell = parent[cell] ?? -1) {

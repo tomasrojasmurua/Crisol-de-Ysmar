@@ -28,3 +28,11 @@
 
 - Todo lo que entra al núcleo trae pruebas (`*.test.ts` junto al archivo).
 - Desde el Hito 1 habrá pruebas de repetición: una partida grabada debe dar el mismo resultado.
+- Pruebas que anticipan lo que falló con amigos (8 de diciembre):
+  - `apps/server/src/aiCost.test.ts`: series en la jungla con la IA jugando por todos; falla si
+    un paso o un tercio de segundo le cuesta a la Sala de más (la IA buscando caminos imposibles).
+  - `apps/client/src/render/shaderSafety.test.ts`: ningún `pow`, `sqrt`, `log`, `acos`… de un
+    sombreador recibe un número sin acotar (un NaN deja la pantalla negra en Alta).
+  - `pnpm --filter @crisol/client prueba:pantalla` (también en el CI): una partida en Alta en un
+    Chrome sin tarjeta gráfica, de la Caza a la muerte súbita, con una mancha que da NaN a
+    propósito; falla si algún cuadro queda negro.
