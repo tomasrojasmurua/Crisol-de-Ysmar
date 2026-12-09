@@ -10,9 +10,6 @@ ni Sala. Se hace en dos vueltas.
   Convergencia: la Trama tiñe todo de violeta. Duelo final: más oscuro. Muerte súbita: el Crisol
   arde (medios tonos más cálidos, cielo granate). El paso dura unos segundos y no recompila nada.
   En el entrenamiento siempre es de noche fría.
-- **Los cinco hilos de la Trama** (`TramaThreads.ts`): suben del centro del Crisol al cielo, como en
-  el menú y el logo. Nacen a 9 m (no tapan la pelea) y desde la jungla marcan dónde está la plaza.
-  Una sola malla.
 - **Contraluz**: una luz fría rasante del lado opuesto a la cámara despega a los magos del fondo.
   Siempre encendida (apagarla recompilaría sombreadores); en el Vestidor queda en 0.
 - **Luciérnagas y motas** (`Motes.ts`): luciérnagas entre los árboles y motas violeta sobre la
@@ -22,11 +19,16 @@ ni Sala. Se hace en dos vueltas.
 Costo medido en la vitrina (Chrome sin pantalla, calidad Alta): unas 3 llamadas de dibujo más por
 cuadro y unos 2.600 triángulos más.
 
-## Segunda vuelta: telón y kit de piezas (espera los archivos de Tomás)
+**Lo que no se hace, y por qué:** la cámara de la partida mira hacia abajo, así que el cielo y el
+horizonte casi no aparecen. Se probaron cinco hilos de luz subiendo del centro del Crisol (PR #265)
+y se quitaron porque en una partida real no se veían; tampoco se hará el telón pintado de 360°. El
+esfuerzo va a lo que la cámara muestra: el suelo, las piezas y la luz. Si un día el modo aventura
+de la Historia tiene una cámara más baja, se puede retomar (el código está en el historial de git).
+
+## Segunda vuelta: kit de piezas (espera los archivos de Tomás)
 
 Los prompts están en los archivos del proyecto, `arena/prompts-arena.md`:
 
-- **Telón pintado de 360°** (ChatGPT): reemplaza las cajas negras de las ruinas lejanas.
 - **Kit de piezas de Meshy**: pilar roto, arco, brasero, muro, dos árboles, helechos y rocas.
   Reemplazan los cilindros y las pirámides. Una llamada de dibujo por tipo de pieza (instancias),
   textura a 512.

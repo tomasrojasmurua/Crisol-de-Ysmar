@@ -17,7 +17,6 @@ import {
 import { createGroundDecals } from './groundDecals';
 import { matte } from './matte';
 import { MoodBlend } from './mood';
-import { TramaThreads } from './TramaThreads';
 import {
   createFloorTexture,
   createGlowTexture,
@@ -75,7 +74,6 @@ export class ArenaView {
   private readonly backlight = new THREE.DirectionalLight('#8f9cff', BACKLIGHT_INTENSITY);
   private readonly mood = new MoodBlend();
   private readonly sky = createSky();
-  private readonly threads = new TramaThreads();
   private studio = false;
   /** Lo que depende del tamaño de la arena: senderos, murete, columnas y ruinas lejanas. */
   private readonly layout = new THREE.Group();
@@ -112,7 +110,6 @@ export class ArenaView {
     floor.receiveShadow = true;
     scene.add(floor);
     scene.add(createPlazaRim(plaza + 1.2));
-    scene.add(this.threads.mesh);
 
     // La jungla: tierra con musgo que se pierde en la niebla.
     const groundTexture = jungleGround(createGroundTexture(FLOOR_IMAGE_SIZE));
@@ -229,7 +226,6 @@ export class ArenaView {
     this.fog.color.set(on ? STUDIO_FOG_COLOR : BACKGROUND);
     this.layout.visible = !on;
     this.studioPool.visible = on;
-    this.threads.mesh.visible = !on;
     this.studio = on;
     this.backlight.intensity = on ? 0 : BACKLIGHT_INTENSITY;
     if (on) this.setPhase('hunt', true);
@@ -270,7 +266,6 @@ export class ArenaView {
       if (!this.studio) this.fog.color.copy(mood.fog);
       (this.scene.background as THREE.Color).copy(mood.fog);
     }
-    this.threads.update(timeSeconds);
     this.runeMaterial.opacity = 0.6 + 0.18 * Math.sin(timeSeconds * 0.8);
     // El círculo rúnico gira muy lento: la arena se siente viva sin distraer.
     this.rune.rotation.z = timeSeconds * 0.02;
