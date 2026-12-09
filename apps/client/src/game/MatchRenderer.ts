@@ -14,6 +14,7 @@ import {
   type GameRules,
   PLACED_SPELLS,
   placedShape,
+  roundPhase,
   spellOf,
   TICK_MS,
   type Vec2,
@@ -296,6 +297,9 @@ export class MatchRenderer {
     const sightless = player.statuses.blind && !player.statuses.hunting;
     ui.minimap.show(!sightless && !(current instanceof TrainingMatch));
     view.zone.update(state.zoneRadius, time);
+    // El cielo y la luz cambian con la fase: la Convergencia se tiñe de Trama, la muerte súbita arde.
+    // En el entrenamiento no hay rondas: siempre de noche fría.
+    view.arena.setPhase(current instanceof TrainingMatch ? 'hunt' : roundPhase(state.tick, rules));
     view.creatures.sync(state, teamColor, time, slowDelta, view.camera.position, (id, pos) =>
       current.interpolated(id, pos, alpha),
     );

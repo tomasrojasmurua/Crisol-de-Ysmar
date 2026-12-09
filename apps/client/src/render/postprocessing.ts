@@ -13,6 +13,9 @@ export class PostProcessing {
   private readonly bloom: UnrealBloomPass;
   /** Con gráficos livianos se dibuja directo, sin resplandor ni corrección de color. */
   enabled = true;
+  /** El ánimo de la fase (ver `arena/mood.ts`): tinte de las sombras y calor de los medios tonos. */
+  readonly shadowTint = { value: new THREE.Vector3(0.9, 0.88, 1.1) };
+  readonly heat = { value: 0 };
 
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
@@ -28,6 +31,8 @@ export class PostProcessing {
     // cada pasada de pantalla completa lee y escribe todos los píxeles, y en un Android de gama
     // media esa sola pasada era cerca de un 12% del cuadro con calidad Alta.
     const output = new OutputPass();
+    output.material.uniforms.uShadowTint = this.shadowTint;
+    output.material.uniforms.uHeat = this.heat;
     output.material.fragmentShader = withGrade(output.material.fragmentShader);
     // La pasada final dibuja en la pantalla: no hace falta turnar las texturas intermedias.
     // Turnándolas, cada cuadro la escena caía en una distinta y las dos vivían en la tarjeta
@@ -85,7 +90,10 @@ const GRADE = /* glsl */ `
     vec4 color = clamp(gl_FragColor, 0.0, 1.0);
     float lum = dot(color.rgb, vec3(0.299, 0.587, 0.114));
     float shadow = 1.0 - smoothstep(0.0, 0.45, lum);
-    color.rgb = mix(color.rgb, color.rgb * vec3(0.9, 0.88, 1.1), shadow);
+    color.rgb = mix(color.rgb, color.rgb * uShadowTint, shadow);
+    // Muerte súbita: los medios tonos se calientan, la magia brillante queda igual.
+    float mid = smoothstep(0.05, 0.3, lum) * (1.0 - smoothstep(0.55, 0.9, lum));
+    color.rgb = mix(color.rgb, color.rgb * vec3(1.18, 0.9, 0.82), uHeat * mid);
     color.rgb = clamp((color.rgb - 0.5) * 1.06 + 0.5, 0.0, 1.0);
     vec2 d = (vUv - 0.5) * vec2(1.0, 1.25);
     float vignette = smoothstep(0.8, 0.3, length(d));
@@ -97,8 +105,10 @@ const GRADE = /* glsl */ `
 /** Agrega el toque de color al final del sombreador de la pasada de salida de three.js. */
 function withGrade(fragmentShader: string): string {
   const end = fragmentShader.lastIndexOf('}');
-  if (end < 0) return fragmentShader;
-  return `${fragmentShader.slice(0, end)}${GRADE}}`;
+  const main = fragmentShader.indexOf('void main');
+  if (end < 0 || main < 0) return fragmentShader;
+  const uniforms = 'uniform vec3 uShadowTint;\nuniform float uHeat;\n';
+  return `${fragmentShader.slice(0, main)}${uniforms}${fragmentShader.slice(main, end)}${GRADE}}`;
 }
 
 /** Lo que lee el resplandor, tal como lo arma three.js. */

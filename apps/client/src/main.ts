@@ -1486,6 +1486,7 @@ renderer.setAnimationLoop((now) => {
   } else {
     rig.orbit(elapsed, delta);
     view.zone.update(rules.arenaRadius, elapsed);
+    view.arena.setPhase('hunt');
   }
 
   // En el menú con campamento la pintura tapa la arena 3D entera: no se dibuja (solo el retrato).
