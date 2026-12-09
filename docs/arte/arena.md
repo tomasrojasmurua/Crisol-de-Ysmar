@@ -34,15 +34,16 @@ Pillow, numpy y `fast-simplification`):
 - **Plaza**: arcos y pilares rotos alternados, braseros y un muro bajo armado con tres modelos
   (`muro`, `muro-b`, `muro-c`) elegidos por posición, girados y teñidos para que no se repitan.
 - **Jungla**: dos árboles (`arbol-jungla`, `arbol-torcido`), dos rocas, el pilar roto para las
-  ruinas y 60 arbustos fuera de los caminos. A los árboles se les completa la copa con una copia
-  girada 90°; Meshy los hace planos.
+  ruinas y 60 arbustos fuera de los caminos. De los árboles se usa solo el tronco de Meshy (más
+  angosto); la copa es propia, unas masas redondeadas con un degradé de verdes. La de Meshy era
+  una lámina plana y muy ancha que, repetida, llenaba la pantalla.
 - Cada pieza es un `InstancedMesh` (una llamada por tipo). Los árboles van en 4 tajadas para que
   la cámara descarte las que no ve. Material Lambert, textura 512, nace con un mapa de 1×1 para
   que el shader ya esté compilado al llegar el modelo; las primitivas de antes quedan como
   respaldo hasta que carga.
 - Costo medido en la vitrina (jungla, vista de jugador): Alta 199 llamadas y 149k triángulos
   (antes 182 y 53k); Liviana 157 y 132k (antes 142 y 57k). Plaza: 57 llamadas y 62k.
-  Si un celular sufre, lo primero es bajar `tris` y `tris_copa` en `PIEZAS`.
+  Si un celular sufre, lo primero es bajar `tris` en `PIEZAS` o las masas de las copas.
 
 ## Vitrina de la arena
 
