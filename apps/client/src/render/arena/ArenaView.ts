@@ -17,6 +17,7 @@ import {
 import { createGroundDecals } from './groundDecals';
 import { matte } from './matte';
 import { MoodBlend } from './mood';
+import { bySector, type PropPlacement, placeHash, propMesh } from './props';
 import {
   createFloorTexture,
   createGlowTexture,
@@ -36,6 +37,10 @@ const STUDIO_FOG_DENSITY = 0.085;
 const STUDIO_FOG_COLOR = '#131628';
 const PILLAR_COUNT = 10;
 const BACKLIGHT_INTENSITY = 1.6;
+/** Alto del brasero de Meshy: la llama, las brasas y la luz salen del cuenco. */
+const BRAZIER_HEIGHT = 1.05;
+/** Largo de un tramo del muro de Meshy, en metros. */
+const WALL_LENGTH = 3.6;
 /** Lado de la zona con sombras alrededor del jugador: en el celular no alcanza para todo el mapa. */
 const SHADOW_EXTENT = 24;
 
@@ -325,10 +330,27 @@ export class ArenaView {
     const bowls = new THREE.InstancedMesh(bowlGeometry, bowlMaterial, count);
     pedestals.castShadow = true;
     this.scene.add(pedestals, bowls);
+    // El brasero de Meshy (ver `props.ts`): mismo lugar, cada uno girado distinto.
+    const up = new THREE.Vector3(0, 1, 0);
+    this.scene.add(
+      propMesh(
+        'brasero',
+        'brasero',
+        MAP_DECOR.braziers.map((b, i) => ({
+          matrix: new THREE.Matrix4().compose(
+            new THREE.Vector3(b.x, 0, b.z),
+            new THREE.Quaternion().setFromAxisAngle(up, i * 1.3),
+            new THREE.Vector3(1, 1, 1),
+          ),
+        })),
+        { fallback: [pedestals, bowls] },
+      ),
+    );
     const matrix = new THREE.Matrix4();
     MAP_DECOR.braziers.forEach((brazier, i) => {
       const color = elementColor(brazier.element);
-      const position = new THREE.Vector3(brazier.x, 1.38, brazier.z);
+      // A la altura del cuenco (el de Meshy mide 1,05 m).
+      const position = new THREE.Vector3(brazier.x, BRAZIER_HEIGHT, brazier.z);
       pedestals.setMatrixAt(i, matrix.makeTranslation(brazier.x, 0, brazier.z));
       bowls.setMatrixAt(i, matrix.makeTranslation(position.x, position.y, position.z));
 
@@ -341,7 +363,7 @@ export class ArenaView {
           transparent: true,
         }),
       );
-      flame.position.copy(position).add(new THREE.Vector3(0, 0.7, 0));
+      flame.position.copy(position).add(new THREE.Vector3(0, 0.55, 0));
       this.scene.add(flame);
 
       this.braziers.push({ flame, color, position, phase: i * 1.7 });
@@ -506,7 +528,11 @@ function createPlazaRim(radius: number): THREE.Mesh {
   return rim;
 }
 
-/** Un murete bajo marca el borde de la arena. */
+/**
+ * Un murete bajo marca el borde de la arena: tramos de piedra de Meshy de tres tipos (entero,
+ * derrumbado y con poste), mezclados al azar fijo y girados para que no se repitan. Los bloques
+ * de polígonos simples quedan mientras bajan.
+ */
 function createLowWall(arenaRadius: number): THREE.Group {
   const group = new THREE.Group();
   const stone = matte({ color: '#3b3733' });
@@ -529,10 +555,58 @@ function createLowWall(arenaRadius: number): THREE.Group {
   }
   blocks.receiveShadow = true;
   group.add(blocks);
+
+  // Cuántos tramos caben en la vuelta; cada uno se estira apenas para cerrar el anillo.
+  const count = Math.ceil((Math.PI * 2 * r) / WALL_LENGTH);
+  const stretch = (Math.PI * 2 * r) / count / WALL_LENGTH + 0.04;
+  const kinds = ['muro', 'muro', 'muro-b', 'muro-c'] as const;
+  const byKind = new Map<string, PropPlacement[]>();
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2;
+    const x = Math.cos(angle) * r;
+    const z = Math.sin(angle) * r;
+    const kind = kinds[Math.floor(placeHash(x, z, 21) * kinds.length)] ?? 'muro';
+    // Dado vuelta la mitad de las veces: la cara de atrás también es de piedra.
+    const flip = placeHash(x, z, 22) < 0.5 ? Math.PI : 0;
+    const placements = byKind.get(kind) ?? [];
+    placements.push({
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(x, 0, z),
+        new THREE.Quaternion().setFromAxisAngle(
+          new THREE.Vector3(0, 1, 0),
+          -angle + Math.PI / 2 + flip,
+        ),
+        new THREE.Vector3(stretch, 0.85 + placeHash(x, z, 23) * 0.3, 1),
+      ),
+      tint: WALL_TINTS[Math.floor(placeHash(x, z, 24) * WALL_TINTS.length)] ?? WHITE,
+    });
+    byKind.set(kind, placements);
+  }
+  // Por tajadas (ver `bySector`): en la jungla el anillo es grande y casi siempre se ve un trozo.
+  const sectors = 1;
+  for (const [kind, placements] of byKind) {
+    for (const chunk of bySector(placements, positionOf, sectors)) {
+      group.add(
+        propMesh(kind as 'muro', kind, chunk, {
+          fallback: kind === 'muro' ? [blocks] : [],
+          castShadow: false,
+        }),
+      );
+    }
+  }
   return group;
 }
 
-/** Columnas antiguas, algunas rotas, alrededor de la arena. */
+const WALL_TINTS = ['#ffffff', '#e4dfd8', '#d6d8dc'].map((c) => new THREE.Color(c));
+const WHITE = new THREE.Color('#ffffff');
+const scratch = new THREE.Vector3();
+const positionOf = (placement: PropPlacement): { x: number; z: number } =>
+  scratch.setFromMatrixPosition(placement.matrix);
+
+/**
+ * Alrededor de la arena: arcos en ruinas (de ellos cuelgan los estandartes) alternados con
+ * pilares rotos, todos de Meshy. Las columnas de polígonos simples quedan mientras bajan.
+ */
 function createPillars(arenaRadius: number): THREE.Group {
   const group = new THREE.Group();
   const material = matte({ color: '#34302c' });
@@ -542,6 +616,9 @@ function createPillars(arenaRadius: number): THREE.Group {
   const bases = new THREE.InstancedMesh(base, material, PILLAR_COUNT * 2);
   const matrix = new THREE.Matrix4();
   const r = arenaRadius + 3.2;
+  const arches: PropPlacement[] = [];
+  const broken: PropPlacement[] = [];
+  const up = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < PILLAR_COUNT; i++) {
     const angle = -Math.PI / 2 + (i / PILLAR_COUNT) * Math.PI * 2;
     const x = Math.cos(angle) * r;
@@ -558,9 +635,30 @@ function createPillars(arenaRadius: number): THREE.Group {
     bases.setMatrixAt(i * 2, matrix);
     matrix.makeTranslation(x, height + 0.25, z);
     bases.setMatrixAt(i * 2 + 1, i % 2 === 0 ? matrix : new THREE.Matrix4().makeScale(0, 0, 0));
+    if (i % 2 === 0) {
+      // El arco de frente a la arena: su ancho va a lo largo del borde.
+      arches.push({
+        matrix: new THREE.Matrix4().compose(
+          new THREE.Vector3(x, 0, z),
+          new THREE.Quaternion().setFromAxisAngle(up, -angle + Math.PI / 2),
+          new THREE.Vector3(1, 1, 1),
+        ),
+      });
+    } else {
+      const size = 1.1 + placeHash(x, z, 31) * 0.3;
+      broken.push({
+        matrix: new THREE.Matrix4().compose(
+          new THREE.Vector3(x, 0, z),
+          new THREE.Quaternion().setFromAxisAngle(up, placeHash(x, z, 32) * Math.PI * 2),
+          new THREE.Vector3(size, size, size),
+        ),
+      });
+    }
   }
   shafts.castShadow = true;
   group.add(shafts, bases);
+  group.add(propMesh('arco', 'arco', arches, { fallback: [shafts, bases] }));
+  group.add(propMesh('pilar-roto', 'pilar-roto', broken));
   return group;
 }
 

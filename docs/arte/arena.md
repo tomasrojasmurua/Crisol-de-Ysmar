@@ -25,15 +25,24 @@ y se quitaron porque en una partida real no se veían; tampoco se hará el teló
 esfuerzo va a lo que la cámara muestra: el suelo, las piezas y la luz. Si un día el modo aventura
 de la Historia tiene una cámara más baja, se puede retomar (el código está en el historial de git).
 
-## Segunda vuelta: kit de piezas (espera los archivos de Tomás)
+## Segunda vuelta: kit de piezas de Meshy (hecha)
 
-Los prompts están en los archivos del proyecto, `arena/prompts-arena.md`:
+Los diseños y los prompts están en los archivos del proyecto (`arena/`). Las 11 piezas viven en
+`apps/client/src/assets/arena/` y se preparan con `scripts/pieza-3d.py` (ver su encabezado; usa
+Pillow, numpy y `fast-simplification`):
 
-- **Kit de piezas de Meshy**: pilar roto, arco, brasero, muro, dos árboles, helechos y rocas.
-  Reemplazan los cilindros y las pirámides. Una llamada de dibujo por tipo de pieza (instancias),
-  textura a 512.
-
-El mismo kit servirá para los escenarios del modo aventura que se está diseñando para la Historia.
+- **Plaza**: arcos y pilares rotos alternados, braseros y un muro bajo armado con tres modelos
+  (`muro`, `muro-b`, `muro-c`) elegidos por posición, girados y teñidos para que no se repitan.
+- **Jungla**: dos árboles (`arbol-jungla`, `arbol-torcido`), dos rocas, el pilar roto para las
+  ruinas y 60 arbustos fuera de los caminos. A los árboles se les completa la copa con una copia
+  girada 90°; Meshy los hace planos.
+- Cada pieza es un `InstancedMesh` (una llamada por tipo). Los árboles van en 4 tajadas para que
+  la cámara descarte las que no ve. Material Lambert, textura 512, nace con un mapa de 1×1 para
+  que el shader ya esté compilado al llegar el modelo; las primitivas de antes quedan como
+  respaldo hasta que carga.
+- Costo medido en la vitrina (jungla, vista de jugador): Alta 199 llamadas y 149k triángulos
+  (antes 182 y 53k); Liviana 157 y 132k (antes 142 y 57k). Plaza: 57 llamadas y 62k.
+  Si un celular sufre, lo primero es bajar `tris` y `tris_copa` en `PIEZAS`.
 
 ## Vitrina de la arena
 

@@ -1,7 +1,9 @@
+import { MAP_DECOR } from '@crisol/content';
 import type { MapLayout, Obstacle } from '@crisol/core';
 import * as THREE from 'three';
 import { elementColor, glow } from '../palette';
 import { matte } from './matte';
+import { bySector, type PropPlacement, placeHash, propMesh } from './props';
 
 /** Un número estable por obstáculo, para variar giro y forma sin azar. */
 function hash(o: Obstacle, salt: number): number {
@@ -88,6 +90,37 @@ function shadeByHeight(
 
 /** Tres verdes de copa: así el bosque no parece un solo árbol copiado. */
 const CROWN_TINTS = ['#ffffff', '#c9e6b0', '#a9d6d2'].map((c) => new THREE.Color(c));
+/** Tonos para las piezas de Meshy: multiplican su textura, así que todos son claros. */
+const LEAF_TINTS = ['#ffffff', '#dde8cf', '#cfe0dc', '#e8e2cf'].map((c) => new THREE.Color(c));
+const STONE_TINTS = ['#ffffff', '#e6e1da', '#d9dbe0'].map((c) => new THREE.Color(c));
+const BUSH_COUNT = 60;
+/** En cuántas tajadas van los árboles (ver `bySector`). */
+const TREE_SECTORS = 4;
+
+/**
+ * Dónde van las matas de helechos: entre los árboles, lejos de los senderos, los claros y los
+ * obstáculos (para que no queden metidas dentro de un tronco o una roca).
+ */
+function bushSpots(map: MapLayout): { x: number; z: number }[] {
+  const spots: { x: number; z: number }[] = [];
+  const from = MAP_DECOR.plazaRadius + 1.5;
+  const to = Math.sqrt(map.obstacles.reduce((m, o) => Math.max(m, o.x * o.x + o.z * o.z), 0));
+  for (let k = 0; spots.length < BUSH_COUNT && k < BUSH_COUNT * 20; k++) {
+    const angle = placeHash(k, 1, 11) * Math.PI * 2;
+    const r = from + placeHash(k, 2, 12) * (to - from);
+    const x = Math.cos(angle) * r;
+    const z = Math.sin(angle) * r;
+    const onPath = MAP_DECOR.pathAngles.some((a) => {
+      const t = Math.max(0, x * Math.cos(a) + z * Math.sin(a));
+      return Math.hypot(x - Math.cos(a) * t, z - Math.sin(a) * t) < MAP_DECOR.pathHalfWidth + 0.6;
+    });
+    const onRing = r > MAP_DECOR.ringPath.from - 0.6 && r < MAP_DECOR.ringPath.to + 0.6;
+    const inCamp = map.camps.some((c) => Math.hypot(x - c.x, z - c.z) < 4.5);
+    const inside = map.obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < o.radius + 0.5);
+    if (!onPath && !onRing && !inCamp && !inside) spots.push({ x, z });
+  }
+  return spots;
+}
 
 /** Muchas copias de una malla en una sola llamada de dibujo. */
 function instanced(
@@ -146,13 +179,17 @@ export class JungleView {
     trunk.translate(0, 1.3, 0);
     const bark = matte({ color: '#5a4836', vertexColors: true });
     this.trees = trees;
-    this.group.add(
-      instanced(trunk, bark, trees, (o, m) => {
-        const s = o.radius / 0.7;
-        quaternion.setFromAxisAngle(up, hash(o, 1) * Math.PI * 2);
-        m.compose(position.set(o.x, 0, o.z), quaternion, scale.set(s, 0.9 + hash(o, 2) * 0.5, s));
-      }),
-    );
+    // Las piezas de polígonos simples quedan mientras bajan las de Meshy (ver `props.ts`).
+    const simpleTrees: THREE.Object3D[] = [];
+    const simpleRocks: THREE.Object3D[] = [];
+    const simpleRuins: THREE.Object3D[] = [];
+    const trunks = instanced(trunk, bark, trees, (o, m) => {
+      const s = o.radius / 0.7;
+      quaternion.setFromAxisAngle(up, hash(o, 1) * Math.PI * 2);
+      m.compose(position.set(o.x, 0, o.z), quaternion, scale.set(s, 0.9 + hash(o, 2) * 0.5, s));
+    });
+    simpleTrees.push(trunks);
+    this.group.add(trunks);
     const crown = shadeByHeight(new THREE.ConeGeometry(1.5, 2.4, 7), 0.3, 1.6);
     crown.translate(0, 3.4, 0);
     const crownTop = shadeByHeight(new THREE.ConeGeometry(1.05, 1.9, 7), 0.5, 1.9);
@@ -169,7 +206,8 @@ export class JungleView {
         const tint = CROWN_TINTS[Math.floor(hash(o, 12) * CROWN_TINTS.length)] as THREE.Color;
         mesh.setColorAt(i, tint);
       });
-      this.group.add(this.track(mesh));
+      simpleTrees.push(mesh);
+      this.group.add(this.track(mesh, null));
     }
 
     // Rocas: piedras facetadas, achatadas y giradas.
@@ -179,39 +217,38 @@ export class JungleView {
       amount: 0.7,
     });
     const stone = matte({ color: '#5a5650', flatShading: true, vertexColors: true });
-    this.group.add(
-      instanced(rockGeometry, stone, rocks, (o, m) => {
-        const tilt = new THREE.Euler(hash(o, 5) * 0.4, hash(o, 6) * Math.PI * 2, hash(o, 7) * 0.4);
-        quaternion.setFromEuler(tilt);
-        const h = o.radius * (0.6 + hash(o, 8) * 0.5);
-        m.compose(position.set(o.x, h * 0.45, o.z), quaternion, scale.set(o.radius, h, o.radius));
-      }),
-    );
+    const rockMesh = instanced(rockGeometry, stone, rocks, (o, m) => {
+      const tilt = new THREE.Euler(hash(o, 5) * 0.4, hash(o, 6) * Math.PI * 2, hash(o, 7) * 0.4);
+      quaternion.setFromEuler(tilt);
+      const h = o.radius * (0.6 + hash(o, 8) * 0.5);
+      m.compose(position.set(o.x, h * 0.45, o.z), quaternion, scale.set(o.radius, h, o.radius));
+    });
+    simpleRocks.push(rockMesh);
+    this.group.add(rockMesh);
 
     // Ruinas: columnas quebradas de la ciudad antigua, de distinta altura.
     const column = shadeByHeight(new THREE.CylinderGeometry(0.8, 0.9, 1, 10), 0.5, 1.1);
     column.translate(0, 0.5, 0);
     const ruinStone = matte({ color: '#6a635a', vertexColors: true });
-    this.group.add(
-      instanced(column, ruinStone, ruins, (o, m) => {
-        quaternion.setFromAxisAngle(up, hash(o, 9) * Math.PI);
-        const s = o.radius;
-        m.compose(position.set(o.x, 0, o.z), quaternion, scale.set(s, 1.4 + hash(o, 10) * 3.2, s));
-      }),
-    );
+    const columns = instanced(column, ruinStone, ruins, (o, m) => {
+      quaternion.setFromAxisAngle(up, hash(o, 9) * Math.PI);
+      const s = o.radius;
+      m.compose(position.set(o.x, 0, o.z), quaternion, scale.set(s, 1.4 + hash(o, 10) * 3.2, s));
+    });
     const capital = shadeByHeight(new THREE.BoxGeometry(2.1, 0.35, 2.1), 1, 1, {
       color: mossColor,
       amount: 0.6,
     });
-    this.group.add(
-      instanced(capital, ruinStone, ruins, (o, m) => {
-        const h = 1.4 + hash(o, 10) * 3.2;
-        quaternion.setFromEuler(new THREE.Euler(hash(o, 11) * 0.25, hash(o, 9) * Math.PI, 0));
-        m.compose(position.set(o.x, h + 0.1, o.z), quaternion, scale.set(o.radius, 1, o.radius));
-      }),
-    );
+    const capitals = instanced(capital, ruinStone, ruins, (o, m) => {
+      const h = 1.4 + hash(o, 10) * 3.2;
+      quaternion.setFromEuler(new THREE.Euler(hash(o, 11) * 0.25, hash(o, 9) * Math.PI, 0));
+      m.compose(position.set(o.x, h + 0.1, o.z), quaternion, scale.set(o.radius, 1, o.radius));
+    });
+    simpleRuins.push(columns, capitals);
+    this.group.add(columns, capitals);
 
     for (const material of [bark, leaves, stone, ruinStone]) seeThrough(material, this.uniforms);
+    this.addProps(trees, rocks, ruins, map, { simpleTrees, simpleRocks, simpleRuins });
 
     // Campamentos: un círculo rúnico tenue y piedras que brillan del color del elemento.
     const ringGeometry = new THREE.RingGeometry(3.3, 3.6, 48);
@@ -249,9 +286,121 @@ export class JungleView {
     this.group.add(stones);
   }
 
-  private track(mesh: THREE.InstancedMesh): THREE.InstancedMesh {
+  /**
+   * Anota una copa que el Incendio forestal puede quemar. `treeIndices` dice a qué árbol es cada
+   * copia (null: una copia por árbol, en orden).
+   */
+  private track(
+    mesh: THREE.InstancedMesh,
+    treeIndices: readonly number[] | null,
+  ): THREE.InstancedMesh {
+    mesh.userData.treeIndices = treeIndices ?? this.trees.map((_, i) => i);
     this.crowns.push(mesh);
     return mesh;
+  }
+
+  /**
+   * Las piezas de Meshy: dos árboles, dos rocas, el pilar roto y matas de helechos. Cada copia
+   * con su giro, su tamaño y un tono apenas distinto, así no se ven calcadas; repetir una pieza
+   * no cuesta nada (todas sus copias son una llamada de dibujo).
+   */
+  private addProps(
+    trees: readonly Obstacle[],
+    rocks: readonly Obstacle[],
+    ruins: readonly Obstacle[],
+    map: MapLayout,
+    simple: {
+      readonly simpleTrees: THREE.Object3D[];
+      readonly simpleRocks: THREE.Object3D[];
+      readonly simpleRuins: THREE.Object3D[];
+    },
+  ): void {
+    const see = (material: THREE.Material): void => seeThrough(material, this.uniforms);
+    const up = new THREE.Vector3(0, 1, 0);
+    const place = (
+      o: { x: number; z: number },
+      size: number,
+      salt: number,
+      tints: readonly THREE.Color[],
+    ): PropPlacement => {
+      const turn = new THREE.Quaternion().setFromAxisAngle(
+        up,
+        placeHash(o.x, o.z, salt) * Math.PI * 2,
+      );
+      const tint = tints[Math.floor(placeHash(o.x, o.z, salt + 1) * tints.length)];
+      return {
+        matrix: new THREE.Matrix4().compose(
+          new THREE.Vector3(o.x, 0, o.z),
+          turn,
+          new THREE.Vector3(size, size * (0.92 + placeHash(o.x, o.z, salt + 2) * 0.16), size),
+        ),
+        ...(tint ? { tint } : {}),
+      };
+    };
+
+    // Árboles: la mitad de cada tipo, al azar fijo. El tamaño sigue al del obstáculo. Van por
+    // tajadas (ver `bySector`): así solo se dibujan los que caen en cuadro.
+    const kinds = ['arbol-jungla', 'arbol-torcido'] as const;
+    kinds.forEach((kind, k) => {
+      const mine: number[] = [];
+      trees.forEach((o, i) => {
+        if (Math.floor(placeHash(o.x, o.z, 3) * kinds.length) === k) mine.push(i);
+      });
+      const fallback = k === 0 ? simple.simpleTrees : [];
+      for (const chunk of bySector(mine, (i) => trees[i] as Obstacle, TREE_SECTORS)) {
+        const placements = chunk.map((i) => {
+          const o = trees[i] as Obstacle;
+          return place(o, (o.radius / 0.6) * (0.85 + placeHash(o.x, o.z, 4) * 0.3), 5, LEAF_TINTS);
+        });
+        // Solo el tronco da sombra: las copas son muchos triángulos y la sombra de un tronco
+        // ya ancla el árbol al suelo.
+        this.group.add(
+          propMesh(kind, 'tronco', placements, { fallback, doubleSided: true, onMaterial: see }),
+        );
+        this.group.add(
+          this.track(
+            propMesh(kind, 'copa', placements, {
+              castShadow: false,
+              doubleSided: true,
+              onMaterial: see,
+            }),
+            chunk,
+          ),
+        );
+      }
+    });
+
+    // Rocas: el grupo de tres y la roca alta, alternadas.
+    (['rocas', 'rocas-b'] as const).forEach((kind, k) => {
+      const placements = rocks
+        .filter((o) => Math.floor(placeHash(o.x, o.z, 6) * 2) === k)
+        .map((o) => place(o, o.radius * (k === 0 ? 1 : 1.2), 7, STONE_TINTS));
+      const fallback = k === 0 ? simple.simpleRocks : [];
+      this.group.add(propMesh(kind, kind, placements, { fallback, onMaterial: see }));
+    });
+
+    // Ruinas: el pilar roto, del ancho del obstáculo.
+    this.group.add(
+      propMesh(
+        'pilar-roto',
+        'pilar-roto',
+        ruins.map((o) => place(o, o.radius * 1.05, 8, STONE_TINTS)),
+        { fallback: simple.simpleRuins, onMaterial: see },
+      ),
+    );
+
+    // Matas de helechos entre los árboles: solo de adorno (no estorban el paso).
+    if (trees.length > 0) {
+      const spots = bushSpots(map);
+      this.group.add(
+        propMesh(
+          'arbusto',
+          'arbusto',
+          spots.map((o) => place(o, 0.8 + placeHash(o.x, o.z, 9) * 0.6, 10, LEAF_TINTS)),
+          { castShadow: false, doubleSided: true, onMaterial: see },
+        ),
+      );
+    }
   }
 
   /**
@@ -263,15 +412,18 @@ export class JungleView {
     const restore = burned.length < this.burnedCount;
     this.burnedCount = burned.length;
     const gone = new Set(burned.map((b) => `${b.x},${b.z}`));
-    this.trees.forEach((o, i) => {
-      const isGone = gone.has(`${o.x},${o.z}`);
-      if (!isGone && !restore) return;
-      for (const mesh of this.crowns) {
-        const original = mesh.userData.originals as THREE.Matrix4[];
+    for (const mesh of this.crowns) {
+      const original = mesh.userData.originals as THREE.Matrix4[];
+      const treeIndices = mesh.userData.treeIndices as number[];
+      treeIndices.forEach((treeIndex, i) => {
+        const o = this.trees[treeIndex];
+        if (!o) return;
+        const isGone = gone.has(`${o.x},${o.z}`);
+        if (!isGone && !restore) return;
         mesh.setMatrixAt(i, isGone ? this.hidden : (original[i] ?? this.hidden));
         mesh.instanceMatrix.needsUpdate = true;
-      }
-    });
+      });
+    }
   }
 
   /** `player` en null (menú, Vestidor) deja la jungla entera. */
