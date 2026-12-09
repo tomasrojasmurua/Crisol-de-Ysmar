@@ -13,6 +13,23 @@ import { el, query } from './dom';
 import { Turntable } from './Turntable';
 import { applyTitleArt } from './titleArt';
 
+/** Qué hechiceros tienes y qué falta para los demás (ver `game/OutfitUnlocks.ts`). */
+export interface OutfitAccess {
+  owns(outfit: string): boolean;
+  /** La meta con lo que llevas; null si ya lo tienes. */
+  goalOf(outfit: string): string | null;
+  isFresh(outfit: string): boolean;
+  readonly owned: readonly string[];
+}
+
+/** Sin logros (no debería pasar): todos disponibles, como antes. */
+const EVERY_OUTFIT: OutfitAccess = {
+  owns: () => true,
+  goalOf: () => null,
+  isFresh: () => false,
+  owned: OUTFITS.map((o) => o.id),
+};
+
 const elementName = (id: ElementId): string => ELEMENTS.find((e) => e.id === id)?.name ?? id;
 
 type TabId = 'mago' | 'aspecto';
@@ -53,6 +70,11 @@ export class Wardrobe {
   private readonly affinityPicker: Dropdown;
   private profile: Profile;
   private tab: TabId = 'mago';
+  /** Un hechicero que no tienes y que estás mirando (en silueta, con su meta); null si no. */
+  private browsing: string | null = null;
+  private readonly goal: HTMLElement;
+  /** Qué hechiceros tienes; lo conecta quien arma el Vestidor. */
+  outfits: OutfitAccess = EVERY_OUTFIT;
   /** Qué parte del ancho queda libre a la izquierda del panel (0 a 1), para encuadrar al mago. */
   private freeWidth = 0.5;
   /** La franja del mago, donde se lo gira con el dedo. */
@@ -61,7 +83,8 @@ export class Wardrobe {
 
   constructor(
     parent: HTMLElement,
-    private readonly onChange: (profile: Profile) => void,
+    /** Cada cambio para mostrar; `silhouette` es un hechicero que no tienes (no se guarda). */
+    private readonly onChange: (profile: Profile, silhouette: boolean) => void,
     private readonly onDone: (profile: Profile) => void,
     initial: Profile,
     /**
@@ -120,7 +143,12 @@ export class Wardrobe {
     );
     query(this.root, '.wardrobe-random').addEventListener('click', () => {
       const rng = new SeededRng((Math.random() * 2 ** 32) >>> 0);
-      this.update({ ...this.profile, look: randomAppearance(rng) });
+      // Al azar entre los que tienes.
+      const look = randomAppearance(rng);
+      const owned = this.outfits.owned;
+      const outfit = owned[rng.int(0, owned.length - 1)] ?? look.outfit;
+      this.browsing = null;
+      this.update({ ...this.profile, look: { ...look, outfit } });
     });
 
     this.buildTabs();
@@ -140,10 +168,15 @@ export class Wardrobe {
     const body = query(this.root, '.wardrobe-body');
     for (const [tab, rows] of Object.entries(ROWS) as [Exclude<TabId, 'mago'>, readonly Row[]][]) {
       const page = el('div', 'wardrobe-page');
-      for (const row of rows) this.buildRow(page, row);
+      for (const row of rows) {
+        this.buildRow(page, row);
+        // Bajo el hechicero, la meta del que estás mirando si no lo tienes.
+        if (row.key === 'outfit') page.append(el('p', 'wardrobe-goal'));
+      }
       body.append(page);
       this.pages.set(tab, page);
     }
+    this.goal = query(this.root, '.wardrobe-goal');
     window.addEventListener('resize', () => this.measure());
   }
 
@@ -172,6 +205,15 @@ export class Wardrobe {
     this.root.classList.toggle('first-time', profile.name === '');
     // Se parte por el nombre (la primera vez es obligatorio).
     this.tab = 'mago';
+    this.browsing = null;
+    for (const { row, picker } of this.lookPickers) {
+      if (row.key !== 'outfit') continue;
+      picker.setNotes((id) => ({
+        text: this.outfits.goalOf(id),
+        locked: !this.outfits.owns(id),
+        fresh: this.outfits.isFresh(id),
+      }));
+    }
     this.refresh();
     this.root.hidden = false;
     this.turntable.reset();
@@ -214,10 +256,18 @@ export class Wardrobe {
   private update(profile: Profile): void {
     this.profile = profile;
     this.refresh();
-    this.onChange(profile);
+    this.onChange(profile, false);
   }
 
   private setLook(key: keyof LookIds, id: string): void {
+    if (key === 'outfit' && !this.outfits.owns(id)) {
+      // No lo tienes: se mira en silueta con su meta, pero lo guardado no cambia.
+      this.browsing = id;
+      this.refresh();
+      this.onChange({ ...this.profile, look: { ...this.profile.look, outfit: id } }, true);
+      return;
+    }
+    this.browsing = null;
     this.update({ ...this.profile, look: { ...this.profile.look, [key]: id } });
   }
 
@@ -259,7 +309,11 @@ export class Wardrobe {
     for (const [id, page] of this.pages) page.hidden = id !== this.tab;
     for (const [id, button] of this.tabButtons)
       button.classList.toggle('selected', id === this.tab);
-    for (const { row, picker } of this.lookPickers) picker.value = look[row.key];
+    for (const { row, picker } of this.lookPickers)
+      picker.value = row.key === 'outfit' ? (this.browsing ?? look.outfit) : look[row.key];
+    const goal = this.browsing ? this.outfits.goalOf(this.browsing) : null;
+    this.goal.hidden = goal === null;
+    this.goal.textContent = goal ? `Para ganarlo: ${goal}` : '';
     this.affinityPicker.value = affinity ?? '';
     if (affinity) {
       const own = Math.round((1 - AFFINITY_RULES.ownFatigueMultiplier) * 100);

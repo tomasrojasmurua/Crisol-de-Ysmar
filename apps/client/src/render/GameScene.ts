@@ -273,7 +273,8 @@ export class GameScene {
     return this.preview !== null;
   }
 
-  showPreview(look: WizardLook, rules: GameRules): void {
+  /** El mago del Vestidor; `silhouette` lo muestra en sombra (un hechicero que no tienes). */
+  showPreview(look: WizardLook, rules: GameRules, silhouette = false): void {
     this.preview?.view.dispose();
     const state = createMatch(
       { seed: 1, deathRule: 'out', wizards: [{ team: 0, spawn: { x: 0, z: 0 } }] },
@@ -284,6 +285,7 @@ export class GameScene {
     const view = new WizardView(look, rules, PORTRAIT_LIGHTING);
     // Sin el anillo de partida (un aro blanco plano): lo reemplaza el charco de luz del estudio.
     view.showRing = false;
+    if (silhouette) view.makeSilhouette();
     this.scene.add(view.group);
     const entering = this.preview === null;
     this.preview = { view, wizard };

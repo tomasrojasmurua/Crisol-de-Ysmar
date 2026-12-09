@@ -126,6 +126,8 @@ export interface ResultSummary {
   readonly grimoire?: ResultGrimoire | undefined;
   /** El tiempo de la partida, para los gráficos; sin él no hay pestañas de detalle. */
   readonly timeline?: ResultTimeline | undefined;
+  /** Los hechiceros que te ganaste con esta partida (sus nombres). */
+  readonly unlocked?: readonly string[] | undefined;
 }
 
 /** Cómo salió el combate de la Historia, bajo el título. */
@@ -257,6 +259,7 @@ export class ResultScreen {
         <h2></h2>
         <p class="hud-result-detail"></p>
         <p class="hud-result-path" hidden><strong></strong><span></span></p>
+        <p class="hud-result-unlock" hidden><strong></strong><span>Póntelo en el Vestidor</span></p>
         <div class="hud-result-score"></div>
         <figure class="hud-result-master" hidden>
           <blockquote></blockquote>
@@ -495,6 +498,15 @@ export class ResultScreen {
       query(this.master, 'figcaption').textContent = master.name;
       this.master.style.setProperty('--master', master.color);
     }
+    const unlocked = summary.unlocked ?? [];
+    const unlock = query(this.root, '.hud-result-unlock');
+    unlock.hidden = unlocked.length === 0;
+    query(unlock, 'strong').textContent =
+      unlocked.length === 1
+        ? `Hechicero nuevo: ${unlocked[0]}`
+        : `Hechiceros nuevos: ${listNames(unlocked)}`;
+    query(unlock, 'span').textContent =
+      unlocked.length === 1 ? 'Póntelo en el Vestidor' : 'Están en el Vestidor';
     const path = summary.path;
     this.path.hidden = !path;
     if (path) {
@@ -859,4 +871,10 @@ function rematchText(status: RematchView, othersAsked: number): string {
   }
   if (status.asked === 0) return '';
   return `Revancha: ${status.asked} de ${status.needed}`;
+}
+
+/** "A, B y C". */
+function listNames(names: readonly string[]): string {
+  if (names.length <= 1) return names.join('');
+  return `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
 }

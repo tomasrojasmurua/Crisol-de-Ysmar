@@ -1,7 +1,7 @@
 import { ELEMENT_IDS, modeSetup, obstacleAt, SPELL_IDS } from '@crisol/core';
 import { describe, expect, it } from 'vitest';
 import { AFFINITY_RULES } from './affinity';
-import { ARCHETYPES, cleanLook, DEFAULT_LOOK } from './appearance';
+import { ARCHETYPES, cleanLook, DEFAULT_LOOK, OUTFITS } from './appearance';
 import { SPELL_DESCRIPTIONS } from './descriptions';
 import { ELEMENTS } from './elements';
 import { SPELL_FAMILIES } from './families';
@@ -9,6 +9,7 @@ import { FEATURES } from './features';
 import { ALL_WEAVES, spellName, weaveKey } from './grimoire';
 import { MAP, MAP_RADIUS, PLAZA_MAP } from './map';
 import { DUEL_RULES, GAME_RULES, rulesForMode } from './rules';
+import { OUTFIT_UNLOCKS } from './unlocks';
 
 describe('tablas de contenido', () => {
   it('describe exactamente los cinco elementos del núcleo, en el mismo orden', () => {
@@ -197,5 +198,13 @@ describe('Vestidor', () => {
 describe('familias de hechizos', () => {
   it('cada hechizo tiene familia', () => {
     for (const id of SPELL_IDS) expect(SPELL_FAMILIES[id]).toBeDefined();
+  });
+});
+
+describe('hechiceros que se ganan', () => {
+  it('cada hechicero del Vestidor tiene una sola meta, y el de partida es el Errante', () => {
+    expect(OUTFIT_UNLOCKS.map((u) => u.outfit).sort()).toEqual(OUTFITS.map((o) => o.id).sort());
+    const start = OUTFIT_UNLOCKS.filter((u) => u.goal.kind === 'start').map((u) => u.outfit);
+    expect(start).toEqual([DEFAULT_LOOK.outfit]);
   });
 });

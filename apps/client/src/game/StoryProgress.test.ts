@@ -63,4 +63,15 @@ describe('StoryProgress', () => {
     const longer = [...beats, { ...beats[0], id: 'acto-3' } as (typeof beats)[number]];
     expect(new StoryProgress(longer).current?.id).toBe('acto-3');
   });
+
+  it('un acto queda terminado al ver su último paso, aunque vuelvas a empezar', () => {
+    const run = new StoryProgress(beats);
+    expect(run.actsDone).toBe(0);
+    while (run.current && run.current.act === 1) run.advance();
+    const firstAct = beats.filter((b) => b.act === 1).length;
+    expect(firstAct).toBeGreaterThan(0);
+    expect(run.actsDone).toBeGreaterThanOrEqual(1);
+    run.restart();
+    expect(new StoryProgress(beats).actsDone).toBeGreaterThanOrEqual(1);
+  });
 });

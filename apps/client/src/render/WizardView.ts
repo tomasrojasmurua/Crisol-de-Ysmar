@@ -111,6 +111,8 @@ export class WizardView {
   private ghostly = false;
   /** El Gemelo sombrío: el mismo hechicero, oscurecido y con brillo de Umbra. */
   private shadowDouble = false;
+  /** El Vestidor muestra en silueta a los hechiceros que todavía no tienes. */
+  private silhouette = false;
   /** El anillo de equipo en el suelo; el retrato del menú lo apaga (ahí va una sombra). */
   showRing = true;
   /**
@@ -379,6 +381,12 @@ export class WizardView {
     if (this.skinned) this.skinned.material.color.copy(SHADOW_DOUBLE);
   }
 
+  /** En silueta: casi negro, solo se lee la forma (un hechicero que todavía no tienes). */
+  makeSilhouette(): void {
+    this.silhouette = true;
+    if (this.skinned) this.skinned.material.color.copy(SILHOUETTE);
+  }
+
   /** Suelta un hechizo sin haberlo tejido (el Gemelo sombrío al disparar). */
   throwCast(gesture: CastGesture = 'soltar'): void {
     this.skinned?.release(gesture);
@@ -400,6 +408,7 @@ export class WizardView {
     }
     this.body.add(this.skinned.root);
     if (this.shadowDouble) this.skinned.material.color.copy(SHADOW_DOUBLE);
+    if (this.silhouette) this.skinned.material.color.copy(SILHOUETTE);
     // Si estaba con Velo antes de que llegara el modelo, que también se vea como humo.
     if (this.ghostly) {
       this.ghostly = false;
@@ -457,6 +466,8 @@ const MAGMA = new THREE.Color('#ff5a1f');
 const HALTED = new THREE.Color('#9aa6c0');
 /** El Gemelo sombrío multiplica su textura por esto: se reconoce la ropa, pero en sombra. */
 const SHADOW_DOUBLE = new THREE.Color('#77708c');
+/** La silueta del Vestidor: la textura casi apagada; el contorno de luz dibuja la forma. */
+const SILHOUETTE = new THREE.Color('#050508');
 
 /** Lo que dura en pantalla la caída del mago antes de quedar solo la marca en el suelo. */
 const FALL_SECONDS = 2.6;

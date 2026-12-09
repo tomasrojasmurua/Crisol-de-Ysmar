@@ -435,6 +435,16 @@ siete modos), así ningún menú obliga a deslizar en un celular horizontal.
   caída, Micelio, Sapo alquimista, Aprendiz de las brasas y Vidente del farol. Se elige una terna
   inicial y el resto se quita. Al abrir el juego solo bajan el Errante y el tuyo; los demás
   (~420 kB cada uno) cuando se eligen en el Vestidor o aparecen en partida.
+- **Hechiceros que se ganan (9 de diciembre):** se parte con el Errante y cada uno de los otros 11
+  se abre con un logro (`packages/content/src/unlocks.ts`, contado en
+  `apps/client/src/game/OutfitUnlocks.ts`): terminar el tutorial, ganar la primera partida,
+  descubrir hechizos, combos o Grandes hechizos, derrotar bestias, jugar en red, terminar el acto 1
+  de la Historia, ganar 3 seguidas, provocar reacciones y ganarle a la IA Maestro. No todos piden
+  ganar, para que quien pierde más también se lleve algo. En el Vestidor se ven todos: los que
+  faltan, con candado y su meta con lo que llevas ("Descubre 25 hechizos · 18/25"), y al mirarlos
+  el mago aparece en silueta. El aviso sale bajo el título del resultado y como sello en el enlace
+  del Vestidor. Los colores siguen libres. Quien jugaba antes se queda con el hechicero que lleva y
+  con todo lo que su historial ya cumple. La IA y los demás jugadores pueden llevar cualquiera.
 - **Al pasarles la piel:** las mangas anchas que cuelgan junto a la cadera copian solo de los
   brazos (si no, se estiraban como alas al alzarlos) y se quitan los triángulos que Meshy funde
   entre la mano y la túnica. La cabeza y las manos nunca toman el color de la ropa, aunque su piel
