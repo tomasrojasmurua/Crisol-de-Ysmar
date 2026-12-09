@@ -86,5 +86,7 @@ describe('costo de la IA en la Sala', () => {
     );
     expect(result.worstWindow, 'peor tercio de segundo').toBeLessThan(MAX_CELLS_PER_WINDOW);
     expect(result.average, 'promedio por paso').toBeLessThan(MAX_CELLS_AVERAGE);
-  });
+    // Simula hasta 6 minutos de partida: en el CI la de 6 magos tarda unos 8 s, más que los 5
+    // que vitest da por defecto. Lo que se mide son celdas por paso, no el tiempo de la prueba.
+  }, 30_000);
 });
