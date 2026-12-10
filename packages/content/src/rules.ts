@@ -228,6 +228,8 @@ export const GAME_RULES: GameRules = {
   },
   // Los proyectiles básicos llegan a 14 m: más allá no tiene sentido apuntar solo.
   aim: { range: 14, lockRange: 20, keepLockRange: 30, frontWeight: 0.6 },
+  // Lanzar a 1,5 m de un mecanismo de la Historia lo toca con ese tejido.
+  mechanisms: { touchReach: 1.5 },
   death: {
     lives: 3,
     // 4 segundos para reaparecer en el borde.

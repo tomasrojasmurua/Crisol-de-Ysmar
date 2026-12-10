@@ -3,6 +3,7 @@ import type { Vec2 } from '../math/vec2';
 import type { WizardMods } from '../mods';
 import type { ComboId, StatusId } from '../rules';
 import type { SpellId } from '../spells/catalog';
+import type { Knowledge } from '../weaving/knowledge';
 import type { SpellForm, Weave } from '../weaving/weave';
 
 export type EntityId = number;
@@ -80,6 +81,8 @@ export interface Wizard {
   past: PastSample[];
   /** Los hechizos de una vez por ronda que ya usó (Renacer, Transfusión). */
   spent: SpellId[];
+  /** Lo que sabe tejer, solo en la Historia; sin esto, todo está libre. */
+  readonly knows?: Knowledge;
 }
 
 /** Un hechizo copiado o robado que espera su turno. */
@@ -763,7 +766,9 @@ export type GameEvent =
   | { readonly type: 'defeated'; readonly wizardId: EntityId }
   | { readonly type: 'respawned'; readonly wizardId: EntityId }
   | { readonly type: 'revived'; readonly wizardId: EntityId; readonly byId: EntityId }
-  | { readonly type: 'phase'; readonly phase: RoundPhase };
+  | { readonly type: 'phase'; readonly phase: RoundPhase }
+  /** Un mecanismo del mapa se activó o se apagó (solo en la Historia). */
+  | { readonly type: 'mechanism'; readonly id: number; readonly on: boolean };
 
 /**
  * Qué pasa al caer, según cómo se creó la sala: `out` quedas fuera de la ronda y miras a quienes
@@ -773,6 +778,15 @@ export type DeathRule = 'out' | 'lives';
 
 /** Caza, Convergencia, Duelo final y muerte súbita. */
 export type RoundPhase = 'hunt' | 'convergence' | 'final' | 'sudden';
+
+/** Un mecanismo del mapa en la ronda: su ficha y cómo está. */
+export interface Mechanism {
+  /** Su lugar en `rules.map.mechanisms`. */
+  readonly id: number;
+  on: boolean;
+  /** Pasos que le quedan encendido, si se apaga solo; 0 si no. */
+  ticksLeft: number;
+}
 
 /**
  * El estado de una ronda. La partida al mejor de 3 encadena rondas con `series.ts`.
@@ -793,6 +807,11 @@ export interface MatchState {
   /** Árboles de la jungla que quemó el Incendio forestal en esta ronda, por su lugar. */
   burnedTrees: Vec2[];
   shrines: Shrine[];
+  /**
+   * Los mecanismos del mapa (enredaderas, braseros, cristales…), solo en los mapas de la
+   * Historia que los tienen; en las partidas normales no existe.
+   */
+  mechanisms?: Mechanism[];
   /** Lo que pasó en el último paso: el cliente lo usa para efectos y sonido. */
   events: GameEvent[];
   winnerTeam: number | null;

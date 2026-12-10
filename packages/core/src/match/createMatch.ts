@@ -2,7 +2,9 @@ import { ELEMENT_IDS, type ElementId } from '../elements';
 import { normalize, scale, sub, type Vec2, ZERO } from '../math/vec2';
 import { NEUTRAL_MODS, type WizardMods } from '../mods';
 import type { GameRules } from '../rules';
+import type { Knowledge } from '../weaving/knowledge';
 import { spawnBeasts } from './beasts';
+import { createMechanisms } from './mechanisms';
 import { placeInArena } from './obstacles';
 import type { DeathRule, EntityId, MatchState, Wizard } from './state';
 
@@ -13,6 +15,8 @@ export interface WizardSetup {
   readonly mods?: WizardMods;
   /** El hilo con que se unió el mago; cambia su fatiga (vía `mods`) y su aspecto. */
   readonly affinity?: ElementId | null;
+  /** Lo que sabe tejer, solo en la Historia; sin esto, todo está libre. */
+  readonly knows?: Knowledge;
 }
 
 export interface MatchSetup {
@@ -60,6 +64,8 @@ export function createMatch(setup: MatchSetup, rules: GameRules): MatchState {
       held: null,
       past: [],
       spent: [],
+      // Solo si lo trae: en las partidas normales el estado queda igual que siempre.
+      ...(w.knows ? { knows: w.knows } : {}),
     };
   });
 
@@ -79,6 +85,8 @@ export function createMatch(setup: MatchSetup, rules: GameRules): MatchState {
     events: [],
     winnerTeam: null,
   };
+  const mechanisms = createMechanisms(rules);
+  if (mechanisms) state.mechanisms = mechanisms;
   spawnBeasts(state, rules);
   return state;
 }

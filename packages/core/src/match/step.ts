@@ -16,10 +16,12 @@ import {
   resolveReactions,
 } from '../spells/kit/greatReactions';
 import { updateLeap, updateSpells } from '../spells/update';
-import { MAX_WEAVE_LENGTH, type Weave } from '../weaving/weave';
+import { knowsElement, weaveLimit } from '../weaving/knowledge';
+import type { Weave } from '../weaving/weave';
 import { updateBeasts } from './beasts';
 import { updateForms } from './forms';
 import { liveRules } from './liveMap';
+import { updateMechanisms } from './mechanisms';
 import { placeInArena } from './obstacles';
 import { isAlive, resolveAim } from './queries';
 import { decideRoundWinner, processFalls, updateFallen, updateRevives, updateZone } from './round';
@@ -62,6 +64,7 @@ export function stepMatch(state: MatchState, intents: IntentsByWizard, baseRules
   );
   updateBeasts(state, rules);
   updateShrines(state, rules);
+  updateMechanisms(state, rules);
   updateZone(state, rules);
   resolveReactions(state, rules);
   processFalls(state, rules);
@@ -92,7 +95,8 @@ function applyIntents(
         if (
           canWeave(wizard) &&
           !wizard.channel &&
-          wizard.weave.length < MAX_WEAVE_LENGTH &&
+          wizard.weave.length < weaveLimit(wizard) &&
+          knowsElement(wizard, intent.element) &&
           wizard.fatigue[intent.element] === 0
         ) {
           wizard.weave.push(intent.element);

@@ -36,6 +36,15 @@ apps/client   apps/server   apps/balance
 - El mapa vive en `content/map.ts` (se arma con semilla fija) y llega al núcleo como
   `rules.map`. `match/obstacles.ts` empuja a los magos fuera de los obstáculos, corta proyectiles
   y revisa la línea de visión; `ai/navigation.ts` le da a los bots caminos con A* sobre una grilla.
+- **Aventura (la Historia, en construcción):** `match/mechanisms.ts` mueve los mecanismos de
+  los mapas que los traen (`MapLayout.mechanisms`): enredaderas, braseros, cristales, puentes y
+  velos que se activan con un hechizo que lleva sus elementos (un proyectil o una explosión que
+  los toca, o un mago que lanza a su lado), y puertas que se abren con otros. Mientras cortan el
+  paso entran como obstáculos en `liveRules`. `weaving/knowledge.ts` limita qué elementos y qué
+  largo de tejido sabe un mago (`WizardSetup.knows`); los bots lo respetan. Las piezas y sus
+  números viven en `content/world.ts`, junto con `wall` (un muro de tramos redondos). En las
+  partidas normales nada de esto existe: el estado no lleva `mechanisms` ni `knows`, así que
+  la red no cambia.
 - `match/series.ts` lleva el mejor de 3 y `match/modes.ts` arma duelo, equipos y todos contra todos.
 - En el cliente, `render/arena/JungleView.ts` dibuja la jungla con mallas instanciadas (lo que
   queda entre la cámara y tu mago se transparenta), `ui/Minimap.ts` muestra el mapa y

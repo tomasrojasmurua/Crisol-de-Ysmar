@@ -1,5 +1,6 @@
 import { applyHit, applyStatus, dealDamage } from '../../combat/hit';
 import { canAct } from '../../combat/statuses';
+import { touchMechanisms } from '../../match/mechanisms';
 import { obstacleAt, placeInArena } from '../../match/obstacles';
 import { isAlive, isHiddenFrom, wizardById } from '../../match/queries';
 import { withRng } from '../../match/random';
@@ -309,7 +310,8 @@ export function detonateOrb(state: MatchState, orb: Field, rules: GameRules): vo
 
 /**
  * Lo que dispara un hechizo al pasar: tu Granada solar estalla si la toca un hechizo tuyo,
- * y el Polen explota si lo toca cualquier hechizo con Brasa.
+ * y el Polen explota si lo toca cualquier hechizo con Brasa. En la Historia, también mueve los
+ * mecanismos del mapa.
  */
 export function touchTriggers(
   state: MatchState,
@@ -319,6 +321,7 @@ export function touchTriggers(
   weave: Weave,
   rules: GameRules,
 ): void {
+  touchMechanisms(state, pos, radius, weave, rules);
   for (const s of state.spells) {
     if (s.kind !== 'field' || s.ticksLeft <= 0) continue;
     if (distance(pos, s.pos) > radius + s.radius) continue;

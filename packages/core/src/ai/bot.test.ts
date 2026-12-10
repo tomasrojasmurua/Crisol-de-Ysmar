@@ -207,3 +207,33 @@ describe('bot con libro de hechizos', () => {
     for (const spell of cast) expect(book as readonly string[]).toContain(spell);
   });
 });
+
+describe('bots de la Historia', () => {
+  it('un aprendiz que solo sabe Marea y Raíz, de a dos, teje solo eso y sigue peleando', () => {
+    const knows = { elements: ['marea', 'raiz'] as const, maxWeave: 2 };
+    const base = duelSetup(5, TEST_RULES);
+    const setup: MatchSetup = {
+      ...base,
+      wizards: base.wizards.map((w, i) => (i === 0 ? { ...w, knows } : w)),
+    };
+    const state = createMatch(setup, TEST_RULES);
+    const bots = new Map(
+      state.wizards.map((w) => [w.id, new BotController(40 + w.id, TEST_RULES)]),
+    );
+    const woven: string[][] = [];
+    for (let t = 0; t < 30 * 40 && state.winnerTeam === null; t++) {
+      const intents = new Map(
+        state.wizards.map((w) => [w.id, bots.get(w.id)?.intentsFor(state, w) ?? []]),
+      );
+      stepMatch(state, intents, TEST_RULES);
+      for (const e of state.events) {
+        if (e.type === 'cast' && e.wizardId === 1) woven.push([...e.weave]);
+      }
+    }
+    expect(woven.length).toBeGreaterThan(3);
+    for (const weave of woven) {
+      expect(weave.length).toBeLessThanOrEqual(2);
+      expect(weave.every((e) => e === 'marea' || e === 'raiz')).toBe(true);
+    }
+  });
+});

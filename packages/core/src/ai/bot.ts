@@ -31,6 +31,7 @@ import type { GameRules, StatusId } from '../rules';
 import { TICK_RATE } from '../sim/fixedStep';
 import { SeededRng } from '../sim/rng';
 import { SPELL_WEAVES, type SpellId, spellOf } from '../spells/catalog';
+import { knowsElement, weaveLimit } from '../weaving/knowledge';
 import { MAX_WEAVE_LENGTH } from '../weaving/weave';
 import { Navigator } from './navigation';
 import { type AimMode, type Plan, spellOptions } from './spellPlans';
@@ -306,10 +307,12 @@ export class BotController implements Controller {
     self: Readonly<Wizard>,
     target: Wizard,
   ): Plan | null {
-    const available = ELEMENT_IDS.filter((e) => self.fatigue[e] === 0);
+    // En la Historia, solo lo que sabe tejer.
+    const available = ELEMENT_IDS.filter((e) => self.fatigue[e] === 0 && knowsElement(self, e));
     if (available.length === 0) {
       return null;
     }
+    const limit = weaveLimit(self);
     const d = distance(self.pos, target.pos);
     const threatened = incomingProjectiles(state, self).length > 0;
 
@@ -318,7 +321,7 @@ export class BotController implements Controller {
     const book = this.profile.spellbook;
     if (book) return this.chooseFromBook(book, spells);
     if (spells.length > 0 && (this.profile.lookahead ?? 0) > 0) {
-      this.trial = this.startTrial(state, target, spells, available);
+      this.trial = this.startTrial(state, target, spells, available, limit);
       return null;
     }
     if (spells.length > 0 && this.rng.next() >= this.profile.improvise) {
@@ -342,7 +345,7 @@ export class BotController implements Controller {
       if (first === 'tormenta') aimMode = d > 8 ? 'target' : 'away';
     }
 
-    const length = this.rng.int(1, MAX_WEAVE_LENGTH);
+    const length = this.rng.int(1, limit);
     const elements: ElementId[] = [first];
     while (elements.length < length) {
       // Cada tanto refuerza el conjuro con su propio hilo, que se cansa menos.
@@ -536,7 +539,15 @@ export class BotController implements Controller {
     }
     if (--this.thinkTicks > 0) return null;
     this.thinkTicks = this.rng.int(...this.profile.reactionTicks);
-    const element = (['brasa', 'umbra'] as const).find((e) => self.fatigue[e] === 0);
+    // Con lo que sepa: en la Historia, un aprendiz de Marea caza con Marea.
+    const preferred = (['brasa', 'umbra'] as const).find(
+      (e) => self.fatigue[e] === 0 && knowsElement(self, e),
+    );
+    const element =
+      preferred ??
+      (self.knows
+        ? ELEMENT_IDS.find((e) => self.fatigue[e] === 0 && knowsElement(self, e))
+        : undefined);
     return element ? { kind: 'weave', element } : null;
   }
 
@@ -657,6 +668,7 @@ export class BotController implements Controller {
     target: Wizard,
     options: readonly (Plan & { readonly weight: number })[],
     available: readonly ElementId[],
+    limit: number,
   ): Trial {
     const seen = new Set<string>();
     const ranked = [...options]
@@ -674,7 +686,7 @@ export class BotController implements Controller {
       TASTE_IN_SCORE * Math.log(Math.max(weight, 1e-3) / top);
     // La combinación que sigue a lo último que lanzó entra a la prueba como la mejor de las
     // reglas: si le resulta en la copia, la usa.
-    const follow = this.comboFollowUp(state.tick, available, ranked, options);
+    const follow = this.comboFollowUp(state.tick, available, limit, ranked, options);
     // Todas se prueban sobre la misma foto del duelo, para compararlas parejo.
     const snapshot = copyOf(state) as MatchState;
     return {
@@ -700,6 +712,7 @@ export class BotController implements Controller {
   private comboFollowUp(
     tick: number,
     available: readonly ElementId[],
+    limit: number,
     ranked: readonly Plan[],
     options: readonly Plan[],
   ): Plan | null {
@@ -710,7 +723,7 @@ export class BotController implements Controller {
     for (const id of this.profile.combos?.[last.spell] ?? []) {
       const weave = SPELL_WEAVES[id];
       if (tried.has(key(weave))) return null;
-      if (!weave.every((e) => available.includes(e))) continue;
+      if (weave.length > limit || !weave.every((e) => available.includes(e))) continue;
       const known = options.find((o) => key(o.elements) === key(weave));
       if (known) return { elements: [...known.elements], aimMode: known.aimMode };
       return { elements: [...weave], aimMode: weave[0] === 'brasa' ? 'lead' : 'target' };
