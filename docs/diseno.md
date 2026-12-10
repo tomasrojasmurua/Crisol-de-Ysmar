@@ -327,6 +327,15 @@ cuenta pendiente de Vesk y Madre Musgo (los dos rivales se buscan entre ellos: `
 - Por partes: ya están el preludio y los actos 1 y 2 (combates 1 a 9). Faltan el acto 3, el
   Guardián como jefe, los gólems, el mapa del corazón y los finales (con sus imágenes).
 
+### La aventura (en construcción)
+
+La Historia se está rehaciendo como un juego de aventura: zonas unidas por un campamento,
+misiones, puzzles con magia, mazmorras y jefes, y un mago que aprende de a poco (primero su
+elemento y tejidos cortos; los aliados le enseñan los suyos, a los maestros rivales se los gana y
+al final aprende a tejer de 3). El diseño acordado con Tomás está en el documento "Ysmar: la
+aventura". Lo que ya existe en el núcleo: los mecanismos que la magia mueve
+(`content/world.ts`) y el límite de lo que sabe tejer cada mago.
+
 ## Tutorial
 
 Lo guía **el maestro de tu aldea** (Vesk, Iskel, Dorn, Madre Musgo o el Velado), con su retrato

@@ -37,6 +37,7 @@ export {
   recordMatchStats,
   type WizardMatchStats,
 } from './match/matchStats';
+export { isSolid, solidMechanisms, touchMechanisms } from './match/mechanisms';
 export {
   type GameMode,
   modeSetup,
@@ -83,6 +84,7 @@ export type {
   HeldSpell,
   Ignite,
   MatchState,
+  Mechanism,
   Obsidian,
   PastSample,
   Portal,
@@ -127,6 +129,8 @@ export type {
   GameRules,
   GuardianRules,
   MapLayout,
+  MechanismSolid,
+  MechanismSpec,
   Obstacle,
   RoundRules,
   ShrineRules,
@@ -138,6 +142,7 @@ export { SeededRng } from './sim/rng';
 export { SPELL_IDS, SPELL_WEAVES, type SpellId, spellOf } from './spells/catalog';
 export { PLACED_SPELLS, placedShape } from './spells/placed';
 export type { SpellRules } from './spells/spellRules';
+export { type Knowledge, knowsElement, mayWeave, weaveLimit } from './weaving/knowledge';
 export {
   MAX_WEAVE_LENGTH,
   SPELL_FORM_BY_ELEMENT,

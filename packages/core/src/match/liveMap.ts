@@ -1,5 +1,6 @@
 import type { Vec2 } from '../math/vec2';
 import type { GameRules, Obstacle } from '../rules';
+import { solidMechanisms } from './mechanisms';
 import type { MatchState } from './state';
 
 const LIVE = new WeakMap<GameRules, { key: string; live: GameRules }>();
@@ -29,19 +30,23 @@ function growths(state: MatchState): Growth[] {
 
 /**
  * Las reglas con la jungla de esta ronda: sin los árboles que quemó el Incendio forestal y con
- * lo que creció: el Brote de árbol, el volcán de la Erupción y el Hongo gigante.
+ * lo que creció: el Brote de árbol, el volcán de la Erupción y el Hongo gigante. En la Historia,
+ * también los mecanismos que cortan el paso (una enredadera sin quemar, una puerta cerrada).
  * Si nada cambió, son las mismas reglas.
  */
 export function liveRules(state: MatchState, rules: GameRules): GameRules {
   const grown = growths(state);
-  if (state.burnedTrees.length === 0 && grown.length === 0) return rules;
-  const key = `${state.burnedTrees.length}|${grown.map((g) => g.id).join(',')}`;
+  const gates = state.mechanisms ? solidMechanisms(state, rules) : [];
+  if (state.burnedTrees.length === 0 && grown.length === 0 && !state.mechanisms) return rules;
+  const shut = state.mechanisms?.map((m) => (m.on ? 1 : 0)).join('') ?? '';
+  const key = `${state.burnedTrees.length}|${grown.map((g) => g.id).join(',')}|${shut}`;
   const cached = LIVE.get(rules);
   if (cached?.key === key) return cached.live;
   const obstacles: Obstacle[] = rules.map.obstacles.filter((o) => !isBurned(state, o));
   for (const g of grown) {
     obstacles.push({ x: g.pos.x, z: g.pos.z, radius: g.radius, kind: g.kind });
   }
+  obstacles.push(...gates);
   const live: GameRules = { ...rules, map: { ...rules.map, obstacles } };
   LIVE.set(rules, { key, live });
   return live;

@@ -415,6 +415,8 @@ export const TEST_RULES: GameRules = {
     zoneDamagePerSecond: 10,
     suddenDeath: { shrinkTicks: 300, damageRampPerSecond: 5 },
   },
+  // Lanzar a 1,5 m de un mecanismo de la Historia lo toca con ese tejido.
+  mechanisms: { touchReach: 1.5 },
   death: {
     lives: 3,
     respawnTicks: 90,

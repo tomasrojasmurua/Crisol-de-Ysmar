@@ -182,6 +182,38 @@ export interface Camp {
   readonly element: ElementId;
 }
 
+/**
+ * Cuándo un mecanismo corta el paso, los hechizos y la vista: una enredadera mientras no se
+ * quema (`whileOff`), un puente de raíz que falta sobre un barranco también (`whileOff`), un
+ * brasero siempre (`always`).
+ */
+export type MechanismSolid = 'whileOff' | 'whileOn' | 'always' | 'never';
+
+/**
+ * Algo del mapa que reacciona a la magia (solo en la Historia). Se activa cuando lo toca un
+ * hechizo que lleva todos los elementos de `turnOn` (un proyectil, una explosión, o un mago que
+ * lanza a su lado), o cuando están activos todos los mecanismos de `opensWith` (una puerta).
+ */
+export interface MechanismSpec {
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+  /** Solo para el dibujo: vine, brazier, crystal, veil, rootBridge, iceBridge, gate… */
+  readonly kind: string;
+  /** Los elementos que lo activan, todos en el mismo tejido; vacío: solo por `opensWith`. */
+  readonly turnOn: readonly ElementId[];
+  /** Los elementos que lo apagan (Marea apaga un brasero); sin esto, no se apaga a mano. */
+  readonly turnOff?: readonly ElementId[];
+  /** Pasos que dura activo antes de apagarse solo; sin esto, queda activo. */
+  readonly holdTicks?: number;
+  readonly solid: MechanismSolid;
+  readonly startsOn?: boolean;
+  /** Se activa mientras estén activos todos estos (por su lugar en la lista); una puerta. */
+  readonly opensWith?: readonly number[];
+  /** Con `opensWith`: una vez abierta, queda abierta aunque los otros se apaguen. */
+  readonly latch?: boolean;
+}
+
 /** El mapa: siempre el mismo, para que se pueda aprender. */
 export interface MapLayout {
   readonly obstacles: readonly Obstacle[];
@@ -194,6 +226,8 @@ export interface MapLayout {
    * Sin este dato (o con 1) siempre se aparece en el mismo lugar.
    */
   readonly spawnTurns?: number;
+  /** Lo que reacciona a la magia, solo en los mapas de la Historia. */
+  readonly mechanisms?: readonly MechanismSpec[];
 }
 
 export interface GameRules {
@@ -434,6 +468,14 @@ export interface GameRules {
   readonly death: DeathRules;
   readonly beasts: BeastRules;
   readonly shrines: ShrineRules;
+  /** Los mecanismos de los mapas de la Historia. */
+  readonly mechanisms: {
+    /**
+     * Un mago que lanza un hechizo a esta distancia de un mecanismo (más su radio) lo toca con
+     * esos elementos: así sirven también los hechizos que no vuelan, como la Savia o el Paso.
+     */
+    readonly touchReach: number;
+  };
 }
 
 export type ComboId = 'conduction' | 'shatter' | 'kindling' | 'steam' | 'ashenCurse' | 'mire';

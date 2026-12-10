@@ -1,6 +1,7 @@
 import type { ElementId } from '../elements';
 import type { MatchState, SummonKind, Wizard } from '../match/state';
 import { distance } from '../math/vec2';
+import { mayWeave } from '../weaving/knowledge';
 
 export type AimMode = 'lead' | 'target' | 'away';
 
@@ -39,7 +40,7 @@ export function spellOptions(s: Situation): Option[] {
     state.spells.some((e) => e.kind === 'summon' && e.summon === kind && e.ownerId === self.id);
   const options: Option[] = [];
   const add = (elements: ElementId[], aimMode: AimMode, weight: number): void => {
-    if (weight > 0 && elements.every((e) => available.includes(e))) {
+    if (weight > 0 && elements.every((e) => available.includes(e)) && mayWeave(self, elements)) {
       options.push({ elements, aimMode, weight });
     }
   };
