@@ -13,6 +13,7 @@ import { freezeFor, impact } from './impact';
 import { elementColor, glow } from './palette';
 import { turnToward } from './turn';
 import { WeaveHalo } from './WeaveHalo';
+import { createOccludedSilhouette } from './wizard/occluded';
 import type { WizardLighting } from './wizard/rim';
 import { type CastGesture, preloadSkinnedWizard, SkinnedWizard } from './wizard/SkinnedWizard';
 
@@ -106,6 +107,11 @@ export class WizardView {
    * cada cuadro y aparece apenas llega (mientras tanto se ve el anillo y el tejido).
    */
   private skinned: SkinnedWizard | null = null;
+  /**
+   * Su silueta de color cuando lo tapa un árbol o un muro (ver `wizard/occluded.ts`). Solo en
+   * partida: el Vestidor y el menú no la llevan.
+   */
+  private occluded: THREE.SkinnedMesh | null = null;
   /** Segundos desde que cayó: se ve su caída antes de dejar solo la marca. */
   private fallenFor = 0;
   private ghostly = false;
@@ -407,6 +413,10 @@ export class WizardView {
       return;
     }
     this.body.add(this.skinned.root);
+    this.occluded =
+      this.lighting === MATCH_LIGHTING
+        ? createOccludedSilhouette(this.skinned.mesh, this.teamColor)
+        : null;
     if (this.shadowDouble) this.skinned.material.color.copy(SHADOW_DOUBLE);
     if (this.silhouette) this.skinned.material.color.copy(SILHOUETTE);
     // Si estaba con Velo antes de que llegara el modelo, que también se vea como humo.
@@ -424,6 +434,7 @@ export class WizardView {
     old.dispose();
     old.material.dispose();
     this.skinned = null;
+    this.occluded = null;
     // `attachModel` vuelve a poner el Velo si lo tenía.
     this.attachModel();
   }
@@ -455,6 +466,9 @@ export class WizardView {
     if (!skinned) return;
     skinned.mesh.material = ghostly ? ghost() : skinned.material;
     skinned.mesh.castShadow = !ghostly;
+    // El sigilo manda: con Velo, en el Bosque maldito o con Sombra prestada no hay silueta que
+    // delate al mago detrás de un árbol (y si está lejos, ni siquiera se dibuja).
+    if (this.occluded) this.occluded.visible = !ghostly;
   }
 }
 

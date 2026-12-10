@@ -18,10 +18,13 @@ export interface ArenaShot {
   readonly phase: RoundPhase;
   /**
    * jugador: la cámara de la partida; lejos: a ras de suelo mirando el horizonte; alto: desde
-   * arriba; centro: desde el borde del mapa mirando hacia la plaza.
+   * arriba; centro: desde el borde del mapa mirando hacia la plaza; tapado: un rival detrás de
+   * un árbol (o un pilar en la plaza), para ver su silueta de color.
    */
-  readonly view: 'jugador' | 'lejos' | 'alto' | 'centro';
+  readonly view: 'jugador' | 'lejos' | 'alto' | 'centro' | 'tapado';
   readonly quality: QualityName;
+  /** En falso, sin la silueta de los magos tapados (para comparar el antes y el después). */
+  readonly occluded?: boolean;
 }
 
 const TEAM_COLORS = ['#f2c14e', '#5aa9e6', '#e85d75', '#7bd389'];
@@ -68,6 +71,9 @@ async function setup() {
     for (const [key, other] of matches) {
       for (const w of other.wizards.values()) w.group.visible = key === options.map;
     }
+    view.scene.traverse((object) => {
+      if (object.name === 'silueta-tapado') object.visible = options.occluded !== false;
+    });
     view.useRules(rules);
     view.applyQuality(options.quality);
     await view.warmUp(true);
@@ -77,10 +83,16 @@ async function setup() {
       match.step();
       time += STEP_SECONDS;
       const state = match.state;
+      const hide = options.view === 'tapado' ? hidingSpot(rules) : null;
+      const hiding = state.wizards.find((w) => w.team !== match.player.team);
       for (const wizard of state.wizards) {
-        wizards
-          .get(wizard.id)
-          ?.update(wizard, wizard.pos.x, wizard.pos.z, time, STEP_SECONDS, rules, false);
+        const at =
+          hide && wizard.id === PLAYER_ID
+            ? hide.player
+            : hide && wizard === hiding
+              ? hide.rival
+              : wizard.pos;
+        wizards.get(wizard.id)?.update(wizard, at.x, at.z, time, STEP_SECONDS, rules, false);
       }
       view.zone.update(rules.arenaRadius, time);
       view.creatures.sync(
@@ -99,6 +111,9 @@ async function setup() {
       } else if (options.view === 'centro') {
         view.camera.position.set(2, 2.2, rules.arenaRadius - 3);
         view.camera.lookAt(0, 9, 0);
+      } else if (hide) {
+        view.camera.position.set(hide.camera.x, 3.4, hide.camera.z);
+        view.camera.lookAt(hide.rival.x, 1.1, hide.rival.z);
       } else if (options.view === 'alto') {
         view.camera.position.set(0, 34, rules.arenaRadius + 6);
         view.camera.lookAt(0, 0, 0);
@@ -135,6 +150,33 @@ async function setup() {
   // Que bajen las piezas de Meshy (ver `render/arena/props.ts`) antes de la primera captura.
   await new Promise((resolve) => setTimeout(resolve, 4000));
   (window as Window & { crisolArena?: unknown }).crisolArena = { shot, ready: true };
+}
+
+/**
+ * Dónde se esconde el rival en la vista "tapado": detrás del obstáculo más cercano al centro,
+ * con el jugador y la cámara del otro lado.
+ */
+function hidingSpot(rules: typeof GAME_RULES) {
+  const obstacles = rules.map.obstacles.filter((o) => o.kind !== 'rock');
+  const pool = obstacles.length > 0 ? obstacles : rules.map.obstacles;
+  const o = [...pool].sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0];
+  if (!o) return null;
+  const length = Math.hypot(o.x, o.z) || 1;
+  // De el obstáculo hacia el centro (o hacia +z si está justo en el centro).
+  const dx = length > 0.01 ? -o.x / length : 0;
+  const dz = length > 0.01 ? -o.z / length : 1;
+  const side = { x: -dz, z: dx };
+  return {
+    rival: {
+      x: o.x - dx * (o.radius + 0.7) + side.x * 0.25,
+      z: o.z - dz * (o.radius + 0.7) + side.z * 0.25,
+    },
+    player: {
+      x: o.x + dx * (o.radius + 3.5) - side.x * 1.2,
+      z: o.z + dz * (o.radius + 3.5) - side.z * 1.2,
+    },
+    camera: { x: o.x + dx * (o.radius + 7.5), z: o.z + dz * (o.radius + 7.5) },
+  };
 }
 
 setup().catch((error: unknown) => {
