@@ -3,6 +3,7 @@ import {
   blindedFrom,
   ELEMENTS,
   GUARDIAN_NAME,
+  occludedStrength,
   veiledFromTeam,
   visibleEnemies,
 } from '@crisol/content';
@@ -252,10 +253,17 @@ export class MatchRenderer {
     /** El tejido del mago que miras, tal como lo ves tú (con Ilusión, el falso; escondido, nada). */
     let watchedWeave: Wizard | null = null;
 
+    // La silueta de los tapados: siempre la de quien miras y la de su rival fijado; las demás,
+    // solo de cerca (ver `occludedStrength`).
+    const seer = watched ?? current.present?.(player) ?? player;
     for (const wizard of state.wizards) {
       const wizardView = this.wizardViews.get(wizard.id);
       if (!wizardView) continue;
       const pos = current.interpolated(wizard.id, wizard.pos, alpha);
+      wizardView.occludedReach = occludedStrength(
+        Math.hypot(pos.x - playerPos.x, pos.z - playerPos.z),
+        wizard.id === focus.id || wizard.id === seer.lockTarget,
+      );
       const hidden =
         current.isHidden?.(wizard.id) === true ||
         veiledFromTeam(state, player.team, wizard.id, rules) ||
@@ -284,6 +292,11 @@ export class MatchRenderer {
           ? current.interpolated(spell.id, spell.pos, alpha)
           : { x: 0, z: 0 },
       viewerTeam: player.team,
+      occludedReach: (id, pos) =>
+        occludedStrength(
+          Math.hypot(pos.x - playerPos.x, pos.z - playerPos.z),
+          id === seer.lockTarget,
+        ),
       time,
       delta: slowDelta,
       wizard: wizardOf,

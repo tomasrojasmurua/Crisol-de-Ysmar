@@ -80,6 +80,11 @@ export interface SpellWorld {
   readonly wizardPos: (id: number) => Position | undefined;
   /** El equipo de quien mira: lo escondido del rival (la Mandrágora) no se dibuja. */
   readonly viewerTeam?: number;
+  /**
+   * Cuánto se ve la silueta de un Señuelo o un Gemelo tapado por un árbol (de 0 a 1): la misma
+   * regla que la de los magos, para que una copia lejana no se vea a través de la jungla.
+   */
+  readonly occludedReach?: (id: number, pos: Position) => number;
 }
 
 /** Arma la vista de un Señuelo: un mago igual a quien lo lanzó. */
@@ -438,6 +443,7 @@ export class SpellViews {
       // Las copias del Espejismo caminan solo cuando camina su mago.
       moveInput: decoy.summon === 'mirage' ? owner.moveInput : decoy.facing,
     };
+    view.occludedReach = world.occludedReach?.(decoy.id, pos) ?? 1;
     view.update(double, pos.x, pos.z, world.time, world.delta, this.rules);
     // La espera vuelve a llenarse justo al disparar (ver `updateShadowTwin` en el núcleo).
     const before = this.twinCooldowns.get(decoy.id);
