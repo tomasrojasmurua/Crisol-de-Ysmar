@@ -53,3 +53,10 @@ IA. Con `pnpm --filter @crisol/client dev` abierto, la página expone
 `hunt`, `convergence`, `final` o `sudden`; `view` es `jugador`, `lejos`, `alto` o `centro`. Dibuja
 unos cuadros y devuelve las llamadas de dibujo y los triángulos del último. Así se revisa el
 escenario con capturas a 844×390 sin jugar.
+
+## Suelos pintados
+
+La tierra de la jungla, el musgo y el detalle de la piedra de la plaza son imágenes pintadas en el
+estilo del kit (prompts en `arena/prompts-arena.md`, "Los suelos"). `scripts/suelo.py` las deja sin
+costuras, a 1024 y en WebP, y ajusta su brillo; la piedra queda en gris medio porque se multiplica
+sobre las losas dibujadas en código, que van en el gris pardo cálido de los modelos.
