@@ -1,17 +1,16 @@
 import { MAP_DECOR } from '@crisol/content';
 import type { RoundPhase } from '@crisol/core';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Particles } from '../Particles';
 import { elementColor } from '../palette';
-import { textureView } from '../vfxTextures';
 import { Ambience } from './Ambience';
 import {
-  addMossPatches,
   addStoneDetail,
   FLOOR_IMAGE_SIZE,
+  type GroundPaths,
   jungleGround,
   mossGround,
+  paintGround,
   stoneDetail,
 } from './floorTextures';
 import { createGroundDecals } from './groundDecals';
@@ -85,8 +84,9 @@ export class ArenaView {
   private readonly fog = new THREE.FogExp2(BACKGROUND, FOG_DENSITY);
   /** Un charco de luz cálida bajo el mago del Vestidor, como el de una vela. */
   private readonly studioPool: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
-  private readonly groundTexture: THREE.Texture;
   private layoutKey = '';
+  /** Los senderos se pintan en el sombreado del suelo (ver `paintGround`). */
+  private readonly groundPaths: GroundPaths = { on: { value: 0 }, end: { value: 0 } };
   /** Los bordes ya armados, por radio y senderos (ver `setLayout`). */
   private readonly layouts = new Map<string, { group: THREE.Group; ambience: Ambience }>();
   private emberTimer = 0;
@@ -118,11 +118,18 @@ export class ArenaView {
 
     // La jungla: tierra con musgo que se pierde en la niebla.
     const groundTexture = jungleGround(createGroundTexture(FLOOR_IMAGE_SIZE));
-    this.groundTexture = groundTexture;
     const groundSize = 2 * (arenaRadius + 60);
     groundTexture.repeat.set(groundSize / 7, groundSize / 7);
     const groundMaterial = matte({ map: groundTexture });
-    addMossPatches(groundMaterial, mossGround());
+    paintGround(groundMaterial, mossGround(), {
+      size: groundSize,
+      repeat: groundSize / 7,
+      ring: MAP_DECOR.ringPath,
+      start: MAP_DECOR.plazaRadius,
+      halfWidth: MAP_DECOR.pathHalfWidth * 0.8,
+      angles: MAP_DECOR.pathAngles,
+      paths: this.groundPaths,
+    });
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(groundSize, groundSize), groundMaterial);
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
@@ -196,6 +203,8 @@ export class ArenaView {
     const key = `${arenaRadius}|${paths}`;
     if (key === this.layoutKey) return;
     this.layoutKey = key;
+    this.groundPaths.on.value = paths ? 1 : 0;
+    this.groundPaths.end.value = arenaRadius;
     // Cada borde se arma una sola vez y se guarda: el menú y la jungla usan uno y el 1v1 otro.
     // Antes se tiraba y se rearmaba al cambiar de mapa (cada partida desde el menú): se liberaban
     // los materiales y sus sombreadores, y el primer cuadro de la partida volvía a compilar unos
@@ -203,7 +212,6 @@ export class ArenaView {
     let layout = this.layouts.get(key);
     if (!layout) {
       const group = new THREE.Group();
-      if (paths) group.add(createPaths(arenaRadius, this.groundTexture));
       group.add(
         createGroundDecals(arenaRadius),
         createLowWall(arenaRadius),
@@ -686,54 +694,4 @@ function createDistantRuins(arenaRadius: number): THREE.InstancedMesh {
     ruins.setMatrixAt(i, matrix);
   }
   return ruins;
-}
-
-/**
- * Senderos de tierra pisada: un anillo que une los campamentos y uno recto hacia cada
- * campamento y cada base. Ayudan a orientarse sin mirar el minimapa.
- */
-function createPaths(arenaRadius: number, groundTexture: THREE.Texture): THREE.Group {
-  const group = new THREE.Group();
-  // Tierra más clara que la jungla; la textura se escala para que cada metro se vea igual.
-  const dirt = (repeatX: number, repeatY: number): THREE.MeshLambertMaterial => {
-    // Sin volver a subir la imagen a la tarjeta gráfica (ver `textureView`).
-    const texture = textureView(groundTexture);
-    texture.repeat.set(repeatX / 7, repeatY / 7);
-    return matte({
-      map: texture,
-      color: '#c4ae92',
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
-    });
-  };
-  const outer = MAP_DECOR.ringPath.to;
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(MAP_DECOR.ringPath.from, outer, 128, 1),
-    dirt(outer * 2, outer * 2),
-  );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.005;
-  ring.receiveShadow = true;
-  group.add(ring);
-
-  const from = MAP_DECOR.plazaRadius;
-  const length = arenaRadius - from;
-  const width = MAP_DECOR.pathHalfWidth * 2 * 0.8;
-  const strip = new THREE.PlaneGeometry(length, width);
-  const material = dirt(length, width);
-  strip.rotateX(-Math.PI / 2);
-  strip.translate(from + length / 2, 0, 0);
-  // Todos los senderos en una sola malla: eran una llamada de dibujo cada uno (diez o más).
-  const strips = MAP_DECOR.pathAngles.map((angle) => strip.clone().rotateY(-angle));
-  const merged = mergeGeometries(strips, false);
-  strip.dispose();
-  for (const geometry of strips) geometry.dispose();
-  if (merged) {
-    const paths = new THREE.Mesh(merged, material);
-    paths.position.y = 0.006;
-    paths.receiveShadow = true;
-    group.add(paths);
-  }
-  return group;
 }

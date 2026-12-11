@@ -76,15 +76,76 @@ export function addStoneDetail(
   material.customProgramCacheKey = () => 'floor-stone-detail';
 }
 
+/** Lo que el suelo necesita saber para pintar los senderos (ver `paintGround`). */
+export interface GroundPaths {
+  /** 1 con senderos (jungla), 0 sin ellos (1v1, menú). */
+  readonly on: { value: number };
+  /** Hasta dónde llegan los senderos rectos, en metros desde el centro. */
+  readonly end: { value: number };
+}
+
+/** Cuántos senderos rectos caben en el sombreador. */
+const MAX_PATHS = 8;
+
 /**
- * Mezcla el musgo con la tierra en manchas grandes que no se repiten a la vista: la forma de
- * las manchas sale de unas ondas calculadas en el sombreado, sin otra textura.
+ * Pinta el suelo de la jungla en un solo sombreado, sin mallas aparte:
+ *
+ * - Musgo mezclado con la tierra en manchas grandes que no se repiten a la vista (la forma sale
+ *   de unas ondas, sin otra textura).
+ * - Los senderos (el anillo y los rayos que salen de la plaza): tierra pisada más clara, con el
+ *   borde irregular y un labio de musgo oscuro donde la jungla se come el camino. Antes eran
+ *   franjas planas encima del suelo, de borde recto.
+ *
+ * `size` es el lado del plano del suelo y `repeat` cuántas veces se repite la textura en él: con
+ * eso se saca la posición en metros a partir de la coordenada de la textura.
  */
-export function addMossPatches(material: THREE.MeshLambertMaterial, moss: THREE.Texture): void {
+export function paintGround(
+  material: THREE.MeshLambertMaterial,
+  moss: THREE.Texture,
+  options: {
+    readonly size: number;
+    readonly repeat: number;
+    readonly ring: { readonly from: number; readonly to: number };
+    readonly start: number;
+    readonly halfWidth: number;
+    readonly angles: readonly number[];
+    readonly paths: GroundPaths;
+  },
+): void {
+  const directions = Array.from({ length: MAX_PATHS }, (_, i) => {
+    const angle = options.angles[i];
+    return angle === undefined
+      ? new THREE.Vector2(0, 0)
+      : new THREE.Vector2(Math.cos(angle), Math.sin(angle));
+  });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.floorMoss = { value: moss };
+    shader.uniforms.pathsOn = options.paths.on;
+    shader.uniforms.pathEnd = options.paths.end;
+    shader.uniforms.pathDirs = { value: directions };
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D floorMoss;')
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform sampler2D floorMoss;
+        uniform float pathsOn;
+        uniform float pathEnd;
+        uniform vec2 pathDirs[${MAX_PATHS}];
+        // Distancia en metros al sendero más cercano (negativa adentro).
+        float pathDistance(vec2 p) {
+          float r = length(p);
+          float d = abs(r - ${((options.ring.from + options.ring.to) / 2).toFixed(2)})
+            - ${((options.ring.to - options.ring.from) / 2).toFixed(2)};
+          for (int i = 0; i < ${MAX_PATHS}; i++) {
+            vec2 dir = pathDirs[i];
+            if (dot(dir, dir) < 0.5) continue;
+            float along = dot(p, dir);
+            if (along < ${options.start.toFixed(1)} || along > pathEnd) continue;
+            d = min(d, abs(p.x * dir.y - p.y * dir.x) - ${options.halfWidth.toFixed(2)});
+          }
+          return d;
+        }`,
+      )
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -94,8 +155,29 @@ export function addMossPatches(material: THREE.MeshLambertMaterial, moss: THREE.
           + 0.5 * sin((patchAt.x + patchAt.y) * 2.9);
         float mossy = smoothstep(0.6, 1.5, waves);
         vec3 mossColor = texture2D(floorMoss, vMapUv * 1.3).rgb * 0.85;
+        if (pathsOn > 0.5) {
+          vec2 world = vec2(
+            (vMapUv.x / ${options.repeat.toFixed(3)} - 0.5) * ${options.size.toFixed(1)},
+            (0.5 - vMapUv.y / ${options.repeat.toFixed(3)}) * ${options.size.toFixed(1)}
+          );
+          // El borde ondula en dos escalas: curvas largas y mordiscos chicos.
+          float wobble = 0.35 * sin(world.x * 0.9 + sin(world.y * 0.7) * 1.6)
+            + 0.25 * sin(world.y * 1.3 + world.x * 0.4)
+            + 0.12 * sin((world.x - world.y) * 4.1);
+          float d = pathDistance(world) + wobble;
+          float inside = 1.0 - smoothstep(-0.12, 0.12, d);
+          // Tierra pisada: más clara y cálida, sin musgo.
+          vec3 trodden = diffuseColor.rgb * vec3(2.3, 2.0, 1.7);
+          // Labio de musgo oscuro justo afuera del borde.
+          float lip = smoothstep(0.0, 0.15, d) * (1.0 - smoothstep(0.5, 1.6, d));
+          mossy = max(mossy * (1.0 - inside), lip * 0.9);
+          diffuseColor.rgb = mix(diffuseColor.rgb, trodden, inside);
+          // Una sombra suave en el canto, como si el camino estuviera un poco hundido.
+          diffuseColor.rgb *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.2, abs(d)));
+          mossColor *= mix(1.0, 0.6, lip);
+        }
         diffuseColor.rgb = mix(diffuseColor.rgb, mossColor, mossy);`,
       );
   };
-  material.customProgramCacheKey = () => 'floor-moss-patches';
+  material.customProgramCacheKey = () => 'floor-ground-paths';
 }
