@@ -96,13 +96,13 @@ export function clearProgressFromUrl(): void {
 }
 
 /** Un iPhone o iPad (el iPad nuevo se presenta como Mac, pero tiene pantalla táctil). */
-function isAppleMobile(): boolean {
+export function isAppleMobile(): boolean {
   const ua = navigator.userAgent;
   return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 }
 
 /** Abierto desde el ícono de la pantalla de inicio, no desde el navegador. */
-function isInstalled(): boolean {
+export function isInstalled(): boolean {
   const nav = navigator as Navigator & { standalone?: boolean };
   return (
     nav.standalone === true ||

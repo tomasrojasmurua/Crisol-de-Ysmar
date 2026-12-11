@@ -122,6 +122,22 @@ body {
   pointer-events: none;
 }
 
+/* Abierto desde el ícono de inicio del iPhone en horizontal, Safari a veces arma la página más
+   baja que la pantalla (franja negra abajo, menú encimado). Se fija el alto real que mide
+   platform/installedViewport.ts. */
+html.app-tall,
+html.app-tall body {
+  height: var(--app-h);
+}
+
+html.app-tall #game,
+html.app-tall #ui,
+html.app-tall .boot,
+html.app-tall .title-entrance {
+  bottom: auto;
+  height: var(--app-h);
+}
+
 /* Gana siempre: antes, reglas como la del botón de pausa (display: grid) lo pisaban y el
    botón seguía a la vista en el menú y el Vestidor. */
 #ui [hidden] {
