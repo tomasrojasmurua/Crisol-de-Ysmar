@@ -38,7 +38,8 @@ export function createFloorTexture(arenaRadius: number, outerRadius: number): TH
   const center = size / 2;
   const pxPerMeter = size / 2 / outerRadius;
 
-  ctx.fillStyle = '#1b1a1d';
+  // Juntas y losas en el gris pardo cálido de la piedra de los modelos (arco, muros, pilares).
+  ctx.fillStyle = '#1e1a17';
   ctx.fillRect(0, 0, size, size);
 
   // Anillos de losas: cada anillo mide ~1,6 m y tiene losas de ~2,2 m de largo.
@@ -51,19 +52,23 @@ export function createFloorTexture(arenaRadius: number, outerRadius: number): TH
       const a0 = offset + (i / count) * Math.PI * 2;
       const a1 = offset + ((i + 1) / count) * Math.PI * 2;
       const inside = r0 < arenaRadius;
-      const base = inside ? 44 + random() * 16 : 30 + random() * 10;
-      const warm = random() * 6;
-      ctx.fillStyle = `rgb(${base + warm}, ${base + warm * 0.6}, ${base + 4})`;
+      const base = inside ? 52 + random() * 18 : 36 + random() * 10;
+      const warm = 6 + random() * 6;
+      ctx.fillStyle = `rgb(${base + warm}, ${base + warm * 0.5}, ${base - 2})`;
       ctx.beginPath();
-      ctx.arc(center, center, r1 * pxPerMeter - 2, a0 + 0.006, a1 - 0.006);
-      ctx.arc(center, center, r0 * pxPerMeter + 2, a1 - 0.006, a0 + 0.006, true);
+      ctx.arc(center, center, r1 * pxPerMeter - 3, a0 + 0.008, a1 - 0.008);
+      ctx.arc(center, center, r0 * pxPerMeter + 3, a1 - 0.008, a0 + 0.008, true);
       ctx.closePath();
       ctx.fill();
+      // Canto biselado, como las piedras pintadas a mano de los modelos.
+      ctx.strokeStyle = 'rgba(255,236,205,0.07)';
+      ctx.lineWidth = 5;
+      ctx.stroke();
     }
   }
 
   // Disco central entero, donde va el círculo rúnico.
-  ctx.fillStyle = '#2e2c2f';
+  ctx.fillStyle = '#3a332d';
   ctx.beginPath();
   ctx.arc(center, center, 1.2 * pxPerMeter, 0, Math.PI * 2);
   ctx.fill();
