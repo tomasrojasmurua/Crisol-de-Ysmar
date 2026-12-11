@@ -26,6 +26,8 @@ SUELOS = {
     "jungla": {"brillo": 1.2},
     "musgo": {"brillo": 0.8},
     "piedra-detalle": {"gris": 128, "tono": 0.7},
+    # Ya viene sin costuras: mezclarla dejaría losas fantasma.
+    "sendero": {"brillo": 0.85, "ya_repite": True},
 }
 
 
@@ -43,7 +45,8 @@ def main(name, src):
     img = np.asarray(Image.open(src).convert("RGB")).astype(np.float64)
     side = min(img.shape[:2])
     img = img[:side, :side]
-    img = seamless(img)
+    if not spec.get("ya_repite"):
+        img = seamless(img)
     if "gris" in spec:
         mean = img.mean((0, 1))
         target = spec["gris"] * (1 - spec["tono"]) + mean / mean.mean() * spec["gris"] * spec["tono"]

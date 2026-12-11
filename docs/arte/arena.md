@@ -56,7 +56,10 @@ escenario con capturas a 844×390 sin jugar.
 
 ## Suelos pintados
 
-La tierra de la jungla, el musgo y el detalle de la piedra de la plaza son imágenes pintadas en el
+La tierra de la jungla, el musgo, las losas de los senderos y el detalle de la piedra de la plaza son imágenes pintadas en el
 estilo del kit (prompts en `arena/prompts-arena.md`, "Los suelos"). `scripts/suelo.py` las deja sin
 costuras, a 1024 y en WebP, y ajusta su brillo; la piedra queda en gris medio porque se multiplica
 sobre las losas dibujadas en código, que van en el gris pardo cálido de los modelos.
+
+Los senderos no son mallas: `paintGround` los pinta en el sombreado del suelo con borde irregular,
+sombra en el canto y labio de musgo, y adentro pone `sendero.webp` (una baldosa cada 4,5 m).
