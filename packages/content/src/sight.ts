@@ -10,6 +10,24 @@ import { MAP_DECOR } from './map';
 
 const CLOSE = 5;
 
+/**
+ * La silueta de color de un mago tapado por un árbol o un muro (ver
+ * `client/render/wizard/occluded.ts`). Tu mago y el rival que tienes fijado se ven siempre; los
+ * demás solo de cerca, para que la jungla siga escondiendo a quien está al otro lado del mapa.
+ * Hasta `near` metros de tu mago la silueta va entera y se apaga de a poco hasta `far`.
+ */
+export const OCCLUDED_SIGHT = { near: 10, far: 13 } as const;
+
+/** Cuánto se ve la silueta de un mago tapado (de 0 a 1), según lo lejos que esté de tu mago. */
+export function occludedStrength(distance: number, always: boolean): number {
+  if (always) return 1;
+  const { near, far } = OCCLUDED_SIGHT;
+  if (distance <= near) return 1;
+  if (distance >= far) return 0;
+  const t = (distance - near) / (far - near);
+  return 1 - t * t * (3 - 2 * t);
+}
+
 /** Si un rival escondido (Velo, Bosque maldito, Sombra prestada) no lo ve nadie del equipo, no se dibuja. */
 export function veiledFromTeam(
   state: MatchState,

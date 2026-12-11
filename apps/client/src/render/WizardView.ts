@@ -112,6 +112,11 @@ export class WizardView {
    * partida: el Vestidor y el menú no la llevan.
    */
   private occluded: THREE.SkinnedMesh | null = null;
+  /**
+   * Cuánto se ve esa silueta (de 0 a 1): entera para tu mago, tu rival fijado y los que están
+   * cerca; apagada para los lejanos (ver `occludedStrength` en `content`). La fija la partida.
+   */
+  occludedReach = 1;
   /** Segundos desde que cayó: se ve su caída antes de dejar solo la marca. */
   private fallenFor = 0;
   private ghostly = false;
@@ -264,6 +269,8 @@ export class WizardView {
     this.setGhostly(
       st.veiled !== undefined || st.shrouded !== undefined || st.shadowed !== undefined,
     );
+    // Lejos de tu mago la silueta ni se dibuja (sin gasto de la tarjeta gráfica).
+    if (this.occluded) this.occluded.visible = !this.ghostly && this.occludedReach > 0;
     this.fallenFor = alive ? 0 : this.fallenFor + deltaSeconds;
     // Cae con su animación antes de desaparecer.
     this.body.visible = alive || this.fallenFor < FALL_SECONDS;
@@ -415,7 +422,7 @@ export class WizardView {
     this.body.add(this.skinned.root);
     this.occluded =
       this.lighting === MATCH_LIGHTING
-        ? createOccludedSilhouette(this.skinned.mesh, this.teamColor)
+        ? createOccludedSilhouette(this.skinned.mesh, this.teamColor, () => this.occludedReach)
         : null;
     if (this.shadowDouble) this.skinned.material.color.copy(SHADOW_DOUBLE);
     if (this.silhouette) this.skinned.material.color.copy(SILHOUETTE);

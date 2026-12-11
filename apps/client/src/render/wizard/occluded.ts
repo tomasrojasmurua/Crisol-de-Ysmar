@@ -53,6 +53,7 @@ void main() {
 
 const fragmentShader = /* glsl */ `
 uniform vec3 color;
+uniform float reach;
 varying vec3 vViewNormal;
 varying vec3 vViewDir;
 varying float vHeight;
@@ -60,7 +61,7 @@ void main() {
   float facing = abs(dot(normalize(vViewNormal), normalize(vViewDir)));
   float edge = pow(max(1.0 - facing, 0.0), 2.0);
   float ground = smoothstep(${GROUND_FADE_FROM.toFixed(2)}, ${GROUND_FADE_TO.toFixed(2)}, vHeight);
-  float strength = (${FILL.toFixed(2)} + ${EDGE.toFixed(2)} * edge) * ground;
+  float strength = (${FILL.toFixed(2)} + ${EDGE.toFixed(2)} * edge) * ground * reach;
   gl_FragColor = vec4(color * strength, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -75,7 +76,7 @@ function silhouetteMaterial(color: THREE.Color): THREE.ShaderMaterial {
   let material = MATERIALS.get(key);
   if (!material) {
     material = new THREE.ShaderMaterial({
-      uniforms: { color: { value: color.clone() } },
+      uniforms: { color: { value: color.clone() }, reach: { value: 1 } },
       vertexShader,
       fragmentShader,
       // Solo donde algo sólido quedó delante del mago.
@@ -98,8 +99,18 @@ function silhouetteMaterial(color: THREE.Color): THREE.ShaderMaterial {
 export function createOccludedSilhouette(
   body: THREE.SkinnedMesh,
   color: THREE.Color,
+  /** Cuánto se ve ahora (de 0 a 1): se lee justo antes de dibujarla. */
+  reach: () => number,
 ): THREE.SkinnedMesh {
-  const silhouette = new THREE.SkinnedMesh(body.geometry, silhouetteMaterial(color));
+  const material = silhouetteMaterial(color);
+  const silhouette = new THREE.SkinnedMesh(body.geometry, material);
+  // El material se comparte entre los magos del mismo color: la intensidad de cada uno se
+  // sube justo antes de dibujarlo.
+  silhouette.onBeforeRender = () => {
+    const uniform = material.uniforms.reach;
+    if (uniform) uniform.value = reach();
+    material.uniformsNeedUpdate = true;
+  };
   silhouette.bindMode = body.bindMode;
   silhouette.bind(body.skeleton, body.bindMatrix);
   silhouette.boundingSphere = body.boundingSphere;

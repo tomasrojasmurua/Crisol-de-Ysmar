@@ -6,7 +6,7 @@
  * Se maneja con `window.crisolArena.shot({ map, phase, view, quality })`, que dibuja unos
  * cuadros y devuelve las llamadas de dibujo y los triángulos del último.
  */
-import { DUEL_RULES, GAME_RULES, OUTFITS, ROBE_COLORS } from '@crisol/content';
+import { DUEL_RULES, GAME_RULES, OUTFITS, occludedStrength, ROBE_COLORS } from '@crisol/content';
 import { BotController, type RoundPhase } from '@crisol/core';
 import { LocalMatch, type MatchOptions, PLAYER_ID } from '../game/LocalMatch';
 import type { QualityName } from '../game/MatchPerfLog';
@@ -92,7 +92,15 @@ async function setup() {
             : hide && wizard === hiding
               ? hide.rival
               : wizard.pos;
-        wizards.get(wizard.id)?.update(wizard, at.x, at.z, time, STEP_SECONDS, rules, false);
+        const wizardView = wizards.get(wizard.id);
+        if (!wizardView) continue;
+        // Como en partida: la silueta de los tapados solo de cerca (y siempre la tuya).
+        const me = hide ? hide.player : match.player.pos;
+        wizardView.occludedReach = occludedStrength(
+          Math.hypot(at.x - me.x, at.z - me.z),
+          wizard.id === PLAYER_ID || wizard === hiding,
+        );
+        wizardView.update(wizard, at.x, at.z, time, STEP_SECONDS, rules, false);
       }
       view.zone.update(rules.arenaRadius, time);
       view.creatures.sync(

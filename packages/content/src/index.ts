@@ -69,7 +69,13 @@ export type {
   ElementData,
 } from './schema';
 export { SCHOOLS, type School, schoolOf, schoolSpellbook } from './schools';
-export { blindedFrom, veiledFromTeam, visibleEnemies } from './sight';
+export {
+  blindedFrom,
+  OCCLUDED_SIGHT,
+  occludedStrength,
+  veiledFromTeam,
+  visibleEnemies,
+} from './sight';
 export { SPELL_LORE } from './spellLore';
 export {
   masterPortrait,
