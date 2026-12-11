@@ -85,6 +85,7 @@ import { reportProblem, startErrorReports } from './platform/ErrorReporter';
 import { gpuInfo } from './platform/gpuTier';
 import { tap } from './platform/haptics';
 import { adoptCarriedProgress } from './platform/homeScreen';
+import { watchInstalledViewport } from './platform/installedViewport';
 import { enterImmersive, ScreenAwake } from './platform/mobile';
 import { AutoQuality } from './render/AutoQuality';
 import { CALM_FPS, CapGuard, FrameLimiter, PLAY_FPS } from './render/FrameLimiter';
@@ -145,6 +146,8 @@ if (leftover) {
   reportProblem('rendimiento', leftover.message, leftover.detail, { room, match: where });
 }
 blockBrowserGestures();
+// El iPhone puede abrir el juego desde el ícono de inicio con la página más baja que la pantalla.
+watchInstalledViewport();
 // Abierto desde el ícono recién agregado a inicio: trae el progreso que tenía Safari.
 adoptCarriedProgress();
 // Y se respalda en el servidor cada vez que cambia (ver docs/respaldo.md).

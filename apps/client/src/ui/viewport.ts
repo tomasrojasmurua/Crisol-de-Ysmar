@@ -12,6 +12,11 @@ function measure(): void {
   const root = document.documentElement;
   width = root.clientWidth || window.innerWidth;
   height = root.clientHeight || window.innerHeight;
+  // Abierto desde el ícono de inicio, Safari puede armar la página más baja que la pantalla; ahí
+  // manda el alto corregido (ver platform/installedViewport.ts).
+  if (root.classList.contains('app-tall')) {
+    height = Number.parseFloat(root.style.getPropertyValue('--app-h')) || height;
+  }
 }
 
 let listening = false;
