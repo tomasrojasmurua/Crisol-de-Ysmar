@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import jungleUrl from '../../assets/suelos/jungla.webp';
 import mossUrl from '../../assets/suelos/musgo.webp';
 import stoneUrl from '../../assets/suelos/piedra-detalle.webp';
+import pathUrl from '../../assets/suelos/sendero.webp';
 import { uploadEarly } from '../earlyUpload';
 
 /**
@@ -49,6 +50,13 @@ export function mossGround(): THREE.Texture {
   return texture;
 }
 
+/** Las losas viejas del Crisol medio enterradas en tierra pisada: el piso de los senderos. */
+export function pathGround(): THREE.Texture {
+  const texture = swapIn(flat('#5e4a36'), pathUrl);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 /** El detalle de la piedra: gris medio es "sin cambio" (se multiplica por 2). */
 export function stoneDetail(): THREE.Texture {
   return swapIn(flat('#808080'), stoneUrl);
@@ -92,8 +100,8 @@ const MAX_PATHS = 8;
  *
  * - Musgo mezclado con la tierra en manchas grandes que no se repiten a la vista (la forma sale
  *   de unas ondas, sin otra textura).
- * - Los senderos (el anillo y los rayos que salen de la plaza): tierra pisada más clara, con el
- *   borde irregular y un labio de musgo oscuro donde la jungla se come el camino. Antes eran
+ * - Los senderos (el anillo y los rayos que salen de la plaza): losas viejas medio enterradas
+ *   (`pathGround`), con el borde irregular y un labio de musgo oscuro donde la jungla se come el camino. Antes eran
  *   franjas planas encima del suelo, de borde recto.
  *
  * `size` es el lado del plano del suelo y `repeat` cuántas veces se repite la textura en él: con
@@ -102,6 +110,7 @@ const MAX_PATHS = 8;
 export function paintGround(
   material: THREE.MeshLambertMaterial,
   moss: THREE.Texture,
+  path: THREE.Texture,
   options: {
     readonly size: number;
     readonly repeat: number;
@@ -120,6 +129,7 @@ export function paintGround(
   });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.floorMoss = { value: moss };
+    shader.uniforms.floorPath = { value: path };
     shader.uniforms.pathsOn = options.paths.on;
     shader.uniforms.pathEnd = options.paths.end;
     shader.uniforms.pathDirs = { value: directions };
@@ -128,6 +138,7 @@ export function paintGround(
         '#include <common>',
         `#include <common>
         uniform sampler2D floorMoss;
+        uniform sampler2D floorPath;
         uniform float pathsOn;
         uniform float pathEnd;
         uniform vec2 pathDirs[${MAX_PATHS}];
@@ -166,8 +177,8 @@ export function paintGround(
             + 0.12 * sin((world.x - world.y) * 4.1);
           float d = pathDistance(world) + wobble;
           float inside = 1.0 - smoothstep(-0.12, 0.12, d);
-          // Tierra pisada: más clara y cálida, sin musgo.
-          vec3 trodden = diffuseColor.rgb * vec3(2.3, 2.0, 1.7);
+          // Las losas del sendero, una baldosa cada 4,5 m.
+          vec3 trodden = texture2D(floorPath, world / 4.5).rgb;
           // Labio de musgo oscuro justo afuera del borde.
           float lip = smoothstep(0.0, 0.15, d) * (1.0 - smoothstep(0.5, 1.6, d));
           mossy = max(mossy * (1.0 - inside), lip * 0.9);

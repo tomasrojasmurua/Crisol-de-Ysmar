@@ -11,6 +11,7 @@ import {
   jungleGround,
   mossGround,
   paintGround,
+  pathGround,
   stoneDetail,
 } from './floorTextures';
 import { createGroundDecals } from './groundDecals';
@@ -121,7 +122,7 @@ export class ArenaView {
     const groundSize = 2 * (arenaRadius + 60);
     groundTexture.repeat.set(groundSize / 7, groundSize / 7);
     const groundMaterial = matte({ map: groundTexture });
-    paintGround(groundMaterial, mossGround(), {
+    paintGround(groundMaterial, mossGround(), pathGround(), {
       size: groundSize,
       repeat: groundSize / 7,
       ring: MAP_DECOR.ringPath,
