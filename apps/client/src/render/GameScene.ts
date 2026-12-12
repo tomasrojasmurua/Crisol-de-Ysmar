@@ -143,7 +143,7 @@ export class GameScene {
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     watchContext(canvas);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.3;
+    this.renderer.toneMappingExposure = 1.7;
     this.renderer.shadowMap.enabled = true;
     // PCF a secas: three.js ya no tiene la variante "suave" y la cambiaba por esta recién al dibujar
     // la primera sombra. Si la partida empezaba en Liviana (sin sombras), los sombreadores quedaban

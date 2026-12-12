@@ -94,10 +94,15 @@ const GRADE = /* glsl */ `
     // Muerte súbita: los medios tonos se calientan, la magia brillante queda igual.
     float mid = smoothstep(0.05, 0.3, lum) * (1.0 - smoothstep(0.55, 0.9, lum));
     color.rgb = mix(color.rgb, color.rgb * vec3(1.18, 0.9, 0.82), uHeat * mid);
-    color.rgb = clamp((color.rgb - 0.5) * 1.06 + 0.5, 0.0, 1.0);
+    // Luces cálidas y un poco más de color, como la maqueta: lo iluminado tira a dorado.
+    float light = smoothstep(0.25, 0.75, lum);
+    color.rgb *= mix(vec3(1.0), vec3(1.08, 1.02, 0.9), light);
+    float grey = dot(color.rgb, vec3(0.299, 0.587, 0.114));
+    color.rgb = mix(vec3(grey), color.rgb, 1.15);
+    color.rgb = clamp((color.rgb - 0.5) * 1.08 + 0.5, 0.0, 1.0);
     vec2 d = (vUv - 0.5) * vec2(1.0, 1.25);
     float vignette = smoothstep(0.8, 0.3, length(d));
-    color.rgb *= mix(0.5, 1.0, vignette);
+    color.rgb *= mix(0.62, 1.0, vignette);
     gl_FragColor = color;
   }
 `;

@@ -69,8 +69,8 @@ export class ArenaView {
   private readonly rune: THREE.Mesh;
   private ambience: Ambience | null = null;
   private readonly stars: THREE.Points;
-  private readonly moon = new THREE.DirectionalLight('#b8c2ff', 2.4);
-  private readonly hemisphere = new THREE.HemisphereLight('#8a95c6', '#3a3024', 1.7);
+  private readonly moon = new THREE.DirectionalLight('#b8c2ff', 3.4);
+  private readonly hemisphere = new THREE.HemisphereLight('#8a95c6', '#3a3024', 1.0);
   /**
    * Una luz fría a contraluz, del lado opuesto a la cámara y casi rasante: dibuja un borde claro
    * en los hombros y la capucha de los magos y los despega del fondo oscuro. Siempre encendida
