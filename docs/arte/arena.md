@@ -116,3 +116,17 @@ que antes.
   detalle de piedra encima.
 - **Faroles** (`farol`, 500 triángulos) en las 6 ruinas chicas de la plaza, mirando al centro; las
   de afuera siguen con el pilar roto. Mismos triángulos que antes (6 pilares de 500).
+
+## Kit v2, parte 3: borde y campamentos
+
+- **Muralla caída** (`muralla`, 260 triángulos) entra en la mezcla de tramos del muro.
+- **Acantilados** (`acantilado`, 180 triángulos, 24 en una sola malla) en los cerros detrás del
+  muro, mirando al centro; se apoyan en el relieve apenas baja (`terrainHeights`). Solo en la
+  jungla, donde reemplazan a las siluetas de ruinas lejanas (que siguen en el 1v1).
+- **Altar** (`altar`, 160 triángulos) al centro de cada campamento, aplastado a un estrado de
+  12 cm para que las bestias no se hundan, y **ofrendas** (`ofrendas`, 250) justo afuera del
+  círculo, entre dos piedras.
+- Para compensar, la jungla lleva 45 matas de helechos (eran 60).
+
+Medido en la vitrina (jungla, vista del jugador, Alta): 202 llamadas (eran 197) y 157,7 mil
+triángulos (eran 150,5). En Liviana, 158 llamadas (eran 154).

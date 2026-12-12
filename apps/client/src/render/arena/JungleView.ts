@@ -93,7 +93,7 @@ const CROWN_TINTS = ['#ffffff', '#c9e6b0', '#a9d6d2'].map((c) => new THREE.Color
 /** Tonos para las piezas de Meshy: multiplican su textura, así que todos son claros. */
 const LEAF_TINTS = ['#ffffff', '#dde8cf', '#cfe0dc', '#e8e2cf'].map((c) => new THREE.Color(c));
 const STONE_TINTS = ['#ffffff', '#e6e1da', '#d9dbe0'].map((c) => new THREE.Color(c));
-const BUSH_COUNT = 60;
+const BUSH_COUNT = 45;
 /** En cuántas tajadas van los árboles (ver `bySector`). */
 const TREE_SECTORS = 4;
 
@@ -284,6 +284,41 @@ export class JungleView {
       }
     });
     this.group.add(stones);
+
+    // Kit v2: un altar bajo al centro de cada campamento (un estrado de 12 cm, para que las
+    // bestias no se hundan) y unas ofrendas justo afuera del círculo, entre dos piedras.
+    if (map.camps.length > 0) {
+      const up = new THREE.Vector3(0, 1, 0);
+      this.group.add(
+        propMesh(
+          'altar',
+          'altar',
+          map.camps.map((camp) => ({
+            matrix: new THREE.Matrix4().compose(
+              new THREE.Vector3(camp.x, 0, camp.z),
+              new THREE.Quaternion().setFromAxisAngle(up, placeHash(camp.x, camp.z, 41) * Math.PI),
+              new THREE.Vector3(0.8, 0.12, 0.8),
+            ),
+          })),
+          { castShadow: false },
+        ),
+        propMesh(
+          'ofrendas',
+          'ofrendas',
+          map.camps.map((camp) => {
+            const a = Math.floor(placeHash(camp.x, camp.z, 42) * 4) * (Math.PI / 2);
+            return {
+              matrix: new THREE.Matrix4().compose(
+                new THREE.Vector3(camp.x + Math.cos(a) * 4.3, 0, camp.z + Math.sin(a) * 4.3),
+                new THREE.Quaternion().setFromAxisAngle(up, -a - Math.PI / 2),
+                new THREE.Vector3(1, 1, 1),
+              ),
+            };
+          }),
+          { castShadow: false },
+        ),
+      );
+    }
   }
 
   /**

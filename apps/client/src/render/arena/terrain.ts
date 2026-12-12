@@ -70,6 +70,39 @@ export function terrainMaps(): TerrainMaps {
   return maps;
 }
 
+let heightsLoaded: Promise<(x: number, z: number) => number> | null = null;
+/**
+ * La altura del relieve en metros en (x, z), apenas baja `relieve.png` (0 fuera del cuadrado).
+ * Para la malla del suelo y para lo que va sobre los cerros (acantilados).
+ */
+export function terrainHeights(): Promise<(x: number, z: number) => number> {
+  heightsLoaded ??= new Promise((resolve) => {
+    new THREE.ImageLoader().load(relieveUrl, (image) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return;
+      ctx.drawImage(image, 0, 0);
+      const { data, width, height } = ctx.getImageData(0, 0, image.width, image.height);
+      resolve((x, z) => {
+        if (Math.abs(x) > TERRAIN_EXTENT || Math.abs(z) > TERRAIN_EXTENT) return 0;
+        const px = Math.min(
+          width - 1,
+          Math.floor(((x + TERRAIN_EXTENT) / (TERRAIN_EXTENT * 2)) * width),
+        );
+        const py = Math.min(
+          height - 1,
+          Math.floor(((z + TERRAIN_EXTENT) / (TERRAIN_EXTENT * 2)) * height),
+        );
+        const red = (data[(py * width + px) * 4] as number) / 255;
+        return HEIGHT_MIN + red * (HEIGHT_MAX - HEIGHT_MIN);
+      });
+    });
+  });
+  return heightsLoaded;
+}
+
 /**
  * La malla del suelo: una grilla de `CELL` metros en el cuadrado con relieve y celdas grandes
  * afuera, hasta `size`. Las coordenadas de textura son las de un plano de `size` metros
@@ -127,30 +160,14 @@ export function createGround(
     position.needsUpdate = true;
     geometry.computeVertexNormals();
   };
-  new THREE.ImageLoader().load(relieveUrl, (image) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return;
-    ctx.drawImage(image, 0, 0);
-    const { data, width, height } = ctx.getImageData(0, 0, image.width, image.height);
+  void terrainHeights().then((heightAt) => {
     heights = new Float32Array(n * n);
     for (let row = 0; row < n; row++) {
       for (let col = 0; col < n; col++) {
         const x = lines[col] as number;
         const z = lines[row] as number;
         if (Math.abs(x) > TERRAIN_EXTENT || Math.abs(z) > TERRAIN_EXTENT) continue;
-        const px = Math.min(
-          width - 1,
-          Math.floor(((x + TERRAIN_EXTENT) / (TERRAIN_EXTENT * 2)) * width),
-        );
-        const py = Math.min(
-          height - 1,
-          Math.floor(((z + TERRAIN_EXTENT) / (TERRAIN_EXTENT * 2)) * height),
-        );
-        const red = (data[(py * width + px) * 4] as number) / 255;
-        heights[row * n + col] = HEIGHT_MIN + red * (HEIGHT_MAX - HEIGHT_MIN);
+        heights[row * n + col] = heightAt(x, z);
       }
     }
     apply();
