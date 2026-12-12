@@ -13,6 +13,7 @@ import {
   createMatch,
   createSeries,
   type ElementId,
+  findPath,
   type GameEvent,
   type GameRules,
   type MatchState,
@@ -32,11 +33,15 @@ const ENDLESS = 1_000_000_000;
 const TALK_REACH = 2.4;
 /** A qué distancia se recoge algo. */
 const PICKUP_REACH = 1.4;
+/** Cada cuántos pasos se vuelve a trazar el hilo que guía (tres veces por segundo). */
+const GUIDE_EVERY = 10;
 
 /** Lo que la pantalla tiene que mostrar después de un paso de la zona. */
 export type AdventureHappening =
   /** Alguien habla o pasa algo: la zona se detiene mientras se ve. */
   | { readonly kind: 'lines'; readonly lines: readonly StoryLine[] }
+  /** Una pista corta, sin detener la zona. */
+  | { readonly kind: 'hint'; readonly text: string }
   /** Algo nuevo en el diario. */
   | { readonly kind: 'gain'; readonly item: string }
   /** Llegaste a la salida: sigue la aventura. */
@@ -85,6 +90,8 @@ export class AdventureMatch implements MatchView {
   readonly foes = new Map<number, FoeSeat>();
   private readonly previous = new Map<number, Vec2>();
   private happenings: AdventureHappening[] = [];
+  /** El camino del hilo que guía, de ti a lo que sigue (vacío: nada que mostrar). */
+  guide: readonly Vec2[] = [];
   private exited = false;
 
   constructor(
@@ -147,6 +154,7 @@ export class AdventureMatch implements MatchView {
     // Los que duermen no están a la vista hasta que despiertan.
     for (const seat of this.foes.values()) if (seat.asleep) this.park(seat.id);
     this.check();
+    this.traceGuide();
   }
 
   get player(): Wizard {
@@ -221,6 +229,7 @@ export class AdventureMatch implements MatchView {
     // Sin pelea a la vista, la vida vuelve: la zona no castiga por explorar.
     if (!this.fighting) this.player.hp = this.player.maxHp;
     this.check();
+    if (this.state.tick % GUIDE_EVERY === 0) this.traceGuide();
     return this.state.events;
   }
 
@@ -241,6 +250,38 @@ export class AdventureMatch implements MatchView {
       x: before.x + (current.x - before.x) * alpha,
       z: before.z + (current.z - before.z) * alpha,
     };
+  }
+
+  /**
+   * Lo que sigue en la zona, en orden: un enemigo despierto, alguien que todavía tiene algo que
+   * decirte (en el orden del guion) o la salida, si ya deja pasar. Lo optativo (los recovecos,
+   * los niños de la ronda) no se marca: se descubre.
+   */
+  goal(): Vec2 | null {
+    const here = this.player.pos;
+    let nearest: Vec2 | null = null;
+    for (const seat of this.foes.values()) {
+      if (seat.asleep || seat.down) continue;
+      const pos = this.wizard(seat.id)?.pos;
+      if (pos && (!nearest || distance(pos, here) < distance(nearest, here))) nearest = pos;
+    }
+    if (nearest) return nearest;
+    for (const [id, npc] of this.npcs) {
+      if (npc.circles || !npc.lines || this.memory.has(`${this.zone.id}:${npc.id}`)) continue;
+      return this.wizard(id)?.pos ?? null;
+    }
+    return this.exitOpen ? this.zone.exit.pos : null;
+  }
+
+  private traceGuide(): void {
+    const goal = this.goal();
+    const here = this.player.pos;
+    if (!goal || distance(goal, here) < TALK_REACH) {
+      this.guide = [];
+      return;
+    }
+    const path = findPath(here, goal, this.rules);
+    this.guide = path.length > 0 ? [here, ...path] : [here, goal];
   }
 
   /** Si hay enemigos despiertos y en pie. */
@@ -319,6 +360,7 @@ export class AdventureMatch implements MatchView {
     const here = this.player.pos;
     const lines: StoryLine[] = [];
     const gains: string[] = [];
+    const hints: string[] = [];
     const give = (item?: string): void => {
       if (item && memory.gain(item)) gains.push(item);
     };
@@ -329,6 +371,7 @@ export class AdventureMatch implements MatchView {
       if (moment.at && distance(moment.at.pos, here) > moment.at.radius) continue;
       memory.mark(key);
       lines.push(...moment.lines);
+      if (moment.hint) hints.push(moment.hint);
       give(moment.gives);
       if (moment.sets) memory.mark(moment.sets);
     }
@@ -364,6 +407,7 @@ export class AdventureMatch implements MatchView {
     }
     if (lines.length > 0) this.happenings.push({ kind: 'lines', lines });
     for (const item of gains) this.happenings.push({ kind: 'gain', item });
+    for (const text of hints) this.happenings.push({ kind: 'hint', text });
     if (lines.length === 0 && this.exitOpen && distance(zone.exit.pos, here) <= zone.exit.radius) {
       this.exited = true;
       this.happenings.push({ kind: 'exit' });

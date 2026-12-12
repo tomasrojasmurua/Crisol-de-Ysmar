@@ -8319,7 +8319,7 @@ html.app-tall .title-entrance {
   inset: 0;
   background: center / cover no-repeat;
   opacity: 0;
-  transition: opacity 0.9s ease;
+  transition: opacity 1.4s ease;
   pointer-events: none;
 }
 
@@ -8374,19 +8374,19 @@ html.app-tall .title-entrance {
  * La cámara se mueve muy lento sobre la ilustración, como en un documental: se acerca, se
  * aleja o recorre de lado. Solo transform, que el celular mueve sin redibujar la imagen.
  */
-.story-backdrop.shown[data-drift] {
-  animation: story-drift-in 28s ease-in-out infinite alternate;
+.story-backdrop[data-drift] {
+  animation: story-drift-in 16s ease-out infinite alternate;
 }
 
-.story-backdrop.shown[data-drift="out"] {
+.story-backdrop[data-drift="out"] {
   animation-name: story-drift-out;
 }
 
-.story-backdrop.shown[data-drift="left"] {
+.story-backdrop[data-drift="left"] {
   animation-name: story-drift-left;
 }
 
-.story-backdrop.shown[data-drift="right"] {
+.story-backdrop[data-drift="right"] {
   animation-name: story-drift-right;
 }
 
@@ -8497,7 +8497,7 @@ html.app-tall .title-entrance {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .story-backdrop.shown[data-drift] {
+  .story-backdrop[data-drift] {
     animation: none;
   }
 

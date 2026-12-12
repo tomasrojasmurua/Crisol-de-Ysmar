@@ -65,6 +65,16 @@ export interface AdventureMoment {
   readonly lines: readonly StoryLine[];
   readonly gives?: string;
   readonly sets?: string;
+  /** Una pista corta arriba, sin detener la zona (cómo se abre un velo). */
+  readonly hint?: string;
+}
+
+/** Una grieta en el suelo: un rectángulo oscuro, con su centro y su tamaño en x y en z. */
+export interface AdventureChasm {
+  readonly x: number;
+  readonly z: number;
+  readonly width: number;
+  readonly depth: number;
 }
 
 /** Un enemigo de la zona: por ahora un mago de la IA que solo sabe lo suyo. */
@@ -103,6 +113,8 @@ export interface AdventureZone {
   readonly moments: readonly AdventureMoment[];
   readonly foes: readonly AdventureFoe[];
   readonly watchers: readonly AdventureWatcher[];
+  /** Las grietas que se ven en el suelo (solo dibujo: el paso lo cierran las rocas del borde). */
+  readonly chasms?: readonly AdventureChasm[];
   /** Por dónde se sigue. Si hay enemigos despiertos, primero hay que vencerlos. */
   readonly exit: { readonly pos: Vec2; readonly radius: number; readonly needs?: string };
 }
@@ -272,11 +284,14 @@ const OSSEL: AdventureZone = {
   ],
   foes: [],
   watchers: [],
+  chasms: [{ x: 0, z: 14, width: 44, depth: 13 }],
   // Al final de la calle, donde terminan las estacas: ahí cede el hilo.
   exit: { pos: { x: 16.5, z: 0 }, radius: 2.5 },
 };
 
 const HEBRA: AdventureFoe['knows'] = { elements: ['umbra'], maxWeave: 1 };
+/** La vida de una hebra: cae con tres Drenajes (6 de daño cada uno). */
+const HEBRA_HP = 15;
 
 const CALLE_ROTA: AdventureZone = {
   kind: 'zone',
@@ -320,11 +335,16 @@ const CALLE_ROTA: AdventureZone = {
     },
   ],
   foes: [
-    { name: 'Hebra', pos: { x: 6, z: 2 }, knows: HEBRA, hp: 60 },
-    { name: 'Hebra', pos: { x: 8, z: -2 }, knows: HEBRA, hp: 60 },
-    { name: 'Hebra', pos: { x: 9, z: 3.5 }, knows: HEBRA, hp: 60 },
+    { name: 'Hebra', pos: { x: 6, z: 2 }, knows: HEBRA, hp: HEBRA_HP },
+    { name: 'Hebra', pos: { x: 8, z: -2 }, knows: HEBRA, hp: HEBRA_HP },
+    { name: 'Hebra', pos: { x: 9, z: 3.5 }, knows: HEBRA, hp: HEBRA_HP },
   ],
   watchers: [],
+  // La grieta de siempre y, al fondo, lo que se llevó la calle.
+  chasms: [
+    { x: 0, z: 14, width: 44, depth: 13 },
+    { x: 17, z: 0, width: 12, depth: 20 },
+  ],
   // En el borde nuevo espera alguien.
   exit: { pos: { x: 9.5, z: 0 }, radius: 2, needs: 'cordon' },
 };
@@ -381,7 +401,14 @@ const BAJADA: AdventureZone = {
     },
     { item: 'trompo', pos: { x: -5.5, z: 8.5 }, needs: 'nino' },
   ],
-  moments: [],
+  moments: [
+    {
+      id: 'velo',
+      at: { pos: { x: -6.5, z: 0 }, radius: 2.5 },
+      lines: [],
+      hint: 'Umbra abre el velo',
+    },
+  ],
   foes: [],
   watchers: [],
   exit: { pos: { x: 1, z: 10.5 }, radius: 1.8 },
@@ -404,11 +431,18 @@ const OJOS: AdventureZone = {
   knows: UMBRA_2,
   npcs: [],
   pickups: [],
-  moments: [],
+  moments: [
+    {
+      id: 'velo',
+      at: { pos: { x: -14, z: 0 }, radius: 3 },
+      lines: [],
+      hint: 'Bajo el Velo (Umbra, Umbra) los ojos no te ven',
+    },
+  ],
   foes: [
-    { name: 'Hebra', pos: { x: -4, z: -1.5 }, knows: HEBRA, hp: 60, sleeps: true },
-    { name: 'Hebra', pos: { x: 4, z: 1.5 }, knows: HEBRA, hp: 60, sleeps: true },
-    { name: 'Hebra', pos: { x: 10, z: -1.5 }, knows: HEBRA, hp: 60, sleeps: true },
+    { name: 'Hebra', pos: { x: -4, z: -1.5 }, knows: HEBRA, hp: HEBRA_HP, sleeps: true },
+    { name: 'Hebra', pos: { x: 4, z: 1.5 }, knows: HEBRA, hp: HEBRA_HP, sleeps: true },
+    { name: 'Hebra', pos: { x: 10, z: -1.5 }, knows: HEBRA, hp: HEBRA_HP, sleeps: true },
   ],
   watchers: [
     { pos: { x: -6, z: 2 }, range: 4 },
