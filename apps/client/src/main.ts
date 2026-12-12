@@ -746,6 +746,7 @@ function showMenu(): void {
   adventureView = null;
   adventureToast.hide();
   uiLayer.classList.remove('adventure', 'talking');
+  view.arena.setWild(false);
   zoneTalk = false;
   storyScreen.hide();
   endTutorial();
@@ -872,10 +873,11 @@ function startZone(zone: AdventureZone): void {
     return { name: foe?.foe.name ?? 'Hebra', look: { ...DEFAULT_LOOK, robe: 'carbon' } };
   });
   labels.bare(current.npcs.keys());
+  view.arena.setWild(true);
   uiLayer.classList.add('adventure');
   pocketStrip.suppressed = true;
   adventureView?.dispose();
-  adventureView = new AdventureView(zone.map, zone.pickups, zone.exit, zone.watchers);
+  adventureView = new AdventureView(zone);
   view.scene.add(adventureView.group);
   controls.reveal(knownParts(zone.knows));
   adventureToast.show(zone.name);
@@ -892,7 +894,9 @@ function knownParts(knows: StoryFight['knows']): ReadonlySet<HudPart> | null {
 /** Lo que pasó en la zona: alguien habla, algo entra al diario, se llega a la salida o se cae. */
 function afterZoneStep(current: AdventureMatch): void {
   for (const happening of current.takeHappenings()) {
-    if (happening.kind === 'gain') {
+    if (happening.kind === 'hint') {
+      adventureToast.show(happening.text);
+    } else if (happening.kind === 'gain') {
       const item = journalItem(happening.item);
       if (item) adventureToast.show(item.name, item.image);
       audio.discover();
@@ -932,6 +936,7 @@ function leaveZone(): void {
   adventureView?.dispose();
   adventureView = null;
   uiLayer.classList.remove('adventure');
+  view.arena.setWild(false);
   pocketStrip.suppressed = false;
   adventureToast.hide();
   match = null;
@@ -1546,6 +1551,11 @@ function renderMatch(current: MatchView, alpha: number, delta: number): void {
   if (current instanceof AdventureMatch && adventureView) {
     const inSight = new Set(current.pickupsInSight().map((p) => p.item));
     adventureView.update(current.state, inSight, current.exitOpen, elapsed, delta);
+    adventureView.guide(
+      current.guide,
+      current.interpolated(current.playerId, current.player.pos, alpha),
+      elapsed,
+    );
   }
   if (examCoach && current instanceof LocalMatch) {
     const line = examCoach.onFrame(current.stage.kind);

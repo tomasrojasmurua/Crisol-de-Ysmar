@@ -1,6 +1,7 @@
 export {
   type AdventureAnswer,
   type AdventureBeat,
+  type AdventureChasm,
   type AdventureFoe,
   type AdventureMoment,
   type AdventureNpc,

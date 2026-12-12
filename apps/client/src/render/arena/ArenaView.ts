@@ -35,6 +35,8 @@ const FOG_DENSITY = 0.02;
 const STUDIO_FOG_DENSITY = 0.085;
 /** Color de esa niebla: el del cielo a media altura, para que no quede una línea de horizonte. */
 const STUDIO_FOG_COLOR = '#131628';
+/** En una zona de la aventura la niebla cierra más: el lugar se pierde a lo lejos. */
+const WILD_FOG_DENSITY = 0.05;
 const PILLAR_COUNT = 10;
 const BACKLIGHT_INTENSITY = 1.6;
 /** Alto del brasero de Meshy: la llama, las brasas y la luz salen del cuenco. */
@@ -80,6 +82,10 @@ export class ArenaView {
   private readonly mood = new MoodBlend();
   private readonly sky = createSky();
   private studio = false;
+  /** En una zona de la aventura: sin la plaza, sus braseros ni el borde de la arena. */
+  private wild = false;
+  /** La plaza de combate: las losas, su borde, el círculo rúnico y los braseros. */
+  private readonly plaza = new THREE.Group();
   /** Lo que depende del tamaño de la arena: senderos, murete, columnas y ruinas lejanas. */
   private readonly layout = new THREE.Group();
   private readonly fog = new THREE.FogExp2(BACKGROUND, FOG_DENSITY);
@@ -114,8 +120,8 @@ export class ArenaView {
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0.02;
     floor.receiveShadow = true;
-    scene.add(floor);
-    scene.add(createPlazaRim(plaza + 1.2));
+    scene.add(this.plaza);
+    this.plaza.add(floor, createPlazaRim(plaza + 1.2));
 
     // La jungla: tierra con musgo que se pierde en la niebla.
     const groundTexture = jungleGround(createGroundTexture(FLOOR_IMAGE_SIZE));
@@ -154,7 +160,7 @@ export class ArenaView {
     // Un pelo sobre las losas (0.02) y bajo los anillos y marcas de hechizos (desde 0.03).
     rune.position.y = 0.025;
     rune.renderOrder = 1;
-    scene.add(rune);
+    this.plaza.add(rune);
 
     this.studioPool = new THREE.Mesh(
       new THREE.PlaneGeometry(4.2, 4.2),
@@ -236,13 +242,27 @@ export class ArenaView {
    * niebla: no se recompila ningún sombreador.
    */
   setStudio(on: boolean): void {
-    this.fog.density = on ? STUDIO_FOG_DENSITY : FOG_DENSITY;
+    this.fog.density = on ? STUDIO_FOG_DENSITY : this.wild ? WILD_FOG_DENSITY : FOG_DENSITY;
     this.fog.color.set(on ? STUDIO_FOG_COLOR : BACKGROUND);
-    this.layout.visible = !on;
     this.studioPool.visible = on;
     this.studio = on;
+    this.layout.visible = !on && !this.wild;
     this.backlight.intensity = on ? 0 : BACKLIGHT_INTENSITY;
     if (on) this.setPhase('hunt', true);
+  }
+
+  /**
+   * Una zona de la aventura: un lugar propio y no la arena. Se esconden la plaza, los braseros
+   * (y sus luces se apagan) y el borde con columnas; queda el suelo y una niebla más cerrada.
+   * Solo cambian visibilidades y números: no se recompila ningún sombreador.
+   */
+  setWild(on: boolean): void {
+    if (on === this.wild) return;
+    this.wild = on;
+    this.plaza.visible = !on;
+    this.layout.visible = !on && !this.studio;
+    if (!this.studio) this.fog.density = on ? WILD_FOG_DENSITY : FOG_DENSITY;
+    if (on) for (const light of this.brazierLights) light.intensity = 0;
   }
 
   /** El ánimo de la fase de la ronda (ver `mood.ts`). `instant` salta sin transición. */
@@ -284,7 +304,7 @@ export class ArenaView {
     // El círculo rúnico gira muy lento: la arena se siente viva sin distraer.
     this.rune.rotation.z = timeSeconds * 0.02;
     this.ambience?.update(timeSeconds);
-    for (const brazier of this.braziers) {
+    for (const brazier of this.wild ? [] : this.braziers) {
       const flicker =
         0.85 + 0.1 * Math.sin(timeSeconds * 11 + brazier.phase) + 0.05 * Math.sin(timeSeconds * 23);
       brazier.flame.scale.set(1.3 * flicker, 1.9 * flicker, 1);
@@ -296,6 +316,7 @@ export class ArenaView {
 
     // Brasas que suben de los braseros.
     this.emberTimer += deltaSeconds;
+    if (this.wild) this.emberTimer = 0;
     while (this.emberTimer > 0.05) {
       this.emberTimer -= 0.05;
       const brazier = this.braziers[Math.floor(Math.random() * this.braziers.length)];
@@ -338,10 +359,10 @@ export class ArenaView {
     const pedestals = new THREE.InstancedMesh(pedestalGeometry, pedestalMaterial, count);
     const bowls = new THREE.InstancedMesh(bowlGeometry, bowlMaterial, count);
     pedestals.castShadow = true;
-    this.scene.add(pedestals, bowls);
+    this.plaza.add(pedestals, bowls);
     // El brasero de Meshy (ver `props.ts`): mismo lugar, cada uno girado distinto.
     const up = new THREE.Vector3(0, 1, 0);
-    this.scene.add(
+    this.plaza.add(
       propMesh(
         'brasero',
         'brasero',
@@ -373,7 +394,7 @@ export class ArenaView {
         }),
       );
       flame.position.copy(position).add(new THREE.Vector3(0, 0.55, 0));
-      this.scene.add(flame);
+      this.plaza.add(flame);
 
       this.braziers.push({ flame, color, position, phase: i * 1.7 });
     });

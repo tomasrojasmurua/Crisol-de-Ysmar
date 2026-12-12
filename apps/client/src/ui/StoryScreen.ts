@@ -126,7 +126,9 @@ export class StoryScreen {
   private readonly skip: HTMLButtonElement;
   private readonly hint: HTMLElement;
   private readonly card: HTMLElement;
-  private readonly backdrop: HTMLElement;
+  /** La ilustración a la vista y la de atrás: al cambiar, una se funde sobre la otra. */
+  private backdrop: HTMLElement;
+  private behind: HTMLElement;
   private readonly portrait: HTMLImageElement;
   private readonly particles: HTMLElement;
   private backdropName = '';
@@ -150,6 +152,7 @@ export class StoryScreen {
     this.root.hidden = true;
     this.root.innerHTML = `
       <div class="story-backdrop"></div>
+      <div class="story-backdrop"></div>
       <video class="story-video" muted playsinline preload="auto" hidden></video>
       <div class="story-particles"></div>
       <img class="story-portrait" alt="" hidden />
@@ -165,7 +168,10 @@ export class StoryScreen {
     this.skip = query(this.root, '.story-skip');
     this.hint = query(this.root, '.story-hint');
     this.card = query(this.root, '.story-card');
-    this.backdrop = query(this.root, '.story-backdrop');
+    const [first, second] = this.root.querySelectorAll<HTMLElement>('.story-backdrop');
+    if (!first || !second) throw new Error('Faltan las capas de la ilustración');
+    this.backdrop = first;
+    this.behind = second;
     this.portrait = query(this.root, '.story-portrait');
     this.particles = query(this.root, '.story-particles');
     this.particles.append(...particleSpans());
@@ -287,19 +293,27 @@ export class StoryScreen {
     if (name === this.backdropName) return;
     this.backdropName = name;
     this.root.classList.toggle('illustrated', !!name);
-    this.backdrop.classList.remove('shown');
+    // La que estaba se va fundiendo debajo (sin cortar su movimiento) y la nueva entra encima.
+    const leaving = this.backdrop;
+    leaving.classList.remove('shown');
     const motion = BACKDROP_MOTION[name];
     this.particles.dataset.kind = motion?.particles ?? '';
     if (!name) return;
-    this.backdrop.dataset.drift = motion?.drift ?? 'in';
+    const next = this.behind;
+    this.behind = leaving;
+    this.backdrop = next;
+    // Sin movimiento un instante: así la cámara empieza de nuevo con la ilustración nueva.
+    next.removeAttribute('data-drift');
     // La cámara se acerca hacia la altura de lo importante, para no sacarlo de cuadro.
     const focus = `50% ${motion?.focus ?? 50}%`;
-    this.backdrop.style.backgroundPosition = focus;
-    this.backdrop.style.transformOrigin = focus;
-    this.backdrop.style.backgroundImage = `url("${backdropUrl(name)}")`;
-    // Se fuerza el dibujo sin la clase para que el fundido vuelva a empezar.
-    void this.backdrop.offsetWidth;
-    this.backdrop.classList.add('shown');
+    next.style.backgroundPosition = focus;
+    next.style.transformOrigin = focus;
+    next.style.backgroundImage = `url("${backdropUrl(name)}")`;
+    // Encima de la que se va (las dos siguen debajo del video y del texto).
+    leaving.after(next);
+    void next.offsetWidth;
+    next.dataset.drift = motion?.drift ?? 'in';
+    next.classList.add('shown');
   }
 
   /** Muestra el retrato de quien habla; vacío lo esconde. */
