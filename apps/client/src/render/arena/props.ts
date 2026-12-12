@@ -1,14 +1,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import acantiladoUrl from '../../assets/arena/acantilado.glb?url';
+import altarUrl from '../../assets/arena/altar.glb?url';
 import arbolJunglaUrl from '../../assets/arena/arbol-jungla-2.glb?url';
 import arbolTorcidoUrl from '../../assets/arena/arbol-torcido-2.glb?url';
 import arcoUrl from '../../assets/arena/arco.glb?url';
 import braseroUrl from '../../assets/arena/brasero.glb?url';
 import farolUrl from '../../assets/arena/farol.glb?url';
 import helechosUrl from '../../assets/arena/helechos.glb?url';
+import murallaUrl from '../../assets/arena/muralla.glb?url';
 import muroUrl from '../../assets/arena/muro.glb?url';
 import muroBUrl from '../../assets/arena/muro-b.glb?url';
 import muroCUrl from '../../assets/arena/muro-c.glb?url';
+import ofrendasUrl from '../../assets/arena/ofrendas.glb?url';
 import pilarRotoUrl from '../../assets/arena/pilar-roto.glb?url';
 import rocasUrl from '../../assets/arena/rocas.glb?url';
 import rocasBUrl from '../../assets/arena/rocas-b.glb?url';
@@ -22,6 +26,8 @@ import { matte } from './matte';
  * `copa`; las demás, una sola con el nombre de la pieza.
  */
 const URLS = {
+  acantilado: acantiladoUrl,
+  altar: altarUrl,
   'arbol-jungla-2': arbolJunglaUrl,
   'arbol-torcido-2': arbolTorcidoUrl,
   arco: arcoUrl,
@@ -31,6 +37,8 @@ const URLS = {
   muro: muroUrl,
   'muro-b': muroBUrl,
   'muro-c': muroCUrl,
+  muralla: murallaUrl,
+  ofrendas: ofrendasUrl,
   'pilar-roto': pilarRotoUrl,
   rocas: rocasUrl,
   'rocas-b': rocasBUrl,

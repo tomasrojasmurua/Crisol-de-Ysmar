@@ -47,6 +47,12 @@ PIEZAS = {
     "arbusto": {"base": 1.4, "tris": 120, "dos_caras": True},
     # Kit v2 (arena de noche): el farol de piedra en las ruinas de la plaza.
     "farol": {"alto": 2.6, "tris": 500},
+    # El borde y los campamentos: muralla caída entre los tramos del muro, acantilados en los
+    # cerros, el altar al centro de cada campamento y las ofrendas a su lado.
+    "muralla": {"largo": 3.6, "tris": 260},
+    "acantilado": {"largo": 7.0, "tris": 180},
+    "altar": {"base": 4.0, "tris": 160},
+    "ofrendas": {"base": 1.3, "tris": 250},
     # La mata de helechos reemplaza al arbusto.
     "helechos": {"plano": True, "base": 1.5, "tris": 120, "dos_caras": True},
     # Los árboles usan el tronco de Meshy y una copa propia (`masas`): Meshy hace la copa como

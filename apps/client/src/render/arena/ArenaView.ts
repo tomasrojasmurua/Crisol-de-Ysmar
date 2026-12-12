@@ -20,7 +20,7 @@ import { createGroundDecals } from './groundDecals';
 import { matte } from './matte';
 import { MoodBlend } from './mood';
 import { bySector, type PropPlacement, placeHash, propMesh } from './props';
-import { createGround, TERRAIN_EXTENT, terrainMaps } from './terrain';
+import { createGround, TERRAIN_EXTENT, terrainHeights, terrainMaps } from './terrain';
 import { createGlowTexture, createGroundTexture, createRuneCircleTexture } from './textures';
 
 const BACKGROUND = '#0d0d18';
@@ -234,7 +234,12 @@ export class ArenaView {
         createGroundDecals(arenaRadius),
         createLowWall(arenaRadius),
         createPillars(arenaRadius),
-        createDistantRuins(arenaRadius),
+      );
+      // En la jungla, los acantilados del kit v2 reemplazan a las siluetas de ruinas lejanas.
+      group.add(
+        paths && arenaRadius === MAP_RADIUS
+          ? createCliffs(arenaRadius)
+          : createDistantRuins(arenaRadius),
       );
       layout = { group, ambience: new Ambience(arenaRadius) };
       this.layouts.set(key, layout);
@@ -607,7 +612,8 @@ function createLowWall(arenaRadius: number): THREE.Group {
   // Cuántos tramos caben en la vuelta; cada uno se estira apenas para cerrar el anillo.
   const count = Math.ceil((Math.PI * 2 * r) / WALL_LENGTH);
   const stretch = (Math.PI * 2 * r) / count / WALL_LENGTH + 0.04;
-  const kinds = ['muro', 'muro', 'muro-b', 'muro-c'] as const;
+  // Kit v2: la muralla caída (con su ventana) entra en la mezcla.
+  const kinds = ['muro', 'muro', 'muro-b', 'muro-c', 'muralla'] as const;
   const byKind = new Map<string, PropPlacement[]>();
   for (let i = 0; i < count; i++) {
     const angle = (i / count) * Math.PI * 2;
@@ -709,6 +715,36 @@ function createPillars(arenaRadius: number): THREE.Group {
   group.add(propMesh('pilar-roto', 'pilar-roto', broken));
   return group;
 }
+
+/**
+ * Kit v2: acantilados de roca con musgo en los cerros detrás del muro (solo en la jungla, donde
+ * hay relieve), mirando al centro. Esperan a que baje el relieve para apoyarse en el cerro.
+ */
+function createCliffs(arenaRadius: number): THREE.Group {
+  const group = new THREE.Group();
+  const up = new THREE.Vector3(0, 1, 0);
+  void terrainHeights().then((heightAt) => {
+    const placements: PropPlacement[] = [];
+    for (let i = 0; i < CLIFF_COUNT; i++) {
+      const angle = ((i + placeHash(i, 4, 14) * 0.4) / CLIFF_COUNT) * Math.PI * 2;
+      const r = arenaRadius + 5.5 + placeHash(i, 5, 15) * 2.5;
+      const x = Math.cos(angle) * r;
+      const z = Math.sin(angle) * r;
+      const size = 1.1 + placeHash(i, 6, 16) * 0.5;
+      placements.push({
+        matrix: new THREE.Matrix4().compose(
+          new THREE.Vector3(x, heightAt(x, z) - 0.3, z),
+          new THREE.Quaternion().setFromAxisAngle(up, -angle - Math.PI / 2),
+          new THREE.Vector3(size, size, size),
+        ),
+      });
+    }
+    // Una sola malla: el anillo casi siempre se ve entero desde la cámara del juego.
+    group.add(propMesh('acantilado', 'acantilado', placements, { castShadow: false }));
+  });
+  return group;
+}
+const CLIFF_COUNT = 24;
 
 /** Siluetas de ruinas lejanas que se pierden en la niebla. */
 function createDistantRuins(arenaRadius: number): THREE.InstancedMesh {
