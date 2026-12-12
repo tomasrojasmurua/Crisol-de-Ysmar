@@ -393,14 +393,13 @@ export class JungleView {
         });
         // Solo el tronco da sombra: las copas son muchos triángulos y la sombra de un tronco
         // ya ancla el árbol al suelo.
-        this.group.add(
-          propMesh(kind, 'tronco', placements, { fallback, doubleSided: true, onMaterial: see }),
-        );
+        this.group.add(propMesh(kind, 'tronco', placements, { fallback, onMaterial: see }));
         this.group.add(
           this.track(
             propMesh(kind, 'copa', placements, {
               castShadow: false,
-              doubleSided: true,
+              // Horneadas, las copas son masas cerradas: ya no hace falta dibujar la cara de atrás.
+              doubleSided: false,
               onMaterial: see,
             }),
             chunk,
