@@ -4,6 +4,7 @@ import arbolJunglaUrl from '../../assets/arena/arbol-jungla-2.glb?url';
 import arbolTorcidoUrl from '../../assets/arena/arbol-torcido-2.glb?url';
 import arcoUrl from '../../assets/arena/arco.glb?url';
 import braseroUrl from '../../assets/arena/brasero.glb?url';
+import farolUrl from '../../assets/arena/farol.glb?url';
 import helechosUrl from '../../assets/arena/helechos.glb?url';
 import muroUrl from '../../assets/arena/muro.glb?url';
 import muroBUrl from '../../assets/arena/muro-b.glb?url';
@@ -25,6 +26,7 @@ const URLS = {
   'arbol-torcido-2': arbolTorcidoUrl,
   arco: arcoUrl,
   brasero: braseroUrl,
+  farol: farolUrl,
   helechos: helechosUrl,
   muro: muroUrl,
   'muro-b': muroBUrl,

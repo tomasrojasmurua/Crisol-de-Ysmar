@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import leavesUrl from '../../assets/suelos/hojarasca.webp';
 import jungleUrl from '../../assets/suelos/jungla.webp';
 import mossUrl from '../../assets/suelos/musgo.webp';
-import stoneUrl from '../../assets/suelos/piedra-detalle.webp';
+import plazaUrl from '../../assets/suelos/plaza.webp';
 import pathUrl from '../../assets/suelos/sendero.webp';
 import { uploadEarly } from '../earlyUpload';
 
@@ -65,43 +65,51 @@ export function leafLitter(): THREE.Texture {
   return texture;
 }
 
-/** El detalle de la piedra: gris medio es "sin cambio" (se multiplica por 2). */
-export function stoneDetail(): THREE.Texture {
-  return swapIn(flat('#808080'), stoneUrl);
+/** Las losas de la plaza, pintadas (kit v2): una sola imagen redonda, ver `paintPlaza`. */
+export function plazaStone(): THREE.Texture {
+  const texture = swapIn(flat('#3b322a'), plazaUrl);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  return texture;
 }
 
 /**
- * Multiplica el mapa del material por `detail` repetido `repeat` veces: las losas dibujadas en
- * código ganan la textura de la piedra de cerca, sin perder su forma de anillos.
+ * Pinta la plaza con `plaza.webp` (el mapa del material): la imagen entera en el centro, de
+ * `inner` metros de radio, y afuera dos bandas que repiten su anillo exterior (de 0,62 a 0,98 de
+ * su radio) alrededor del centro, 1 vuelta la primera y 2 la segunda. Así las losas quedan de un
+ * tamaño parejo (~1,5 m) y del mismo dibujo hasta el borde. `size` es el diámetro del disco.
  */
-export function addStoneDetail(
+export function paintPlaza(
   material: THREE.MeshLambertMaterial,
-  detail: THREE.Texture,
-  repeat: number,
-  bake?: GroundBake & { readonly size: number },
+  options: { readonly size: number; readonly inner: number; readonly bake: GroundBake },
 ): void {
+  const half = (options.size / 2).toFixed(2);
+  const inner = options.inner.toFixed(2);
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.floorDetail = { value: detail };
-    if (bake) addBakeUniforms(shader, bake);
+    addBakeUniforms(shader, options.bake);
     shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-        uniform sampler2D floorDetail;
-        ${bake ? BAKE_DECLARATIONS : ''}`,
-      )
+      .replace('#include <common>', `#include <common>\n${BAKE_DECLARATIONS}`)
       .replace(
         '#include <map_fragment>',
-        `#include <map_fragment>
-        diffuseColor.rgb *= texture2D(floorDetail, vMapUv * ${repeat.toFixed(1)}).rgb * 2.0;
-        ${
-          bake
-            ? `diffuseColor.rgb *= bakeAt(vec2((vMapUv.x - 0.5) * ${bake.size.toFixed(2)}, (0.5 - vMapUv.y) * ${bake.size.toFixed(2)}));`
-            : ''
-        }`,
+        `vec2 world = vec2((vMapUv.x - 0.5) * ${options.size.toFixed(2)}, (0.5 - vMapUv.y) * ${options.size.toFixed(2)});
+        float r = length(world);
+        vec2 center = world / (2.0 * ${inner}) + 0.5;
+        vec2 at = center;
+        if (r >= ${inner}) {
+          float band = (${half} - ${inner}) / 2.0;
+          float k = r < ${inner} + band ? 0.0 : 1.0;
+          float ri = 0.62 + clamp((r - ${inner} - k * band) / band, 0.0, 1.0) * 0.36;
+          float ai = atan(world.y, world.x) * (1.0 + k) + k * 0.9;
+          at = vec2(cos(ai), sin(ai)) * ri * 0.5 + 0.5;
+        }
+        // Las derivadas del centro: el ángulo salta en un borde y la textura elegiría el mipmap
+        // más chico ahí (una raya).
+        diffuseColor *= textureGrad(map, at, dFdx(center), dFdy(center)) * vec4(vec3(0.75), 1.0);
+        diffuseColor.rgb *= bakeAt(world);`,
       );
   };
-  material.customProgramCacheKey = () => (bake ? 'floor-stone-detail-baked' : 'floor-stone-detail');
+  material.customProgramCacheKey = () => 'floor-plaza';
 }
 
 /**

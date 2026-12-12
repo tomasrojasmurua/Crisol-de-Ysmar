@@ -106,3 +106,13 @@ Los diseños y modelos del kit v2 están en los archivos del proyecto (`arena/v2
 
 Medido en la vitrina (jungla, vista del jugador, Alta): 197 llamadas y 150,5 mil triángulos, igual
 que antes.
+
+## Kit v2, parte 2: plaza y faroles
+
+- **Plaza pintada** (`suelos/plaza.webp`, una sola imagen redonda): `paintPlaza` pone la imagen
+  entera en el centro (9 m de radio) y afuera dos bandas que repiten su anillo exterior alrededor
+  del centro (1 y 2 vueltas), así las losas quedan de ~1,5 m y del mismo dibujo hasta el borde.
+  Reemplaza a las losas dibujadas en un lienzo de 2048 al arrancar (`createFloorTexture`) y al
+  detalle de piedra encima.
+- **Faroles** (`farol`, 500 triángulos) en las 6 ruinas chicas de la plaza, mirando al centro; las
+  de afuera siguen con el pilar roto. Mismos triángulos que antes (6 pilares de 500).

@@ -45,7 +45,9 @@ PIEZAS = {
     "rocas": {"base": 2.0, "tris": 300},
     "rocas-b": {"base": 1.6, "tris": 300},
     "arbusto": {"base": 1.4, "tris": 120, "dos_caras": True},
-    # Kit v2 (arena de noche): la mata de helechos reemplaza al arbusto.
+    # Kit v2 (arena de noche): el farol de piedra en las ruinas de la plaza.
+    "farol": {"alto": 2.6, "tris": 500},
+    # La mata de helechos reemplaza al arbusto.
     "helechos": {"plano": True, "base": 1.5, "tris": 120, "dos_caras": True},
     # Los árboles usan el tronco de Meshy y una copa propia (`masas`): Meshy hace la copa como
     # una lámina plana y muy ancha que, repetida en la jungla, llenaba la pantalla. Cada masa es

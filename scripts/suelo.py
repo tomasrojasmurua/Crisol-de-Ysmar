@@ -30,6 +30,8 @@ SUELOS = {
     "sendero": {"brillo": 0.85, "ya_repite": True},
     # Kit v2: hojas, ramas y piedritas bajo los árboles. También viene sin costuras.
     "hojarasca": {"brillo": 0.95, "ya_repite": True},
+    # La plaza: una sola imagen redonda (no se repite ni se le quitan costuras).
+    "plaza": {"brillo": 1.0, "ya_repite": True},
 }
 
 

@@ -5,7 +5,6 @@ import type { Particles } from '../Particles';
 import { elementColor } from '../palette';
 import { Ambience } from './Ambience';
 import {
-  addStoneDetail,
   FLOOR_IMAGE_SIZE,
   type GroundBake,
   type GroundPaths,
@@ -13,20 +12,16 @@ import {
   leafLitter,
   mossGround,
   paintGround,
+  paintPlaza,
   pathGround,
-  stoneDetail,
+  plazaStone,
 } from './floorTextures';
 import { createGroundDecals } from './groundDecals';
 import { matte } from './matte';
 import { MoodBlend } from './mood';
 import { bySector, type PropPlacement, placeHash, propMesh } from './props';
 import { createGround, TERRAIN_EXTENT, terrainMaps } from './terrain';
-import {
-  createFloorTexture,
-  createGlowTexture,
-  createGroundTexture,
-  createRuneCircleTexture,
-} from './textures';
+import { createGlowTexture, createGroundTexture, createRuneCircleTexture } from './textures';
 
 const BACKGROUND = '#0d0d18';
 /** La niebla de siempre: la jungla se pierde a lo lejos. */
@@ -123,14 +118,10 @@ export class ArenaView {
     scene.add(this.stars);
     scene.add(createMoon());
 
-    // La plaza: losas en anillos alrededor del círculo rúnico.
+    // La plaza: losas pintadas en anillos alrededor del círculo rúnico (ver `paintPlaza`).
     const plaza = MAP_DECOR.plazaRadius;
-    const floorMaterial = matte({ map: createFloorTexture(plaza, plaza + 1.2) });
-    // La piedra ilustrada, repetida cada ~3 m sobre las losas.
-    addStoneDetail(floorMaterial, stoneDetail(), ((plaza + 1.2) * 2) / 3, {
-      ...this.groundBake,
-      size: (plaza + 1.2) * 2,
-    });
+    const floorMaterial = matte({ map: plazaStone() });
+    paintPlaza(floorMaterial, { size: (plaza + 1.2) * 2, inner: 9, bake: this.groundBake });
     const floor = new THREE.Mesh(new THREE.CircleGeometry(plaza + 1.2, 96), floorMaterial);
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0.02;
