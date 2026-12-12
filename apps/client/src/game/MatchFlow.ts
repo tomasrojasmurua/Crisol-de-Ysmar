@@ -211,7 +211,7 @@ export class MatchFlow {
     const me = current.playerId;
     this.detectCombos(events, current);
     this.finale.onStep(events);
-    if (!(current instanceof TrainingMatch)) {
+    if (!current.endless) {
       // Solo la ronda ya anunciada: el primer paso de la siguiente no pisa la duración de esta.
       if (current.stage.kind === 'playing' && current.roundNumber === this.shownRound)
         this.roundTick = current.state.tick;
@@ -277,7 +277,7 @@ export class MatchFlow {
       }
       if (
         event.type === 'defeated' &&
-        !(current instanceof TrainingMatch) &&
+        !current.endless &&
         this.firstFallRound !== current.roundNumber
       ) {
         this.firstFallRound = current.roundNumber;
@@ -357,8 +357,9 @@ export class MatchFlow {
       this.deps.view.creatures.clear();
       this.deps.minimap.reset();
       this.deps.view.rig.snap();
-      if (current instanceof TrainingMatch) {
-        this.deps.hud.announce('Entrenamiento', 'Teje y mira qué sale', 3);
+      if (current.endless) {
+        if (current instanceof TrainingMatch)
+          this.deps.hud.announce('Entrenamiento', 'Teje y mira qué sale', 3);
       } else {
         this.deps.audio.say(`voice.crisol.round${Math.min(3, this.shownRound)}`);
         this.deps.hud.announce(
@@ -684,8 +685,7 @@ export class MatchFlow {
       // Entrenamiento no cuenta, así que no dice cuánto). Al completarla, la celebración la nombra.
       if (known || log.isUnlocked(combo))
         this.deps.comboCallouts.showCombo(combo.name, hit.targetId);
-      else if (current instanceof TrainingMatch)
-        this.deps.comboCallouts.showTrace('Huella', hit.targetId);
+      else if (current.endless) this.deps.comboCallouts.showTrace('Huella', hit.targetId);
       else {
         const text = `Huella · ${log.hitsOf(combo)} de ${combo.needed}`;
         this.deps.comboCallouts.showTrace(text, hit.targetId);
@@ -698,7 +698,7 @@ export class MatchFlow {
    * pantalla). Si con este el combo aparece en el Grimorio, se celebra.
    */
   private countCombo(combo: Combo, current: MatchView): void {
-    if (current instanceof TrainingMatch) return;
+    if (current.endless) return;
     this.comboHits.set(combo.id, (this.comboHits.get(combo.id) ?? 0) + 1);
     this.moments.combo();
     const unlocked = this.deps.comboLog.record(combo.id);

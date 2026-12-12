@@ -13,6 +13,10 @@ const ART_ALONE_MS = 1800;
 /** Las ilustraciones y retratos de la Historia: se piden recién al verlos, nunca en combate. */
 const backdropUrl = (name: string): string => `/historia/escenas/${name}.webp`;
 const portraitUrl = (name: string): string => `/historia/retratos/${name}.webp`;
+const videoUrl = (name: string): string => `/historia/videos/${name}.mp4`;
+
+/** Cuánto se mira en silencio una ilustración sin texto antes de seguir sola. */
+const SILENCE_MS = 3000;
 
 /** Hacia dónde se mueve la cámara, muy lento, sobre la ilustración. */
 type Drift = 'in' | 'out' | 'left' | 'right';
@@ -65,6 +69,24 @@ const BACKDROP_MOTION: Readonly<Record<string, BackdropMotion>> = {
   '38-ossel': { drift: 'out', particles: 'motes' },
   '40-vesk-se-va': { drift: 'right', particles: 'embers', focus: 25 },
   '41-fogata-maestro': { drift: 'in', particles: 'embers' },
+  // El prólogo de Umbra.
+  'u-cordones': { drift: 'in', particles: 'dust' },
+  'u-ossel': { drift: 'out', particles: 'dust' },
+  'u-pan': { drift: 'in', particles: 'embers' },
+  'u-dos-dedos': { drift: 'in', particles: 'embers', focus: 30 },
+  'u-ronda': { drift: 'right', particles: 'dust', focus: 40 },
+  'u-vieja': { drift: 'left', particles: 'dust', focus: 30 },
+  'u-borde': { drift: 'in', particles: 'motes' },
+  'u-cordon-pies': { drift: 'in', particles: 'motes', focus: 60 },
+  'u-hebra': { drift: 'in', particles: 'motes' },
+  'u-velado-filo': { drift: 'out', particles: 'motes', focus: 35 },
+  'u-despedida': { drift: 'in', particles: 'dust', focus: 30 },
+  'u-bajada': { drift: 'in', particles: 'motes' },
+  'u-ojos': { drift: 'left', particles: 'motes' },
+  'u-manos': { drift: 'in', particles: 'motes' },
+  'u-sombra': { drift: 'right', particles: 'dust' },
+  'u-trompo': { drift: 'in', particles: 'dust' },
+  'u-camino': { drift: 'in', particles: 'dust' },
 };
 
 /** Cuántas partículas hay a la vez: pocas, para que el celular ni lo note. */
@@ -116,6 +138,9 @@ export class StoryScreen {
   /** La línea que espera mientras la ilustración nueva se ve sola. */
   private held: StoryLine | null = null;
   private heldTimer = 0;
+  /** Una ilustración sin texto (o un video): sigue sola al terminar. */
+  private silenceTimer = 0;
+  private readonly video: HTMLVideoElement;
 
   constructor(
     parent: HTMLElement,
@@ -125,6 +150,7 @@ export class StoryScreen {
     this.root.hidden = true;
     this.root.innerHTML = `
       <div class="story-backdrop"></div>
+      <video class="story-video" muted playsinline preload="auto" hidden></video>
       <div class="story-particles"></div>
       <img class="story-portrait" alt="" hidden />
       <div class="story-top">
@@ -143,6 +169,11 @@ export class StoryScreen {
     this.portrait = query(this.root, '.story-portrait');
     this.particles = query(this.root, '.story-particles');
     this.particles.append(...particleSpans());
+    this.video = query(this.root, '.story-video');
+    // El video termina en su último cuadro y la escena sigue sola.
+    this.video.addEventListener('ended', () => {
+      if (!this.video.hidden) this.advance();
+    });
     this.skip.addEventListener('click', (event) => {
       event.stopPropagation();
       this.finishScene();
@@ -164,11 +195,16 @@ export class StoryScreen {
   hide(): void {
     this.root.hidden = true;
     this.release(false);
+    this.stopVideo();
   }
 
-  /** Muestra una escena desde su primera línea; con `skippable`, aparece "Saltar escena". */
-  showScene(scene: StoryScene, skippable: boolean): void {
+  /**
+   * Muestra una escena desde su primera línea; con `skippable`, aparece "Saltar escena". Con
+   * `over` (lo que se dice en una zona de la aventura), el fondo deja ver la partida detenida.
+   */
+  showScene(scene: StoryScene, skippable: boolean, over = false): void {
     this.open();
+    this.root.classList.toggle('over', over);
     this.lines = scene.lines;
     this.next = 0;
     this.alone = false;
@@ -220,16 +256,19 @@ export class StoryScreen {
     this.card.hidden = false;
   }
 
-  /** Llegaste al final de lo que hay por ahora. */
-  showEnd(): void {
+  /** Llegaste al final de lo que hay por ahora (con `note`, otro texto que el de la Historia). */
+  showEnd(note?: string): void {
     this.open();
     this.stage.replaceChildren();
     this.skip.hidden = true;
     this.hint.hidden = true;
     this.card.innerHTML = `
       <h2 class="story-card-title">La Historia sigue pronto</h2>
-      <p class="story-card-note">Ya viste los actos 1 y 2. El acto 3, el Guardián y los finales llegan en la próxima versión.</p>
+      <p class="story-card-note"></p>
       <button type="button" class="secondary story-again">Volver a empezar</button>`;
+    query(this.card, '.story-card-note').textContent =
+      note ??
+      'Ya viste los actos 1 y 2. El acto 3, el Guardián y los finales llegan en la próxima versión.';
     query(this.card, '.story-again').addEventListener('click', () => this.actions.restart());
     this.card.hidden = false;
   }
@@ -238,7 +277,7 @@ export class StoryScreen {
     this.release(false);
     this.root.hidden = false;
     this.card.hidden = true;
-    this.root.classList.remove('cast', 'murmuring');
+    this.root.classList.remove('cast', 'murmuring', 'over');
     this.setBackdrop('');
     this.setPortrait('');
   }
@@ -277,17 +316,34 @@ export class StoryScreen {
 
   /** Muestra la línea siguiente; sin más líneas, termina la escena. */
   private advance(): void {
+    window.clearTimeout(this.silenceTimer);
     // Un toque mientras la ilustración se ve sola trae su línea de inmediato.
     if (this.held) {
       this.release(true);
       return;
     }
     const line = this.lines[this.next];
+    // Un toque durante el video lo termina; si sigue otro video, empieza enseguida.
+    if (!line?.video) this.stopVideo();
     if (!line) {
       this.finishScene();
       return;
     }
     this.next++;
+    if (line.video) {
+      this.playVideo(line.video);
+      return;
+    }
+    if (line.style === 'silence') {
+      // Solo mirar: la ilustración entra limpia y la escena sigue sola.
+      if (line.backdrop !== undefined) this.setBackdrop(line.backdrop);
+      this.setPortrait('');
+      this.stage.replaceChildren();
+      this.root.classList.add('viewing');
+      this.silenceTimer = window.setTimeout(() => this.advance(), SILENCE_MS);
+      return;
+    }
+    this.root.classList.remove('viewing');
     // Una ilustración nueva entra sola y limpia: primero se mira, después se lee.
     if (line.backdrop && line.backdrop !== this.backdropName) {
       this.setBackdrop(line.backdrop);
@@ -352,7 +408,31 @@ export class StoryScreen {
     if (overflows()) this.stage.classList.add('tall');
   }
 
+  /** Un video a pantalla completa, sin sonido (el iPhone solo los reproduce así sin un toque). */
+  private playVideo(name: string): void {
+    this.setBackdrop('');
+    this.setPortrait('');
+    this.stage.replaceChildren();
+    this.root.classList.add('viewing', 'filming');
+    this.video.src = videoUrl(name);
+    this.video.hidden = false;
+    this.video.currentTime = 0;
+    // Si el celular no lo deja reproducir, se sigue con la escena.
+    void this.video.play().catch(() => this.advance());
+  }
+
+  private stopVideo(): void {
+    if (this.video.hidden) return;
+    this.video.pause();
+    this.video.hidden = true;
+    this.video.removeAttribute('src');
+    this.video.load();
+    this.root.classList.remove('filming');
+  }
+
   private finishScene(): void {
+    window.clearTimeout(this.silenceTimer);
+    this.stopVideo();
     this.release(false);
     this.lines = [];
     this.next = 0;
@@ -381,6 +461,13 @@ function particleSpans(): HTMLElement[] {
 function preload(scene: StoryScene): void {
   for (const line of scene.lines) {
     if (line.backdrop) new Image().src = backdropUrl(line.backdrop);
+    if (line.video) {
+      const link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'video';
+      link.href = videoUrl(line.video);
+      document.head.append(link);
+    }
     if (line.portrait) new Image().src = portraitUrl(line.portrait);
   }
 }

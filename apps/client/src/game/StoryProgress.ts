@@ -12,6 +12,12 @@ interface Saved {
   readonly seen: readonly string[];
 }
 
+/** Lo que la Historia necesita saber de cada paso para seguir el avance. */
+interface Step {
+  readonly id: string;
+  readonly act: number;
+}
+
 /** Qué pasa después de perder un combate de la Historia. */
 export type StoryLoss =
   /** Se gastó una continuación: se reintenta el mismo combate. */
@@ -23,21 +29,29 @@ export type StoryLoss =
  * Por dónde vas en la Historia. Avanza de a un paso (escena o combate) por la lista de
  * `storyFor`; el Linaje es para siempre, así que basta con el id del paso.
  */
-export class StoryProgress {
+export class StoryProgress<B extends Step = StoryBeat> {
   private at: string;
   private continues: number;
   private readonly seen: Set<string>;
 
-  constructor(private readonly beats: readonly StoryBeat[]) {
-    const saved = load();
+  /**
+   * `key` y `maxContinues` cambian para la aventura: se guarda aparte y se puede reintentar
+   * cuantas veces haga falta.
+   */
+  constructor(
+    private readonly beats: readonly B[],
+    private readonly key = KEY,
+    private readonly maxContinues = STORY_CONTINUES,
+  ) {
+    const saved = load(key, maxContinues);
     const at = saved ? resume(beats, saved.at) : null;
     this.at = at ?? beats[0]?.id ?? '';
-    this.continues = at && saved ? saved.continues : STORY_CONTINUES;
+    this.continues = at && saved ? saved.continues : maxContinues;
     this.seen = new Set(saved?.seen ?? []);
   }
 
   /** El paso que toca, o undefined si la Historia (por ahora) terminó. */
-  get current(): StoryBeat | undefined {
+  get current(): B | undefined {
     return this.beats[this.index];
   }
 
@@ -76,7 +90,7 @@ export class StoryProgress {
     this.seen.add(beat.id);
     const next = this.beats[this.index + 1];
     // Al cambiar de acto, las continuaciones vuelven a estar completas.
-    if (!next || next.act !== beat.act) this.continues = STORY_CONTINUES;
+    if (!next || next.act !== beat.act) this.continues = this.maxContinues;
     this.at = next ? next.id : `${DONE}${beat.id}`;
     this.save();
   }
@@ -92,7 +106,7 @@ export class StoryProgress {
     const act = beat?.act ?? 1;
     const start = this.beats.find((b) => b.act === act);
     if (start) this.at = start.id;
-    this.continues = STORY_CONTINUES;
+    this.continues = this.maxContinues;
     this.save();
     return { kind: 'restart', act };
   }
@@ -100,7 +114,7 @@ export class StoryProgress {
   /** Empieza la Historia otra vez desde el preludio (lo visto se puede saltar). */
   restart(): void {
     this.at = this.beats[0]?.id ?? '';
-    this.continues = STORY_CONTINUES;
+    this.continues = this.maxContinues;
     this.save();
   }
 
@@ -111,7 +125,7 @@ export class StoryProgress {
   private save(): void {
     const saved: Saved = { at: this.at, continues: this.continues, seen: [...this.seen] };
     try {
-      localStorage.setItem(KEY, JSON.stringify(saved));
+      localStorage.setItem(this.key, JSON.stringify(saved));
     } catch {
       // Sin almacenamiento (modo privado): el avance dura solo esta visita.
     }
@@ -125,21 +139,21 @@ export class StoryProgress {
 const DONE = 'fin:';
 
 /** Dónde seguir con lo guardado, o null si ese paso ya no existe. */
-function resume(beats: readonly StoryBeat[], at: string): string | null {
+function resume(beats: readonly Step[], at: string): string | null {
   if (!at.startsWith(DONE)) return beats.some((b) => b.id === at) ? at : null;
   const last = beats.findIndex((b) => b.id === at.slice(DONE.length));
   if (last < 0) return null;
   return beats[last + 1]?.id ?? at;
 }
 
-function load(): Saved | null {
+function load(key: string, maxContinues: number): Saved | null {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Saved> | null;
+    const raw = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<Saved> | null;
     if (!raw || typeof raw.at !== 'string') return null;
     const continues =
       typeof raw.continues === 'number' && raw.continues >= 0
-        ? Math.min(STORY_CONTINUES, Math.floor(raw.continues))
-        : STORY_CONTINUES;
+        ? Math.min(maxContinues, Math.floor(raw.continues))
+        : maxContinues;
     const seen = Array.isArray(raw.seen)
       ? raw.seen.filter((x): x is string => typeof x === 'string')
       : [];

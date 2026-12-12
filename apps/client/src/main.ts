@@ -1,10 +1,14 @@
 import {
+  type AdventureBeat,
+  type AdventureNpc,
+  type AdventureZone,
   ALL_WEAVES,
   ARCHETYPES,
   COMBOS,
   DEFAULT_LOOK,
   DUEL_RULES,
   GAME_RULES,
+  journalItem,
   masterOf,
   masterTutorial,
   NO_OMEN,
@@ -15,6 +19,7 @@ import {
   schoolOf,
   schoolSpellbook,
   storyFor,
+  umbraPrologue,
   WIZARD_NAMES,
 } from '@crisol/content';
 import {
@@ -34,6 +39,8 @@ import {
   randomRoomCode,
 } from '@crisol/protocol';
 import { GameAudio } from './audio/GameAudio';
+import { AdventureJournal } from './game/AdventureJournal';
+import { AdventureMatch } from './game/AdventureMatch';
 import { BattlePlans } from './game/BattlePlan';
 import { ComboLog } from './game/ComboLog';
 import { castOf, type OtherWizard, ownLook } from './game/cast';
@@ -88,6 +95,7 @@ import { adoptCarriedProgress } from './platform/homeScreen';
 import { watchInstalledViewport } from './platform/installedViewport';
 import { enterImmersive, ScreenAwake } from './platform/mobile';
 import { AutoQuality } from './render/AutoQuality';
+import { AdventureView } from './render/arena/AdventureView';
 import { CALM_FPS, CapGuard, FrameLimiter, PLAY_FPS } from './render/FrameLimiter';
 import { DRAWING_BACK, DRAWING_LOST, GameScene } from './render/GameScene';
 import { MenuPortrait } from './render/MenuPortrait';
@@ -98,6 +106,7 @@ import {
   preloadSkinnedWizard,
   uploadTexturesWith,
 } from './render/wizard/SkinnedWizard';
+import { AdventureToast } from './ui/AdventureToast';
 import { BackupSheet } from './ui/BackupSheet';
 import { BlindVeil } from './ui/BlindVeil';
 import { CampTour } from './ui/CampTour';
@@ -158,6 +167,8 @@ const uiRoot = document.querySelector<HTMLElement>('#ui');
 if (!canvas || !uiRoot) {
   throw new Error('Faltan el canvas o la capa de interfaz');
 }
+/** La capa de interfaz, ya comprobada (las funciones no ven el chequeo de arriba). */
+const uiLayer: HTMLElement = uiRoot;
 
 // ---------- Estado de la sesión ----------
 
@@ -222,6 +233,38 @@ try {
 }
 /** Por dónde vas en la Historia de tu Linaje (se arma al elegirlo). */
 let storyProgress: StoryProgress | null = null;
+/**
+ * La Historia como aventura (el prólogo de Umbra). Mientras se prueba la partida en red con
+ * amigos el contenido nuevo está congelado: solo la ve quien abrió el juego una vez con
+ * `?aventura` (y `?aventura=no` la apaga). Todos los demás siguen con la Historia de siempre.
+ */
+const ADVENTURE_FLAG = 'crisol.aventura.activa';
+try {
+  const asked = new URLSearchParams(location.search).get('aventura');
+  if (asked === 'no') localStorage.removeItem(ADVENTURE_FLAG);
+  else if (asked !== null) localStorage.setItem(ADVENTURE_FLAG, '1');
+} catch {
+  // Sin almacenamiento, la aventura no se enciende.
+}
+function adventureOn(): boolean {
+  try {
+    return localStorage.getItem(ADVENTURE_FLAG) === '1';
+  } catch {
+    return false;
+  }
+}
+/** Se reintenta cuantas veces haga falta: perder en la aventura no devuelve al principio. */
+const ADVENTURE_CONTINUES = 99;
+let adventureRun: StoryProgress<AdventureBeat> | null = null;
+function adventure(): StoryProgress<AdventureBeat> {
+  adventureRun ??= new StoryProgress(umbraPrologue(), 'crisol.aventura', ADVENTURE_CONTINUES);
+  return adventureRun;
+}
+const journal = new AdventureJournal();
+/** Alguien habla en una zona: al terminar la escena, la zona sigue en vez de la Historia. */
+let zoneTalk = false;
+/** Los velos, las cosas que se recogen y la salida de la zona a la vista. */
+let adventureView: AdventureView | null = null;
 /**
  * Los hechiceros que te ganaste con logros. Quien ya jugaba se queda con el que lleva puesto y
  * con lo que su historial ya cumple.
@@ -511,19 +554,34 @@ function stepReplay(current: ReplayView): void {
 }
 const storyScreen = new StoryScreen(uiRoot, {
   sceneDone: () => {
-    storyProgress?.advance();
+    if (zoneTalk) {
+      endZoneTalk();
+      return;
+    }
+    if (adventureOn()) adventure().advance();
+    else storyProgress?.advance();
     playStory();
   },
   fight: (fight) => startStoryFight(fight),
   restart: () => {
-    storyProgress?.restart();
+    if (adventureOn()) {
+      adventure().restart();
+      journal.clear();
+    } else storyProgress?.restart();
     playStory();
   },
   close: () => {
+    // Cerrar lo que se dice en una zona deja la zona: vuelve al menú, como Salir.
+    if (zoneTalk || match instanceof AdventureMatch) {
+      zoneTalk = false;
+      showMenu();
+      return;
+    }
     refreshStory();
     menu.visible = true;
   },
 });
+const adventureToast = new AdventureToast(uiRoot);
 const pauseMenu = new PauseMenu(
   uiRoot,
   audio.engine,
@@ -684,6 +742,12 @@ function showMenu(): void {
   stopReplay(false);
   lastReplay = null;
   match = null;
+  adventureView?.dispose();
+  adventureView = null;
+  adventureToast.hide();
+  uiLayer.classList.remove('adventure', 'talking');
+  zoneTalk = false;
+  storyScreen.hide();
   endTutorial();
   useRules(GAME_RULES);
   screens.menu(profile, grimoire);
@@ -712,6 +776,10 @@ function story(): StoryProgress | null {
 
 /** En la tarjeta del menú: por dónde vas. */
 function refreshStory(): void {
+  if (adventureOn()) {
+    menu.setStory(adventure().finished ? 'Prólogo' : 'Aventura');
+    return;
+  }
   const run = story();
   if (!run) {
     menu.setStory(null);
@@ -725,7 +793,7 @@ function refreshStory(): void {
 
 /** Abre la Historia donde quedaste. */
 function openStory(): void {
-  if (!story()) return;
+  if (!adventureOn() && !story()) return;
   enterImmersive();
   menu.visible = false;
   playStory();
@@ -734,6 +802,10 @@ function openStory(): void {
 
 /** Muestra lo que toca: una escena, la tarjeta del combate o el final de lo que hay. */
 function playStory(): void {
+  if (adventureOn()) {
+    playAdventure();
+    return;
+  }
   const run = story();
   if (!run) return;
   const beat = run.current;
@@ -751,10 +823,125 @@ function startStoryFight(fight: StoryFight): void {
     botLevel: fight.botLevel,
     story: fight,
   });
+  // En la aventura solo se ven los botones de lo que sabes tejer (y no la tríada de combos).
+  controls.reveal(knownParts(fight.knows));
+  if (fight.knows) pocketStrip.suppressed = true;
+}
+
+// ---------- Aventura ----------
+
+/**
+ * Lo que toca en la aventura: una escena (sin las líneas de lo que no llevas), una zona que se
+ * recorre o un duelo, que empieza directo (la escena de antes ya lo presenta).
+ */
+function playAdventure(): void {
+  const run = adventure();
+  const beat = run.current;
+  if (!beat || run.finished) {
+    storyScreen.showEnd('Aquí termina el prólogo. El acto 1 llega pronto.');
+  } else if (beat.kind === 'scene') {
+    const lines = beat.lines.filter((line) => !line.needs || journal.has(line.needs));
+    storyScreen.showScene({ ...beat, lines }, run.wasSeen(beat.id));
+  } else if (beat.kind === 'fight') {
+    storyScreen.hide();
+    startStoryFight(beat);
+  } else {
+    storyScreen.hide();
+    startZone(beat);
+  }
+}
+
+/** Cómo se ve cada uno mientras no llegan sus modelos: por ahora, un mago con su túnica. */
+function npcLook(npc: AdventureNpc): { readonly name: string; readonly look: typeof profile.look } {
+  const robe = { adult: 'lino', old: 'ceniza', child: 'oxido', veiled: 'abismo' }[npc.figure];
+  return { name: npc.name, look: { ...DEFAULT_LOOK, robe } };
+}
+
+/** Entra a una zona de la aventura (o la empieza de nuevo, si caíste). */
+function startZone(zone: AdventureZone): void {
+  enterImmersive();
+  masterBubble.hide();
+  menu.visible = false;
+  const seed = (Math.random() * 2 ** 32) >>> 0;
+  const current = new AdventureMatch(zone, GAME_RULES, human, journal, profile.affinity, seed);
+  useRules(current.rules);
+  beginMatch(current, (id) => {
+    const npc = current.npcs.get(id);
+    if (npc) return npcLook(npc);
+    const foe = current.foes.get(id);
+    return { name: foe?.foe.name ?? 'Hebra', look: { ...DEFAULT_LOOK, robe: 'carbon' } };
+  });
+  labels.bare(current.npcs.keys());
+  uiLayer.classList.add('adventure');
+  pocketStrip.suppressed = true;
+  adventureView?.dispose();
+  adventureView = new AdventureView(zone.map, zone.pickups, zone.exit, zone.watchers);
+  view.scene.add(adventureView.group);
+  controls.reveal(knownParts(zone.knows));
+  adventureToast.show(zone.name);
+  obstacles.invalidate();
+  afterZoneStep(current);
+}
+
+/** Los botones de lo que sabes tejer (y ✦ y deshacer); sin `knows`, todos. */
+function knownParts(knows: StoryFight['knows']): ReadonlySet<HudPart> | null {
+  if (!knows) return null;
+  return new Set<HudPart>([...knows.elements, 'cast', 'undo']);
+}
+
+/** Lo que pasó en la zona: alguien habla, algo entra al diario, se llega a la salida o se cae. */
+function afterZoneStep(current: AdventureMatch): void {
+  for (const happening of current.takeHappenings()) {
+    if (happening.kind === 'gain') {
+      const item = journalItem(happening.item);
+      if (item) adventureToast.show(item.name, item.image);
+      audio.discover();
+    } else if (happening.kind === 'lines') {
+      current.paused = true;
+      zoneTalk = true;
+      uiLayer.classList.add('talking');
+      const over = !happening.lines.some((line) => line.style === 'silence');
+      storyScreen.showScene(
+        { kind: 'scene', id: 'zona', act: 0, lines: happening.lines },
+        false,
+        over,
+      );
+    } else if (happening.kind === 'fell') {
+      // Caíste: la zona empieza de nuevo (lo que ya llevas se queda).
+      window.setTimeout(() => {
+        if (match === current) startZone(current.zone);
+      }, 1500);
+    } else {
+      leaveZone();
+      adventure().advance();
+      playAdventure();
+    }
+  }
+}
+
+/** Terminó lo que se decía: la zona sigue. */
+function endZoneTalk(): void {
+  zoneTalk = false;
+  uiLayer.classList.remove('talking');
+  storyScreen.hide();
+  if (match instanceof AdventureMatch) match.paused = false;
+}
+
+/** Deja la zona sin pasar por el menú (sigue la aventura). */
+function leaveZone(): void {
+  adventureView?.dispose();
+  adventureView = null;
+  uiLayer.classList.remove('adventure');
+  pocketStrip.suppressed = false;
+  adventureToast.hide();
+  match = null;
+  controls.reveal(null);
+  useRules(GAME_RULES);
 }
 
 /** Terminó un combate de la Historia: se guarda y se dice cómo sigue. */
 function storyResult(won: boolean): ResultPath {
+  if (adventureOn()) return adventureResult(won);
   const run = story();
   const beat = run?.current;
   const title = beat?.kind === 'fight' ? `Combate ${beat.number} · ${beat.title}` : 'Historia';
@@ -789,6 +976,26 @@ function storyResult(won: boolean): ResultPath {
     status: 'perdido',
     note: `Se acabaron las continuaciones: vuelves al inicio del acto ${loss.act}`,
     again: 'Volver al acto',
+    back: 'Menú',
+  };
+}
+
+/** Terminó un duelo de la aventura: si ganas sigue; si pierdes, se reintenta sin límite. */
+function adventureResult(won: boolean): ResultPath {
+  const run = adventure();
+  const beat = run.current;
+  const title = beat?.kind === 'fight' ? beat.title : 'Aventura';
+  if (won) {
+    run.advance();
+    return { title, passed: true, status: 'ganado', note: '', again: 'Seguir', back: 'Menú' };
+  }
+  run.lose();
+  return {
+    title,
+    passed: false,
+    status: 'perdido',
+    note: 'Sabe lo mismo que tú',
+    again: 'Reintentar',
     back: 'Menú',
   };
 }
@@ -1186,7 +1393,7 @@ function beginMatch(current: MatchView, other: OtherWizard): void {
   if (current.omen.id === NO_OMEN.id) hud.setOmen(null);
   else hud.setOmen(current.omen.name, current.omen.description);
   hud.setPlayerName(profile.name);
-  screens.match(current instanceof TrainingMatch, current === net);
+  screens.match(current.endless === true, current === net);
   // Los sombreadores de todos los hechizos, sin bloquear (si ya estaban, no hace nada).
   void view.warmUp();
   resolution.restart();
@@ -1336,6 +1543,10 @@ let capNoticeShown = false;
 
 /** Dibuja la partida en curso con lo que cambia de partida en partida. */
 function renderMatch(current: MatchView, alpha: number, delta: number): void {
+  if (current instanceof AdventureMatch && adventureView) {
+    const inSight = new Set(current.pickupsInSight().map((p) => p.item));
+    adventureView.update(current.state, inSight, current.exitOpen, elapsed, delta);
+  }
   if (examCoach && current instanceof LocalMatch) {
     const line = examCoach.onFrame(current.stage.kind);
     if (line) masterBubble.say(profile.school ?? 'brasa', line);
@@ -1409,6 +1620,7 @@ function stepMatch(current: MatchView): void {
       }
     }
   }
+  if (current instanceof AdventureMatch) afterZoneStep(current);
 }
 
 renderer.setAnimationLoop((now) => {
