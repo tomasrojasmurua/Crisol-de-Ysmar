@@ -46,9 +46,25 @@ const URLS = {
 
 export type PropName = keyof typeof URLS;
 
+/**
+ * Las piezas horneadas desde el modelo de Meshy (`scripts/pieza-horneada.py`): traen mapa normal.
+ * Su material nace con uno plano, así el sombreador ya es el definitivo.
+ */
+const BAKED: ReadonlySet<PropName> = new Set<PropName>([
+  'arbol-jungla-2',
+  'arbol-torcido-2',
+  'farol',
+  'muralla',
+  'acantilado',
+  'altar',
+  'ofrendas',
+]);
+
 interface PropData {
   readonly parts: ReadonlyMap<string, THREE.BufferGeometry>;
   readonly texture: THREE.Texture;
+  /** El mapa normal horneado (piezas de `scripts/pieza-horneada.py`), si trae. */
+  readonly normal: { readonly map: THREE.Texture; readonly scale: THREE.Vector2 } | null;
 }
 
 const pending = new Map<PropName, Promise<PropData | null>>();
@@ -63,15 +79,22 @@ function loadProp(name: PropName): Promise<PropData | null> {
     (gltf) => {
       const parts = new Map<string, THREE.BufferGeometry>();
       let texture: THREE.Texture | null = null;
+      let normal: PropData['normal'] = null;
       gltf.scene.traverse((object) => {
         if (!(object instanceof THREE.Mesh)) return;
         parts.set(object.name, shared(object.geometry as THREE.BufferGeometry));
-        texture ??= (object.material as THREE.MeshStandardMaterial).map;
+        const source = object.material as THREE.MeshStandardMaterial;
+        texture ??= source.map;
+        if (!normal && source.normalMap) {
+          // La escala ya viene corregida por el cargador (sin tangentes, la y va al revés).
+          normal = { map: shared(source.normalMap), scale: source.normalScale.clone() };
+        }
       });
       if (!texture) return null;
       const map = shared(texture as THREE.Texture);
       uploadEarly(map);
-      return { parts, texture: map };
+      if (normal) uploadEarly((normal as NonNullable<PropData['normal']>).map);
+      return { parts, texture: map, normal };
     },
     () => null,
   );
@@ -91,6 +114,16 @@ function placeholderMap(): THREE.Texture {
     placeholder.needsUpdate = true;
   }
   return placeholder;
+}
+
+/** Un mapa normal plano de 1×1 (sin relieve) mientras baja el de verdad. */
+let flat: THREE.DataTexture | null = null;
+function flatNormal(): THREE.Texture {
+  if (!flat) {
+    flat = shared(new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1));
+    flat.needsUpdate = true;
+  }
+  return flat;
 }
 
 /** Una geometría vacía con los mismos atributos que las piezas: no dibuja nada mientras baja. */
@@ -127,6 +160,7 @@ export function propMesh(
   const material = matte({
     map: placeholderMap(),
     side: options.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
+    ...(BAKED.has(name) ? { normalMap: flatNormal() } : {}),
   });
   options.onMaterial?.(material);
   const mesh = new THREE.InstancedMesh(emptyGeometry(), material, Math.max(1, placements.length));
@@ -147,6 +181,10 @@ export function propMesh(
     // El volumen de todas las copias juntas, para que three.js sepa cuándo no dibujarlas.
     mesh.computeBoundingSphere();
     material.map = data.texture;
+    if (BAKED.has(name) && data.normal) {
+      material.normalMap = data.normal.map;
+      material.normalScale.copy(data.normal.scale);
+    }
     for (const object of options.fallback ?? []) object.visible = false;
   });
   return mesh;

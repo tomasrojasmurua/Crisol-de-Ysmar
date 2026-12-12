@@ -130,3 +130,19 @@ que antes.
 
 Medido en la vitrina (jungla, vista del jugador, Alta): 202 llamadas (eran 197) y 157,7 mil
 triángulos (eran 150,5). En Liviana, 158 llamadas (eran 154).
+
+## Piezas horneadas (kit v2)
+
+Las piezas del kit v2 (salvo los helechos) ya no se simplifican con `pieza-3d.py`. Ahora se
+hornean con `scripts/pieza-horneada.py` (Blender como módulo, `pip install bpy`): se arma una
+malla liviana nueva con sus propias coordenadas de textura y se le hornea encima, desde el modelo
+de Meshy, el color, la sombra de contacto (multiplicada en el color) y un mapa normal. Con los
+mismos ~300 triángulos se ve casi como en la maqueta. Las copas de los árboles se funden antes en
+una masa cerrada (vóxeles), porque son cientos de hojas sueltas, y las hojas vuelven en la
+textura y el relieve.
+
+`propMesh` les pone el mapa normal a las piezas de `BAKED` (`props.ts`); el material nace con uno
+plano para no recompilar.
+
+Medido en la vitrina (jungla, vista del jugador, Alta): 202 llamadas (igual) y 167,7 mil
+triángulos (eran 157,7: los árboles pasan de 300 a 380). Cada pieza pesa ~100 KB (era ~50).
