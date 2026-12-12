@@ -40,7 +40,6 @@ import type { UiObstacles } from '../ui/UiObstacles';
 import type { WeaveName } from '../ui/WeaveName';
 import type { WorldLabels } from '../ui/WorldLabels';
 import type { MatchView } from './MatchView';
-import { TrainingMatch } from './TrainingMatch';
 
 /** La interfaz que se actualiza cada cuadro junto con la partida. */
 export interface MatchUi {
@@ -308,11 +307,11 @@ export class MatchRenderer {
     if (watched === null) ui.hurtEdge.update(player, delta);
     // En el entrenamiento la esquina es del panel; el muñeco no se esconde.
     const sightless = player.statuses.blind && !player.statuses.hunting;
-    ui.minimap.show(!sightless && !(current instanceof TrainingMatch));
+    ui.minimap.show(!sightless && !current.endless);
     view.zone.update(state.zoneRadius, time);
     // El cielo y la luz cambian con la fase: la Convergencia se tiñe de Trama, la muerte súbita arde.
     // En el entrenamiento no hay rondas: siempre de noche fría.
-    view.arena.setPhase(current instanceof TrainingMatch ? 'hunt' : roundPhase(state.tick, rules));
+    view.arena.setPhase(current.endless ? 'hunt' : roundPhase(state.tick, rules));
     view.creatures.sync(state, teamColor, time, slowDelta, view.camera.position, (id, pos) =>
       current.interpolated(id, pos, alpha),
     );

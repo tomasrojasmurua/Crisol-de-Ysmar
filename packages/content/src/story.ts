@@ -3,6 +3,7 @@ import {
   ELEMENT_IDS,
   type ElementId,
   type GameMode,
+  type Knowledge,
   neighborsOf,
   opposingOf,
 } from '@crisol/core';
@@ -43,7 +44,12 @@ export type StoryLineStyle =
   /** Un título a pantalla completa (el de un acto); `who` es el subtítulo. */
   | 'title'
   /** El logo del juego, el mismo del menú; `text` es su nombre, para lectores de pantalla. */
-  | 'logo';
+  | 'logo'
+  /**
+   * Nada que leer: se mira la ilustración (o el video) y sigue sola. Es el silencio que pide el
+   * guion de la aventura antes de que alguien hable.
+   */
+  | 'silence';
 
 export interface StoryLine {
   readonly style: StoryLineStyle;
@@ -57,6 +63,13 @@ export interface StoryLine {
    * la quita. Cada escena empieza sin fondo.
    */
   readonly backdrop?: string;
+  /**
+   * Un video a pantalla completa (`public/historia/videos/<video>.mp4`), sin sonido: se ve entero
+   * y la escena sigue sola. Solo en la aventura.
+   */
+  readonly video?: string;
+  /** En la aventura: la línea solo se muestra si tienes esta marca o esta cosa del diario. */
+  readonly needs?: string;
 }
 
 /** Un mago de un combate de la Historia. */
@@ -97,6 +110,10 @@ export interface StoryFight {
   readonly feud: boolean;
   /** Glifos con que empiezan los rivales: la ventaja de un maestro. */
   readonly foeGlyphs: number;
+  /**
+   * En la aventura: lo que saben tejer todos en el combate (tú y los rivales). Sin esto, todo.
+   */
+  readonly knows?: Knowledge;
 }
 
 export type StoryBeat = StoryScene | StoryFight;

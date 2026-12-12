@@ -50,6 +50,11 @@ export class WorldLabels {
     parent.append(this.layer);
   }
 
+  /** Los que llevan solo su nombre, sin barra de vida (la gente de una zona de la aventura). */
+  bare(ids: Iterable<number>): void {
+    for (const id of ids) this.labels.get(id)?.root.classList.add('bare');
+  }
+
   reset(badges: ReadonlyMap<number, WizardBadge>, playerId: number): void {
     this.layer.replaceChildren();
     this.labels.clear();

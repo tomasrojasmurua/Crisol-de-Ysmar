@@ -1,3 +1,18 @@
+export {
+  type AdventureAnswer,
+  type AdventureBeat,
+  type AdventureFoe,
+  type AdventureMoment,
+  type AdventureNpc,
+  type AdventurePickup,
+  type AdventureWatcher,
+  type AdventureZone,
+  isAdventureZone,
+  JOURNAL,
+  type JournalItem,
+  journalItem,
+  umbraPrologue,
+} from './adventure';
 export { AFFINITY_RULES } from './affinity';
 export {
   ARCHETYPES,
