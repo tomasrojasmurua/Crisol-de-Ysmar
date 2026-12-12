@@ -45,6 +45,11 @@ export interface MatchView {
   readonly playerId: number;
   readonly player: Wizard;
   readonly roundNumber: number;
+  /**
+   * Una ronda sin fin en el celular (el entrenamiento, una zona de la aventura): sin rondas que
+   * anunciar, sin fases, sin minimapa y sin contar para el perfil.
+   */
+  readonly endless?: true;
   /** Lo que hizo cada mago en la serie; `null` mientras no termina (o en el entrenamiento). */
   matchSummary(): MatchSummary | null;
   /** El registro de la serie para aprender combinaciones (solo contra la IA; ver docs/partidas.md). */

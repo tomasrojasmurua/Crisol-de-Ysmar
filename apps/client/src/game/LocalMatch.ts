@@ -329,7 +329,14 @@ export class LocalMatch implements MatchView {
           ),
         );
       }
-      return { ...w, affinity, mods: combineMods(this.omen.mods, ...patches) };
+      // En la aventura, cada uno teje solo lo que sabe hasta ahora (la sombra, lo mismo que tú).
+      const knows = this.options.story?.knows;
+      return {
+        ...w,
+        affinity,
+        mods: combineMods(this.omen.mods, ...patches),
+        ...(knows ? { knows } : {}),
+      };
     });
     const state = createMatch({ ...setup, wizards }, this.rules);
     this.logRounds.push(createLogRound());

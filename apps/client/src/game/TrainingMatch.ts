@@ -127,6 +127,7 @@ export class TrainingMatch implements MatchView {
   readonly omen = TRAINING_OMEN;
   readonly affinities: ReadonlyMap<number, ElementId | null>;
   readonly playerId = PLAYER;
+  readonly endless = true;
   readonly roundNumber = 1;
   state: MatchState;
   /** Si los elementos descansan al instante. */
