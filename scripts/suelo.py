@@ -28,6 +28,8 @@ SUELOS = {
     "piedra-detalle": {"gris": 128, "tono": 0.7},
     # Ya viene sin costuras: mezclarla dejaría losas fantasma.
     "sendero": {"brillo": 0.85, "ya_repite": True},
+    # Kit v2: hojas, ramas y piedritas bajo los árboles. También viene sin costuras.
+    "hojarasca": {"brillo": 0.95, "ya_repite": True},
 }
 
 

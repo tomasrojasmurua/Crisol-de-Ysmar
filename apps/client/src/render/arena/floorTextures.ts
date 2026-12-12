@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import leavesUrl from '../../assets/suelos/hojarasca.webp';
 import jungleUrl from '../../assets/suelos/jungla.webp';
 import mossUrl from '../../assets/suelos/musgo.webp';
 import stoneUrl from '../../assets/suelos/piedra-detalle.webp';
@@ -53,6 +54,13 @@ export function mossGround(): THREE.Texture {
 /** Las losas viejas del Crisol medio enterradas en tierra pisada: el piso de los senderos. */
 export function pathGround(): THREE.Texture {
   const texture = swapIn(flat('#5e4a36'), pathUrl);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+/** Hojas, ramas y piedritas: el suelo bajo los árboles (kit v2). */
+export function leafLitter(): THREE.Texture {
+  const texture = swapIn(flat('#3f2f22'), leavesUrl);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
@@ -161,6 +169,8 @@ export function paintGround(
     readonly angles: readonly number[];
     readonly paths: GroundPaths;
     readonly bake: GroundBake;
+    /** La hojarasca bajo los árboles: su textura y el mapa con cuánta hay (azul de `relieve.png`). */
+    readonly leaves: { readonly texture: THREE.Texture; readonly amount: THREE.Texture };
   },
 ): void {
   const directions = Array.from({ length: MAX_PATHS }, (_, i) => {
@@ -176,6 +186,8 @@ export function paintGround(
     shader.uniforms.pathEnd = options.paths.end;
     shader.uniforms.pathDirs = { value: directions };
     addBakeUniforms(shader, options.bake);
+    shader.uniforms.floorLeaves = { value: options.leaves.texture };
+    shader.uniforms.floorLeafAmount = { value: options.leaves.amount };
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -186,6 +198,8 @@ export function paintGround(
         uniform float pathEnd;
         uniform vec2 pathDirs[${MAX_PATHS}];
         ${BAKE_DECLARATIONS}
+        uniform sampler2D floorLeaves;
+        uniform sampler2D floorLeafAmount;
         // Distancia en metros al sendero más cercano (negativa adentro).
         float pathDistance(vec2 p) {
           float r = length(p);
@@ -214,6 +228,13 @@ export function paintGround(
           (vMapUv.x / ${options.repeat.toFixed(3)} - 0.5) * ${options.size.toFixed(1)},
           (0.5 - vMapUv.y / ${options.repeat.toFixed(3)}) * ${options.size.toFixed(1)}
         );
+        // Hojarasca bajo los árboles (solo con la jungla, como la luz horneada).
+        vec2 terrainAt = vec2(world.x, -world.y) / (2.0 * bakeExtent) + 0.5;
+        if (bakeOn > 0.5 && terrainAt.x > 0.0 && terrainAt.x < 1.0 && terrainAt.y > 0.0 && terrainAt.y < 1.0) {
+          float leafAmount = texture2D(floorLeafAmount, terrainAt).b;
+          diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(floorLeaves, world / 6.0).rgb, leafAmount);
+          mossy *= 1.0 - 0.6 * leafAmount;
+        }
         if (pathsOn > 0.5) {
           // El borde ondula en dos escalas: curvas largas y mordiscos chicos.
           float wobble = 0.35 * sin(world.x * 0.9 + sin(world.y * 0.7) * 1.6)

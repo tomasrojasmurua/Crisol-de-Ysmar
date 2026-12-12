@@ -45,6 +45,8 @@ PIEZAS = {
     "rocas": {"base": 2.0, "tris": 300},
     "rocas-b": {"base": 1.6, "tris": 300},
     "arbusto": {"base": 1.4, "tris": 120, "dos_caras": True},
+    # Kit v2 (arena de noche): la mata de helechos reemplaza al arbusto.
+    "helechos": {"plano": True, "base": 1.5, "tris": 120, "dos_caras": True},
     # Los árboles usan el tronco de Meshy y una copa propia (`masas`): Meshy hace la copa como
     # una lámina plana y muy ancha que, repetida en la jungla, llenaba la pantalla. Cada masa es
     # (x, y, z, radio horizontal, radio vertical) en metros, ya con el árbol a su alto;
@@ -65,6 +67,10 @@ PIEZAS = {
         "masas": [(0.45, 2.7, -0.15, 1.35, 0.85), (-0.3, 2.45, 0.25, 0.9, 0.6)],
         "dos_caras": True,
     },
+    # Kit v2: árboles con la copa de Meshy (de hojas en racimos, ya no una lámina), un 25% más
+    # chica que en el modelo para que entre los árboles se vea el suelo. `tris_copa` es aparte.
+    "arbol-jungla-2": {"plano": True, "alto": 5.4, "tris": 100, "tris_copa": 200, "copa": 0.42, "achica_copa": 0.75, "dos_caras": True},
+    "arbol-torcido-2": {"plano": True, "alto": 4.6, "tris": 180, "tris_copa": 180, "copa": 0.45, "achica_copa": 0.75, "dos_caras": True},
 }
 
 # La franja de abajo de la textura de los árboles: un degradé de verdes para la copa propia
@@ -215,6 +221,44 @@ def own_crown(masses, seed):
     )
 
 
+CELDA = 16
+
+
+def flat_colors(p, tri, src_pos, src_uv, picture):
+    """Un color por cara, tomado de la textura de Meshy cerca de sus esquinas y su centro.
+
+    Al simplificar mucho (cientos de triángulos), las esquinas de un triángulo nuevo caen en
+    islas distintas de la textura y la cara sale con rayas de corteza o de piedra. Con un color
+    liso por cara queda como el resto de la jungla: caras planas pintadas.
+    """
+    tex = np.asarray(picture.convert("RGB")).astype(np.float64)
+    h, w, _ = tex.shape
+    corners = p[tri]  # (caras, 3, 3)
+    samples = np.concatenate([corners, corners.mean(1, keepdims=True)], 1).reshape(-1, 3)
+    near = np.empty(len(samples), dtype=np.int64)
+    for start in range(0, len(samples), 256):
+        chunk = samples[start : start + 256]
+        near[start : start + 256] = np.argmin(((chunk[:, None, :] - src_pos[None]) ** 2).sum(-1), 1)
+    uv = src_uv[near]
+    px = np.clip((uv[:, 0] % 1) * w, 0, w - 1).astype(int)
+    py = np.clip((uv[:, 1] % 1) * h, 0, h - 1).astype(int)
+    return tex[py, px].reshape(len(tri), 4, 3).mean(1)
+
+
+def palette(colors):
+    """Las caras en celdas de `CELDA` pixeles; devuelve la imagen y la coordenada de cada celda."""
+    per_row = TEXTURE_SIZE // CELDA
+    if len(colors) > per_row * per_row:
+        raise SystemExit(f"demasiadas caras para la paleta: {len(colors)}")
+    img = np.zeros((TEXTURE_SIZE, TEXTURE_SIZE, 3), np.uint8)
+    centers = np.zeros((len(colors), 2), np.float32)
+    for i, c in enumerate(colors):
+        row, col = divmod(i, per_row)
+        img[row * CELDA : (row + 1) * CELDA, col * CELDA : (col + 1) * CELDA] = np.clip(c, 0, 255)
+        centers[i] = ((col + 0.5) * CELDA / TEXTURE_SIZE, (row + 0.5) * CELDA / TEXTURE_SIZE)
+    return Image.fromarray(img), centers
+
+
 def strip():
     """El degradé de verdes de `VERDES`, de izquierda (oscuro) a derecha (claro)."""
     xs = np.linspace(0, len(VERDES) - 1, TEXTURE_SIZE)
@@ -225,13 +269,17 @@ def strip():
     return Image.fromarray(np.repeat(row[None], FRANJA, 0).astype(np.uint8))
 
 
-def texture(doc, blob, with_strip=False):
+def meshy_picture(doc, blob):
     material = doc["materials"][0]
     tex = doc["textures"][material["pbrMetallicRoughness"]["baseColorTexture"]["index"]]
     image = doc["images"][tex["source"]]
     view = doc["bufferViews"][image["bufferView"]]
     raw = blob[view.get("byteOffset", 0) : view.get("byteOffset", 0) + view["byteLength"]]
-    picture = Image.open(io.BytesIO(raw)).convert("RGB")
+    return Image.open(io.BytesIO(raw)).convert("RGB")
+
+
+def texture(doc, blob, with_strip=False):
+    picture = meshy_picture(doc, blob)
     if with_strip:
         # La de Meshy arriba, un poco aplastada; la franja de verdes abajo.
         full = Image.new("RGB", (TEXTURE_SIZE, TEXTURE_SIZE))
@@ -265,7 +313,26 @@ def main(name, src, dst):
     positions[:, 2] -= (positions[foot, 2].min() + positions[foot, 2].max()) / 2
 
     parts = []
-    if "copa" in spec:
+    unscaled = {}  # dónde estaba cada parte antes de achicarla (para tomar su color)
+    if "plano" in spec:
+        source = (positions.copy(), uvs.copy())
+    if "tris_copa" in spec:
+        height = positions[:, 1].max()
+        middle = positions[triangles].mean(axis=1)[:, 1]
+        crown = middle > height * spec["copa"]
+        trunk = simplify(*subset(positions, normals, uvs, triangles, ~crown), spec["tris"])
+        p, n, uv, tri = simplify(*subset(positions, normals, uvs, triangles, crown), spec["tris_copa"])
+        # La copa se achica hacia su base, alrededor del tronco.
+        base = height * spec["copa"]
+        k = spec["achica_copa"]
+        unscaled["copa"] = p
+        p = p.copy()
+        p[:, 0] *= k
+        p[:, 2] *= k
+        p[:, 1] = base + (p[:, 1] - base) * k
+        parts.append(("tronco", trunk))
+        parts.append(("copa", (p, n, uv, tri)))
+    elif "copa" in spec:
         height = positions[:, 1].max()
         middle = positions[triangles].mean(axis=1)[:, 1]
         crown = middle > height * spec["copa"]
@@ -278,6 +345,27 @@ def main(name, src, dst):
         parts.append(("copa", own_crown(spec["masas"], seed=len(name))))
     else:
         parts.append((name, simplify(positions, normals, uvs, triangles, spec["tris"])))
+
+    if "plano" in spec:
+        # Una celda de color por cara (ver `flat_colors`), con las caras sueltas.
+        picture = meshy_picture(doc, blob)
+        colors, flat_parts = [], []
+        for part_name, (p, n, uv, tri) in parts:
+            colors.append(flat_colors(unscaled.get(part_name, p), tri, *source, picture))
+        image, centers = palette(np.concatenate(colors))
+        offset = 0
+        for (part_name, (p, n, uv, tri)), c in zip(parts, colors):
+            loose = p[tri].reshape(-1, 3)
+            loose_n = n[tri].reshape(-1, 3)
+            loose_uv = np.repeat(centers[offset : offset + len(tri)], 3, 0)
+            offset += len(tri)
+            flat_parts.append((part_name, (loose, loose_n, loose_uv, np.arange(len(loose)).reshape(-1, 3))))
+        parts[:] = flat_parts
+        buffer = io.BytesIO()
+        image.save(buffer, "JPEG", quality=92)
+        jpeg = buffer.getvalue()
+    else:
+        jpeg = texture(doc, blob, with_strip="masas" in spec)
 
     out = mago.Writer()
     meshes, nodes = [], []
@@ -299,7 +387,6 @@ def main(name, src, dst):
         nodes.append({"name": part_name, "mesh": len(meshes) - 1})
         print(f"  {part_name}: {len(tri)} triángulos, {len(p)} vértices")
 
-    jpeg = texture(doc, blob, with_strip="masas" in spec)
     image_view = out.view(jpeg)
     result = {
         "asset": {"version": "2.0", "generator": "scripts/pieza-3d.py"},

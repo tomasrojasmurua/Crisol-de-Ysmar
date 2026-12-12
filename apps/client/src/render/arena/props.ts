@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import arbolJunglaUrl from '../../assets/arena/arbol-jungla.glb?url';
-import arbolTorcidoUrl from '../../assets/arena/arbol-torcido.glb?url';
-import arbustoUrl from '../../assets/arena/arbusto.glb?url';
+import arbolJunglaUrl from '../../assets/arena/arbol-jungla-2.glb?url';
+import arbolTorcidoUrl from '../../assets/arena/arbol-torcido-2.glb?url';
 import arcoUrl from '../../assets/arena/arco.glb?url';
 import braseroUrl from '../../assets/arena/brasero.glb?url';
+import helechosUrl from '../../assets/arena/helechos.glb?url';
 import muroUrl from '../../assets/arena/muro.glb?url';
 import muroBUrl from '../../assets/arena/muro-b.glb?url';
 import muroCUrl from '../../assets/arena/muro-c.glb?url';
@@ -21,11 +21,11 @@ import { matte } from './matte';
  * `copa`; las demás, una sola con el nombre de la pieza.
  */
 const URLS = {
-  'arbol-jungla': arbolJunglaUrl,
-  'arbol-torcido': arbolTorcidoUrl,
-  arbusto: arbustoUrl,
+  'arbol-jungla-2': arbolJunglaUrl,
+  'arbol-torcido-2': arbolTorcidoUrl,
   arco: arcoUrl,
   brasero: braseroUrl,
+  helechos: helechosUrl,
   muro: muroUrl,
   'muro-b': muroBUrl,
   'muro-c': muroCUrl,
