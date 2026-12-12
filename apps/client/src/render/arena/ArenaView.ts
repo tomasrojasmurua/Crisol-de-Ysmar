@@ -1,4 +1,4 @@
-import { MAP_DECOR } from '@crisol/content';
+import { MAP_DECOR, MAP_RADIUS } from '@crisol/content';
 import type { RoundPhase } from '@crisol/core';
 import * as THREE from 'three';
 import type { Particles } from '../Particles';
@@ -7,6 +7,7 @@ import { Ambience } from './Ambience';
 import {
   addStoneDetail,
   FLOOR_IMAGE_SIZE,
+  type GroundBake,
   type GroundPaths,
   jungleGround,
   mossGround,
@@ -18,6 +19,7 @@ import { createGroundDecals } from './groundDecals';
 import { matte } from './matte';
 import { MoodBlend } from './mood';
 import { bySector, type PropPlacement, placeHash, propMesh } from './props';
+import { createGround, TERRAIN_EXTENT, terrainMaps } from './terrain';
 import {
   createFloorTexture,
   createGlowTexture,
@@ -94,6 +96,15 @@ export class ArenaView {
   private layoutKey = '';
   /** Los senderos se pintan en el sombreado del suelo (ver `paintGround`). */
   private readonly groundPaths: GroundPaths = { on: { value: 0 }, end: { value: 0 } };
+  /** La luz horneada del suelo y la plaza: solo con la jungla (ver `terrain.ts`). */
+  private readonly groundBake: GroundBake = {
+    on: { value: 0 },
+    light: terrainMaps().light,
+    extent: TERRAIN_EXTENT,
+  };
+  /** El relieve del suelo: se aplana en el 1v1 y en las zonas de la aventura. */
+  private readonly ground: ReturnType<typeof createGround>;
+  private jungle = false;
   /** Los bordes ya armados, por radio y senderos (ver `setLayout`). */
   private readonly layouts = new Map<string, { group: THREE.Group; ambience: Ambience }>();
   private emberTimer = 0;
@@ -115,7 +126,10 @@ export class ArenaView {
     const plaza = MAP_DECOR.plazaRadius;
     const floorMaterial = matte({ map: createFloorTexture(plaza, plaza + 1.2) });
     // La piedra ilustrada, repetida cada ~3 m sobre las losas.
-    addStoneDetail(floorMaterial, stoneDetail(), ((plaza + 1.2) * 2) / 3);
+    addStoneDetail(floorMaterial, stoneDetail(), ((plaza + 1.2) * 2) / 3, {
+      ...this.groundBake,
+      size: (plaza + 1.2) * 2,
+    });
     const floor = new THREE.Mesh(new THREE.CircleGeometry(plaza + 1.2, 96), floorMaterial);
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0.02;
@@ -136,11 +150,12 @@ export class ArenaView {
       halfWidth: MAP_DECOR.pathHalfWidth * 0.8,
       angles: MAP_DECOR.pathAngles,
       paths: this.groundPaths,
+      bake: this.groundBake,
     });
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(groundSize, groundSize), groundMaterial);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
+    // Con relieve: montículos bajo árboles y rocas, senderos apenas hundidos y cerros detrás del
+    // muro. El juego sigue calculando sobre un plano; esto es solo lo que se dibuja.
+    this.ground = createGround(groundSize, groundMaterial);
+    scene.add(this.ground.mesh);
 
     this.runeMaterial = new THREE.MeshBasicMaterial({
       map: createRuneCircleTexture(),
@@ -212,6 +227,9 @@ export class ArenaView {
     this.layoutKey = key;
     this.groundPaths.on.value = paths ? 1 : 0;
     this.groundPaths.end.value = arenaRadius;
+    // El relieve y la luz horneada son del mapa de la jungla: el 1v1 queda plano y sin ellos.
+    this.jungle = paths && arenaRadius === MAP_RADIUS;
+    this.applyTerrain();
     // Cada borde se arma una sola vez y se guarda: el menú y la jungla usan uno y el 1v1 otro.
     // Antes se tiraba y se rearmaba al cambiar de mapa (cada partida desde el menú): se liberaban
     // los materiales y sus sombreadores, y el primer cuadro de la partida volvía a compilar unos
@@ -263,6 +281,13 @@ export class ArenaView {
     this.layout.visible = !on && !this.studio;
     if (!this.studio) this.fog.density = on ? WILD_FOG_DENSITY : FOG_DENSITY;
     if (on) for (const light of this.brazierLights) light.intensity = 0;
+    this.applyTerrain();
+  }
+
+  private applyTerrain(): void {
+    const on = this.jungle && !this.wild;
+    this.groundBake.on.value = on ? 1 : 0;
+    this.ground.setRelief(on);
   }
 
   /** El ánimo de la fase de la ronda (ver `mood.ts`). `instant` salta sin transición. */

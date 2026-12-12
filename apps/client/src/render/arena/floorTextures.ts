@@ -70,18 +70,59 @@ export function addStoneDetail(
   material: THREE.MeshLambertMaterial,
   detail: THREE.Texture,
   repeat: number,
+  bake?: GroundBake & { readonly size: number },
 ): void {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.floorDetail = { value: detail };
+    if (bake) addBakeUniforms(shader, bake);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D floorDetail;')
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform sampler2D floorDetail;
+        ${bake ? BAKE_DECLARATIONS : ''}`,
+      )
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
-        diffuseColor.rgb *= texture2D(floorDetail, vMapUv * ${repeat.toFixed(1)}).rgb * 2.0;`,
+        diffuseColor.rgb *= texture2D(floorDetail, vMapUv * ${repeat.toFixed(1)}).rgb * 2.0;
+        ${
+          bake
+            ? `diffuseColor.rgb *= bakeAt(vec2((vMapUv.x - 0.5) * ${bake.size.toFixed(2)}, (0.5 - vMapUv.y) * ${bake.size.toFixed(2)}));`
+            : ''
+        }`,
       );
   };
-  material.customProgramCacheKey = () => 'floor-stone-detail';
+  material.customProgramCacheKey = () => (bake ? 'floor-stone-detail-baked' : 'floor-stone-detail');
+}
+
+/**
+ * La luz horneada en Blender (`terrain.ts`): sombras suaves y charcos de los braseros. Gris medio
+ * es sin cambio. `on` la apaga sin recompilar (1v1, zonas de la aventura: ahí no hay jungla).
+ */
+export interface GroundBake {
+  readonly on: { value: number };
+  readonly light: THREE.Texture;
+  /** Media anchura en metros del cuadrado que cubre la imagen (`TERRAIN_EXTENT`). */
+  readonly extent: number;
+}
+
+const BAKE_DECLARATIONS = `
+uniform sampler2D floorBake;
+uniform float bakeOn;
+uniform float bakeExtent;
+// La luz horneada en el punto del suelo (x, z) en metros; 1 donde no hay.
+vec3 bakeAt(vec2 world) {
+  vec2 at = vec2(world.x, -world.y) / (2.0 * bakeExtent) + 0.5;
+  if (bakeOn < 0.5 || at.x < 0.0 || at.x > 1.0 || at.y < 0.0 || at.y > 1.0) return vec3(1.0);
+  // Un poco más marcada que en Blender: de noche el suelo es oscuro y la diferencia se perdía.
+  return max(vec3(0.0), 1.0 + (texture2D(floorBake, at).rgb * 2.0 - 1.0) * 1.7);
+}`;
+
+function addBakeUniforms(shader: THREE.WebGLProgramParametersWithUniforms, bake: GroundBake): void {
+  shader.uniforms.floorBake = { value: bake.light };
+  shader.uniforms.bakeOn = bake.on;
+  shader.uniforms.bakeExtent = { value: bake.extent };
 }
 
 /** Lo que el suelo necesita saber para pintar los senderos (ver `paintGround`). */
@@ -119,6 +160,7 @@ export function paintGround(
     readonly halfWidth: number;
     readonly angles: readonly number[];
     readonly paths: GroundPaths;
+    readonly bake: GroundBake;
   },
 ): void {
   const directions = Array.from({ length: MAX_PATHS }, (_, i) => {
@@ -133,6 +175,7 @@ export function paintGround(
     shader.uniforms.pathsOn = options.paths.on;
     shader.uniforms.pathEnd = options.paths.end;
     shader.uniforms.pathDirs = { value: directions };
+    addBakeUniforms(shader, options.bake);
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -142,6 +185,7 @@ export function paintGround(
         uniform float pathsOn;
         uniform float pathEnd;
         uniform vec2 pathDirs[${MAX_PATHS}];
+        ${BAKE_DECLARATIONS}
         // Distancia en metros al sendero más cercano (negativa adentro).
         float pathDistance(vec2 p) {
           float r = length(p);
@@ -166,11 +210,11 @@ export function paintGround(
           + 0.5 * sin((patchAt.x + patchAt.y) * 2.9);
         float mossy = smoothstep(0.6, 1.5, waves);
         vec3 mossColor = texture2D(floorMoss, vMapUv * 1.3).rgb * 0.85;
+        vec2 world = vec2(
+          (vMapUv.x / ${options.repeat.toFixed(3)} - 0.5) * ${options.size.toFixed(1)},
+          (0.5 - vMapUv.y / ${options.repeat.toFixed(3)}) * ${options.size.toFixed(1)}
+        );
         if (pathsOn > 0.5) {
-          vec2 world = vec2(
-            (vMapUv.x / ${options.repeat.toFixed(3)} - 0.5) * ${options.size.toFixed(1)},
-            (0.5 - vMapUv.y / ${options.repeat.toFixed(3)}) * ${options.size.toFixed(1)}
-          );
           // El borde ondula en dos escalas: curvas largas y mordiscos chicos.
           float wobble = 0.35 * sin(world.x * 0.9 + sin(world.y * 0.7) * 1.6)
             + 0.25 * sin(world.y * 1.3 + world.x * 0.4)
@@ -187,7 +231,8 @@ export function paintGround(
           diffuseColor.rgb *= 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.2, abs(d)));
           mossColor *= mix(1.0, 0.6, lip);
         }
-        diffuseColor.rgb = mix(diffuseColor.rgb, mossColor, mossy);`,
+        diffuseColor.rgb = mix(diffuseColor.rgb, mossColor, mossy);
+        diffuseColor.rgb *= bakeAt(world);`,
       );
   };
   material.customProgramCacheKey = () => 'floor-ground-paths';

@@ -63,3 +63,26 @@ sobre las losas dibujadas en código, que van en el gris pardo cálido de los mo
 
 Los senderos no son mallas: `paintGround` los pinta en el sombreado del suelo con borde irregular,
 sombra en el canto y labio de musgo, y adentro pone `sendero.webp` (una baldosa cada 4,5 m).
+
+## Relieve y luz horneada (arena v2, noche)
+
+Primer paso de la ficha de nivel aprobada ("La arena del Crisol", noche de luna). Un solo mapa de
+alturas lo usan Blender y el juego:
+
+- `scripts/arena-mapa.ts` escribe el mapa de la jungla en JSON y `scripts/arena-relieve.py` arma
+  `assets/suelos/relieve.png` (512 px, 112 × 112 m). La regla: el juego calcula todo sobre un
+  plano, así que **donde se camina el suelo solo baja unos centímetros** (senderos −6 cm, vaguadas
+  −3 cm) y los magos, las bestias y las marcas no se hunden ni flotan. El relieve fuerte va donde
+  nadie pisa: montículos bajo árboles (0,45 m), rocas y ruinas, y cerros de 1,5 a 5 m detrás del
+  muro. La plaza y los campamentos quedan planos.
+- `terrain.ts` arma la malla del suelo: celdas de 2,5 m en el cuadrado con relieve y celdas grandes
+  afuera (unos 4 mil triángulos más que el plano, y la misma llamada de dibujo).
+- `scripts/arena-maqueta.py` hornea en Cycles las sombras suaves de árboles y ruinas y los charcos
+  de los braseros (sin la luna: esa sigue viva en el juego) y `scripts/arena-luz.py` la normaliza a
+  `assets/suelos/luz.webp` (1024 px, 37 KB). El suelo y la plaza la multiplican en el sombreado,
+  un poco más marcada (×1,7) porque de noche la diferencia se perdía.
+- Solo en la jungla: el 1v1 y las zonas de la aventura quedan planos y sin luz horneada, sin
+  recompilar nada. La red no cambia.
+
+Medido en la vitrina (jungla, vista del jugador, Alta): 197 llamadas igual que antes y 150,7 mil
+triángulos (eran 146,7). Descarga: +220 KB.
