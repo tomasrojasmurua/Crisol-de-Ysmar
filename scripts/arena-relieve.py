@@ -12,8 +12,8 @@ nadie pisa: montículos bajo árboles, rocas y ruinas, y cerros detrás del muro
 Sale `apps/client/src/assets/suelos/relieve.png`, que cubre de -EXT a EXT metros en x y z (la fila
 de arriba es z = -EXT, como la coordenada de textura del plano del suelo):
 - R: altura, de ALTO_MIN a ALTO_MAX metros.
-- G, B: la inclinación del suelo (normal x y z, de -1 a 1). El juego hoy saca la inclinación de
-  la malla; quedan para usarlas en un sombreado si hace falta más detalle.
+- G: la inclinación del suelo en x (normal x, de -1 a 1); el juego hoy la saca de la malla.
+- B: cuánta hojarasca hay (0 a 1): bajo los árboles, fuera de la plaza y los campamentos.
 
 Necesita numpy y Pillow.
 """
@@ -94,11 +94,22 @@ def main(src):
     gz, gx = np.gradient(h, px)
     n = np.stack([-gx, np.ones_like(h), -gz], -1)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    # Hojarasca (kit v2): bajo los árboles, con el borde irregular; nunca en la plaza ni en los
+    # campamentos. El suelo la mezcla sobre la tierra antes de pintar senderos y musgo.
+    near = np.full(X.shape, 1e3)
+    for o in d["map"]["obstacles"]:
+        if o["kind"] == "tree":
+            near = np.minimum(near, np.hypot(X - o["x"], Z - o["z"]) - o["radius"] * 4)
+    edge = 0.8 * np.sin(X * 0.7 + np.sin(Z * 0.5) * 2) + 0.6 * np.sin(Z * 0.9 - X * 0.3)
+    leaves = 1 - smooth(-0.75, 0.75, near + edge)
+    leaves *= smooth(plaza, plaza + 1.5, R)
+    for c in d["map"]["camps"]:
+        leaves *= smooth(3.5, 5.0, np.hypot(X - c["x"], Z - c["z"]))
     out = np.stack(
         [
             (h - ALTO_MIN) / (ALTO_MAX - ALTO_MIN),
             n[..., 0] * 0.5 + 0.5,
-            n[..., 2] * 0.5 + 0.5,
+            leaves,
         ],
         -1,
     )

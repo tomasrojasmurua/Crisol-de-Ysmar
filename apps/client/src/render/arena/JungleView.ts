@@ -338,19 +338,23 @@ export class JungleView {
       };
     };
 
-    // Árboles: la mitad de cada tipo, al azar fijo. El tamaño sigue al del obstáculo. Van por
-    // tajadas (ver `bySector`): así solo se dibujan los que caen en cuadro.
-    const kinds = ['arbol-jungla', 'arbol-torcido'] as const;
+    // Árboles (kit v2, ver `docs/arte/arena.md`): el retorcido, con su losa, solo alrededor de la
+    // plaza; en la jungla, el grande (la losa en medio de un sendero no se veía bien). El tamaño
+    // sigue al del obstáculo. Van por tajadas (ver `bySector`): así solo se dibujan los que caen
+    // en cuadro.
+    const kinds = ['arbol-jungla-2', 'arbol-torcido-2'] as const;
+    const twisted = (o: Obstacle): boolean =>
+      Math.hypot(o.x, o.z) < MAP_DECOR.plazaRadius + 7 && placeHash(o.x, o.z, 3) < 0.6;
     kinds.forEach((kind, k) => {
       const mine: number[] = [];
       trees.forEach((o, i) => {
-        if (Math.floor(placeHash(o.x, o.z, 3) * kinds.length) === k) mine.push(i);
+        if (twisted(o) === (k === 1)) mine.push(i);
       });
       const fallback = k === 0 ? simple.simpleTrees : [];
       for (const chunk of bySector(mine, (i) => trees[i] as Obstacle, TREE_SECTORS)) {
         const placements = chunk.map((i) => {
           const o = trees[i] as Obstacle;
-          return place(o, (o.radius / 0.6) * (0.85 + placeHash(o.x, o.z, 4) * 0.3), 5, LEAF_TINTS);
+          return place(o, (o.radius / 0.7) * (0.85 + placeHash(o.x, o.z, 4) * 0.3), 5, LEAF_TINTS);
         });
         // Solo el tronco da sombra: las copas son muchos triángulos y la sombra de un tronco
         // ya ancla el árbol al suelo.
@@ -394,8 +398,8 @@ export class JungleView {
       const spots = bushSpots(map);
       this.group.add(
         propMesh(
-          'arbusto',
-          'arbusto',
+          'helechos',
+          'helechos',
           spots.map((o) => place(o, 0.8 + placeHash(o.x, o.z, 9) * 0.6, 10, LEAF_TINTS)),
           { castShadow: false, doubleSided: true, onMaterial: see },
         ),

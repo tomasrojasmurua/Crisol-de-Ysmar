@@ -86,3 +86,23 @@ alturas lo usan Blender y el juego:
 
 Medido en la vitrina (jungla, vista del jugador, Alta): 197 llamadas igual que antes y 150,7 mil
 triángulos (eran 146,7). Descarga: +220 KB.
+
+## Kit v2, parte 1: árboles, helechos y hojarasca
+
+Los diseños y modelos del kit v2 están en los archivos del proyecto (`arena/v2/conceptos` y
+`arena/v2/glb`); la maqueta los prueba con `KIT2=<carpeta de los GLB> python arena-maqueta.py`.
+
+- **Árboles** (`arbol-jungla-2`, `arbol-torcido-2`): ahora con la copa de Meshy (racimos de hojas,
+  ya no una lámina), un 25% más chica que en el modelo para que se vea el suelo entre los árboles.
+  El retorcido, que trae su losa, va solo alrededor de la plaza; en la jungla, el grande.
+- **Helechos** (`helechos`) reemplazan al arbusto.
+- Simplificados a unos 300 triángulos por árbol y 120 por mata, con **un color liso por cara**
+  (`"plano"` en `scripts/pieza-3d.py`): al simplificar tanto, las esquinas de un triángulo caían en
+  islas distintas de la textura de Meshy y salían rayas. Con caras planas queda como el resto de la
+  jungla y la textura baja a 5 KB.
+- **Hojarasca** (`suelos/hojarasca.webp`) bajo los árboles: cuánta hay va en el azul de
+  `relieve.png` (de `arena-relieve.py`), y el suelo la mezcla sobre la tierra antes de los senderos.
+  Solo en la jungla.
+
+Medido en la vitrina (jungla, vista del jugador, Alta): 197 llamadas y 150,5 mil triángulos, igual
+que antes.

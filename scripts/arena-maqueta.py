@@ -57,11 +57,42 @@ nt.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.95
 ground.data.materials.append(gm)
 # Piezas.
 kit = {}
+# Kit v2 en crudo (de Meshy, 1 m de lado): se lleva a su tamaño en metros. Medida: (eje, metros),
+# con eje 'alto' o 'largo' (lo más ancho en planta).
+KIT2 = os.environ.get('KIT2')
+CRUDAS = {
+    'arbol-jungla-2': ('alto', 5.4), 'arbol-torcido-2': ('alto', 4.6), 'helechos': ('largo', 1.5),
+    'altar': ('largo', 4.2), 'farol': ('alto', 2.6), 'raiz-a': ('largo', 3.2), 'raiz-b': ('largo', 3.0),
+    'acantilado': ('largo', 7.0), 'muralla': ('largo', 3.8), 'ofrendas': ('largo', 1.3),
+}
 def piece(name):
     if name in kit: return kit[name]
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=ASSETS + name + '.glb')
+    bpy.ops.import_scene.gltf(filepath=(KIT2 + '/' + name + '.glb') if name in CRUDAS else ASSETS + name + '.glb')
     objs = [o for o in bpy.data.objects if o not in before]
+    if name in CRUDAS:
+        bpy.context.view_layer.update()
+        pts = [o.matrix_world @ Vector(c) for o in objs if o.type == 'MESH' for c in o.bound_box]
+        lo = Vector([min(p[i] for p in pts) for i in range(3)]); hi = Vector([max(p[i] for p in pts) for i in range(3)])
+        axis, meters = CRUDAS[name]
+        k = meters / ((hi.z - lo.z) if axis == 'alto' else max(hi.x - lo.x, hi.y - lo.y))
+        from mathutils import Matrix
+        m = Matrix.Diagonal((k, k, k, 1)) @ Matrix.Translation((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, -lo.z))
+        for o in objs:
+            if o.parent is None: o.matrix_world = m @ o.matrix_world
+        if name.startswith('arbol'):
+            # Copa un 25% más chica (se veía como un techo continuo); el tronco igual.
+            bpy.context.view_layer.update()
+            top = meters
+            for o in objs:
+                if o.type != 'MESH': continue
+                mw = o.matrix_world; inv = mw.inverted()
+                for v in o.data.vertices:
+                    w = mw @ v.co
+                    t = min(max((w.z / top - 0.4) / 0.2, 0), 1); t = t * t * (3 - 2 * t)
+                    f = 1 - 0.25 * t
+                    w2 = Vector((w.x * f, w.y * f, top * 0.4 + (w.z - top * 0.4) * f if w.z > top * 0.4 else w.z))
+                    v.co = inv @ w2
     col = bpy.data.collections.new(name)
     for o in objs:
         for c in o.users_collection: c.objects.unlink(o)
@@ -77,13 +108,24 @@ def put(name, x, z, rot=0.0, s=1.0, sy=None):
 obs = d['map']['obstacles']
 for o in obs:
     x, z, r = o['x'], o['z'], o['radius']
-    if o['kind'] == 'tree':
+    if o['kind'] == 'tree' and KIT2:
+        # El retorcido (con su losa) solo cerca de la plaza; en la jungla, el grande.
+        kind = 'arbol-torcido-2' if math.hypot(x, z) < d['decor']['plazaRadius'] + 7 and h(x, z, 3) < 0.6 else 'arbol-jungla-2'
+        s = r / 0.7 * (0.85 + h(x, z, 4) * 0.3)
+        put(kind, x, z, h(x, z, 5) * math.tau, s, s * (0.92 + h(x, z, 7) * 0.16))
+        # Una raíz de cada tres árboles, tendida hacia afuera del tronco.
+        if h(x, z, 21) < 0.33:
+            a = h(x, z, 22) * math.tau
+            put('raiz-a' if h(x, z, 23) < 0.5 else 'raiz-b', x + math.cos(a) * 1.4, z + math.sin(a) * 1.4, -a, 0.8)
+    elif o['kind'] == 'tree':
         kind = 'arbol-jungla' if h(x, z, 3) < 0.5 else 'arbol-torcido'
         s = r / 0.6 * (0.85 + h(x, z, 4) * 0.3)
         put(kind, x, z, h(x, z, 5) * math.tau, s, s * (0.92 + h(x, z, 7) * 0.16))
     elif o['kind'] == 'rock':
         k = int(h(x, z, 6) * 2)
         put(['rocas', 'rocas-b'][k], x, z, h(x, z, 7) * math.tau, r * (1 if k == 0 else 1.2))
+    elif o['kind'] == 'ruin' and KIT2 and r < 1:
+        put('farol', x, z, math.atan2(-x, z), 1)
     elif o['kind'] == 'ruin':
         put('pilar-roto', x, z, h(x, z, 8) * math.tau, r * 1.05)
     elif o['kind'] == 'brazier':
@@ -93,12 +135,34 @@ R = d['radius']; wr = R + 0.9; n = math.ceil(2 * math.pi * wr / 3.6)
 for i in range(n):
     a = (i + 0.5) / n * math.tau
     kind = ['muro', 'muro', 'muro-b', 'muro-c'][int(h(i, 1, 11) * 4)]
+    if KIT2 and h(i, 3, 13) < 0.3: kind = 'muralla'
     put(kind, math.cos(a) * wr, math.sin(a) * wr, -a + math.pi / 2 + (math.pi if h(i, 2, 12) < 0.5 else 0), 2 * math.pi * wr / n / 3.6)
 for i in range(10):
     a = -math.pi / 2 + i / 10 * math.tau; r = R + 3.2
     x, z = math.cos(a) * r, math.sin(a) * r
     if i % 2 == 0: put('arco', x, z, a + math.pi / 2)
     else: put('pilar-roto', x, z, h(x, z, 32) * math.tau, 1.1 + h(x, z, 31) * 0.3)
+if KIT2:
+    # Acantilados en los cerros detrás del muro, mirando al centro.
+    for i in range(30):
+        a = (i + h(i, 4, 14) * 0.4) / 30 * math.tau; r = R + 5.5 + h(i, 5, 15) * 2.5
+        put('acantilado', math.cos(a) * r, math.sin(a) * r, -a + math.pi / 2, 1.1 + h(i, 6, 16) * 0.5)
+    # Helechos: en la jungla, lejos de senderos, plaza y campamentos.
+    import random
+    rnd = random.Random(7); dec = d['decor']; placed = 0
+    camps = d['map']['camps']
+    while placed < 160:
+        x, z = rnd.uniform(-R, R), rnd.uniform(-R, R); rr = math.hypot(x, z)
+        if rr < dec['plazaRadius'] + 2 or rr > R - 1: continue
+        if abs(rr - 28.75) < 3.5: continue
+        if any(abs(x * math.sin(a) - z * math.cos(a)) < 3.5 and x * math.cos(a) + z * math.sin(a) > 0 for a in dec['pathAngles']): continue
+        if any(math.hypot(x - c['x'], z - c['z']) < 5 for c in camps): continue
+        put('helechos', x, z, rnd.random() * math.tau, 0.8 + rnd.random() * 0.5); placed += 1
+    # Campamentos: el altar al centro y ofrendas al borde.
+    for c in camps:
+        put('altar', c['x'], c['z'], h(c['x'], c['z'], 17) * math.tau, 1)
+        a = h(c['x'], c['z'], 18) * math.tau
+        put('ofrendas', c['x'] + math.cos(a) * 3.4, c['z'] + math.sin(a) * 3.4, -a, 1)
 # Arbustos (aprox.): en anillos fuera de senderos.
 # Campamentos: disco de luz del color del elemento.
 COLORS = {'brasa': (1, .35, .1), 'marea': (.2, .55, 1), 'raiz': (.35, .9, .3), 'tormenta': (.75, .85, 1), 'umbra': (.6, .35, 1)}
@@ -110,7 +174,7 @@ for c in d['map']['camps']:
     l = bpy.data.lights.new('camp', 'POINT'); l.energy = 0 if 'bake' in sys.argv[2:] else 250; l.color = col; l.shadow_soft_size = 1
     lo = bpy.data.objects.new('camp', l); lo.location = P(c['x'], c['z'], 2); scene.collection.objects.link(lo)
 # Braseros: fuego.
-ember = emit_mat('brasas', (1, .45, .12), 15)
+ember = emit_mat('brasas', (1, .45, .12), 4)
 for o in obs:
     if o['kind'] != 'brazier': continue
     if 'bake' not in sys.argv[2:]:

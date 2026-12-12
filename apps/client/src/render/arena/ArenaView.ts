@@ -10,6 +10,7 @@ import {
   type GroundBake,
   type GroundPaths,
   jungleGround,
+  leafLitter,
   mossGround,
   paintGround,
   pathGround,
@@ -151,6 +152,7 @@ export class ArenaView {
       angles: MAP_DECOR.pathAngles,
       paths: this.groundPaths,
       bake: this.groundBake,
+      leaves: { texture: leafLitter(), amount: terrainMaps().relief },
     });
     // Con relieve: montículos bajo árboles y rocas, senderos apenas hundidos y cerros detrás del
     // muro. El juego sigue calculando sobre un plano; esto es solo lo que se dibuja.
