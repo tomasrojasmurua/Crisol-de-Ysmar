@@ -146,3 +146,18 @@ plano para no recompilar.
 
 Medido en la vitrina (jungla, vista del jugador, Alta): 202 llamadas (igual) y 167,7 mil
 triángulos (eran 157,7: los árboles pasan de 300 a 380). Cada pieza pesa ~100 KB (era ~50).
+
+## Luz final: exposición y gradación
+
+Para acercar el juego a la maqueta de Blender sin dibujar nada más, solo se movieron números de
+la luz y del pase final (`GRADE` en `postprocessing.ts`), que ya existían:
+
+- Exposición 1,3 → 1,7 (ACES; AgX se probó y quedaba gris).
+- Luna 2,4 → 3,4 y luz del cielo 1,7 → 1,0: más luz que dibuja forma y sombra, menos luz plana.
+- Ánimos: la luna de la Caza es casi blanca y las sombras tiran menos a violeta; la Convergencia
+  y el Duelo final conservan su violeta, pero más suave.
+- Gradación: lo iluminado se calienta hacia el dorado, +15 % de saturación, contraste 1,08 y
+  viñeta más suave (0,62).
+
+Costo: cero. Mismas llamadas (202 en Alta, ~160 en Liviana) y mismos triángulos; el pase final
+ya corría y solo cambian sus cuentas.
