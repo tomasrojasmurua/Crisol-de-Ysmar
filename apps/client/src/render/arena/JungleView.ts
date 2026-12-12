@@ -383,13 +383,28 @@ export class JungleView {
       this.group.add(propMesh(kind, kind, placements, { fallback, onMaterial: see }));
     });
 
-    // Ruinas: el pilar roto, del ancho del obstáculo.
+    // Ruinas: en la plaza (las chicas), el farol de piedra del kit v2 mirando al centro; afuera,
+    // el pilar roto, del ancho del obstáculo.
+    const lantern = (o: Obstacle): boolean => o.radius < 1;
+    const UP = new THREE.Vector3(0, 1, 0);
     this.group.add(
       propMesh(
         'pilar-roto',
         'pilar-roto',
-        ruins.map((o) => place(o, o.radius * 1.05, 8, STONE_TINTS)),
+        ruins.filter((o) => !lantern(o)).map((o) => place(o, o.radius * 1.05, 8, STONE_TINTS)),
         { fallback: simple.simpleRuins, onMaterial: see },
+      ),
+      propMesh(
+        'farol',
+        'farol',
+        ruins.filter(lantern).map((o) => ({
+          matrix: new THREE.Matrix4().compose(
+            new THREE.Vector3(o.x, 0, o.z),
+            new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(-o.x, -o.z)),
+            new THREE.Vector3(1, 1, 1),
+          ),
+        })),
+        { onMaterial: see },
       ),
     );
 
