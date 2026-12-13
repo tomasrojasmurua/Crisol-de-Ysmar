@@ -239,4 +239,14 @@ describe('counsel', () => {
       expect(c?.saw).toContain('y en 2 de las anteriores');
     });
   });
+  it('de vez en cuando enseña una seguidilla nueva, antes que lo demás, aunque hayas perdido', () => {
+    const known = [W.spark, W.step, W.splash];
+    const read = { taken: 200, dodgeable: 120 };
+    const lesson = counsel(input({ known, teach: true, discovered: () => false }, read));
+    expect(lesson?.kind).toBe('synergy');
+    expect(lesson?.line).toBe('“Chispa” esconde algo con “Salpicón”');
+    // Si ya la conoces, no es nueva: va lo de siempre.
+    const known2 = counsel(input({ known, teach: true, discovered: () => true }, read));
+    expect(known2?.kind).toBe('use');
+  });
 });

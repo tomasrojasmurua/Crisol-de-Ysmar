@@ -57,6 +57,11 @@ export interface CounselInput {
   readonly casts: ReadonlyMap<string, number>;
   /** El consejo de la partida anterior: el mismo no se repite enseguida. */
   readonly previous: string | null;
+  /**
+   * Si esta vez el maestro te enseña una seguidilla que todavía no está en tu libro (lo decide
+   * la partida a la suerte, `TEACH_CHANCE`): va antes que todo lo demás.
+   */
+  readonly teach?: boolean;
   /** Tus partidas anteriores (sin esta), para ver si repites la misma seguidilla siempre. */
   readonly recent?: readonly RememberedMatch[];
   readonly rules: GameRules;
@@ -85,6 +90,8 @@ const TIRED_MIN_FIGHT_SECONDS = 10;
 export const OUT_OF_REACH = 4;
 /** Desde cuántos campamentos del rival (y ninguno tuyo). */
 export const CAMPS_RIVAL = 2;
+/** De vez en cuando (esta parte de las partidas) el consejo te enseña una seguidilla nueva. */
+export const TEACH_CHANCE = 1 / 3;
 /** Desde cuántos hechizos lanzados vale mirar cómo los repartiste (daño, escudos, variedad). */
 export const MIN_CASTS = 8;
 /** Hiciste menos que esta parte del daño que recibiste: te faltó pegar. */
@@ -467,7 +474,7 @@ function comboAdvice(input: CounselInput, pair: Advice | null): Advice | null {
  * seguidilla o una reacción. Va en lugar del hechizo que menos usaste en la partida (nunca del
  * que forma el par), y nunca te devuelve lo que acabas de sacar.
  */
-function synergy(input: CounselInput): Advice | null {
+function synergy(input: CounselInput, onlyNew = false): Advice | null {
   const spells = triadSpells(input.triad);
   if (spells.length === 0) return null;
   const inTriad = new Set(spells.map((s) => weaveKey(s.weave)));
@@ -485,7 +492,7 @@ function synergy(input: CounselInput): Advice | null {
       const otherId = spellOf(other);
       if (!otherId) continue;
       const combo = pairCombo(mine.id, otherId) ?? pairCombo(otherId, mine.id);
-      if (!combo || combo.team) continue;
+      if (!combo || combo.team || (onlyNew && input.discovered(combo))) continue;
       const moment =
         free ??
         spells
@@ -530,8 +537,11 @@ export function counsel(input: CounselInput): Counsel | null {
   const uses = useWhatYouCarry(input);
   const pair = synergy(input);
   const combo = comboAdvice(input, pair);
+  // De vez en cuando, primero una seguidilla que no conoces: seguir jugando también es descubrir.
+  const lesson = input.teach ? synergy(input, true) : null;
   // Ganando, lo primero es crecer: cambiar la seguidilla de siempre o probar una sinergia.
-  const ordered = input.outcome === 'win' ? [combo, pair, ...uses] : [...uses, combo, pair];
+  const ordered =
+    input.outcome === 'win' ? [lesson, combo, pair, ...uses] : [lesson, ...uses, combo, pair];
   const options = ordered.filter((c): c is NonNullable<typeof c> => c !== null);
   const pick = options.find((c) => c.key !== input.previous) ?? options[0];
   if (!pick) return null;
