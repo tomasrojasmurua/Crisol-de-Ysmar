@@ -199,6 +199,8 @@ export class Navigator {
   private path: Vec2[] = [];
   private goal: Vec2 | null = null;
   private age = 0;
+  /** Si la última búsqueda no encontró camino: entonces se espera antes de volver a buscar. */
+  private failed = false;
 
   constructor(private readonly rules: GameRules) {}
 
@@ -213,9 +215,13 @@ export class Navigator {
     this.age++;
     // Si no hubo camino (la meta quedó encerrada), no se vuelve a buscar en cada paso: cada
     // búsqueda fallida recorre miles de celdas, y en la Sala eso trababa la partida de todos.
-    // Se reintenta como siempre: cada 1,5 s o si la meta se movió.
-    if (!this.goal || distance(this.goal, goal) > 2 || this.age > 45) {
+    // Se reintenta como siempre: cada 1,5 s o si la meta se movió; tras una búsqueda fallida,
+    // aunque la meta se mueva, se espera medio segundo (si no, una meta que huye detrás de algo
+    // la hace buscar en cada paso).
+    const moved = !this.goal || distance(this.goal, goal) > 2;
+    if ((moved && (!this.failed || this.age > 15)) || this.age > 45) {
       this.path = findPath(from, goal, this.rules);
+      this.failed = this.path.length === 0;
       this.goal = goal;
       this.age = 0;
     }

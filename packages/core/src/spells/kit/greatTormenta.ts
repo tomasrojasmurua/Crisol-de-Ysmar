@@ -1,7 +1,8 @@
-import { lineBlocked, placeInArena } from '../../match/obstacles';
+import { placeInArena } from '../../match/obstacles';
 import { isHiddenFrom } from '../../match/queries';
 import type { SpellPayload, SweeperMode, Wizard } from '../../match/state';
 import { add, distance, dot, normalize, scale, sub } from '../../math/vec2';
+import { sightBlocked } from '../sight';
 import { type CastContext, nextId, payloadFor, placeStrike } from './context';
 import { tempestJump } from './greatUpdates';
 
@@ -93,7 +94,7 @@ export function castSwap(ctx: CastContext): void {
     if (isHiddenFrom(other, caster, rules)) continue;
     const offset = sub(other.pos, caster.pos);
     if (distance(other.pos, caster.pos) > spell.range) continue;
-    if (lineBlocked(caster.pos, other.pos, rules.map.obstacles)) continue;
+    if (sightBlocked(state, caster.pos, other.pos, caster.team, rules)) continue;
     const alignment = dot(normalize(offset), ctx.aim);
     if (alignment >= bestAlignment) {
       best = other;

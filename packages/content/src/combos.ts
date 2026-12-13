@@ -226,11 +226,13 @@ export const COMBOS: readonly Combo[] = [
   },
   {
     id: 'sueno-tras-el-muro',
-    name: 'Sueño tras el muro',
+    // El id queda del combo de antes (con la Muralla de raíces), que ya no sale: la muralla
+    // tapa también tus Rayos. Se guarda para no perder lo que cada jugador ya descubrió.
+    name: 'Sueño y relámpago',
     level: 2,
     needed: 2,
-    steps: [s('rootWall'), s('nightmare'), s('chainLightning')],
-    detail: 'La muralla le cierra el paso, se duerme y el Rayo en cadena lo despierta de golpe.',
+    steps: [s('nightmare'), s('chainLightning')],
+    detail: 'Lo duermes y el Rayo en cadena lo despierta de golpe, con el primer salto entero.',
   },
   {
     id: 'punalada-ignea',

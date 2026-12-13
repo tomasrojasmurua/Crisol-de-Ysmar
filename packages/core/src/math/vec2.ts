@@ -42,3 +42,25 @@ export function distanceToSegment(p: Vec2, a: Vec2, b: Vec2): number {
   const t = lenSq === 0 ? 0 : Math.max(0, Math.min(1, dot(sub(p, a), ab) / lenSq));
   return distance(p, add(a, scale(ab, t)));
 }
+
+/** Si los segmentos a-b y c-d se cruzan (tocarse en un extremo cuenta). */
+export function segmentsCross(a: Vec2, b: Vec2, c: Vec2, d: Vec2): boolean {
+  const side = (p: Vec2, q: Vec2, r: Vec2): number =>
+    (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x);
+  const d1 = side(c, d, a);
+  const d2 = side(c, d, b);
+  const d3 = side(a, b, c);
+  const d4 = side(a, b, d);
+  return d1 * d2 <= 0 && d3 * d4 <= 0 && !(d1 === 0 && d2 === 0 && d3 === 0 && d4 === 0);
+}
+
+/** La distancia más corta entre los segmentos a-b y c-d. */
+export function segmentDistance(a: Vec2, b: Vec2, c: Vec2, d: Vec2): number {
+  if (segmentsCross(a, b, c, d)) return 0;
+  return Math.min(
+    distanceToSegment(a, c, d),
+    distanceToSegment(b, c, d),
+    distanceToSegment(c, a, b),
+    distanceToSegment(d, a, b),
+  );
+}

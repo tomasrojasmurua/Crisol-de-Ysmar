@@ -587,7 +587,7 @@ describe('Grandes hechizos, cuarta tanda: movilidad y apoyo', () => {
   });
 
   it('la Sequía deshace un Muro de hielo y te cura', () => {
-    const state = scene([{ x: 0, z: 10 }]);
+    const state = scene([{ x: 0, z: 9 }]);
     wizard(state, 1).hp = 50;
     run(state, 10, [], rules, rival(cast(['marea', 'marea'], { x: 0, z: -1 })));
     wizard(state, 2).pos = { x: 0, z: 5 };

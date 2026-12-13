@@ -60,6 +60,7 @@ export function placeZone(
     pos,
     radius: spell.radius,
     effect,
+    weave: ctx.weave,
     durationTicks: spell.durationTicks,
     ticksLeft: spell.durationTicks,
   });
@@ -131,6 +132,7 @@ export function scorch(
   pos: Vec2,
   radius: number,
   ticks: number,
+  weave: Weave,
 ): void {
   state.spells.push({
     kind: 'zone',
@@ -140,6 +142,7 @@ export function scorch(
     pos,
     radius,
     effect: 'burn',
+    weave,
     durationTicks: ticks,
     ticksLeft: ticks,
   });

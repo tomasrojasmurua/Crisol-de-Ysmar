@@ -1,5 +1,5 @@
 import { applyHit, applyStatus, dealDamage } from '../../combat/hit';
-import { canAct } from '../../combat/statuses';
+import { breakConcentration, canAct, concentrationBroken } from '../../combat/statuses';
 import { touchMechanisms } from '../../match/mechanisms';
 import { obstacleAt, placeInArena } from '../../match/obstacles';
 import { isAlive, isHiddenFrom, wizardById } from '../../match/queries';
@@ -345,6 +345,10 @@ export function updateGuidedBolt(state: MatchState, bolt: GuidedBolt, rules: Gam
     return false;
   };
   if (!owner || owner.hp <= 0) return done();
+  if (concentrationBroken(owner)) {
+    breakConcentration(state, owner);
+    return done();
+  }
   const input = owner.moveInput;
   if (owner.statuses.steering && length(input) > 0.2) {
     const wanted = normalize(input);

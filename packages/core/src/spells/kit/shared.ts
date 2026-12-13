@@ -1,6 +1,5 @@
 import { applyHit } from '../../combat/hit';
 import { beastStats, damageBeast } from '../../match/beasts';
-import { lineBlocked } from '../../match/obstacles';
 import { autoTarget, enemiesOf, isHiddenFrom } from '../../match/queries';
 import type {
   Beast,
@@ -13,6 +12,7 @@ import type {
 import { add, distance, dot, length, normalize, scale, sub, type Vec2 } from '../../math/vec2';
 import type { GameRules } from '../../rules';
 import type { SpellId } from '../catalog';
+import { sightBlocked, wallBetween } from '../sight';
 import type { CastContext } from './context';
 import { touchTriggers } from './greatFieldUpdates';
 import { damageSummon } from './summons';
@@ -38,7 +38,7 @@ export function targetInCone(
   coneDot: number,
   rules: GameRules,
 ): SpellTarget | null {
-  const seen = (pos: Vec2): boolean => !lineBlocked(caster.pos, pos, rules.map.obstacles);
+  const seen = (pos: Vec2): boolean => !sightBlocked(state, caster.pos, pos, caster.team, rules);
   const aligned = (pos: Vec2): number => {
     const offset = sub(pos, caster.pos);
     if (length(offset) > range || !seen(pos)) return -2;
@@ -90,19 +90,22 @@ export function hitArea(
   rules: GameRules,
 ): void {
   state.events.push({ type: 'burst', spell, pos, radius });
+  // Una explosión que choca en un muro no lo atraviesa (regla 7).
+  const behindWall = (at: Vec2): boolean => wallBetween(state, pos, at, team);
   for (const wizard of state.wizards) {
-    if (wizard.team === team || wizard.hp <= 0) continue;
+    if (wizard.team === team || wizard.hp <= 0 || behindWall(wizard.pos)) continue;
     if (distance(wizard.pos, pos) <= radius + rules.wizard.radius) {
       applyHit(state, wizard, ownerId, payload, rules);
     }
   }
   for (const beast of state.beasts) {
+    if (behindWall(beast.pos)) continue;
     if (distance(beast.pos, pos) <= radius + beastStats(beast, rules).radius) {
       damageBeast(state, beast, ownerId, payload.damage, rules);
     }
   }
   for (const summon of state.spells) {
-    if (summon.kind !== 'summon' || summon.team === team) continue;
+    if (summon.kind !== 'summon' || summon.team === team || behindWall(summon.pos)) continue;
     if (distance(summon.pos, pos) <= radius + summon.radius) {
       damageSummon(state, summon, payload.damage);
     }

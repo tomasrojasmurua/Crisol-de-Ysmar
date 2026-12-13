@@ -31,7 +31,7 @@ export const TEST_RULES: GameRules = {
     ignite: { fraction: 0.4, range: 9, coneDot: 0.75, durationTicks: 90 },
     blizzard: { range: 6, radius: 3.5, durationTicks: 120, deflectAngle: 1 },
     lightningRod: {
-      hp: 2,
+      hp: 25,
       radius: 0.45,
       durationTicks: 240,
       distance: 1.5,
@@ -41,7 +41,13 @@ export const TEST_RULES: GameRules = {
     },
     shadowStep: { range: 6, coneDot: 0.6, behind: 1.3, damage: 0 },
     current: { length: 10, halfWidth: 1.4, durationTicks: 120, soakTicks: 30 },
-    iceWall: { distance: 2, halfLength: 2.5, thickness: 0.45, durationTicks: 120 },
+    iceWall: {
+      distance: 2,
+      autoDistance: 1.2,
+      halfLength: 2.5,
+      thickness: 0.45,
+      durationTicks: 120,
+    },
     spring: { range: 0, radius: 3, durationTicks: 150, healPerSecond: 6 },
     vine: { range: 9, speed: 24, rootTicks: 24 },
     mossGuardian: {
@@ -282,7 +288,7 @@ export const TEST_RULES: GameRules = {
     vengeance: { range: 12, coneDot: 0.6 },
   },
   statuses: {
-    burn: { ticks: 60, damagePerSecond: 3 },
+    burn: { ticks: 60, damagePerSecond: 3, healMultiplier: 0.5 },
     slow: { ticks: 60, moveMultiplier: 0.5 },
     root: { ticks: 30 },
     curse: { ticks: 90, damagePerSecond: 3, lifesteal: 1 },
@@ -319,6 +325,7 @@ export const TEST_RULES: GameRules = {
     deepRooted: { ticks: 120, rangeMultiplier: 1.5 },
     panther: { ticks: 180, moveMultiplier: 1.5, damage: 12, reach: 1.8, intervalTicks: 20 },
     stunned: { ticks: 30 },
+    steadfast: { ticks: 45 },
     halted: { ticks: 45 },
     untouchable: { ticks: 45 },
     scalded: { ticks: 120 },

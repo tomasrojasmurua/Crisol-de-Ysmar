@@ -1,8 +1,9 @@
 import { applyStatus } from '../../combat/hit';
-import { lineBlocked, placeInArena } from '../../match/obstacles';
+import { placeInArena } from '../../match/obstacles';
 import { isHiddenFrom } from '../../match/queries';
 import type { Wizard } from '../../match/state';
 import { clampToCircle, distance } from '../../math/vec2';
+import { sightBlocked } from '../sight';
 import { type CastContext, nextId, payloadFor, placeStrike } from './context';
 import { groundPoint, targetInCone } from './shared';
 
@@ -17,7 +18,7 @@ export function castSoulPyre(ctx: CastContext): void {
         w.hp > 0 &&
         !isHiddenFrom(w, caster, rules) &&
         distance(w.pos, caster.pos) <= spell.range &&
-        !lineBlocked(caster.pos, w.pos, rules.map.obstacles),
+        !sightBlocked(state, caster.pos, w.pos, caster.team, rules),
     )
     .sort((a, b) => distance(a.pos, caster.pos) - distance(b.pos, caster.pos) || a.id - b.id)
     .slice(0, spell.targets);

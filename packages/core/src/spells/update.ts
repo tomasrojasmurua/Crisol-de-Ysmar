@@ -13,7 +13,8 @@ import type {
 import { add, distance, distanceToSegment, length, normalize, scale, sub } from '../math/vec2';
 import type { GameRules } from '../rules';
 import { TICK_RATE } from '../sim/fixedStep';
-import { resolveClashes } from './clash';
+import { SPELL_WEAVES } from './catalog';
+import { dismantleInArea, resolveClashes } from './clash';
 import {
   attractProjectile,
   catchProjectile,
@@ -52,6 +53,7 @@ import {
   updateThornRush,
   updateZone,
 } from './kit/updates';
+import { isUndoable, undoInArea, wasUndone } from './undo';
 
 /** Avanza un paso todos los hechizos en el mundo y quita los que terminaron. */
 export function updateSpells(state: MatchState, rules: GameRules): void {
@@ -65,7 +67,10 @@ export function updateSpells(state: MatchState, rules: GameRules): void {
   const kept = spells.filter(
     (spell) => !clashed.has(spell.id) && updateSpell(state, spell, walls, rules),
   );
-  state.spells = kept.concat(spells.slice(count));
+  // Lo que un opuesto deshizo en este paso, aunque ya hubiera avanzado, sale ahora.
+  state.spells = kept
+    .concat(spells.slice(count))
+    .filter((spell) => !isUndoable(spell) || !wasUndone(spell));
 }
 
 /** Devuelve false si el hechizo debe desaparecer. */
@@ -75,6 +80,7 @@ function updateSpell(
   walls: readonly Wall[],
   rules: GameRules,
 ): boolean {
+  if (isUndoable(spell) && wasUndone(spell)) return false;
   switch (spell.kind) {
     case 'projectile':
       return updateProjectile(state, spell, walls, rules);
@@ -264,8 +270,13 @@ function impact(
       payload.spell,
       rules,
     );
+    // La explosión apaga lo rival opuesto que alcanza (regla 1).
+    dismantleInArea(state, projectile.team, payload.weave, pos, payload.blastRadius, rules);
   } else if (blocked) {
     state.events.push({ type: 'blocked', pos: projectile.pos });
+    // El muro en que choca: si es opuesto, lo deshace o lo debilita.
+    const p = projectile.pos;
+    undoInArea(state, projectile.team, payload.weave, p, p, projectile.radius, rules);
   }
   return false;
 }
@@ -284,6 +295,7 @@ export function updateLeap(state: MatchState, wizard: Wizard, rules: GameRules):
       pos: wizard.pos,
       radius: comet.trailRadius,
       effect: 'burn',
+      weave: SPELL_WEAVES.comet,
       durationTicks: comet.trailTicks,
       ticksLeft: comet.trailTicks,
     });

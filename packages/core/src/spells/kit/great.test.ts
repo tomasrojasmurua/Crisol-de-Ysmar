@@ -60,6 +60,7 @@ describe('Grandes hechizos de Brasa', () => {
     state.spells.push({
       kind: 'zone',
       id: 999,
+      weave: ['brasa'],
       ownerId: 1,
       team: 0,
       pos: { x: 0, z: 10 },

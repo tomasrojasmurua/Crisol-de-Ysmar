@@ -1,9 +1,10 @@
 import { applyStatus } from '../../combat/hit';
-import { lineBlocked, placeInArena } from '../../match/obstacles';
+import { placeInArena } from '../../match/obstacles';
 import { isHiddenFrom } from '../../match/queries';
 import type { MatchState, Wizard } from '../../match/state';
 import { add, clampToCircle, distance, normalize, scale, sub, type Vec2 } from '../../math/vec2';
 import type { GameRules } from '../../rules';
+import { sightBlocked } from '../sight';
 import { type CastContext, payloadFor, placeZone, summon } from './context';
 import {
   groundPoint,
@@ -75,7 +76,8 @@ function nextBounce(
   const consider = (target: SpellTarget, id: number): void => {
     const pos = targetPos(target);
     const d = distance(pos, from);
-    if (hit.has(id) || d > bestDistance || lineBlocked(from, pos, rules.map.obstacles)) return;
+    if (hit.has(id) || d > bestDistance || sightBlocked(state, from, pos, caster.team, rules))
+      return;
     best = target;
     bestDistance = d;
   };

@@ -1,8 +1,8 @@
 import { applyHit, applyStatus, dealDamage, healWizard } from '../../combat/hit';
-import { canAct } from '../../combat/statuses';
+import { breakConcentration, canAct, concentrationBroken } from '../../combat/statuses';
 import { beastStats, damageBeast } from '../../match/beasts';
 import { isBurned } from '../../match/liveMap';
-import { lineBlocked, placeInArena } from '../../match/obstacles';
+import { placeInArena } from '../../match/obstacles';
 import { isHiddenFromServantsOf, wizardById } from '../../match/queries';
 import type {
   Drown,
@@ -30,6 +30,8 @@ import {
 } from '../../math/vec2';
 import type { GameRules } from '../../rules';
 import { TICK_RATE } from '../../sim/fixedStep';
+import { sightBlocked } from '../sight';
+import { undoInArea } from '../undo';
 import { scorch } from './context';
 import { touchTriggers } from './greatFieldUpdates';
 import { hitArea } from './shared';
@@ -60,6 +62,8 @@ export function updateStrike(state: MatchState, strike: Strike, rules: GameRules
     state.events.push({ type: 'burst', spell, pos: strike.pos, radius: strike.radius });
     touchTriggers(state, strike.team, strike.pos, strike.radius, strike.payload.weave, rules);
   }
+  // Lo que cae apaga lo rival opuesto que alcanza (regla 1).
+  undoInArea(state, strike.team, strike.payload.weave, strike.pos, end, strike.radius, rules);
   for (const wizard of state.wizards) {
     if (wizard.team === strike.team || wizard.hp <= 0 || wizard.statuses.stasis) continue;
     if (!touches(wizard.pos, rules.wizard.radius)) continue;
@@ -88,7 +92,15 @@ export function updateStrike(state: MatchState, strike: Strike, rules: GameRules
   }
   if (strike.effect === 'scorch') {
     const meteor = rules.spells.meteor;
-    scorch(state, strike.ownerId, strike.team, strike.pos, meteor.scorchRadius, meteor.scorchTicks);
+    scorch(
+      state,
+      strike.ownerId,
+      strike.team,
+      strike.pos,
+      meteor.scorchRadius,
+      meteor.scorchTicks,
+      strike.payload.weave,
+    );
   }
   return false;
 }
@@ -142,6 +154,17 @@ function sweep(state: MatchState, sweeper: Sweeper, rules: GameRules): void {
   const touches = (pos: Vec2, reach: number): boolean =>
     distanceToSegment(pos, a, b) <= sweeper.radius + reach;
   const soulTide = sweeper.mode === 'soulTide';
+  // La ola apaga lo rival opuesto que cruza: proyectiles, zonas, trampas, muros (regla 1).
+  undoInArea(
+    state,
+    sweeper.team,
+    sweeper.payload.weave,
+    a,
+    b,
+    sweeper.radius,
+    rules,
+    sweeper.struck,
+  );
   for (const wizard of state.wizards) {
     if (wizard.hp <= 0 || wizard.id === sweeper.ownerId) continue;
     // La Marea de almas cruza a todos, aliados también; lo demás solo toca rivales.
@@ -186,7 +209,7 @@ function zapAround(state: MatchState, orb: Sweeper, rules: GameRules): void {
   const spell = rules.spells.erraticOrb;
   orb.cooldown = spell.intervalTicks;
   const owner = wizardById(state, orb.ownerId);
-  const seen = (pos: Vec2): boolean => !lineBlocked(orb.pos, pos, rules.map.obstacles);
+  const seen = (pos: Vec2): boolean => !sightBlocked(state, orb.pos, pos, orb.team, rules);
   for (const wizard of state.wizards) {
     if (wizard.team === orb.team || wizard.hp <= 0) continue;
     if (owner && isHiddenFromServantsOf(wizard, owner, rules)) continue;
@@ -220,9 +243,10 @@ export function updateDrown(state: MatchState, drown: Drown, rules: GameRules): 
   if (!caster || !target || caster.hp <= 0 || target.hp <= 0 || target.statuses.stasis) {
     return false;
   }
+  if (concentrationBroken(caster)) return breakConcentration(state, caster);
   const spell = rules.spells.drown;
   if (distance(caster.pos, target.pos) > spell.breakRange) return false;
-  if (lineBlocked(caster.pos, target.pos, rules.map.obstacles)) return false;
+  if (sightBlocked(state, caster.pos, target.pos, caster.team, rules)) return false;
   if (--drown.ticksLeft > 0) return true;
   state.events.push({ type: 'burst', spell: 'drown', pos: target.pos, radius: 1.2 });
   applyHit(state, target, drown.ownerId, drown.payload, rules);
@@ -236,6 +260,7 @@ export function updateDrown(state: MatchState, drown: Drown, rules: GameRules): 
 export function updateFireRain(state: MatchState, rain: FireRain, rules: GameRules): boolean {
   const owner = wizardById(state, rain.ownerId);
   if (!owner || owner.hp <= 0) return false;
+  if (concentrationBroken(owner)) return breakConcentration(state, owner);
   if (--rain.cooldown <= 0) {
     const spell = rules.spells.fireRain;
     rain.cooldown = spell.intervalTicks;
@@ -247,7 +272,15 @@ export function updateFireRain(state: MatchState, rain: FireRain, rules: GameRul
       if (!moving) continue;
       state.events.push({ type: 'burst', spell: 'fireRain', pos: wizard.pos, radius: 0.9 });
       applyHit(state, wizard, rain.ownerId, rain.payload, rules);
-      scorch(state, rain.ownerId, rain.team, wizard.pos, spell.scorchRadius, spell.scorchTicks);
+      scorch(
+        state,
+        rain.ownerId,
+        rain.team,
+        wizard.pos,
+        spell.scorchRadius,
+        spell.scorchTicks,
+        rain.payload.weave,
+      );
     }
   }
   return --rain.ticksLeft > 0;

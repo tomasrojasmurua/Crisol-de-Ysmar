@@ -1,6 +1,7 @@
 import { applyStatus, dealDamage, healWizard } from '../combat/hit';
 import { distance, length, normalize, sub } from '../math/vec2';
 import type { GameRules } from '../rules';
+import { SPELL_WEAVES } from '../spells/catalog';
 import { isHiddenFrom } from './queries';
 import type { MatchState, Wizard } from './state';
 
@@ -22,6 +23,7 @@ export function updateForms(state: MatchState, wizard: Wizard, rules: GameRules)
       pos: wizard.pos,
       radius: rules.spells.magmaForm.trailRadius,
       effect: 'burn',
+      weave: SPELL_WEAVES.magmaForm,
       durationTicks: ticks,
       ticksLeft: ticks,
     });

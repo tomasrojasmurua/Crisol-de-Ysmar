@@ -54,16 +54,24 @@ export function empowerPayload(
   if (caster.statuses.weak) {
     multiplier *= rules.statuses.weak.damageMultiplier;
   }
-  multiplier *= extra;
+  // Los potenciadores no se suman (regla 9): entre el Velo y la Forja vale el mayor. `extra` es
+  // 0 con el Réquiem encima.
+  let boost = extra > 0 ? extra : 1;
   // La Forja se gasta en el primer hechizo que de verdad pega.
-  if (caster.statuses.forged && payload.damage > 0 && multiplier > 0) {
-    multiplier *= rules.statuses.forged.damageMultiplier;
+  if (caster.statuses.forged && payload.damage > 0 && multiplier > 0 && extra > 0) {
+    boost = Math.max(boost, rules.statuses.forged.damageMultiplier);
     delete caster.statuses.forged;
   }
+  multiplier *= extra > 0 ? boost : 0;
   // Con el Réquiem encima no pega: tampoco quema ni maldice.
   if (multiplier === 0) {
     const statuses = payload.statuses.filter((s) => !DAMAGING.has(s));
     return { ...payload, damage: 0, statuses };
   }
-  return multiplier === 1 ? payload : { ...payload, damage: payload.damage * multiplier };
+  if (multiplier === 1) return payload;
+  return {
+    ...payload,
+    damage: payload.damage * multiplier,
+    ...(boost > 1 ? { boost } : {}),
+  };
 }
