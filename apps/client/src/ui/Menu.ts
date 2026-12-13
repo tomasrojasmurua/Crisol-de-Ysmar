@@ -403,8 +403,13 @@ export class Menu {
     this.root.classList.remove('behind');
     this.life.setRunning(value && this.campFor !== null);
     if (value) this.fitCampWindow();
-    // Al llegar de otra pantalla, el logo y la lista entran de a poco (no al volver de la sala).
-    if (arriving) replayEntrance(this.root);
+    // Al llegar de otra pantalla (el Vestidor, una partida) el logo y la lista entran rápido y casi
+    // juntos: la entrada larga, de más de un segundo, es solo al abrir el juego. Antes el botón de
+    // jugar tardaba más de medio segundo en aparecer cada vez que se volvía al menú.
+    if (arriving) {
+      this.root.classList.add('back');
+      replayEntrance(this.root);
+    }
   }
 
   /**
@@ -418,7 +423,9 @@ export class Menu {
 
   /** Vuelve a tocar la entrada del menú (al irse la pantalla de arranque, que la tapaba). */
   replayEntrance(): void {
-    if (!this.root.hidden) replayEntrance(this.root);
+    if (this.root.hidden) return;
+    this.root.classList.remove('back');
+    replayEntrance(this.root);
   }
 
   showBehind(): void {
