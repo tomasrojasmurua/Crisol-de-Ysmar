@@ -1,5 +1,6 @@
 import type { BotLevel, BotProfile } from '@crisol/core';
 import { BOT_COMBOS } from './botCombos';
+import { BOT_STYLES } from './botStyles';
 
 /**
  * Las tres dificultades de la IA. Juegan con las mismas reglas que una persona; cambia qué tan
@@ -21,6 +22,8 @@ export const BOT_PROFILES: Readonly<Record<BotLevel, BotProfile>> = {
     tapTicks: 6,
     dodgeDelayTicks: 12,
     patience: 0.3,
+    // También juega con un estilo, para que cada partida se sienta distinta.
+    styles: BOT_STYLES,
   },
   // Duelista: el rival de siempre, ahora sin quedarse quieto ciego y saliendo de los avisos.
   duelist: {
@@ -40,6 +43,12 @@ export const BOT_PROFILES: Readonly<Record<BotLevel, BotProfile>> = {
     // Antes de elegir prueba sus 2 mejores opciones jugando 1,5 s hacia adelante.
     lookahead: 2,
     combos: BOT_COMBOS,
+    // Cada partida juega con un estilo (fuego, sombra, Grandes…), se cansa un poco de lo que ya
+    // usó, de sus 2 pruebas una es sorpresa, y esquiva mejor lo que le repites.
+    styles: BOT_STYLES,
+    wear: 0.9,
+    explore: 1,
+    readHabits: 0.15,
   },
   // Maestro: rápido, certero, casi siempre esquiva y se corre al ver un Gran hechizo.
   master: {
@@ -59,6 +68,11 @@ export const BOT_PROFILES: Readonly<Record<BotLevel, BotProfile>> = {
     // Prueba sus 4 mejores opciones: así gana por pensar mejor, no por tocar más rápido.
     lookahead: 4,
     combos: BOT_COMBOS,
+    // Igual que el Duelista: estilo, sorpresa y lectura (le queda menos por esquivar).
+    styles: BOT_STYLES,
+    wear: 0.9,
+    explore: 1,
+    readHabits: 0.08,
   },
 };
 

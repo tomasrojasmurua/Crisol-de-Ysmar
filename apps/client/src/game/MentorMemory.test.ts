@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MatchRead } from './MatchReading';
+import { type MatchRead, READ_EXTRAS } from './MatchReading';
 import { MentorMemory, mainThreat, REMEMBERED_MATCHES, repeatedThreat } from './MentorMemory';
 
 function memoryStorage(): Storage {
@@ -33,6 +33,7 @@ const read = (byJob: Record<string, number>): MatchRead => ({
   outOfReach: 0,
   campsMine: 0,
   campsRival: 0,
+  ...READ_EXTRAS,
 });
 
 describe('mainThreat', () => {

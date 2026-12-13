@@ -236,4 +236,46 @@ describe('bots de la Historia', () => {
       expect(weave.every((e) => e === 'marea' || e === 'raiz')).toBe(true);
     }
   });
+  describe('estilos y variedad', () => {
+    const FIRE = { name: 'Fuego', likes: { fireball: 50, spark: 50 } };
+    const DARK = { name: 'Sombra', likes: { veil: 50 } };
+    const styled: BotProfile = { ...DEFAULT_BOT, styles: [FIRE, DARK] };
+
+    it('elige un estilo por partida según su semilla, siempre el mismo con la misma', () => {
+      const names = Array.from({ length: 12 }, (_, i) => new BotController(i, TEST_RULES, styled));
+      expect(new Set(names.map((b) => b.style?.name)).size).toBe(2);
+      expect(new BotController(5, TEST_RULES, styled).style).toEqual(
+        new BotController(5, TEST_RULES, styled).style,
+      );
+    });
+
+    it('sin estilos, o con un set cerrado, juega sin estilo', () => {
+      expect(new BotController(1, TEST_RULES).style).toBeNull();
+      const book: BotProfile = { ...styled, spellbook: ['spark'] };
+      expect(new BotController(1, TEST_RULES, book).style).toBeNull();
+    });
+
+    it('el estilo inclina lo que lanza', () => {
+      const casts = (profile: BotProfile): number => {
+        const state = createMatch(duelSetup(4, TEST_RULES), TEST_RULES);
+        const bots = new Map(
+          state.wizards.map((w) => [w.id, new BotController(4 * 31 + w.id, TEST_RULES, profile)]),
+        );
+        let fire = 0;
+        while (state.winnerTeam === null && state.tick < MAX_TICKS) {
+          const intents = new Map(
+            state.wizards.map((w) => [w.id, bots.get(w.id)?.intentsFor(state, w) ?? []]),
+          );
+          stepMatch(state, intents, TEST_RULES);
+          for (const e of state.events) {
+            if (e.type === 'release' && (e.spell === 'fireball' || e.spell === 'spark')) fire++;
+          }
+        }
+        return fire;
+      };
+      const plain = casts({ ...DEFAULT_BOT, improvise: 0 });
+      const fiery = casts({ ...DEFAULT_BOT, improvise: 0, styles: [FIRE] });
+      expect(fiery).toBeGreaterThan(plain);
+    });
+  });
 });

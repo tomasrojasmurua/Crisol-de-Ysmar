@@ -552,7 +552,7 @@ export class MatchFlow {
   ): Counsel | null {
     const reading = this.reading;
     if (!reading || !current.matchSummary()) return null;
-    const read = reading.read;
+    const read = { ...reading.read, combos: Object.fromEntries(this.comboHits) };
     const mentor = this.deps.mentor;
     const advice =
       school && !current.options.story
@@ -566,6 +566,7 @@ export class MatchFlow {
             takenOut: (w) => this.deps.plans.wasTakenOut(w),
             casts: this.casts,
             previous: mentor.counsel?.key ?? null,
+            recent: mentor.recent,
             rules,
           })
         : null;

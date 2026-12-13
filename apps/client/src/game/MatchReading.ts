@@ -32,6 +32,15 @@ const HIDDEN_GRACE_SECONDS = 2;
 const RANGE_SLACK = 1.15;
 /** Los trabajos que apuntan a alguien: para esos, el alcance importa. */
 const AIMED_JOBS = new Set(['projectile', 'strike']);
+/** Los hechizos que te protegen (escudo, coraza, devolver o atraer proyectiles). */
+export const GUARD_SPELLS: ReadonlySet<SpellId> = new Set<SpellId>([
+  'obsidian',
+  'bubble',
+  'humanRod',
+  'waterMirror',
+]);
+/** Un escudo que en estos segundos no atajó ningún golpe rival se gastó al aire. */
+export const GUARD_SECONDS = 4;
 
 /**
  * Lo que el maestro ve de una partida, solo de ti: cómo te ganaron y cómo jugaste. Son números
@@ -72,7 +81,22 @@ export interface MatchRead {
   /** Campamentos de bestias que cayeron por tu equipo y por los rivales (sin el Guardián). */
   readonly campsMine: number;
   readonly campsRival: number;
+  /** Daño que les hiciste a los magos rivales. */
+  readonly dealt: number;
+  /** Cuántas veces te protegiste (escudo, coraza, espejo…), y cuántas no atajaron nada. */
+  readonly guards: number;
+  readonly guardsWasted: number;
+  /** Cuántas veces entró cada seguidilla tuya (por id). */
+  readonly combos: Readonly<Record<string, number>>;
 }
+
+/** Lo que una partida guardada antes de que el maestro mirara esto no trae. */
+export const READ_EXTRAS: Pick<MatchRead, 'dealt' | 'guards' | 'guardsWasted' | 'combos'> = {
+  dealt: 0,
+  guards: 0,
+  guardsWasted: 0,
+  combos: {},
+};
 
 /** Lo que el lector necesita de afuera, sin tocar el DOM ni el almacenamiento. */
 export interface ReadingContext {
@@ -108,7 +132,8 @@ const dist = (a: Vec2, b: Vec2): number => Math.hypot(a.x - b.x, a.z - b.z);
  * Junta, paso a paso, lo que el maestro necesita para aconsejarte: de dónde vino el daño (qué
  * clase de hechizo, desde dónde, si veías a quien te pegó, si estaba escondido), cuánto te
  * rodearon invocaciones, si te cubrías tras algo sólido en los primeros segundos, si tu tríada
- * se quedaba cansada, si lanzabas fuera de alcance, si tenías con qué esquivar y no lo usaste, y
+ * se quedaba cansada, si lanzabas fuera de alcance, si tenías con qué esquivar y no lo usaste,
+ * cuánto daño hiciste, cuántos escudos pusiste y cuántos se gastaron al aire, y
  * quién se quedó con los campamentos. Solo lee: no cambia la partida.
  */
 export class MatchReading {
@@ -127,6 +152,11 @@ export class MatchReading {
   private outOfReach = 0;
   private campsMine = 0;
   private campsRival = 0;
+  private dealt = 0;
+  private guards = 0;
+  private guardsWasted = 0;
+  /** El escudo puesto que todavía puede atajar algo: desde cuándo, y si ya atajó. */
+  private guard: { readonly tick: number; useful: boolean } | null = null;
   private lastTick = -1;
   private round = -1;
   private roundStart = 0;
@@ -171,6 +201,7 @@ export class MatchReading {
       this.roundStart = state.tick;
     }
     const tick = state.tick;
+    if (this.guard && tick - this.guard.tick > GUARD_SECONDS * TICK_RATE) this.closeGuard();
     const span = this.lastTick < 0 ? 1 : Math.min(10, Math.max(0, tick - this.lastTick));
     this.lastTick = tick;
     const rivals = state.wizards.filter((w) => w.team !== me.team);
@@ -222,9 +253,12 @@ export class MatchReading {
       const w = id === null ? null : state.wizards.find((x) => x.id === id);
       return w && w.team !== me.team ? w : null;
     };
-    if (event.type === 'hit' && event.targetId === me.id) {
+    if (event.type === 'hit' && event.sourceId === me.id && rival(event.targetId)) {
+      this.dealt += event.amount;
+    } else if (event.type === 'hit' && event.targetId === me.id) {
       const source = rival(event.sourceId);
       if (!source || event.form === 'zone' || event.form === 'beast') return;
+      if (this.guard) this.guard.useful = true;
       const amount = event.amount;
       this.taken += amount;
       const spell = this.ctx.blame(event.sourceId, event.form, state.tick);
@@ -244,8 +278,14 @@ export class MatchReading {
       }
     } else if (event.type === 'attacked' && event.targetId === me.id && rival(event.sourceId)) {
       this.saves++;
+      if (this.guard) this.guard.useful = true;
     } else if (event.type === 'cast' && event.wizardId === me.id) {
       const id = spellOf(event.weave);
+      if (id && GUARD_SPELLS.has(id)) {
+        this.closeGuard();
+        this.guards++;
+        this.guard = { tick: state.tick, useful: false };
+      }
       const job = id ? this.ctx.jobOf(id) : null;
       const reach = id && job && AIMED_JOBS.has(job) ? this.ctx.reachOf(id) : null;
       if (reach === null) return;
@@ -261,6 +301,12 @@ export class MatchReading {
       if (killer.team === me.team) this.campsMine++;
       else this.campsRival++;
     }
+  }
+
+  /** Termina de mirar el escudo puesto: si no atajó nada, se gastó al aire. */
+  private closeGuard(): void {
+    if (this.guard && !this.guard.useful) this.guardsWasted++;
+    this.guard = null;
   }
 
   /** Lo leído hasta ahora (el daño, redondeado: se guarda tal cual). */
@@ -283,6 +329,10 @@ export class MatchReading {
       outOfReach: this.outOfReach,
       campsMine: this.campsMine,
       campsRival: this.campsRival,
+      dealt: r(this.dealt),
+      guards: this.guards,
+      guardsWasted: this.guardsWasted,
+      combos: {},
     };
   }
 }

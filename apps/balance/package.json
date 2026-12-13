@@ -12,6 +12,7 @@
     "parecido": "tsx src/likeness.ts",
     "gusto": "tsx src/taste.ts",
     "combinaciones": "tsx src/combos.ts",
+    "variedad": "tsx src/variety.ts",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
