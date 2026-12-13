@@ -172,6 +172,7 @@ export function moveMultiplier(wizard: Wizard, rules: GameRules): number {
   if (s.magma) multiplier *= rules.statuses.magma.moveMultiplier;
   if (s.surfing) multiplier *= rules.statuses.surfing.moveMultiplier;
   if (s.panther) multiplier *= rules.statuses.panther.moveMultiplier;
+  if (s.streaming) multiplier *= rules.statuses.streaming.moveMultiplier;
   if (wizard.channel) {
     multiplier *= rules.wizard.channelMoveMultiplier;
   }

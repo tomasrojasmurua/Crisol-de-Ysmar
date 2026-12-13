@@ -94,8 +94,8 @@ export function spellOptions(s: Situation): Option[] {
     add(['tormenta', 'umbra'], 'target', d <= 6 && target.hp / target.maxHp < 0.35 ? 1.5 : 0);
     add(['umbra', 'raiz'], 'target', d <= 8 ? 1.5 : 0);
     add(['umbra', 'marea'], 'lead', t.blind ? 0 : 0.8);
-    const marked = state.spells.some((e) => e.kind === 'ignite' && e.targetId === target.id);
-    add(['brasa', 'umbra'], 'target', marked ? 0 : 0.6);
+    // Estallido: solo a quemarropa.
+    add(['brasa', 'umbra'], 'target', d <= 3 ? 1.2 : 0);
     add(['raiz', 'tormenta'], 'target', d > 6 && health > 0.6 ? 1 : 0);
   }
   if (d > 9) {

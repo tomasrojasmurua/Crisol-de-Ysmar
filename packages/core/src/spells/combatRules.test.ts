@@ -70,6 +70,40 @@ describe('regla 2: concentración', () => {
   });
 });
 
+describe('regla 3: Marea empuja', () => {
+  it('el Chorro empuja, moja y pega poco', () => {
+    const state = scene([{ x: 0, z: 2.5 }]);
+    const foe = wizard(state, 2);
+    run(state, 6, cast(['marea']));
+    expect(state.spells.some((s) => s.kind === 'stream')).toBe(true);
+    expect(wizard(state, 1).statuses.streaming).toBeDefined();
+    run(state, 30);
+    expect(foe.pos.z).toBeGreaterThan(3.5);
+    expect(foe.statuses.soaked).toBeDefined();
+    expect(foe.hp).toBeGreaterThan(foe.maxHp - 20);
+    expect(state.spells.some((s) => s.kind === 'stream')).toBe(false);
+    expect(wizard(state, 1).statuses.streaming).toBeUndefined();
+  });
+
+  it('el Chorro apaga una Chispa que viene', () => {
+    const state = scene([{ x: 0, z: 8 }]);
+    const me = wizard(state, 1);
+    run(state, 6, cast(['marea']));
+    run(state, 30, [], rules, rival(cast(['brasa'], { x: 0, z: -1 })));
+    expect(me.hp).toBe(me.maxHp);
+  });
+
+  it('aturdir a quien sostiene el Chorro lo corta', () => {
+    const state = scene([{ x: 0, z: 2.5 }]);
+    const me = wizard(state, 1);
+    run(state, 6, cast(['marea']));
+    applyStatus(state, me, 'stunned', 2, rules);
+    run(state, 1);
+    expect(state.spells.some((s) => s.kind === 'stream')).toBe(false);
+    expect(me.statuses.streaming).toBeUndefined();
+  });
+});
+
 describe('regla 4: limpiarse se teje', () => {
   it('el Manantial limpia la ceguera y la quemadura, pero no el silencio', () => {
     const state = scene([{ x: 0, z: 10 }]);
@@ -149,6 +183,39 @@ describe('regla 9: el mejor bono gana', () => {
     const payload = { ...spellPayload('spark', ['brasa'], 30), boost: 1.5 };
     applyHit(state, me, 2, payload, rules);
     expect(me.maxHp - me.hp).toBeCloseTo((30 * Math.max(1.5, exposed)) / 1.5, 5);
+  });
+});
+
+describe('regla 10: cada elemento puede cortar con dos elementos', () => {
+  /** El mago 2, a `z`, le tira un Drenaje al 1. */
+  function drainedFrom(z: number): MatchState {
+    const state = scene([{ x: 0, z }]);
+    run(state, 12, [], rules, rival(cast(['umbra', 'brasa'], { x: 0, z: -1 })));
+    expect(state.spells.some((s) => s.kind === 'tether')).toBe(true);
+    return state;
+  }
+
+  it('el Estallido corta el Drenaje de quien está cerca', () => {
+    const state = drainedFrom(2.5);
+    run(state, 12, cast(['brasa', 'umbra']));
+    expect(state.spells.some((s) => s.kind === 'tether')).toBe(false);
+  });
+
+  it('la Muralla de raíces levanta al rival sobre el que brota y le corta el Drenaje', () => {
+    const state = drainedFrom(rules.spells.rootWall.distance);
+    run(state, 12, cast(['raiz', 'raiz']));
+    expect(wizard(state, 2).statuses.airborne).toBeDefined();
+    expect(state.spells.some((s) => s.kind === 'tether')).toBe(false);
+  });
+});
+
+describe('Señuelo', () => {
+  it('quien le pega al doble queda ciego', () => {
+    const state = scene([{ x: 0, z: 6 }]);
+    run(state, 12, cast(['umbra', 'tormenta']));
+    expect(state.spells.some((s) => s.kind === 'summon' && s.summon === 'decoy')).toBe(true);
+    run(state, 30, [], rules, rival(cast(['brasa'], { x: 0, z: -1 })));
+    expect(wizard(state, 2).statuses.blind).toBeDefined();
   });
 });
 

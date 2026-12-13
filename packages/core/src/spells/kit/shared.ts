@@ -107,7 +107,7 @@ export function hitArea(
   for (const summon of state.spells) {
     if (summon.kind !== 'summon' || summon.team === team || behindWall(summon.pos)) continue;
     if (distance(summon.pos, pos) <= radius + summon.radius) {
-      damageSummon(state, summon, payload.damage);
+      damageSummon(state, summon, payload.damage, { sourceId: ownerId, rules });
     }
   }
   // Una explosión tuya hace estallar tu Granada solar, y una con Brasa enciende el Polen.

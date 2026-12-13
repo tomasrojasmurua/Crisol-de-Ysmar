@@ -1,4 +1,4 @@
-import { applyHit, applyStatus, dealDamage, healWizard } from '../../combat/hit';
+import { applyStatus, dealDamage, healWizard } from '../../combat/hit';
 import {
   breakConcentration,
   concentrationBroken,
@@ -6,16 +6,7 @@ import {
   SPRING_CLEANSES,
 } from '../../combat/statuses';
 import { wizardById } from '../../match/queries';
-import type {
-  Current,
-  Ignite,
-  MatchState,
-  Obsidian,
-  Shackle,
-  Tether,
-  ThornRush,
-  Zone,
-} from '../../match/state';
+import type { Current, MatchState, Obsidian, Tether, ThornRush, Zone } from '../../match/state';
 import { add, distance, dot, length, scale, sub } from '../../math/vec2';
 import type { GameRules } from '../../rules';
 import { TICK_RATE } from '../../sim/fixedStep';
@@ -125,29 +116,4 @@ export function updateObsidian(state: MatchState, obsidian: Obsidian, rules: Gam
   const radius = rules.spells.obsidian.blastRadius;
   hitArea(state, wearer.id, wearer.team, wearer.pos, radius, obsidian.payload, 'obsidian', rules);
   return false;
-}
-
-/** Ignición: al terminar, estalla con una parte de todo el daño que el rival recibió mientras duró. */
-export function updateIgnite(state: MatchState, ignite: Ignite): boolean {
-  const target = wizardById(state, ignite.targetId);
-  if (!target || target.hp <= 0) return false;
-  if (--ignite.ticksLeft > 0) return true;
-  const amount = (target.damageTaken - ignite.takenAtStart) * ignite.payload.damage;
-  state.events.push({ type: 'burst', spell: 'ignite', pos: target.pos, radius: 1.5 });
-  dealDamage(state, target, ignite.ownerId, amount, ignite.payload.form);
-  return false;
-}
-
-/** Grillete: si el rival se aleja demasiado de donde lo ataste, la cadena lo frena y lo castiga. */
-export function updateShackle(state: MatchState, shackle: Shackle, rules: GameRules): boolean {
-  const target = wizardById(state, shackle.targetId);
-  if (!target || target.hp <= 0) return false;
-  if (distance(target.pos, shackle.anchor) > rules.spells.shackle.leash) {
-    state.events.push({ type: 'burst', spell: 'shackle', pos: target.pos, radius: 1 });
-    applyHit(state, target, shackle.ownerId, shackle.payload, rules);
-    applyStatus(state, target, 'root', shackle.ownerId, rules, rules.spells.shackle.rootTicks);
-    target.leap = null;
-    return false;
-  }
-  return --shackle.ticksLeft > 0;
 }

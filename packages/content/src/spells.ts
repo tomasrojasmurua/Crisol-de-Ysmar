@@ -9,8 +9,17 @@ export const SPELL_RULES: GameRules['spells'] = {
   spark: { damage: 10, speed: 20, range: 14, radius: 0.25 },
   // Tormenta · Paso: 4 m hacia donde apuntas.
   step: { distance: 4, durationTicks: 4 },
-  // Marea · Salpicón: cono corto que moja y ralentiza.
-  splash: { damage: 6, range: 3.2, coneDot: 0.5 },
+  // Marea · Chorro: 0,9 s de agua a 4 m hacia donde miras. Cada 0,13 s pega 2, empuja 0,3 m y
+  // moja 1 s; apaga lo de Brasa que toca.
+  splash: {
+    damage: 2,
+    range: 4,
+    coneDot: 0.85,
+    durationTicks: 27,
+    intervalTicks: 4,
+    push: 0.3,
+    soakTicks: 30,
+  },
   // Raíz · Savia: la curación la da el estado `regen`.
   sap: {},
   // Umbra · Zarpa: golpe instantáneo que devuelve todo el daño como vida.
@@ -29,8 +38,9 @@ export const SPELL_RULES: GameRules['spells'] = {
   iceCoffin: {},
   // Raíz → Brasa · Estampida de espinas: 5 brotes de 13 en línea, uno cada 0,1 s.
   thornRush: { damage: 13, bursts: 5, spacing: 2, radius: 1.4, intervalTicks: 3 },
-  // Raíz → Raíz · Muralla de raíces: 8 m de largo por 5 s.
-  rootWall: { distance: 2.5, halfLength: 4, thickness: 0.4, durationTicks: 150 },
+  // Raíz → Raíz · Muralla de raíces: 8 m de largo por 5 s; el rival sobre el que brota sale por
+  // los aires 0,5 s.
+  rootWall: { liftTicks: 15, distance: 2.5, halfLength: 4, thickness: 0.4, durationTicks: 150 },
   // Umbra → Umbra · Velo: sus números están en el estado `veiled`.
   veil: {},
   // Umbra → Brasa · Drenaje: 7 por segundo hasta 3 s; se corta a 10 m.
@@ -39,9 +49,8 @@ export const SPELL_RULES: GameRules['spells'] = {
   obsidian: { shield: 40, durationTicks: 120, damage: 15, blastRadius: 2.5 },
   // Brasa → Raíz · Fuego fatuo: persigue 6 s, explota con 16; un golpe lo apaga.
   wisp: { hp: 1, radius: 0.4, durationTicks: 180, damage: 16, speed: 4.6, seekRange: 14 },
-  // Brasa → Umbra · Ignición: 5 s después devuelve el 60% de lo que recibió. Dura más que el
-  // cansancio de Brasa, para que alcances a pegarle con ella antes de que estalle.
-  ignite: { fraction: 0.6, range: 9, coneDot: 0.75, durationTicks: 150 },
+  // Brasa → Umbra · Estallido: al instante, 20 y quemadura en 3 m a tu alrededor; aturde 0,4 s.
+  ignite: { damage: 20, radius: 3, stunTicks: 12 },
   // Tormenta → Marea · Ventisca: torbellino de 3,5 m por 4 s.
   blizzard: { range: 6, radius: 3.5, durationTicks: 120, deflectAngle: 1 },
   // Tormenta → Raíz · Pararrayos: 8 s, un rayo de 6 por segundo a 7 m. Invocación mediana: 25
@@ -55,9 +64,8 @@ export const SPELL_RULES: GameRules['spells'] = {
     range: 7,
     intervalTicks: 30,
   },
-  // Tormenta → Umbra · Paso sombrío: detrás del rival a 6 m, lo golpea con 10 (el silencio lo
-  // da `silenced`).
-  shadowStep: { range: 6, coneDot: 0.6, behind: 1.3, damage: 10 },
+  // Tormenta → Umbra · Paso sombrío: detrás del rival a 6 m, lo golpea con 10 y lo aturde 0,6 s.
+  shadowStep: { range: 6, coneDot: 0.6, behind: 1.3, damage: 10, stunTicks: 18 },
   // Marea → Tormenta · Corriente: río de 10 m por 4 s; el rival que lo cruza queda empapado 1 s.
   current: { length: 10, halfWidth: 1.4, durationTicks: 120, soakTicks: 30 },
   // Marea → Marea · Muro de hielo: 5 m por 4 s; solo frena a los rivales. Lanzado sin arrastrar
@@ -81,12 +89,14 @@ export const SPELL_RULES: GameRules['spells'] = {
   },
   // Raíz → Umbra · Esporas: nube de 3 m por 4 s (el daño menor lo da `weak`).
   spores: { range: 5, radius: 3, durationTicks: 120 },
-  // Umbra → Tormenta · Señuelo: invisible 1,5 s y un doble corre 2,5 s.
-  decoy: { hp: 1, radius: 0.5, durationTicks: 75, veilTicks: 45, speed: 5.5 },
+  // Umbra → Tormenta · Señuelo: invisible 1,5 s y un doble corre 2,5 s; si un rival le pega,
+  // estalla y lo deja ciego 2 s.
+  decoy: { hp: 1, radius: 0.5, durationTicks: 75, veilTicks: 45, speed: 5.5, blindTicks: 60 },
   // Umbra → Marea · Ceguera: proyectil de sombra (la ceguera la da `blind`).
   blinding: { damage: 9, speed: 16, range: 12, radius: 0.3 },
-  // Umbra → Raíz · Grillete: 4 s atado; si se aleja 4 m, enraizado 1,5 s y 15 de daño.
-  shackle: { range: 8, coneDot: 0.7, durationTicks: 120, leash: 4, damage: 15, rootTicks: 45 },
+  // Umbra → Raíz · Garfio: gancho de 10 m; si acierta, 8 de daño y arrastra al rival 4 m hacia ti
+  // en 0,27 s.
+  shackle: { damage: 8, speed: 18, range: 10, radius: 0.3, pull: 4, pullTicks: 8 },
 
   // Grandes hechizos (3 elementos), primera tanda.
 

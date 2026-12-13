@@ -71,7 +71,7 @@ export interface Wizard {
   fallen: Fallen | null;
   /** Lo que absorbe la coraza de Obsidiana antes de que el daño llegue a la vida. */
   shield: number;
-  /** Todo el daño recibido en la ronda: la Ignición mide cuánto creció. */
+  /** Todo el daño recibido en la ronda. */
   damageTaken: number;
   /** El último tejido que salió: lo leen el Reflejo, el Estruendo y la Bruma del olvido. */
   lastWeave: Weave | null;
@@ -118,10 +118,10 @@ export interface SpellPayload {
 }
 
 /**
- * Lo que hace distinto a un proyectil: la Llama negra atraviesa muros, escudos e invocaciones;
- * el Cometa negro lleva a quien lo lanzó junto al rival que toca.
+ * Lo que hace distinto a un proyectil. `pierce`: atraviesa muros, invocaciones y árboles. `pull`: lleva al que lo lanzó junto al rival.
+ * `hook`: arrastra al rival hacia el que lo lanzó (Garfio).
  */
-export type ProjectileTrait = 'pierce' | 'pull';
+export type ProjectileTrait = 'pierce' | 'pull' | 'hook';
 
 export interface Projectile {
   readonly kind: 'projectile';
@@ -300,6 +300,25 @@ export interface Tether {
   readonly payload: SpellPayload;
 }
 
+/**
+ * El Chorro: agua que sale de quien lo lanza hacia donde mira mientras dure. Empuja, moja y apaga
+ * lo de Brasa que toca; se corta si aturden a quien lo sostiene.
+ */
+export interface Stream {
+  readonly kind: 'stream';
+  readonly id: EntityId;
+  readonly ownerId: EntityId;
+  readonly team: number;
+  /** Hacia dónde sale ahora (sigue a donde mira quien lo lanza). */
+  dir: Vec2;
+  readonly durationTicks: number;
+  ticksLeft: number;
+  cooldown: number;
+  /** Lo rival que ya apagó o debilitó, para no repetirlo en cada pulso. */
+  readonly touched: EntityId[];
+  readonly payload: SpellPayload;
+}
+
 /** La coraza de Obsidiana: cuando se rompe o se acaba, estalla alrededor de quien la lleva. */
 export interface Obsidian {
   readonly kind: 'obsidian';
@@ -307,32 +326,6 @@ export interface Obsidian {
   readonly ownerId: EntityId;
   readonly team: number;
   readonly durationTicks: number;
-  ticksLeft: number;
-  readonly payload: SpellPayload;
-}
-
-/** La Ignición: guarda cuánto daño llevaba el rival para estallar con una parte de lo que reciba. */
-export interface Ignite {
-  readonly kind: 'ignite';
-  readonly id: EntityId;
-  readonly ownerId: EntityId;
-  readonly team: number;
-  readonly targetId: EntityId;
-  readonly takenAtStart: number;
-  readonly durationTicks: number;
-  ticksLeft: number;
-  /** Su daño es la parte del daño recibido que devuelve al estallar. */
-  readonly payload: SpellPayload;
-}
-
-/** El Grillete: ata al rival a un punto; si se aleja demasiado, se tensa y lo castiga. */
-export interface Shackle {
-  readonly kind: 'shackle';
-  readonly id: EntityId;
-  readonly ownerId: EntityId;
-  readonly team: number;
-  readonly targetId: EntityId;
-  readonly anchor: Vec2;
   ticksLeft: number;
   readonly payload: SpellPayload;
 }
@@ -624,6 +617,7 @@ export interface Boon {
 
 export type SpellEntity =
   | Projectile
+  | Stream
   | Wall
   | Zone
   | Current
@@ -632,8 +626,6 @@ export type SpellEntity =
   | ThornRush
   | Tether
   | Obsidian
-  | Ignite
-  | Shackle
   | Pyre
   | Drown
   | FireRain
@@ -693,7 +685,7 @@ export type GameEvent =
       readonly form: SpellForm;
       readonly spell: SpellId;
     }
-  /** Una explosión o un brote en área: Bola ígnea, espinas, géiser, Salpicón, Obsidiana… */
+  /** Una explosión o un brote en área: Bola ígnea, espinas, géiser, Estallido, Obsidiana… */
   | {
       readonly type: 'burst';
       readonly spell: SpellId;

@@ -88,7 +88,8 @@ export function updateStrike(state: MatchState, strike: Strike, rules: GameRules
   }
   for (const summon of state.spells) {
     if (summon.kind !== 'summon' || summon.team === strike.team) continue;
-    if (touches(summon.pos, summon.radius)) damageSummon(state, summon, strike.payload.damage);
+    if (touches(summon.pos, summon.radius))
+      damageSummon(state, summon, strike.payload.damage, { sourceId: strike.ownerId, rules });
   }
   if (strike.effect === 'scorch') {
     const meteor = rules.spells.meteor;

@@ -93,7 +93,7 @@ describe('choque de tejidos entre proyectiles', () => {
 });
 
 describe('choque de tejidos con el área de un hechizo', () => {
-  it('un Salpicón hacia una Chispa que viene la deshace', () => {
+  it('un Chorro hacia una Chispa que viene la deshace', () => {
     const state = scene([{ x: 0, z: 10 }]);
     projectile(state, 100, 1, ['brasa'], { x: 0, z: 2 });
     castSpell(state, wizard(state, 1), 'splash', ['marea'], { x: 0, z: 1 }, rules);
@@ -103,7 +103,7 @@ describe('choque de tejidos con el área de un hechizo', () => {
     );
   });
 
-  it('un Salpicón contra una Bola de fuego solo la debilita a la mitad', () => {
+  it('un Chorro contra una Bola de fuego solo la debilita a la mitad', () => {
     const state = scene([{ x: 0, z: 10 }]);
     const fireball = projectile(state, 100, 1, ['brasa', 'brasa'], { x: 0, z: 2 });
     castSpell(state, wizard(state, 1), 'splash', ['marea'], { x: 0, z: 1 }, rules);
@@ -111,7 +111,7 @@ describe('choque de tejidos con el área de un hechizo', () => {
     expect(fireball.payload.damage).toBeCloseTo(15);
   });
 
-  it('un Salpicón hacia otro lado no la toca', () => {
+  it('un Chorro hacia otro lado no la toca', () => {
     const state = scene([{ x: 0, z: 10 }]);
     projectile(state, 100, 1, ['brasa'], { x: 3, z: 2 });
     castSpell(state, wizard(state, 1), 'splash', ['marea'], { x: 0, z: -1 }, rules);
@@ -120,7 +120,7 @@ describe('choque de tejidos con el área de un hechizo', () => {
 });
 
 describe('interceptar en el camino', () => {
-  it('un Salpicón alcanza a la Chispa que todavía viene, si va a pasar por su área', () => {
+  it('un Chorro alcanza a la Chispa que todavía viene, si va a pasar por su área', () => {
     const state = scene([{ x: 0, z: 10 }]);
     // A 5 m, fuera del cono, pero volando hacia ti a 10 m/s: en 0,2 s entra.
     projectile(state, 100, 1, ['brasa'], { x: 0, z: 5 });

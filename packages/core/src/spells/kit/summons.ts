@@ -2,7 +2,7 @@ import { applyHit, applyStatus, dealDamage } from '../../combat/hit';
 import { beastStats, damageBeast } from '../../match/beasts';
 import { placeInArena } from '../../match/obstacles';
 import { isHiddenFromServantsOf, summonById, wizardById } from '../../match/queries';
-import type { Beast, MatchState, Summon, Wizard } from '../../match/state';
+import type { Beast, EntityId, MatchState, Summon, Wizard } from '../../match/state';
 import { add, distance, normalize, scale, sub, type Vec2 } from '../../math/vec2';
 import type { GameRules } from '../../rules';
 import { TICK_RATE } from '../../sim/fixedStep';
@@ -38,8 +38,14 @@ export function enemySummonAt(
  * Daña una invocación. El Pararrayos no cuenta daño: cae con cierta cantidad de golpes.
  * El Muñeco vudú no se rompe: el golpe lo recibe el rival marcado.
  */
-export function damageSummon(state: MatchState, summon: Summon, amount: number): void {
+export function damageSummon(
+  state: MatchState,
+  summon: Summon,
+  amount: number,
+  by?: { readonly sourceId: EntityId; readonly rules: GameRules },
+): void {
   if (summon.hp <= 0 || amount <= 0) return;
+  if (summon.summon === 'decoy' && by) punishDecoyHit(state, summon, by.sourceId, by.rules);
   if (summon.summon === 'voodooDoll') {
     const victim = wizardById(state, summon.targetId);
     if (victim && victim.hp > 0) {
@@ -52,6 +58,19 @@ export function damageSummon(state: MatchState, summon: Summon, amount: number):
   if (summon.hp === 0) {
     state.events.push({ type: 'summonGone', summon: summon.summon, pos: summon.pos });
   }
+}
+
+/** Señuelo: el rival que le pega al doble cae en el engaño; el doble estalla y lo deja ciego. */
+function punishDecoyHit(
+  state: MatchState,
+  decoy: Summon,
+  sourceId: EntityId,
+  rules: GameRules,
+): void {
+  const attacker = wizardById(state, sourceId);
+  if (!attacker || attacker.team === decoy.team || attacker.hp <= 0) return;
+  state.events.push({ type: 'burst', spell: 'decoy', pos: decoy.pos, radius: 1.2 });
+  applyStatus(state, attacker, 'blind', decoy.ownerId, rules, rules.spells.decoy.blindTicks);
 }
 
 /** Avanza una invocación; devuelve false cuando desaparece. */

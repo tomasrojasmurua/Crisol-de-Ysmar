@@ -37,7 +37,7 @@ describe('adviseOne', () => {
     const key = `${weaveKey(W.spark)}>${weaveKey(W.fireball)}`;
     const advice = adviseOne(input({ dismissed: (k) => k === key }));
     expect(advice?.weave).toEqual(W.splash);
-    expect(advice?.text).toMatch(/^Llevas 30 Chispa y nunca lanzaste Salpicón/);
+    expect(advice?.text).toMatch(/^Llevas 30 Chispa y nunca lanzaste Chorro/);
   });
 
   it('sin repetir ni nada nuevo, no propone', () => {

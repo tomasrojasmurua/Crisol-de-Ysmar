@@ -133,9 +133,9 @@ describe('stepMatch', () => {
   it('Marea apaga la quemadura de Brasa', () => {
     const state = duel(2);
     wizard(state, 2).statuses.burn = { ticks: 60, sourceId: 1 };
-    run(state, 5, weaveAndCast({ kind: 'weave', element: 'marea' }));
+    run(state, 8, weaveAndCast({ kind: 'weave', element: 'marea' }));
     expect(wizard(state, 2).statuses.burn).toBeUndefined();
-    expect(wizard(state, 2).statuses.slow).toBeDefined();
+    expect(wizard(state, 2).statuses.soaked).toBeDefined();
   });
 
   it('declara ganador cuando cae el último rival', () => {

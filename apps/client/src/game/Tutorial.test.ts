@@ -31,7 +31,7 @@ class Script implements Controller {
   }
 }
 
-/** El linaje de casi todas las pruebas: Marea (Salpicón, Géiser, Rayo en cadena, Era de hielo). */
+/** El linaje de casi todas las pruebas: Marea (Chorro, Géiser, Rayo en cadena, Era de hielo). */
 const MAREA = tutorialChapters('marea');
 
 const chapterIndex = (id: string, chapters: readonly TutorialChapter[] = MAREA): number =>
@@ -258,7 +258,7 @@ describe('Tutorial por linaje', () => {
   });
 
   it('tu elemento: el básico, deshacer y el descanso', () => {
-    // El Salpicón llega a 3,2 m: hay que acercarse antes de lanzarlo.
+    // El Chorro llega a 4 m: hay que acercarse antes de lanzarlo.
     const { tutorial, reached } = play(
       (tick, state) => {
         if (tick === 170) return castAt(state, 'splash');
@@ -274,7 +274,7 @@ describe('Tutorial por linaje', () => {
   });
 
   it('un hechizo que no alcanza al muñeco no cuenta y avisa que no le diste', () => {
-    // Desde donde empiezas, el Salpicón no llega al muñeco.
+    // Desde donde empiezas, el Chorro no llega al muñeco.
     const { tutorial, reached } = play(
       (tick, state) => (tick === 5 ? castAt(state, 'splash') : []),
       'elemento',
@@ -361,7 +361,7 @@ describe('Tutorial por linaje', () => {
       (tick, state) => {
         if (tick === 5) return castAt(state, 'splash');
         if (tick === 10) return [{ kind: 'cast', dirX: 1, dirZ: 0 }];
-        // Después de que Marea descansa del Salpicón.
+        // Después de que Marea descansa del Chorro.
         if (tick === 110) {
           return [
             { kind: 'weave', element: 'tormenta' },
@@ -422,9 +422,9 @@ describe('Tutorial por linaje', () => {
     expect(reached).toEqual(['Leer al rival', 'Paso']);
   });
 
-  it('Más técnicas: un Salpicón hacia la Chispa que viene cuenta como choque de tejidos', () => {
+  it('Más técnicas: un Chorro hacia la Chispa que viene cuenta como choque de tejidos', () => {
     const finger = new Script((_tick, state) => {
-      // Espera la Chispa del muñeco y le suelta un Salpicón hacia donde va a estar.
+      // Espera la Chispa del muñeco y le suelta un Chorro hacia donde va a estar.
       const spark = state.spells.find((s) => s.kind === 'projectile' && s.ownerId === DUMMY_ID);
       if (spark?.kind !== 'projectile' || me(state).weave.length > 0 || me(state).channel)
         return [];

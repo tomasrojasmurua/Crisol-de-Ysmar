@@ -366,7 +366,7 @@ export function updateGuidedBolt(state: MatchState, bolt: GuidedBolt, rules: Gam
   }
   const blocker = enemySummonAt(state, bolt.team, bolt.pos, spell.radius);
   if (blocker) {
-    damageSummon(state, blocker, bolt.payload.damage);
+    damageSummon(state, blocker, bolt.payload.damage, { sourceId: bolt.ownerId, rules });
     return done();
   }
   if (

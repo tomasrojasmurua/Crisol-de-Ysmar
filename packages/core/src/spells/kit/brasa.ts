@@ -1,9 +1,12 @@
+import { applyStatus } from '../../combat/hit';
 import { placeInArena } from '../../match/obstacles';
 import type { ProjectileTrait } from '../../match/state';
-import { add, scale } from '../../math/vec2';
+import { add, distance, scale } from '../../math/vec2';
+import { wallBetween } from '../sight';
 import type { ProjectileSpell } from '../spellRules';
+import { undoInArea } from '../undo';
 import { type CastContext, nextId, payloadFor, summon } from './context';
-import { targetInCone } from './shared';
+import { hitArea } from './shared';
 
 /** Chispa: un dardo rápido que quema. */
 export function castSpark(ctx: CastContext): void {
@@ -77,27 +80,20 @@ export function castWisp(ctx: CastContext): void {
   summon(ctx, 'wisp', spell, pos, payloadFor(ctx, spell.damage, ['burn']));
 }
 
-/** Ignición: marca al rival; al terminar, estalla con parte de todo lo que recibió mientras tanto. */
+/**
+ * Estallido: revientas en llamas a tu alrededor. Quema y aturde un instante a los rivales cerca,
+ * lo justo para cortar lo que estén canalizando (regla 10). Se juega llegando primero.
+ */
 export function castIgnite(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
   const spell = rules.spells.ignite;
-  const target = targetInCone(state, caster, ctx.aim, spell.range, spell.coneDot, rules);
-  if (target?.kind !== 'wizard') {
-    state.events.push({ type: 'fizzle', wizardId: caster.id });
-    return;
+  const payload = payloadFor(ctx, spell.damage, ['burn']);
+  hitArea(state, caster.id, caster.team, caster.pos, spell.radius, payload, 'ignite', rules);
+  undoInArea(state, caster.team, ctx.weave, caster.pos, caster.pos, spell.radius, rules);
+  for (const wizard of state.wizards) {
+    if (wizard.team === caster.team || wizard.hp <= 0 || wizard.statuses.stasis) continue;
+    if (distance(wizard.pos, caster.pos) > spell.radius + rules.wizard.radius) continue;
+    if (wallBetween(state, caster.pos, wizard.pos, caster.team)) continue;
+    applyStatus(state, wizard, 'stunned', caster.id, rules, spell.stunTicks);
   }
-  // Una sola marca por blanco: la nueva reemplaza a la anterior.
-  const victim = target.wizard;
-  state.spells = state.spells.filter((s) => !(s.kind === 'ignite' && s.targetId === victim.id));
-  state.spells.push({
-    kind: 'ignite',
-    id: nextId(state),
-    ownerId: caster.id,
-    team: caster.team,
-    targetId: victim.id,
-    takenAtStart: victim.damageTaken,
-    durationTicks: spell.durationTicks,
-    ticksLeft: spell.durationTicks,
-    payload: payloadFor(ctx, spell.fraction),
-  });
 }

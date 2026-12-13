@@ -236,7 +236,7 @@ const BASICS: Readonly<Record<ElementId, SpellId>> = {
 const BASIC_NOTES: Readonly<Record<ElementId, string>> = {
   brasa: 'sale una Chispa. Los números rojos son el daño que haces.',
   tormenta: 'sale un Paso: te mueve rápido unos metros y sirve para esquivar.',
-  marea: 'sale un Salpicón. Los números rojos son el daño que haces.',
+  marea: 'sale un Chorro. Los números rojos son el daño que haces.',
   raiz: 'sale Savia: te cura un poco.',
   umbra: 'sale una Zarpa. Los números rojos son el daño que haces.',
 };
@@ -574,7 +574,7 @@ const EXTRA_CHAPTERS: readonly TutorialChapter[] = [
       {
         title: 'Choque de tejidos',
         short: 'Toca {marea} y arrastra ✦ hacia la Chispa',
-        text: 'El agua apaga el fuego: un Salpicón contra una Chispa la deshace. Contra {brasa} sirven {marea} o {raiz}.',
+        text: 'El agua apaga el fuego: un Chorro contra una Chispa la deshace. Contra {brasa} sirven {marea} o {raiz}.',
         goal: { kind: 'clash' },
         spell: 'splash',
         dummy: 'sparks',
@@ -937,7 +937,7 @@ export class Tutorial {
     const sent = intents.find((i): i is Extract<Intent, { kind: 'cast' }> => i.kind === 'cast');
     if (sent) this.lastCast = sent;
     const cast = this.lastCast;
-    // Un hechizo que se pierde (el Drenaje alcanza 7 m, el Grillete 8) no deja nada a la vista:
+    // Un hechizo que se pierde (el Drenaje alcanza 7 m, la Zarpa 6) no deja nada a la vista:
     // sin este aviso, quien lo lanza de lejos no sabe por qué no pasó nada.
     if (events.some((e) => e.type === 'fizzle' && e.wizardId === this.playerId)) {
       this.say('Muy lejos: acércate al muñeco');
@@ -1037,7 +1037,7 @@ export class Tutorial {
 
   /**
    * Si en este paso alcanzaste a un rival: un golpe (aunque lo ataje un escudo), una reacción,
-   * un estado nuevo o renovado que viene de ti, o un hechizo tuyo que lo tiene atado (Grillete).
+   * un estado nuevo o renovado que viene de ti, o un hechizo tuyo que lo tiene marcado (Drenaje, Pira).
    */
   private trackLanded(events: readonly GameEvent[], state: MatchState): boolean {
     const rival = (id: EntityId): boolean => id !== this.playerId;

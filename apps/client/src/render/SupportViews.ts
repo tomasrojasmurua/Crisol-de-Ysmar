@@ -1,4 +1,4 @@
-import type { Aura, Bubble, Wizard } from '@crisol/core';
+import type { Aura, Bubble, GameRules, Stream, Wizard } from '@crisol/core';
 import * as THREE from 'three';
 import type { Particles } from './Particles';
 import { elementColor, glow } from './palette';
@@ -65,6 +65,63 @@ export function updateBubble(
   shell.scale.set(0.95 * wobble, 1.15 / wobble, 0.95 * wobble);
   // Al final, parpadea.
   if (bubble.ticksLeft < 30) view.visible &&= Math.sin(time * 30) > -0.3;
+}
+
+// ---------- Chorro ----------
+
+/** Chorro: un haz de agua que sale del mago hacia donde mira, de largo `range`. */
+export function createStream(range: number): THREE.Object3D {
+  const group = new THREE.Group();
+  // El haz apunta a +z desde el mago: se gira entero hacia donde sale el agua.
+  const jet = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.55, 0.15, range, 14, 1, true)
+      .rotateX(Math.PI / 2)
+      .translate(0, 0, range / 2),
+    additive(glow(WATER, 1.5), 0.4),
+  );
+  jet.position.y = 1;
+  const core = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.22, 0.08, range, 10, 1, true)
+      .rotateX(Math.PI / 2)
+      .translate(0, 0, range / 2),
+    additive(glow(ICE, 1.8), 0.55),
+  );
+  core.position.y = 1;
+  group.add(jet, core);
+  group.userData.jet = jet;
+  return group;
+}
+
+export function updateStream(
+  view: THREE.Object3D,
+  stream: Stream,
+  pos: Position | undefined,
+  rules: GameRules,
+  particles: Particles,
+): void {
+  view.visible = pos !== undefined;
+  if (!pos) return;
+  view.position.set(pos.x, 0, pos.z);
+  view.rotation.y = Math.atan2(stream.dir.x, stream.dir.z);
+  const fade = Math.min(1, stream.ticksLeft / 6);
+  const jet = view.userData.jet as THREE.Mesh;
+  (jet.material as THREE.MeshBasicMaterial).opacity = 0.4 * fade;
+  const range = rules.spells.splash.range;
+  for (let i = 0; i < 3; i++) {
+    const d = Math.random() * range;
+    particles.emit({
+      x: pos.x + stream.dir.x * d + (Math.random() - 0.5) * 0.4,
+      y: 1 + (Math.random() - 0.5) * 0.4,
+      z: pos.z + stream.dir.z * d + (Math.random() - 0.5) * 0.4,
+      vx: stream.dir.x * 8,
+      vy: 0.5,
+      vz: stream.dir.z * 8,
+      color: glow(i === 0 ? ICE : WATER, 1.4 * fade),
+      life: 0.25,
+      size: 0.3,
+      gravity: 1,
+    });
+  }
 }
 
 // ---------- Inmolación y Ojo del huracán ----------

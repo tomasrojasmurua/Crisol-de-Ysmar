@@ -90,6 +90,7 @@ export const GAME_RULES: GameRules = {
     stunned: { ticks: 30 },
     // Respiro: 1,5 segundos tras un aturdir, sueño o congelado sin que entre otro.
     steadfast: { ticks: 45 },
+    streaming: { ticks: 27, moveMultiplier: 0.4 },
     // Instante: 1,5 segundos detenido en el tiempo.
     halted: { ticks: 45 },
     // Mil pasos: 1,5 segundos intocable.

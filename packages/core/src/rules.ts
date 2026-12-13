@@ -20,7 +20,7 @@ import type { SpellRules } from './spells/spellRules';
  * `grounded`), las marcas (`ashHunger`, `vengeful`), el ritmo (`kindled`, `forged`,
  * `overcharged`, `propelled`, `dewy`, `echoing`, `steering`) la Esencia (`harvesting`) y el
  * Cortocircuito armado (`primed`). `steadfast` es el respiro tras un control duro: no le
- * entra otro aturdir, sueño ni congelado.
+ * entra otro aturdir, sueño ni congelado. `streaming` es ir lento mientras sale tu Chorro.
  */
 export type StatusId =
   | 'burn'
@@ -90,7 +90,8 @@ export type StatusId =
   | 'steering'
   | 'harvesting'
   | 'primed'
-  | 'steadfast';
+  | 'steadfast'
+  | 'streaming';
 
 /** Todos los estados, en un orden fijo. */
 export const STATUS_IDS: readonly StatusId[] = [
@@ -162,6 +163,7 @@ export const STATUS_IDS: readonly StatusId[] = [
   'harvesting',
   'primed',
   'steadfast',
+  'streaming',
 ];
 
 /**
@@ -360,6 +362,8 @@ export interface GameRules {
     readonly stunned: { readonly ticks: number };
     /** Respiro: tras salir de un aturdir, sueño o congelado, no entra otro por un rato. */
     readonly steadfast: { readonly ticks: number };
+    /** Chorro: mientras sale el agua vas lento. */
+    readonly streaming: { readonly ticks: number; readonly moveMultiplier: number };
     /** Instante: detenido en el tiempo; no actúa, no recibe daño ni estados. */
     readonly halted: { readonly ticks: number };
     /** Mil pasos: no recibe daño ni estados dañinos. */

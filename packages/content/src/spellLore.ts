@@ -34,7 +34,7 @@ export const SPELL_LORE: Readonly<Partial<Record<SpellId, string>>> = {
   // Linaje de Umbra
   drain: 'Un hilo, como los de la Trama. Tirar de él es más fácil de lo que dicen.',
   blinding: 'Le quitamos al rival lo que más quiere: ver. Lo demás viene solo.',
-  shackle: 'Un grillete que no se ve hasta que intentas irte. Como casi todo en Ossel.',
+  shackle: 'Un garfio que no se ve hasta que ya te está trayendo. Como casi todo en Ossel.',
   // El resto, en la voz del maestro del primer elemento
   blink: 'Estás aquí y luego allá. En Velgar no le decimos magia: le decimos llegar tarde a nada.',
   geyser: 'El fondo de Hondamar hierve desde que los hilos se aflojaron. Antes era agua quieta.',
@@ -45,7 +45,7 @@ export const SPELL_LORE: Readonly<Partial<Record<SpellId, string>>> = {
   veil: 'El primer secreto de Ossel: nadie te ve si no quieres. El segundo no te lo voy a decir.',
   obsidian: 'Vidrio de volcán. Te protege, y cuando se rompe, alguien lo lamenta. Nunca tú.',
   wisp: 'Una llamita que sabe a quién odias. En Cenizal las criamos como mascotas.',
-  ignite: 'Todo lo que te hicieron vuelve de golpe. En Cenizal le decimos justicia.',
+  ignite: 'En Cenizal no se pide espacio: se abre. Lo que estaba cerca, ya no.',
   shadowStep: 'Aparecer detrás de alguien es de mala educación. Por eso me gusta.',
   current: 'El río de Hondamar lleva a los suyos y estorba a los demás. Como la memoria.',
   iceWall:

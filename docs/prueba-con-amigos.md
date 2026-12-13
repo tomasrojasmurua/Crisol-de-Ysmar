@@ -23,7 +23,7 @@ Unos 15 minutos. Si algo falla, basta con una captura y una línea de qué pasó
 - [ ] Capítulo "Apuntar", "Elegir la dirección": arrastrar desde ✦ lanza hacia donde arrastras.
 - [ ] "Hechizos de suelo": mantener ✦ un momento y arrastrar marca dónde cae el Meteoro
   (Brasa, Brasa, Brasa). Revisar que se sienta natural y que el dedo no tape la marca.
-- [ ] Capítulo "Defenderse", "Choque de tejidos": un Salpicón arrastrado hacia la Chispa la
+- [ ] Capítulo "Defenderse", "Choque de tejidos": un Chorro arrastrado hacia la Chispa la
   desarma. ¿El margen se siente justo o hay que apuntar demasiado fino?
 - [ ] Que ningún texto del tutorial tape los botones.
 
