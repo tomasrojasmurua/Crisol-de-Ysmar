@@ -69,14 +69,14 @@ describe('básicos', () => {
     expect(wizard(state, 1).pos.z).toBeCloseTo(rules.spells.step.distance);
   });
 
-  it('Salpicón moja y ralentiza a quien está delante, no a quien está detrás', () => {
+  it('el Chorro moja a quien está delante, no a quien está detrás', () => {
     const state = scene([
       { x: 0, z: 2 },
       { x: 0, z: -2 },
     ]);
-    run(state, 4, cast(['marea']));
-    expect(wizard(state, 2).statuses.slow).toBeDefined();
-    expect(wizard(state, 3).statuses.slow).toBeUndefined();
+    run(state, 8, cast(['marea']));
+    expect(wizard(state, 2).statuses.soaked).toBeDefined();
+    expect(wizard(state, 3).statuses.soaked).toBeUndefined();
   });
 
   it('Savia cura en el tiempo', () => {
@@ -252,16 +252,21 @@ describe('segunda tanda: Brasa', () => {
     expect(wizard(state, 2).hp).toBe(wizard(state, 2).maxHp);
   });
 
-  it('la Ignición devuelve una parte de lo que el rival recibió', () => {
-    const state = scene([{ x: 0, z: 5 }]);
+  it('el Estallido quema y aturde un instante a los rivales cerca', () => {
+    const state = scene([{ x: 0, z: 2 }]);
     run(state, 10, cast(['brasa', 'umbra']));
     const rival = wizard(state, 2);
-    // Mientras dura la marca, recibe 40 de otra fuente.
-    const before = rival.hp;
-    rival.damageTaken += 40;
-    rival.hp -= 40;
-    run(state, rules.spells.ignite.durationTicks);
-    expect(rival.hp).toBeCloseTo(before - 40 - 40 * rules.spells.ignite.fraction);
+    expect(rival.hp).toBeLessThan(rival.maxHp);
+    expect(rival.statuses.burn).toBeDefined();
+    expect(rival.statuses.stunned).toBeDefined();
+    run(state, rules.spells.ignite.stunTicks + 1);
+    expect(rival.statuses.stunned).toBeUndefined();
+  });
+
+  it('el Estallido no alcanza a quien está lejos', () => {
+    const state = scene([{ x: 0, z: 6 }]);
+    run(state, 10, cast(['brasa', 'umbra']));
+    expect(wizard(state, 2).hp).toBe(wizard(state, 2).maxHp);
   });
 });
 
@@ -286,13 +291,13 @@ describe('segunda tanda: Tormenta', () => {
     expect(state.spells.some((s) => s.kind === 'summon')).toBe(false);
   });
 
-  it('el Paso sombrío te deja detrás del rival y lo silencia', () => {
+  it('el Paso sombrío te deja detrás del rival y lo aturde', () => {
     const state = scene([{ x: 0, z: 5 }]);
     run(state, 10, cast(['tormenta', 'umbra']));
     const self = wizard(state, 1);
     const rival = wizard(state, 2);
     expect(self.pos.z).toBeGreaterThan(rival.pos.z);
-    expect(rival.statuses.silenced).toBeDefined();
+    expect(rival.statuses.stunned).toBeDefined();
     stepMatch(state, new Map([[2, [{ kind: 'weave', element: 'brasa' }]]]), rules);
     expect(rival.weave).toEqual([]);
   });
@@ -416,13 +421,18 @@ describe('segunda tanda: Umbra', () => {
     expect(wizard(state, 1).hp).toBe(wizard(state, 1).maxHp);
   });
 
-  it('el Grillete castiga al rival que se aleja', () => {
-    const state = scene([{ x: 0, z: 5 }]);
-    run(state, 10, cast(['umbra', 'raiz']));
-    const flee = new Map([[2, [{ kind: 'move', x: 0, z: 1 } as Intent]]]);
-    run(state, 40, [], rules, flee);
+  it('el Garfio arrastra al rival hacia ti', () => {
+    const state = scene([{ x: 0, z: 7 }]);
+    run(state, 30, cast(['umbra', 'raiz']));
     const rival = wizard(state, 2);
     expect(rival.hp).toBe(rival.maxHp - rules.spells.shackle.damage);
-    expect(rival.statuses.root).toBeDefined();
+    expect(rival.pos.z).toBeCloseTo(7 - rules.spells.shackle.pull, 1);
+  });
+
+  it('el Garfio no lo pasa de tu lado', () => {
+    const state = scene([{ x: 0, z: 3 }]);
+    run(state, 30, cast(['umbra', 'raiz']));
+    const rival = wizard(state, 2);
+    expect(rival.pos.z).toBeGreaterThan(2 * rules.wizard.radius);
   });
 });

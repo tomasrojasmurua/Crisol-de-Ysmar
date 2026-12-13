@@ -110,8 +110,7 @@ export const COMBOS: readonly Combo[] = [
     level: 1,
     needed: 2,
     steps: [s('vine'), s('splash')],
-    detail:
-      'La Liana te lleva al rival y lo enraíza; a quemarropa, el Salpicón lo deja lento para que no escape.',
+    detail: 'La Liana te lleva al rival y lo enraíza; a quemarropa, el Chorro lo moja y lo aleja.',
     tutorial: true,
   },
 
@@ -145,12 +144,12 @@ export const COMBOS: readonly Combo[] = [
   },
   {
     id: 'atado-y-a-salvo',
-    name: 'Atado y a salvo',
+    name: 'Gancho y estallido',
     level: 1,
     needed: 2,
-    steps: [s('shackle'), s('spring')],
+    steps: [s('shackle'), s('ignite')],
     detail:
-      'Con el Grillete puesto, el rival no puede alejarse sin quedar enraizado: te curas en tu Manantial mientras él decide.',
+      'El Garfio lo arrastra hasta ti y el Estallido lo quema y lo aturde a quemarropa: lo que estaba canalizando se pierde.',
   },
   {
     id: 'hilo-a-ciegas',
@@ -240,7 +239,7 @@ export const COMBOS: readonly Combo[] = [
     level: 2,
     needed: 2,
     steps: [s('shadowStep'), s('fireball')],
-    detail: 'Apareces a su espalda y queda silenciado 1,2 s: la Bola ígnea no falla.',
+    detail: 'Apareces a su espalda y queda aturdido 0,6 s: la Bola ígnea no falla.',
   },
   {
     id: 'olla-cerrada',
@@ -495,38 +494,38 @@ export const COMBOS: readonly Combo[] = [
     detail: 'Lo encuentras aunque se esconda en la jungla.',
   },
 
-  // ---------- Atar y castigar (Grillete: si se aleja más de 4 m, enraizado y 15) ----------
+  // ---------- Arrastrar al peligro (Garfio: lo trae 4 m hacia ti) ----------
   {
     id: 'atado-al-volcan',
-    name: 'Atado al volcán',
+    name: 'Arrastrado al volcán',
     level: 2,
     needed: 2,
     steps: [s('eruption'), s('shackle')],
-    detail: 'Las rocas caen a hasta 5 m del volcán: atado, no sale de ahí.',
+    detail: 'Las rocas caen a hasta 5 m del volcán: párate cerca y el Garfio lo trae adentro.',
   },
   {
     id: 'atado-a-la-tormenta',
-    name: 'Atado a la tormenta',
+    name: 'Arrastrado a la tormenta',
     level: 2,
     needed: 2,
     steps: [s('monsoon'), s('shackle')],
-    detail: 'La tormenta mide 6 m: atado al centro, se queda adentro.',
+    detail: 'La tormenta mide 6 m: desde adentro, el Garfio lo trae al centro.',
   },
   {
     id: 'orbe-y-cadena',
-    name: 'Orbe y cadena',
+    name: 'Orbe y gancho',
     level: 2,
     needed: 2,
     steps: [s('shackle'), s('erraticOrb')],
-    detail: 'Lo atas con el Grillete y le mandas el orbe encima: si se aparta, queda enraizado.',
+    detail: 'El Garfio lo arrastra hasta ti y el orbe le cae encima antes de que se aparte.',
   },
   {
     id: 'quieto-o-quemado',
-    name: 'Quieto o quemado',
+    name: 'Arrastrado bajo la lluvia',
     level: 2,
     needed: 2,
     steps: [s('fireRain'), s('shackle')],
-    detail: 'Moverse lo quema y alejarse lo enraíza.',
+    detail: 'Bajo la Lluvia de fuego moverse quema: el Garfio lo mueve 4 m aunque no quiera.',
   },
 
   // ---------- Ollas y trampas de terreno ----------
@@ -849,7 +848,6 @@ export interface ComboDetect {
 
 /**
  * Condiciones propias de algunos combos, que el detector revisa en la partida:
- * - `shackledOrb`: el rival tiene tu Grillete y tu Orbe errático lo está alcanzando.
  * - `sleepWhileStunned`: el rival se duerme estando aturdido (la Pesadilla no hace daño).
  * - `priorBigHit`: entre el primer paso y el último le hiciste un golpe de 40 o más (los 45 de
  *   la Venganza).
@@ -858,20 +856,17 @@ export interface ComboDetect {
  * - `sharedShield`: te pegan y la burbuja de tu aliado injertado absorbe su parte.
  * - `seedOnAlly`: la Semilla de fuego que explota la llevaba un aliado, no tú.
  * - `ringActive`: tu Anillo de zarzas sigue en pie y encierra a un rival.
- * - `shackleActive`: tu Grillete sigue atando a un rival.
  * - `twoAttackers`: dos rivales distintos te atacaron (aunque no te hicieran daño) desde poco antes
  *   del primer paso hasta el último.
  * - `selfShield`: tenías escudo cuando tu fuego lo alcanzó.
  */
 export type ComboCheck =
-  | 'shackledOrb'
   | 'sleepWhileStunned'
   | 'priorBigHit'
   | 'selfGain'
   | 'sharedShield'
   | 'seedOnAlly'
   | 'ringActive'
-  | 'shackleActive'
   | 'twoAttackers'
   | 'selfShield';
 
@@ -899,7 +894,6 @@ export const COMBO_DETECT: Readonly<Record<string, ComboDetect>> = {
   'por-los-aires': { status: 'airborne' },
   'caer-dormido': { status: 'asleep' },
   'sueno-tras-el-muro': { status: 'asleep' },
-  'punalada-ignea': { status: 'silenced' },
   'luz-en-la-pesadilla': { status: 'asleep' },
   'sueno-guiado': { status: 'asleep' },
   'rio-de-sangre': { trickle: true },
@@ -919,10 +913,10 @@ export const COMBO_DETECT: Readonly<Record<string, ComboDetect>> = {
   // Remata cuando te pegan y la burbuja de tu aliado absorbe su parte.
   'escudo-compartido': { finish: 'hit', check: 'sharedShield' },
   apagon: { finish: 'status', status: 'asleep', check: 'sleepWhileStunned' },
-  'orbe-y-cadena': { check: 'shackledOrb', trickle: true },
+  'orbe-y-cadena': { trickle: true },
   'aliado-bomba': { check: 'seedOnAlly' },
   'jaula-y-respiro': { finish: 'cast', check: 'ringActive' },
-  'atado-y-a-salvo': { finish: 'cast', check: 'shackleActive' },
+  'atado-y-a-salvo': { finish: 'status', status: 'stunned' },
   'escudo-y-hoguera': { check: 'selfShield', trickle: true },
   // Aguantar, devolver y escapar: cuentan si dos rivales distintos te estaban atacando, o si
   // tienes a uno encerrado en las zarzas.

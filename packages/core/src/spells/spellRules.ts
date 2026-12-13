@@ -7,8 +7,16 @@ export interface SpellRules {
   readonly spark: ProjectileSpell;
   /** Tormenta: desplazamiento corto. */
   readonly step: DashSpell;
-  /** Marea: cono de agua que ralentiza. */
-  readonly splash: ConeSpell;
+  /** Marea: chorro que sale mientras dura; empuja, moja y apaga lo de Brasa. */
+  readonly splash: ConeSpell & {
+    readonly durationTicks: number;
+    /** Cada cuánto pega y empuja. */
+    readonly intervalTicks: number;
+    /** Cuánto empuja cada pulso, en metros. */
+    readonly push: number;
+    /** Cuánto dura empapado quien lo recibe. */
+    readonly soakTicks: number;
+  };
   /** Raíz: curación en el tiempo (la cantidad la da el estado `regen`). */
   readonly sap: Record<string, never>;
   /** Umbra: golpe instantáneo que roba vida. */
@@ -50,6 +58,8 @@ export interface SpellRules {
   };
   /** Raíz → Raíz: muralla que corta el paso y los proyectiles de todos. */
   readonly rootWall: {
+    /** Cuánto queda por los aires el rival sobre el que brota (corta su canalización). */
+    readonly liftTicks: number;
     readonly distance: number;
     readonly halfLength: number;
     readonly thickness: number;
@@ -78,12 +88,11 @@ export interface SpellRules {
     readonly speed: number;
     readonly seekRange: number;
   };
-  /** Brasa → Umbra: marca que estalla con una parte del daño que el rival recibió mientras duró. */
+  /** Brasa → Umbra: estallido al instante a tu alrededor que quema y aturde un instante. */
   readonly ignite: {
-    readonly fraction: number;
-    readonly range: number;
-    readonly coneDot: number;
-    readonly durationTicks: number;
+    readonly damage: number;
+    readonly radius: number;
+    readonly stunTicks: number;
   };
   /** Tormenta → Marea: torbellino que frena a los rivales y desvía sus proyectiles. */
   readonly blizzard: AreaSpell & {
@@ -97,7 +106,7 @@ export interface SpellRules {
     readonly range: number;
     readonly intervalTicks: number;
   };
-  /** Tormenta → Umbra: apareces detrás del rival y lo silencias. */
+  /** Tormenta → Umbra: apareces detrás del rival y lo aturdes un instante. */
   readonly shadowStep: {
     readonly range: number;
     readonly coneDot: number;
@@ -105,6 +114,8 @@ export interface SpellRules {
     readonly behind: number;
     /** El golpe por la espalda al aparecer. */
     readonly damage: number;
+    /** Cuánto queda aturdido (corta lo que esté canalizando). */
+    readonly stunTicks: number;
   };
   /** Marea → Tormenta: un río que apura a los aliados a favor y empapa a los rivales. */
   readonly current: {
@@ -143,17 +154,20 @@ export interface SpellRules {
   /** Raíz → Umbra: nube que debilita a los rivales (los números están en el estado `weak`). */
   readonly spores: AreaSpell;
   /** Umbra → Tormenta: te vuelves invisible un momento y un doble corre por ti. */
-  readonly decoy: SummonSpell & { readonly veilTicks: number; readonly speed: number };
+  readonly decoy: SummonSpell & {
+    readonly veilTicks: number;
+    readonly speed: number;
+    /** Si un rival le pega, el doble estalla y lo deja ciego este tiempo. */
+    readonly blindTicks: number;
+  };
   /** Umbra → Marea: proyectil de sombra que ciega (los números están en el estado `blind`). */
   readonly blinding: ProjectileSpell;
-  /** Umbra → Raíz: ata al rival a su lugar; si se aleja, queda enraizado y recibe daño. */
-  readonly shackle: {
-    readonly range: number;
-    readonly coneDot: number;
-    readonly durationTicks: number;
-    readonly leash: number;
-    readonly damage: number;
-    readonly rootTicks: number;
+  /** Umbra → Raíz: gancho de sombra; si acierta, arrastra al rival hacia ti. */
+  readonly shackle: ProjectileSpell & {
+    /** Cuántos metros lo arrastra hacia ti. */
+    readonly pull: number;
+    /** Cuánto dura el arrastre. */
+    readonly pullTicks: number;
   };
 
   // Grandes hechizos (3 elementos), primera tanda.

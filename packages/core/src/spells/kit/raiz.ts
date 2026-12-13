@@ -6,6 +6,7 @@ import {
   add,
   clampToCircle,
   distance,
+  distanceToSegment,
   dot,
   perpendicular,
   scale,
@@ -43,13 +44,16 @@ export function castThornRush(ctx: CastContext): void {
 export function castRootWall(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
   const spell = rules.spells.rootWall;
+  const center = placedAt(ctx, spell.distance);
+  const along = perpendicular(ctx.aim);
+  liftAbove(ctx, center, along);
   state.spells.push({
     kind: 'wall',
     id: nextId(state),
     ownerId: caster.id,
     team: caster.team,
-    center: placedAt(ctx, spell.distance),
-    along: perpendicular(ctx.aim),
+    center,
+    along,
     halfLength: spell.halfLength,
     thickness: spell.thickness,
     solid: true,
@@ -58,6 +62,25 @@ export function castRootWall(ctx: CastContext): void {
     ticksLeft: spell.durationTicks,
     payload: payloadFor(ctx, 0),
   });
+}
+
+/**
+ * El rival sobre el que brota la muralla sale por los aires un instante y pierde lo que tejía o
+ * canalizaba (regla 10: Raíz también puede cortar).
+ */
+function liftAbove(ctx: CastContext, center: Vec2, along: Vec2): void {
+  const { state, caster, rules } = ctx;
+  const spell = rules.spells.rootWall;
+  const a = add(center, scale(along, -spell.halfLength));
+  const b = add(center, scale(along, spell.halfLength));
+  const reach = spell.thickness / 2 + rules.wizard.radius;
+  for (const wizard of state.wizards) {
+    if (wizard.team === caster.team || wizard.hp <= 0 || wizard.statuses.stasis) continue;
+    if (distanceToSegment(wizard.pos, a, b) > reach) continue;
+    applyStatus(state, wizard, 'airborne', caster.id, rules, spell.liftTicks);
+    wizard.channel = null;
+    wizard.leap = null;
+  }
 }
 
 /** Liana: se engancha al primer árbol, roca o rival en la línea y te lleva hasta ahí. */

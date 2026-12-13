@@ -55,8 +55,6 @@ const FINISH_WINDOW = Math.round(COMBO_TIMING.finishWindow * TICK_RATE);
 const BIG_HIT = 40;
 /** Cuánto antes del primer paso cuentan los ataques que recibiste (ver `twoAttackers`). */
 const ATTACK_LEAD = 3 * TICK_RATE;
-/** Hasta dónde se acepta que un golpe sea de los rayos del Orbe errático (dan a 4 m). */
-const ORB_REACH = 5;
 
 /** Combos de equipo con un paso del aliado: los pasos los ponen dos magos distintos. */
 const isTeamPlay = (combo: Combo): boolean => combo.steps.some((s) => s.ally);
@@ -252,8 +250,6 @@ export class ComboDetector {
       return false;
     }
     switch (detect.check) {
-      case 'shackledOrb':
-        return this.shackledOrb(pending.finisher, event.targetId, state);
       case 'seedOnAlly':
         // La Semilla la llevaba un aliado (no tú) y se gastó al explotar.
         return state.wizards.some(
@@ -275,9 +271,6 @@ export class ComboDetector {
     switch (pending.detect.check) {
       case 'selfGain':
         return me !== undefined && me.hp > (this.before.get(me.id)?.hp ?? me.hp);
-      case 'shackleActive':
-        // Tu Grillete sigue atando a un rival.
-        return state.spells.some((s) => s.kind === 'shackle' && s.ownerId === pending.finisher);
       case 'ringActive': {
         // Tu anillo sigue en pie y tiene a un rival adentro.
         const team = me?.team;
@@ -303,23 +296,6 @@ export class ComboDetector {
     let count = 0;
     for (const tick of this.attackedBy.values()) if (tick >= firstTick - ATTACK_LEAD) count++;
     return count >= 2;
-  }
-
-  /** El rival tiene tu Grillete y tu Orbe errático pasa a su lado. */
-  private shackledOrb(ownerId: EntityId, targetId: EntityId, state: MatchState): boolean {
-    const target = state.wizards.find((w) => w.id === targetId);
-    if (!target) return false;
-    const shackled = state.spells.some(
-      (s) => s.kind === 'shackle' && s.ownerId === ownerId && s.targetId === targetId,
-    );
-    const orbNear = state.spells.some(
-      (s) =>
-        s.kind === 'sweeper' &&
-        s.mode === 'orb' &&
-        s.ownerId === ownerId &&
-        Math.hypot(s.pos.x - target.pos.x, s.pos.z - target.pos.z) <= ORB_REACH,
-    );
-    return shackled && orbNear;
   }
 
   /**

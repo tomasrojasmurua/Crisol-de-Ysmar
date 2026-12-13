@@ -42,13 +42,12 @@ import {
   updateThornRing,
   updateTrap,
 } from './kit/greatUpdates';
+import { updateStream } from './kit/marea';
 import { deflectInBlizzard, hitArea } from './kit/shared';
 import { damageSummon, enemySummonAt, updateSummon } from './kit/summons';
 import {
   updateCurrent,
-  updateIgnite,
   updateObsidian,
-  updateShackle,
   updateTether,
   updateThornRush,
   updateZone,
@@ -96,14 +95,12 @@ function updateSpell(
       return updateSweeper(state, spell, rules);
     case 'thornRush':
       return updateThornRush(state, spell, rules);
+    case 'stream':
+      return updateStream(state, spell, rules);
     case 'tether':
       return updateTether(state, spell, rules);
     case 'obsidian':
       return updateObsidian(state, spell, rules);
-    case 'ignite':
-      return updateIgnite(state, spell);
-    case 'shackle':
-      return updateShackle(state, spell, rules);
     case 'pyre':
       return updatePyre(state, spell, rules);
     case 'drown':
@@ -187,7 +184,7 @@ function updateProjectile(
   const summon = pierce ? undefined : enemySummonAt(state, projectile.team, projectile.pos, radius);
   if (summon) {
     if (projectile.payload.blastRadius > 0) return impact(state, projectile, rules, false);
-    damageSummon(state, summon, projectile.payload.damage);
+    damageSummon(state, summon, projectile.payload.damage, { sourceId: projectile.ownerId, rules });
     return false;
   }
 
@@ -200,6 +197,7 @@ function updateProjectile(
       if (projectile.payload.blastRadius > 0) return impact(state, projectile, rules, false);
       if (projectile.trait === 'pull') pullCaster(state, projectile, wizard, rules);
       applyHit(state, wizard, projectile.ownerId, projectile.payload, rules);
+      if (projectile.trait === 'hook') hookVictim(state, projectile, wizard, rules);
       if (projectile.payload.spell === 'siphon')
         siphonHit(state, projectile.ownerId, wizard, rules);
       return false;
@@ -248,6 +246,34 @@ function pullCaster(
     from,
     to: caster.pos,
   });
+}
+
+/**
+ * Garfio: arrastra al rival hacia quien lo lanzó, sin pasarse de su lado. No corta lo que esté
+ * canalizando (empujar y arrastrar no cortan; aturdir sí).
+ */
+function hookVictim(
+  state: MatchState,
+  projectile: Projectile,
+  victim: Wizard,
+  rules: GameRules,
+): void {
+  if (victim.hp <= 0 || victim.statuses.stasis || victim.statuses.deepRooted) return;
+  const caster = wizardById(state, projectile.ownerId);
+  const spell = rules.spells.shackle;
+  const toward = caster
+    ? normalize(sub(caster.pos, victim.pos), scale(projectile.velocity, -1))
+    : normalize(scale(projectile.velocity, -1));
+  const room = caster
+    ? distance(caster.pos, victim.pos) - 2 * rules.wizard.radius - 0.4
+    : spell.pull;
+  const pull = Math.max(0, Math.min(spell.pull, room));
+  if (pull <= 0) return;
+  victim.leap = {
+    ticksLeft: spell.pullTicks,
+    step: scale(toward, pull / spell.pullTicks),
+    trail: null,
+  };
 }
 
 /** Un proyectil choca: si explota, daña en área; si no, solo se deshace contra el muro o el árbol. */

@@ -73,7 +73,7 @@ function clash(state: MatchState, a: Projectile, b: Projectile, gone: Set<Entity
 }
 
 /**
- * El área de un hechizo tuyo (el cono del Salpicón, una explosión, un golpe que cae) desarma lo
+ * El área de un hechizo tuyo (el Chorro, una explosión, un golpe que cae) desarma lo
  * rival opuesto que toca. A los proyectiles los alcanza también un poco antes de que lleguen. Con
  * tantos o más elementos lo deshace; con menos, lo debilita a la mitad. Lo demás (zonas, muros,
  * trampas…) lo resuelve `undoInArea`.
@@ -85,14 +85,16 @@ export function dismantleInArea(
   pos: Vec2,
   radius: number,
   rules: GameRules,
+  /** Lo que ya tocó antes este mismo hechizo (los pulsos del Chorro): no se vuelve a tocar. */
+  done: EntityId[] = [],
 ): Set<EntityId> {
   const gone = new Set<EntityId>();
   const first = weave[0];
   if (first === undefined) return gone;
-  const done: EntityId[] = [];
   const { margin, lookaheadTicks } = rules.interactions.clash;
   for (const projectile of state.spells) {
     if (projectile.kind !== 'projectile' || projectile.team === team || projectile.held) continue;
+    if (done.includes(projectile.id)) continue;
     const element = firstElement(projectile);
     if (element === undefined || !opposingOf(first).includes(element)) continue;
     // Donde está y por donde va a pasar en los próximos pasos.

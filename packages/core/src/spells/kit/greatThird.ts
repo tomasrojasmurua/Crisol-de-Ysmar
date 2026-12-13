@@ -135,13 +135,9 @@ export function castCrimsonMist(ctx: CastContext): void {
 export function castErasingRain(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
   delete caster.statuses.tracked;
-  // Las marcas que otros te pusieron (Pira, Ignición, Grillete, Ahogo) se lavan.
+  // Las marcas que otros te pusieron (Pira, Ahogo) se lavan.
   state.spells = state.spells.filter(
-    (s) =>
-      !(
-        (s.kind === 'pyre' || s.kind === 'ignite' || s.kind === 'shackle' || s.kind === 'drown') &&
-        s.targetId === caster.id
-      ),
+    (s) => !((s.kind === 'pyre' || s.kind === 'drown') && s.targetId === caster.id),
   );
   applyStatus(state, caster, 'unseen', caster.id, rules);
   state.events.push({ type: 'burst', spell: 'erasingRain', pos: caster.pos, radius: 1.5 });

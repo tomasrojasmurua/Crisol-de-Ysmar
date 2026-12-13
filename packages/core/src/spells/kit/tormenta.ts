@@ -135,7 +135,8 @@ export function castShadowStep(ctx: CastContext): void {
   });
   if (victim.statuses.stasis) return;
   hitTarget(state, caster.id, target, payloadFor(ctx, spell.damage), rules);
-  applyStatus(state, victim, 'silenced', caster.id, rules);
+  // Aturde corto: corta lo que esté tejiendo o canalizando (regla 10).
+  applyStatus(state, victim, 'stunned', caster.id, rules, spell.stunTicks);
   victim.channel = null;
   victim.weave = [];
 }

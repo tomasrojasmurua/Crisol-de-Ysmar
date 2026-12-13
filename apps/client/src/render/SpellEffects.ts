@@ -183,14 +183,17 @@ export function spellBurst(fx: EffectsView, particles: Particles, event: Burst):
       particles.burst(x, 1.1, z, glow(WISP_BLUE, 2), 20, 4, 0.4);
       break;
     case 'ignite':
-      // La brasa negra revienta: una llamarada alta sobre el rival.
-      fx.column(x, z, FIRE, 0.5, 0.5);
-      particles.burst(x, 1.3, z, glow(FIRE, 2.2), 50, 6, 0.5);
+      // Estallido: el mago revienta en llamas negras y rojas, en un anillo que corre hacia afuera.
+      fx.ring(x, z, FIRE, r, 0.35);
+      fx.ring(x, z, SHADOW, r * 0.7, 0.3);
+      fx.scorch(x, z, r * 1.4);
+      particles.burst(x, 1, z, glow(FIRE, 2.2), 60, 10, 0.45, 'spark');
+      particles.burst(x, 0.6, z, new THREE.Color('#2a1a14'), 20, 4, 0.8, 'smoke');
       break;
-    case 'shackle':
-      // La cadena se tensa y lo clava al suelo.
-      fx.ring(x, z, SHADOW, 1.6, 0.4);
-      particles.burst(x, 0.6, z, glow(SHADOW, 2), 30, 4, 0.4);
+    case 'decoy':
+      // El doble cae en el engaño y revienta en sombra que ciega.
+      fx.ring(x, z, SHADOW, r * 1.5, 0.4);
+      particles.burst(x, 1.1, z, glow(SHADOW, 2), 40, 5, 0.6, 'smoke');
       break;
     case 'mossGuardian':
       particles.burst(x, 0.8, z, glow(ROOT, 1.3), 10, 2.5, 0.3);

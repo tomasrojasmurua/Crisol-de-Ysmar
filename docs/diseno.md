@@ -226,7 +226,7 @@ Lo único que se desarma son **proyectiles** rivales en el aire (Chispa, Bola de
 Llama negra, Cometa negro, Ácido, Sifón). Lo que cae del cielo, como el Meteoro, se esquiva
 moviéndose. Los desarma cualquier hechizo tuyo cuyo **primer elemento sea opuesto** al suyo en el
 pentágono y que lo **toque**: otro proyectil, o el área de un cono o una explosión al lanzarse
-(un Salpicón hacia la Chispa que viene). Un cono o una explosión alcanza también al proyectil
+(un Chorro hacia la Chispa que viene). Un cono o una explosión alcanza también al proyectil
 que va a pasar por su área en los próximos 0,2 s (`clash.lookaheadTicks`): la Chispa vuela tan
 rápido que sin esto habría que acertar a una ventana de dos cuadros. Iguales o vecinos se cruzan
 sin chocar.

@@ -33,7 +33,7 @@ describe('la mejor jugada en pantalla', () => {
       tag: null,
       facts: ['1.240 de daño', '2 derribos', 'a 2 rivales', '1 reacción', 'en 2,5 s'],
     });
-    expect(view.spells.map((s) => s.name)).toEqual(['Salpicón', 'Rayo en cadena']);
+    expect(view.spells.map((s) => s.name)).toEqual(['Chorro', 'Rayo en cadena']);
   });
 
   it('un golpe solo no dice cuánto duró, y la tuya dice "Tú"', () => {

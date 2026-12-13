@@ -1,4 +1,4 @@
-import type { Current, GameRules, Ignite, Shackle, Wall, Wizard, Zone } from '@crisol/core';
+import type { Current, GameRules, Wall, Wizard, Zone } from '@crisol/core';
 import * as THREE from 'three';
 import { shared } from './dispose';
 import type { Particles } from './Particles';
@@ -17,10 +17,6 @@ const discGeometry = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
 const ringGeometry = new THREE.RingGeometry(0.9, 1, 56).rotateX(-Math.PI / 2);
 const iceBlockGeometry = new THREE.BoxGeometry(0.9, 1, 0.8);
 const shellGeometry = new THREE.IcosahedronGeometry(1, 1);
-const chainGeometry = new THREE.CylinderGeometry(0.06, 0.06, 1, 5, 1, true)
-  .translate(0, 0.5, 0)
-  .rotateX(Math.PI / 2);
-const stakeGeometry = new THREE.ConeGeometry(0.18, 0.9, 5).rotateX(Math.PI);
 
 function additive(color: THREE.Color, opacity: number): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({
@@ -398,7 +394,7 @@ export function updateIceWall(view: THREE.Object3D, wall: Wall, particles: Parti
   }
 }
 
-// ---------- Obsidiana, Ignición y Grillete ----------
+// ---------- Obsidiana ----------
 
 /** Obsidiana: placas negras alrededor del mago, con grietas que brillan más cuanto más daño atajan. */
 export function createObsidian(): THREE.Object3D {
@@ -448,107 +444,7 @@ export function updateObsidian(
   }
 }
 
-/** Ignición: una brasa negra que late sobre el pecho del rival y crece hasta estallar. */
-export function createIgnite(): THREE.Object3D {
-  const group = new THREE.Group();
-  const core = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.22, 0),
-    new THREE.MeshBasicMaterial({ color: '#1a0d08' }),
-  );
-  const halo = new THREE.Mesh(
-    new THREE.SphereGeometry(0.4, 16, 12),
-    additive(glow(FIRE, 1.4), 0.35),
-  );
-  group.add(core, halo);
-  group.userData.core = core;
-  group.userData.halo = halo;
-  return group;
-}
-
-export function updateIgnite(
-  view: THREE.Object3D,
-  ignite: Ignite,
-  pos: Position | undefined,
-  time: number,
-  particles: Particles,
-): void {
-  view.visible = pos !== undefined;
-  if (!pos) return;
-  const progress = 1 - ignite.ticksLeft / ignite.durationTicks;
-  view.position.set(pos.x, 1.35, pos.z);
-  const beat = 1 + 0.25 * Math.sin(time * (6 + progress * 18));
-  (view.userData.core as THREE.Mesh).rotation.y = time * 3;
-  (view.userData.core as THREE.Mesh).scale.setScalar((0.8 + progress * 1.2) * beat);
-  const halo = view.userData.halo as THREE.Mesh;
-  halo.scale.setScalar((0.8 + progress * 1.6) * beat);
-  (halo.material as THREE.MeshBasicMaterial).opacity = 0.2 + progress * 0.5;
-  if (Math.random() < 0.3 + progress) {
-    particles.emit({
-      x: pos.x + (Math.random() - 0.5) * 0.5,
-      y: 1.35 + (Math.random() - 0.5) * 0.5,
-      z: pos.z + (Math.random() - 0.5) * 0.5,
-      vy: 1,
-      color: glow(FIRE, 1.2 + progress),
-      life: 0.4,
-      size: 0.25,
-    });
-  }
-}
-
-/** Grillete: una estaca clavada donde quedó atado y una cadena violeta que se tensa. */
-export function createShackle(shackle: Shackle): THREE.Object3D {
-  const group = new THREE.Group();
-  const stake = new THREE.Mesh(
-    stakeGeometry,
-    new THREE.MeshStandardMaterial({
-      color: '#2a1f35',
-      emissive: SHADOW,
-      emissiveIntensity: 0.6,
-      flatShading: true,
-    }),
-  );
-  stake.position.set(shackle.anchor.x, 0.35, shackle.anchor.z);
-  const ring = new THREE.Mesh(ringGeometry, additive(glow(SHADOW, 1.5), 0.45));
-  ring.position.set(shackle.anchor.x, 0.05, shackle.anchor.z);
-  const chain = new THREE.Mesh(chainGeometry, additive(glow(SHADOW, 2.2), 0.85));
-  group.add(stake, ring, chain);
-  group.userData.ring = ring;
-  group.userData.chain = chain;
-  return group;
-}
-
-export function updateShackle(
-  view: THREE.Object3D,
-  shackle: Shackle,
-  pos: Position | undefined,
-  rules: GameRules,
-  time: number,
-): void {
-  const chain = view.userData.chain as THREE.Mesh;
-  const ring = view.userData.ring as THREE.Mesh;
-  const leash = rules.spells.shackle.leash;
-  ring.scale.setScalar(leash);
-  ring.rotation.y = time * 0.5;
-  chain.visible = pos !== undefined;
-  if (!pos) return;
-  const start = new THREE.Vector3(shackle.anchor.x, 0.5, shackle.anchor.z);
-  const end = new THREE.Vector3(pos.x, 1, pos.z);
-  chain.position.copy(start);
-  chain.lookAt(end);
-  const tension = Math.min(1, start.distanceTo(end) / leash);
-  const width = 1 + tension * 1.5 + 0.3 * Math.sin(time * 10);
-  chain.scale.set(width, width, Math.max(0.01, start.distanceTo(end)));
-  (chain.material as THREE.MeshBasicMaterial).opacity = 0.4 + tension * 0.6;
-  (ring.material as THREE.MeshBasicMaterial).opacity = 0.2 + tension * 0.5;
-}
-
 // Compartidas por todas las vistas de este archivo: no se liberan al quitar una.
-for (const resource of [
-  discGeometry,
-  ringGeometry,
-  iceBlockGeometry,
-  shellGeometry,
-  chainGeometry,
-  stakeGeometry,
-])
+for (const resource of [discGeometry, ringGeometry, iceBlockGeometry, shellGeometry]) {
   shared(resource);
+}

@@ -67,25 +67,8 @@ export function castBlinding(ctx: CastContext): void {
   launch(ctx, spell, payloadFor(ctx, spell.damage, ['blind']));
 }
 
-/** Grillete: ata al rival a donde está; si se aleja demasiado, queda enraizado y recibe daño. */
+/** Garfio: un gancho de sombra; si acierta, arrastra al rival 4 m hacia ti. */
 export function castShackle(ctx: CastContext): void {
-  const { state, caster, rules } = ctx;
-  const spell = rules.spells.shackle;
-  const target = targetInCone(state, caster, ctx.aim, spell.range, spell.coneDot, rules);
-  if (target?.kind !== 'wizard') {
-    state.events.push({ type: 'fizzle', wizardId: caster.id });
-    return;
-  }
-  const victim = target.wizard;
-  state.spells = state.spells.filter((s) => !(s.kind === 'shackle' && s.targetId === victim.id));
-  state.spells.push({
-    kind: 'shackle',
-    id: nextId(state),
-    ownerId: caster.id,
-    team: caster.team,
-    targetId: victim.id,
-    anchor: victim.pos,
-    ticksLeft: spell.durationTicks,
-    payload: payloadFor(ctx, spell.damage),
-  });
+  const spell = ctx.rules.spells.shackle;
+  launch(ctx, spell, payloadFor(ctx, spell.damage), 'hook');
 }

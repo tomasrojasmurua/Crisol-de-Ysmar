@@ -39,18 +39,21 @@ import {
   createAreaZone,
   createCurrent,
   createIceWall,
-  createIgnite,
   createObsidian,
-  createShackle,
   updateAreaZone,
   updateCurrent,
   updateIceWall,
-  updateIgnite,
   updateObsidian,
-  updateShackle,
 } from './SpellScenery';
 import { createSummon, updateSummon } from './SummonViews';
-import { createAura, createBubble, updateAura, updateBubble } from './SupportViews';
+import {
+  createAura,
+  createBubble,
+  createStream,
+  updateAura,
+  updateBubble,
+  updateStream,
+} from './SupportViews';
 import { TeamRings } from './TeamRings';
 import { Trails } from './Trails';
 import { projectileHead, TRAIL_ORDER } from './vfxTextures';
@@ -198,10 +201,8 @@ export class SpellViews {
         return createTether();
       case 'obsidian':
         return createObsidian();
-      case 'ignite':
-        return createIgnite();
-      case 'shackle':
-        return createShackle(spell);
+      case 'stream':
+        return createStream(this.rules.spells.splash.range);
       case 'summon':
         return isDouble(spell) ? this.createDecoy(spell) : createSummon(spell);
       case 'thornRush':
@@ -375,11 +376,8 @@ export class SpellViews {
           particles,
         );
         return;
-      case 'ignite':
-        updateIgnite(view, spell, world.wizardPos(spell.targetId), time, particles);
-        return;
-      case 'shackle':
-        updateShackle(view, spell, world.wizardPos(spell.targetId), this.rules, time);
+      case 'stream':
+        updateStream(view, spell, world.wizardPos(spell.ownerId), this.rules, particles);
         return;
       case 'summon':
         if (isDouble(spell)) this.updateDecoy(spell, world);

@@ -107,7 +107,7 @@ describe('counsel', () => {
   it('si ganaste, propone una sinergia con lo que llevas, en la casilla libre', () => {
     const c = counsel(input({ outcome: 'win', known: [W.spark, W.step, W.splash] }));
     expect(c?.kind).toBe('synergy');
-    expect(c?.line).toBe('“Chispa” y “Salpicón” hacen “Vapor”');
+    expect(c?.line).toBe('“Chispa” y “Chorro” hacen “Vapor”');
     expect(c?.trial).toEqual({ weave: weaveKey(W.splash), moment: 'finish' });
   });
 
@@ -135,7 +135,7 @@ describe('counsel', () => {
     const c = counsel(
       input({ outcome: 'win', known: [W.spark, W.step, W.splash], discovered: () => false }),
     );
-    expect(c?.line).toBe('“Chispa” esconde algo con “Salpicón”');
+    expect(c?.line).toBe('“Chispa” esconde algo con “Chorro”');
     expect(c?.why).not.toContain('Vapor');
     expect(c?.combo).toBeUndefined();
   });
@@ -244,7 +244,7 @@ describe('counsel', () => {
     const read = { taken: 200, dodgeable: 120 };
     const lesson = counsel(input({ known, teach: true, discovered: () => false }, read));
     expect(lesson?.kind).toBe('synergy');
-    expect(lesson?.line).toBe('“Chispa” esconde algo con “Salpicón”');
+    expect(lesson?.line).toBe('“Chispa” esconde algo con “Chorro”');
     // Si ya la conoces, no es nueva: va lo de siempre.
     const known2 = counsel(input({ known, teach: true, discovered: () => true }, read));
     expect(known2?.kind).toBe('use');
