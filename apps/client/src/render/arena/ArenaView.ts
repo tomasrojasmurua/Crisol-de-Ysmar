@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Particles } from '../Particles';
 import { elementColor } from '../palette';
 import { Ambience } from './Ambience';
+import { createFireLights, type FireLights } from './fireLight';
 import {
   FLOOR_IMAGE_SIZE,
   type GroundBake,
@@ -45,7 +46,6 @@ const WALL_LENGTH = 3.6;
 const SHADOW_EXTENT = 24;
 
 interface Brazier {
-  readonly flame: THREE.Sprite;
   readonly color: THREE.Color;
   readonly position: THREE.Vector3;
   readonly phase: number;
@@ -59,6 +59,7 @@ interface Brazier {
 export class ArenaView {
   readonly scene = new THREE.Scene();
   private readonly braziers: Brazier[] = [];
+  private fires: FireLights | null = null;
   /**
    * Las luces de los braseros: solo dos, puestas en los dos más cercanos a quien juega. Cada
    * luz encarece el sombreado de todo lo que se ve, y antes había cinco siempre encendidas.
@@ -327,10 +328,10 @@ export class ArenaView {
     // El círculo rúnico gira muy lento: la arena se siente viva sin distraer.
     this.rune.rotation.z = timeSeconds * 0.02;
     this.ambience?.update(timeSeconds);
+    this.fires?.update(timeSeconds);
     for (const brazier of this.wild ? [] : this.braziers) {
       const flicker =
         0.85 + 0.1 * Math.sin(timeSeconds * 11 + brazier.phase) + 0.05 * Math.sin(timeSeconds * 23);
-      brazier.flame.scale.set(1.3 * flicker, 1.9 * flicker, 1);
       const slot = this.lightOwners.indexOf(brazier);
       const light = slot >= 0 ? this.brazierLights[slot] : undefined;
       if (light) light.intensity = 7 * flicker;
@@ -366,7 +367,6 @@ export class ArenaView {
   }
 
   private createBraziers(): void {
-    const glow = createGlowTexture();
     const bowlGeometry = new THREE.CylinderGeometry(0.5, 0.28, 0.36, 12, 1, true);
     const bowlMaterial = new THREE.MeshStandardMaterial({
       color: '#2a2622',
@@ -407,20 +407,19 @@ export class ArenaView {
       pedestals.setMatrixAt(i, matrix.makeTranslation(brazier.x, 0, brazier.z));
       bowls.setMatrixAt(i, matrix.makeTranslation(position.x, position.y, position.z));
 
-      const flame = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: glow,
-          color: color.clone().multiplyScalar(2.2),
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          transparent: true,
-        }),
-      );
-      flame.position.copy(position).add(new THREE.Vector3(0, 0.55, 0));
-      this.plaza.add(flame);
-
-      this.braziers.push({ flame, color, position, phase: i * 1.7 });
+      this.braziers.push({ color, position, phase: i * 1.7 });
     });
+    // Las llamas de los diez braseros, en una sola malla (antes, diez bolas de luz).
+    this.fires = createFireLights(
+      this.braziers.map((brazier) => ({
+        position: brazier.position.clone().add(new THREE.Vector3(0, 0.12, 0)),
+        color: brazier.color,
+        width: 0.95,
+        height: 1.45,
+        halo: 2.6,
+      })),
+    );
+    this.plaza.add(this.fires.mesh);
     for (let i = 0; i < 2; i++) {
       const light = new THREE.PointLight('#ffffff', 0, 14, 1.6);
       this.scene.add(light);

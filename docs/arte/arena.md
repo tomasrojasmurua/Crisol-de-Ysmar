@@ -170,3 +170,14 @@ velo. Ahora se abre un círculo limpio en la pantalla alrededor del mago (mismo 
 o lejos el árbol), solo con lo que está delante de él: adentro no queda nada y el borde se trama
 con un patrón ordenado de 4×4. Las sombras no cambian. Costo: cero (mismo sombreador, unas
 cuentas más por vértice). Para revisarlo: vista `bajo-arbol` en `prueba-arena.html`.
+
+## Fuego de braseros y faroles
+
+Las llamas de los braseros eran diez sprites redondos (diez llamadas) que se leían como bolas de
+luz. Ahora `fireLight.ts` dibuja todos los fuegos de una vez: cada uno es una llama hecha con
+ruido que sube (lenguas en la punta, centro más claro abajo, color del elemento en el borde),
+más un halo suave. Los faroles del kit v2 se encienden igual: una llamita cálida en la cámara
+de piedra, su halo y un charco de luz en las losas. Ninguna luz real nueva: las dos luces de
+brasero siguen siendo las únicas.
+
+Medido (jungla, vista del jugador, Alta): 196 llamadas (eran 204) y los mismos triángulos.
