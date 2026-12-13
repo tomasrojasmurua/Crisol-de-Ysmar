@@ -1,5 +1,5 @@
 import type { Outcome } from '../ui/ResultScreen';
-import type { MatchRead } from './MatchReading';
+import { type MatchRead, READ_EXTRAS } from './MatchReading';
 import type { Counsel } from './mentorAdvice';
 
 /**
@@ -103,7 +103,10 @@ function load(): { matches: RememberedMatch[]; counsel: Counsel | null } {
           typeof (m as RememberedMatch).read?.taken === 'number' &&
           typeof (m as RememberedMatch).read?.byJob === 'object',
       )
-      .slice(-REMEMBERED_MATCHES);
+      .slice(-REMEMBERED_MATCHES)
+      // Las partidas guardadas antes de que el maestro mirara el daño hecho, los escudos y las
+      // seguidillas traen ceros ahí.
+      .map((m) => ({ ...m, read: { ...READ_EXTRAS, ...m.read } }));
     return { matches, counsel };
   } catch {
     return { matches: [], counsel: null };

@@ -27,6 +27,7 @@ export {
   randomLook,
 } from './appearance';
 export { BOT_COMBOS } from './botCombos';
+export { BOT_STYLES } from './botStyles';
 export { BOT_LEVEL_NAMES, BOT_PROFILES } from './bots';
 export { BOT_TASTE } from './botTaste';
 export {

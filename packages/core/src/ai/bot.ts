@@ -102,6 +102,35 @@ export interface BotProfile {
    * pendiente en la Historia); después, contra el rival de siempre.
    */
   readonly focus?: EntityId;
+  /**
+   * Los estilos de juego entre los que elige uno al empezar la partida (con su propia semilla):
+   * cada uno le da más gusto por ciertos hechizos, así dos partidas contra la IA no se juegan
+   * con los mismos cinco hechizos. Con `spellbook` no se usa (se mide el set tal cual).
+   */
+  readonly styles?: readonly BotStyle[];
+  /**
+   * Cuánto pesa un hechizo por cada vez que ya lo lanzó en la partida (1: no le importa). Más
+   * suave que `repeatPenalty`, que mira solo los últimos: este lo empuja a usar todo lo que sabe.
+   */
+  readonly wear?: number;
+  /**
+   * De las `lookahead` opciones que prueba, cuántas saca a la suerte (según su peso) de entre las
+   * que no quedaron arriba. 0 prueba siempre las de más peso.
+   */
+  readonly explore?: number;
+  /**
+   * Cuánto más esquiva un proyectil que el rival ya le lanzó varias veces en la partida (se suma
+   * a `dodgeProjectiles`, entera desde la quinta vez). Así una persona que repite siempre lo
+   * mismo ve que deja de entrar, como pasaría con otra persona.
+   */
+  readonly readHabits?: number;
+}
+
+/** Un estilo de juego de la IA: qué hechizos le gustan más (1 si no se dice). */
+export interface BotStyle {
+  /** Cómo se llama, en español (para el simulador y las pruebas). */
+  readonly name: string;
+  readonly likes: Readonly<Partial<Record<SpellId, number>>>;
 }
 
 /** Un bot de nivel medio, para pruebas y para quien no elige dificultad. */
@@ -154,6 +183,12 @@ export class BotController implements Controller {
   /** Las opciones que está probando, una por paso, antes de decidir (ver `lookahead`). */
   private trial: Trial | null = null;
   private readonly recent: string[] = [];
+  /** Cuántas veces lanzó cada hechizo en la partida (por su tejido), para no gastar siempre lo mismo. */
+  private readonly uses = new Map<string, number>();
+  /** Cuántas veces le vio lanzar cada hechizo a cada rival (por mago y hechizo). */
+  private readonly habits = new Map<string, number>();
+  /** El estilo con que juega esta partida (null: sin estilo). */
+  readonly style: BotStyle | null;
 
   constructor(
     seed: number,
@@ -162,6 +197,8 @@ export class BotController implements Controller {
   ) {
     this.rng = new SeededRng(seed);
     this.nav = new Navigator(rules);
+    const styles = profile.spellbook ? [] : (profile.styles ?? []);
+    this.style = styles.length > 0 ? (styles[this.rng.int(0, styles.length - 1)] ?? null) : null;
   }
 
   intentsFor(state: Readonly<MatchState>, self: Readonly<Wizard>): readonly Intent[] {
@@ -171,8 +208,12 @@ export class BotController implements Controller {
       return [];
     }
     for (const event of state.events) {
-      if (event.type === 'release' && event.wizardId === self.id) {
+      if (event.type !== 'release') continue;
+      if (event.wizardId === self.id) {
         this.lastCast = { spell: event.spell, tick: state.tick };
+      } else if ((this.profile.readHabits ?? 0) > 0) {
+        const key = `${event.wizardId}:${event.spell}`;
+        this.habits.set(key, (this.habits.get(key) ?? 0) + 1);
       }
     }
     const seen =
@@ -411,7 +452,7 @@ export class BotController implements Controller {
     let move: Vec2 = { x: 0, z: 0 };
     for (const projectile of incomingProjectiles(state, self)) {
       if (!this.noticed(state, projectile.id)) continue;
-      if (!this.decide(projectile.id, this.profile.dodgeProjectiles)) continue;
+      if (!this.decide(projectile.id, this.dodgeChance(projectile))) continue;
       const side = perpendicular(normalize(projectile.velocity));
       const away = dot(side, sub(self.pos, projectile.pos)) >= 0 ? 1 : -1;
       move = add(move, scale(side, 2 * away));
@@ -430,6 +471,15 @@ export class BotController implements Controller {
       }
     }
     return move;
+  }
+
+  /** Cuánto esquiva este proyectil: más si el rival ya lo lanzó varias veces (`readHabits`). */
+  private dodgeChance(projectile: Projectile): number {
+    const base = this.profile.dodgeProjectiles;
+    const read = this.profile.readHabits ?? 0;
+    if (read <= 0) return base;
+    const times = this.habits.get(`${projectile.ownerId}:${projectile.payload.spell}`) ?? 0;
+    return Math.min(HABIT_CAP, base + read * Math.min(1, Math.max(0, times - 1) / HABIT_TIMES));
   }
 
   /** Si ya pasó su tiempo de reacción desde que vio esta amenaza por primera vez. */
@@ -466,8 +516,10 @@ export class BotController implements Controller {
 
   /** Anota el hechizo elegido, para que pese menos si lo quiere repetir enseguida. */
   private remember(plan: Plan): Plan {
-    this.recent.push(plan.elements.join('>'));
+    const key = plan.elements.join('>');
+    this.recent.push(key);
     if (this.recent.length > RECENT_PLANS) this.recent.shift();
+    this.uses.set(key, (this.uses.get(key) ?? 0) + 1);
     return plan;
   }
 
@@ -646,7 +698,7 @@ export class BotController implements Controller {
     return { elements: [...last.elements], aimMode: last.aimMode };
   }
 
-  /** Cuánto pesa una opción: su peso pensado, el gusto y no repetirse. */
+  /** Cuánto pesa una opción: su peso pensado, el gusto, el estilo y no repetirse. */
   private weightOf(option: Plan & { readonly weight: number }): number {
     // Lo que usó hace poco pesa menos: así no repite el mismo hechizo una y otra vez.
     const key = option.elements.join('>');
@@ -654,7 +706,9 @@ export class BotController implements Controller {
     // Con un set cerrado (los linajes, el valor de un hechizo) no hay gusto: se mide el set.
     const spell = this.profile.spellbook ? null : spellOf(option.elements);
     const taste = spell === null ? 1 : (this.profile.taste?.[spell] ?? 1);
-    return option.weight * taste * this.profile.repeatPenalty ** times;
+    const style = spell === null ? 1 : (this.style?.likes[spell] ?? 1);
+    const wear = (this.profile.wear ?? 1) ** (this.uses.get(key) ?? 0);
+    return option.weight * taste * style * wear * this.profile.repeatPenalty ** times;
   }
 
   /**
@@ -671,15 +725,34 @@ export class BotController implements Controller {
     limit: number,
   ): Trial {
     const seen = new Set<string>();
-    const ranked = [...options]
+    const sorted = [...options]
       .sort((a, b) => this.weightOf(b) - this.weightOf(a))
       .filter((o) => {
         const key = o.elements.join('>');
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
-      })
-      .slice(0, this.profile.lookahead ?? 0);
+      });
+    // Las mejores según las reglas, y `explore` de ellas sacadas a la suerte (por su peso) de
+    // entre las que siguen: así prueba también lo que casi nunca queda arriba, y lo usa solo si
+    // en la copia le resulta.
+    const slots = this.profile.lookahead ?? 0;
+    const wild = Math.min(this.profile.explore ?? 0, Math.max(0, slots - 1));
+    const ranked = sorted.slice(0, slots - wild);
+    const rest = sorted.slice(slots - wild);
+    for (let i = 0; i < wild && rest.length > 0; i++) {
+      const total = rest.reduce((sum, o) => sum + this.weightOf(o), 0);
+      let roll = this.rng.next() * total;
+      let at = rest.length - 1;
+      for (const [i, o] of rest.entries()) {
+        roll -= this.weightOf(o);
+        if (roll <= 0) {
+          at = i;
+          break;
+        }
+      }
+      ranked.push(...rest.splice(at, 1));
+    }
     // Las reglas a mano solo desempatan: entre dos parecidas, la que ellas prefieren.
     const top = Math.max(...ranked.map((o) => this.weightOf(o)), 1e-6);
     const prior = (weight: number): number =>
@@ -870,6 +943,10 @@ interface Trial {
 const ROLLOUTS_PER_TICK = 1;
 /** Cuántos puntos de vida vale lo que prefieren las reglas: por cada vez que pesa e veces más. */
 const TASTE_IN_SCORE = 4;
+/** Desde cuántas veces más que la primera un hábito del rival se lee entero. */
+const HABIT_TIMES = 4;
+/** Nadie esquiva todo: ni leyendo al rival pasa de esto. */
+const HABIT_CAP = 0.95;
 /** Hasta cuánto después de un hechizo se prueba la combinación que le sigue: 3 s. */
 const COMBO_WINDOW_TICKS = 90;
 const rolloutBudget = new WeakMap<object, { tick: number; used: number }>();

@@ -1,8 +1,8 @@
-import { GAME_RULES, weaveKey } from '@crisol/content';
+import { COMBOS, GAME_RULES, weaveKey } from '@crisol/content';
 import { SPELL_WEAVES, TICK_RATE, type Weave } from '@crisol/core';
 import { describe, expect, it } from 'vitest';
 import type { Plan } from './BattlePlan';
-import type { MatchRead } from './MatchReading';
+import { type MatchRead, READ_EXTRAS } from './MatchReading';
 import { type CounselInput, counsel } from './mentorAdvice';
 
 const W = SPELL_WEAVES;
@@ -29,6 +29,7 @@ const quiet: MatchRead = {
   outOfReach: 0,
   campsMine: 0,
   campsRival: 0,
+  ...READ_EXTRAS,
 };
 
 const input = (over: Partial<CounselInput> = {}, read: Partial<MatchRead> = {}): CounselInput => ({
@@ -143,5 +144,109 @@ describe('counsel', () => {
     const c = counsel(input({}, { campsRival: 3 }));
     expect(c?.line).toBe('Gánale los campamentos');
     expect(c?.why).toContain('%');
+  });
+  describe('con los datos de la partida', () => {
+    const many = (pairs: [Weave, number][]) => new Map(pairs.map(([w, n]) => [w.join('>'), n]));
+
+    it('perdiste el intercambio sin ponerte escudo: te dice cuál y cuándo', () => {
+      const c = counsel(
+        input(
+          { known: [W.spark, W.step, W.obsidian] },
+          { taken: 220, dealt: 90, byJob: { strike: 220 } },
+        ),
+      );
+      expect(c?.line).toBe('Ponte “Obsidiana” cuando te apunten');
+      expect(c?.saw).toBe('Recibiste 220 de daño e hiciste 90, sin ponerte escudo ni una vez.');
+      expect(c?.todo).toContain('[[brasa-marea]]');
+      expect(c?.spell).toBe(weaveKey(W.obsidian));
+    });
+
+    it('sin conocer ningún escudo, no lo pide', () => {
+      const c = counsel(input({}, { taken: 220, dealt: 90 }));
+      expect(c?.key ?? '').not.toMatch(/guard/);
+    });
+
+    it('te faltó daño: pocos hechizos para pegar y menos daño que el que recibiste', () => {
+      const casts = many([
+        [W.step, 9],
+        [W.spark, 3],
+      ]);
+      const c = counsel(input({ casts }, { taken: 240, dealt: 80 }));
+      expect(c?.line).toBe('Te faltó meter daño');
+      expect(c?.saw).toBe(
+        'Hiciste 80 de daño y recibiste 240. Solo 3 de tus 12 hechizos fueron para pegar.',
+      );
+      expect(c?.todo).toContain('“Chispa” ([[brasa]])');
+    });
+
+    it('escudos al aire: cuántos puso y cuántos no atajaron nada', () => {
+      const c = counsel(
+        input({ outcome: 'win' }, { taken: 40, dealt: 200, guards: 6, guardsWasted: 5 }),
+      );
+      expect(c?.line).toBe('Tu escudo se gasta al aire');
+      expect(c?.saw).toBe('Te protegiste 6 veces y 5 no atajaron ningún golpe.');
+    });
+
+    it('defiende de más: los escudos son buena parte de lo que lanzó y no ganó el intercambio', () => {
+      const casts = many([
+        [W.obsidian, 6],
+        [W.spark, 6],
+      ]);
+      const c = counsel(
+        input(
+          { casts, known: [W.spark, W.step, W.obsidian] },
+          { taken: 150, dealt: 140, guards: 6, guardsWasted: 1 },
+        ),
+      );
+      expect(c?.line).toBe('Defiendes mucho y pegas poco');
+      expect(c?.saw).toContain('6 de tus 12 hechizos fueron escudos');
+    });
+
+    it('siempre el mismo hechizo: te dice cuál, cuántas veces y con qué intercalarlo', () => {
+      const casts = many([
+        [W.spark, 10],
+        [W.step, 2],
+        [W.fireball, 2],
+      ]);
+      const c = counsel(input({ outcome: 'draw', casts }, { taken: 30, dealt: 30 }));
+      expect(c?.line).toBe('Siempre “Chispa”: ya te leen');
+      expect(c?.saw).toBe('“Chispa” fue 10 de tus 14 hechizos.');
+      expect(c?.todo).toContain('“Paso” ([[tormenta]])');
+    });
+
+    it('la misma seguidilla una y otra vez: ganando, pide innovar y propone otra', () => {
+      const combo = COMBOS.find((x) => !x.team && !x.reaction);
+      if (!combo) throw new Error('sin seguidillas');
+      const c = counsel(
+        input(
+          { outcome: 'win', known: [W.spark, W.step, W.splash] },
+          { combos: { [combo.id]: 5 } },
+        ),
+      );
+      expect(c?.line).toBe('Innova tus seguidillas');
+      expect(c?.saw).toBe(`5 de tus 5 seguidillas fueron “${combo.name}”.`);
+      expect(c?.todo).toContain('Para variar');
+      expect(c?.trial?.weave).toBe(weaveKey(W.splash));
+    });
+
+    it('la seguidilla de siempre también en las partidas anteriores, aunque hoy entrara poco', () => {
+      const combo = COMBOS.find((x) => !x.team && !x.reaction);
+      if (!combo) throw new Error('sin seguidillas');
+      const before = { outcome: 'loss' as const, read: { ...quiet, combos: { [combo.id]: 2 } } };
+      const c = counsel(
+        input({ outcome: 'win', recent: [before, before] }, { combos: { [combo.id]: 1 } }),
+      );
+      expect(c?.saw).toContain('y en 2 de las anteriores');
+    });
+  });
+  it('de vez en cuando enseña una seguidilla nueva, antes que lo demás, aunque hayas perdido', () => {
+    const known = [W.spark, W.step, W.splash];
+    const read = { taken: 200, dodgeable: 120 };
+    const lesson = counsel(input({ known, teach: true, discovered: () => false }, read));
+    expect(lesson?.kind).toBe('synergy');
+    expect(lesson?.line).toBe('“Chispa” esconde algo con “Salpicón”');
+    // Si ya la conoces, no es nueva: va lo de siempre.
+    const known2 = counsel(input({ known, teach: true, discovered: () => true }, read));
+    expect(known2?.kind).toBe('use');
   });
 });

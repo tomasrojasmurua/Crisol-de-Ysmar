@@ -3,6 +3,7 @@ export {
   BotController,
   type BotLevel,
   type BotProfile,
+  type BotStyle,
 } from './ai/bot';
 export { findPath, navigationWork } from './ai/navigation';
 export { canAct, canWeave } from './combat/statuses';

@@ -60,7 +60,7 @@ import type { MatchView } from './MatchView';
 import type { MentorMemory } from './MentorMemory';
 import { masterQuote } from './masterLine';
 import { chooseLesson, statusElement } from './matchLesson';
-import { type Counsel, counsel } from './mentorAdvice';
+import { type Counsel, counsel, TEACH_CHANCE } from './mentorAdvice';
 import type { ModeGroup, PlayerStats } from './PlayerStats';
 import type { ReplayClip } from './ReplayRecorder';
 import { RoundFinale } from './RoundFinale';
@@ -552,7 +552,7 @@ export class MatchFlow {
   ): Counsel | null {
     const reading = this.reading;
     if (!reading || !current.matchSummary()) return null;
-    const read = reading.read;
+    const read = { ...reading.read, combos: Object.fromEntries(this.comboHits) };
     const mentor = this.deps.mentor;
     const advice =
       school && !current.options.story
@@ -566,6 +566,8 @@ export class MatchFlow {
             takenOut: (w) => this.deps.plans.wasTakenOut(w),
             casts: this.casts,
             previous: mentor.counsel?.key ?? null,
+            recent: mentor.recent,
+            teach: Math.random() < TEACH_CHANCE,
             rules,
           })
         : null;

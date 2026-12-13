@@ -180,4 +180,28 @@ describe('MatchReading', () => {
     expect(r.read.campsMine).toBe(1);
     expect(r.read.campsRival).toBe(2);
   });
+  it('cuenta el daño que les hiciste a los rivales, no a otros', () => {
+    const state = duel();
+    const r = reader();
+    const mine = (targetId: number, amount: number): GameEvent =>
+      ({ type: 'hit', targetId, sourceId: 1, amount, form: 'projectile' }) as GameEvent;
+    step(r, state, [mine(2, 30), mine(99, 50)]);
+    expect(r.read.dealt).toBe(30);
+  });
+
+  it('un escudo que ataja un golpe rinde; uno que pasa sus segundos sin atajar nada se gastó', () => {
+    const state = duel();
+    const r = reader();
+    const guard: GameEvent = { type: 'cast', wizardId: 1, weave: SPELL_WEAVES.obsidian };
+    const blocked: GameEvent = { type: 'attacked', targetId: 1, sourceId: 2 };
+    step(r, state, [guard]);
+    step(r, state, [blocked]);
+    step(r, state, [guard], 10);
+    step(r, state, [], 5 * TICK_RATE);
+    step(r, state, [{ type: 'cast', wizardId: 1, weave: SPELL_WEAVES.bubble }]);
+    const read = r.read;
+    expect(read.guards).toBe(3);
+    // El segundo no atajó nada en sus segundos; el tercero todavía puede.
+    expect(read.guardsWasted).toBe(1);
+  });
 });

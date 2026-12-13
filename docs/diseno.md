@@ -113,11 +113,16 @@ es lo vigente.
     contra los proyectiles que podías esquivar, con lo de tu tríada que te mueve o con Paso, que se
     teje aunque no esté en ella, y su receta solo si ya la sabes; cubrirte
     tras árboles o rocas los primeros 45 s, buscar al que no veías o se escondía, el alcance,
-    esperar a que descanse un elemento que toda tu tríada comparte, ganarle los campamentos) y
+    esperar a que descanse un elemento que toda tu tríada comparte, ganarle los campamentos; y,
+    con los números de tu partida, ponerte escudo si perdiste el intercambio sin usar ninguno,
+    no gastarlo al aire si la mayoría no atajó nada, no defender de más si los escudos fueron
+    un tercio de lo que lanzaste, meter más daño si hiciste menos de 60% del que recibiste, no
+    repetir siempre el mismo hechizo si fue la mitad de lo que lanzaste, e **innovar tus
+    seguidillas** si casi todas fueron la misma o es la de siempre en tus últimas partidas) y
     **sinergia** (un hechizo que conoces forma seguidilla con uno de tu tríada; va en la casilla
     libre o en lugar del que menos usaste, nunca del que forma el par; si no la descubriste, se
-    insinúa sin nombrarla). Si perdiste o empataste va primero lo que llevas; si ganaste, la
-    sinergia. Con poco daño recibido no dice nada, no repite el consejo anterior si tiene otro y
+    insinúa sin nombrarla). Si perdiste o empataste va primero lo que llevas; si ganaste,
+    cambiar la seguidilla de siempre y después la sinergia. Con poco daño recibido no dice nada, no repite el consejo anterior si tiene otro y
     nunca propone lo que acabas de sacar. Las partes 4 (responder a la estrategia que te gana una
     y otra vez, y una tríada nueva) usarán la memoria.
   - **Huellas de seguidillas** (`game/ComboLog.ts`): una seguidilla aparece en el Grimorio con
@@ -172,6 +177,12 @@ es lo vigente.
   qué tan rápido piensan, la puntería, cuánto esquivan proyectiles y avisos en el suelo, si se
   corren al ver un Gran hechizo, cuánto se repiten y cuánto recuerdan dónde estabas si los ciegan
   (ninguna se queda quieta). Se eligen en el menú y en la sala; el Entrenamiento usa Aprendiz.
+  Cada mago de la IA juega cada partida con un **estilo** (`botStyles.ts`: Incendiario, Veloz,
+  Mareante, Arraigado, Sombrío, Arcano, Guardián o Cazador) que le da más gusto por ciertos
+  hechizos; se cansa un poco de lo que ya usó en la partida; Duelista y Maestro, de las opciones
+  que prueban antes de lanzar, sacan una a la suerte de entre las que casi nunca quedan arriba
+  (y la usan solo si les resulta); y esquivan mejor el proyectil que el rival ya les repitió
+  varias veces. `pnpm --filter @crisol/balance variedad` mide cuántos hechizos distintos usan.
 - **Bestias neutrales** dan Esencia (los familiares quedan para después de probar con gente). **Glifos** entre rondas y
   **Presagios** por partida.
 - **Afinidad:** el elemento elegido se cansa 25% más lento y sus opuestos 15% más rápido. (Ya no
