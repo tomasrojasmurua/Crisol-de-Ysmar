@@ -161,3 +161,12 @@ la luz y del pase final (`GRADE` en `postprocessing.ts`), que ya existían:
 
 Costo: cero. Mismas llamadas (202 en Alta, ~160 en Liviana) y mismos triángulos; el pase final
 ya corría y solo cambian sus cuentas.
+
+## Ver al mago bajo los árboles
+
+Antes, lo que tapaba al jugador se tramaba con puntos al azar (82 % fuera) en una franja de
+mundo alrededor de la línea cámara–jugador: se veía como estática y el mago quedaba detrás de un
+velo. Ahora se abre un círculo limpio en la pantalla alrededor del mago (mismo tamaño esté cerca
+o lejos el árbol), solo con lo que está delante de él: adentro no queda nada y el borde se trama
+con un patrón ordenado de 4×4. Las sombras no cambian. Costo: cero (mismo sombreador, unas
+cuentas más por vértice). Para revisarlo: vista `bajo-arbol` en `prueba-arena.html`.

@@ -19,14 +19,22 @@ interface SeeThroughUniforms {
 }
 
 /**
- * Hace que la jungla se deshilache entre la cámara y el jugador: lo que tapa la vista se dibuja
- * a medias, con un tramado de puntos. Las sombras no cambian.
+ * Abre un hueco en la jungla entre la cámara y el jugador: lo que tapa la vista desaparece del
+ * todo y solo el borde del hueco se trama. Las sombras no cambian.
  */
 function seeThrough(material: THREE.Material, uniforms: SeeThroughUniforms): void {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vJungleWorld;')
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform vec3 uJunglePlayer;
+        varying vec3 vJungleWorld;
+        varying vec4 vJungleClip;
+        varying vec4 vJunglePlayerClip;
+        varying float vJungleAspect;`,
+      )
       .replace(
         '#include <project_vertex>',
         `#include <project_vertex>
@@ -34,27 +42,35 @@ function seeThrough(material: THREE.Material, uniforms: SeeThroughUniforms): voi
         #ifdef USE_INSTANCING
           jungleWorld = instanceMatrix * jungleWorld;
         #endif
-        vJungleWorld = (modelMatrix * jungleWorld).xyz;`,
+        vJungleWorld = (modelMatrix * jungleWorld).xyz;
+        vJungleClip = gl_Position;
+        vJunglePlayerClip = projectionMatrix * viewMatrix * vec4(uJunglePlayer, 1.0);
+        vJungleAspect = projectionMatrix[1][1] / projectionMatrix[0][0];`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
         varying vec3 vJungleWorld;
-        uniform vec3 uJungleCamera;
-        uniform vec3 uJunglePlayer;
+        varying vec4 vJungleClip;
+        varying vec4 vJunglePlayerClip;
+        varying float vJungleAspect;
         uniform float uJungleActive;`,
       )
       .replace(
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
-        if (uJungleActive > 0.5) {
-          vec3 segment = uJunglePlayer - uJungleCamera;
-          float t = clamp(dot(vJungleWorld - uJungleCamera, segment) / max(dot(segment, segment), 1e-3), 0.0, 1.0);
-          float away = length(vJungleWorld - (uJungleCamera + segment * t));
-          float fade = (1.0 - smoothstep(1.8, 3.4, away)) * smoothstep(0.4, 1.2, vJungleWorld.y);
-          float noise = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
-          if (noise < fade * 0.82) discard;
+        // Solo lo que está delante del jugador y cerca de él en la pantalla: un círculo fijo
+        // alrededor del mago, del mismo tamaño esté cerca o lejos el árbol.
+        if (uJungleActive > 0.5 && vJungleClip.w < vJunglePlayerClip.w - 0.6) {
+          vec2 offset = vJungleClip.xy / vJungleClip.w - vJunglePlayerClip.xy / vJunglePlayerClip.w;
+          float away = length(offset * vec2(vJungleAspect, 1.0));
+          float fade = (1.0 - smoothstep(0.38, 0.52, away)) * smoothstep(0.4, 1.2, vJungleWorld.y);
+          // Adentro del círculo no queda nada; solo el borde se trama con un patrón ordenado
+          // de 4×4, que se lee como un degradado y no como estática.
+          ivec2 cell = ivec2(gl_FragCoord.xy) & 3;
+          const float bayer[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+          if (fade > (bayer[cell.y * 4 + cell.x] + 0.5) / 16.0) discard;
         }`,
       );
   };
