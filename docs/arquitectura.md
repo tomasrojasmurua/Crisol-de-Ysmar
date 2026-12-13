@@ -98,15 +98,19 @@ tocas ✦.
 - **Canal que no espera** (solo Santiago, desde el protocolo 24): por el WebSocket (TCP), un
   paquete perdido en la red móvil detiene todo lo que viene detrás hasta reenviarse (silencios de
   200 ms a más de 1 s, varias veces por minuto en la prueba del 21 de noviembre). Al conectar, el
-  celular dice `fast` en el `hello`; la Sala (`node/rtc.ts`, con werift) le ofrece un canal de
+  celular dice `fast` en el `hello`; la Sala (`node/rtc.ts`: libdatachannel nativo si la máquina
+  lo tiene, `node/rtcNativo.ts`; si no, werift) le ofrece un canal de
   datos WebRTC sin reenvíos ni orden (`rtcOffer` / `rtcAnswer` por el WebSocket, sin STUN: la Sala
   anuncia su IP pública). Por él van los estados (`datagramCodec.ts`): cada uno como diferencia con
   el último que el celular **confirmó**, los textos con su número hasta que se confirman, y los
-  eventos de los no confirmados repetidos en cada uno. El celular confirma cada estado al llegar,
-  muestra cada paso una vez (`frameKey`: ronda y paso) aunque llegue por los dos canales o
+  eventos de los no confirmados repetidos en cada uno. El celular confirma el último estado leído
+  una vez por paso, dentro del mismo paquete de los toques (`ack` en `intentsBatch`, protocolo
+  26; solo, si ese paso no hubo toques), y muestra cada paso una vez (`frameKey`: ronda y paso) aunque llegue por los dos canales o
   desordenado, arma los pasos que faltan a medio camino (`net/fillGap.ts`) y no repite eventos.
-  Los toques van por los dos lados (por el canal, con los dos anteriores sin confirmar); la Sala
-  usa cada número una vez. Si el celular deja de confirmar 300 ms, los estados van también por el
+  Con estados llegando por el canal (hace menos de 250 ms), los toques van solo por él: los dos
+  anteriores y todo lo que no sea caminar que siga sin confirmar. Si no, van también por el
+  WebSocket, cada número una vez y en orden; la Sala usa cada número una vez. Así cada celular le
+  manda a la Sala un paquete por paso y no tres (cada paquete cuesta CPU en la Sala y en Caddy). Si el celular deja de confirmar 300 ms, los estados van también por el
   WebSocket hasta que vuelva. Si el canal no abre (UDP bloqueado), todo sigue por el WebSocket
   como antes. El resumen de red dice cuánto tardó en abrir y qué parte de los estados llegó por
   él. Prueba en Chromium con 15% de estados perdidos: `apps/client/red/canal.test.ts`.

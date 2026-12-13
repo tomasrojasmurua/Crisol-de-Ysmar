@@ -148,7 +148,13 @@ export class RoomHost {
     }
     const message = decodeClientMessage(raw);
     const playerId = peer.playerId;
-    if (message?.type !== 'intentsBatch' || playerId === undefined || !this.host) return;
+    if (message?.type !== 'intentsBatch') return;
+    // La confirmación del último estado viene junto con los toques.
+    if (typeof message.ack === 'number' && Number.isFinite(message.ack)) {
+      fast.encoder.ack(message.ack);
+      fast.ackedAt = Date.now();
+    }
+    if (playerId === undefined || !this.host) return;
     this.host.heard(playerId);
     const batches = Array.isArray(message.batches) ? [...message.batches] : [];
     batches.sort((a, b) => a.seq - b.seq);

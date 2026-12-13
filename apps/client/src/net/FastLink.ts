@@ -28,6 +28,11 @@ export class FastLink {
   private channel: RTCDataChannel | null = null;
   private readonly decoder = new DatagramStateDecoder();
   private closed = false;
+  /** El último estado leído y el último confirmado a la Sala. */
+  private ackSeq = 0;
+  private ackSent = 0;
+  /** Cuándo llegó el último estado por el canal (0 si ninguno). */
+  private lastFrameAt = 0;
   /** Cuándo se pidió (para saber cuánto tardó en abrir). */
   readonly startedAt = performance.now();
   openedAt = 0;
@@ -63,6 +68,32 @@ export class FastLink {
     });
     if (this.closed) return null;
     return this.pc.localDescription?.sdp ?? null;
+  }
+
+  /**
+   * El último estado leído y todavía no confirmado (undefined si no hay). Va dentro del mensaje de
+   * los toques: un paquete por paso en vez de dos (cada paquete le cuesta CPU a la Sala).
+   */
+  takeAck(): number | undefined {
+    if (this.ackSeq <= this.ackSent) return undefined;
+    this.ackSent = this.ackSeq;
+    return this.ackSeq;
+  }
+
+  /** Si quedó un estado sin confirmar (este paso no hubo toques), se confirma solo. */
+  flushAck(): void {
+    const seq = this.takeAck();
+    if (seq === undefined || !this.open) return;
+    try {
+      this.channel?.send(encodeDatagramAck(seq) as Uint8Array<ArrayBuffer>);
+    } catch {
+      // Se está cerrando.
+    }
+  }
+
+  /** Si llegan estados por aquí (hace menos de `ms`): entonces los toques no van por el WebSocket. */
+  healthy(ms: number): boolean {
+    return this.open && performance.now() - this.lastFrameAt < ms;
   }
 
   /** Manda algo chico (los últimos toques) por el canal, si está abierto. */
@@ -106,12 +137,10 @@ export class FastLink {
         return;
       }
       if (!got) return;
-      // Se confirma al tiro: desde ahora la Sala manda la diferencia con este.
-      try {
-        channel.send(encodeDatagramAck(got.seq) as Uint8Array<ArrayBuffer>);
-      } catch {
-        // Se está cerrando.
-      }
+      // Se confirma en el próximo paso, junto con los toques (ver `takeAck`): desde ahí la Sala
+      // manda la diferencia con este.
+      if (got.seq > this.ackSeq) this.ackSeq = got.seq;
+      this.lastFrameAt = performance.now();
       this.handlers.frame(got.frame, got.missed, data.byteLength);
     });
   }
