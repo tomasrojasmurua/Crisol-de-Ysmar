@@ -21,7 +21,7 @@ export interface ArenaShot {
    * arriba; centro: desde el borde del mapa mirando hacia la plaza; tapado: un rival detrás de
    * un árbol (o un pilar en la plaza), para ver su silueta de color.
    */
-  readonly view: 'jugador' | 'lejos' | 'alto' | 'centro' | 'tapado';
+  readonly view: 'jugador' | 'lejos' | 'alto' | 'centro' | 'tapado' | 'bajo-arbol';
   readonly quality: QualityName;
   /** En falso, sin la silueta de los magos tapados (para comparar el antes y el después). */
   readonly occluded?: boolean;
@@ -85,13 +85,16 @@ async function setup() {
       const state = match.state;
       const hide = options.view === 'tapado' ? hidingSpot(rules) : null;
       const hiding = state.wizards.find((w) => w.team !== match.player.team);
+      const under = options.view === 'bajo-arbol' ? underTree(rules) : null;
       for (const wizard of state.wizards) {
         const at =
-          hide && wizard.id === PLAYER_ID
-            ? hide.player
-            : hide && wizard === hiding
-              ? hide.rival
-              : wizard.pos;
+          under && wizard.id === PLAYER_ID
+            ? under
+            : hide && wizard.id === PLAYER_ID
+              ? hide.player
+              : hide && wizard === hiding
+                ? hide.rival
+                : wizard.pos;
         const wizardView = wizards.get(wizard.id);
         if (!wizardView) continue;
         // Como en partida: la silueta de los tapados solo de cerca (y siempre la tuya).
@@ -111,7 +114,7 @@ async function setup() {
         view.camera.position,
         (_, pos) => pos,
       );
-      const at = match.player.pos;
+      const at = under ?? match.player.pos;
       view.rig.update(at, null, STEP_SECONDS);
       if (options.view === 'lejos') {
         view.camera.position.set(at.x, 1.6, at.z + 4);
@@ -185,6 +188,13 @@ function hidingSpot(rules: typeof GAME_RULES) {
     },
     camera: { x: o.x + dx * (o.radius + 7.5), z: o.z + dz * (o.radius + 7.5) },
   };
+}
+
+/** Justo detrás del árbol más cercano al centro, visto desde la cámara: la copa tapa al jugador. */
+function underTree(rules: typeof GAME_RULES) {
+  const trees = rules.map.obstacles.filter((o) => o.kind === 'tree');
+  const o = [...trees].sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0];
+  return o ? { x: o.x, z: o.z - o.radius - 0.6 } : null;
 }
 
 setup().catch((error: unknown) => {
