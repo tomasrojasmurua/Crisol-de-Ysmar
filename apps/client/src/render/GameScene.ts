@@ -123,6 +123,14 @@ export class GameScene {
   private readonly previewRim = new THREE.PointLight('#9fb6ff', 0, 12, 1.4);
   /** El mago del Vestidor: quieto en el centro de la arena, girando despacio. */
   private preview: { view: WizardView; wizard: Wizard } | null = null;
+  /**
+   * Un mago del Vestidor que nunca se dibuja: sostiene los sombreadores compilados con las luces
+   * del estudio (ver `prewarmStudio`). Sin él, cada cambio en el Vestidor (el mago se vuelve a
+   * armar) liberaba el sombreador del anterior y el nuevo lo compilaba otra vez.
+   */
+  private studioKeeper: WizardView | null = null;
+  /** Con qué calidad (`arena.lit`) se precompiló el estudio; null si todavía no. */
+  private studioWarmFor: boolean | null = null;
   private menuSharp = false;
   /** Suavizado de bordes en partida: 0 en un Android de gama media (ver `PREVIEW_SAMPLES`). */
   private readonly matchSamples = gpuInfo().modest ? 0 : PREVIEW_SAMPLES;
@@ -309,6 +317,42 @@ export class GameScene {
   }
 
   /**
+   * Compila de antemano, sin bloquear, lo que dibuja el Vestidor. Sus dos luces de estudio
+   * cambian el sombreador de cada material de la escena: sin esto, el primer cuadro del Vestidor
+   * compilaba todo de una vez (en el celular, más de un segundo con la pantalla congelada justo
+   * al tocar el botón). Se llama en un rato libre del menú y de nuevo al cambiar la calidad; si
+   * ya está hecho para la calidad de ahora, no hace nada. `idle` dice si se sigue fuera de
+   * partida (el cuadro de mentira llega un rato después, cuando terminó de compilar).
+   */
+  prewarmStudio(look: WizardLook, rules: GameRules, idle: () => boolean): Promise<void> {
+    if (this.preview || this.studioWarmFor === this.arena.lit) return Promise.resolve();
+    const keeper = this.studioKeeper ?? new WizardView(look, rules, PORTRAIT_LIGHTING);
+    // Sin el modelo de Meshy no hay qué compilar del mago: se intentará la próxima vez.
+    if (!keeper.hasModel) {
+      keeper.dispose();
+      return Promise.resolve();
+    }
+    this.studioKeeper = keeper;
+    this.studioWarmFor = this.arena.lit;
+    keeper.showRing = false;
+    // three.js arma los sombreadores al llamar y la compilación sigue sola, sin dibujar nada.
+    const restore = this.enterStudioState(keeper);
+    let compiling: Promise<unknown>;
+    try {
+      compiling = compileFor(this.renderer, this.post.sceneTarget, this.scene, this.camera);
+    } finally {
+      restore();
+    }
+    // Ya compilado, un cuadro de mentira deja lista también la parte de la tarjeta gráfica.
+    return compiling.then(
+      () => {
+        if (idle()) this.dryRenderStudio(keeper, rules);
+      },
+      () => undefined,
+    );
+  }
+
+  /**
    * El Vestidor como estudio: fondo oscuro y neblinoso (sin columnas ni jungla de polígonos) y
    * dibujo más fino y con bordes suaves. Nada de esto cambia los sombreadores.
    */
@@ -336,12 +380,7 @@ export class GameScene {
     return Math.max(this.resolution.pixelRatio, Math.min(window.devicePixelRatio, max));
   }
 
-  /**
-   * Cámara del Vestidor: el mago entero (de los pies a la punta del sombrero) centrado en la
-   * franja libre a la izquierda del panel. `stageWidth` es esa franja como parte del ancho de la
-   * pantalla (0 a 1). La distancia se calcula con la proporción de la pantalla, así el mago no
-   * queda cortado ni debajo del panel en ningún celular.
-   */
+  /** Mueve al mago del Vestidor y encuadra la cámara (ver `placeStudioCamera`). */
   updatePreview(
     time: number,
     delta: number,
@@ -357,18 +396,62 @@ export class GameScene {
     const angle = Math.PI + this.previewTurn;
     wizard.facing = { x: Math.sin(angle), z: Math.cos(angle) };
     view.update(wizard, 0, 0, time, delta, rules);
-    const tanHalf = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const aspect = this.camera.aspect;
-    const stage = Math.min(Math.max(stageWidth, 0.2), 1);
-    // Que quepa a lo alto (con aire arriba y abajo) y a lo ancho de la franja libre.
-    const byHeight = PREVIEW_HEIGHT / 2 / (tanHalf * PREVIEW_FILL);
-    const byWidth = PREVIEW_WIDTH / 2 / (tanHalf * aspect * stage * PREVIEW_FILL);
-    const distance = Math.max(byHeight, byWidth);
-    // El centro de la franja, en coordenadas de pantalla (-1 a 1); la derecha de la cámara es -x.
-    const center = stage - 1;
-    const sideways = center * distance * tanHalf * aspect;
-    this.camera.position.set(sideways, PREVIEW_MIDDLE + 0.2, -distance);
-    this.camera.lookAt(sideways, PREVIEW_MIDDLE, 0);
+    placeStudioCamera(this.camera, stageWidth);
+  }
+
+  /**
+   * Un cuadro del estudio dibujado en una textura de un píxel, que nadie ve. Compilar no basta:
+   * la tarjeta gráfica arma lo suyo para cada combinación de sombreador y destino recién al
+   * dibujar (en el iPhone, al pasar por Metal), y así también salen los sombreadores de las
+   * sombras, que no se compilan aparte. Solo con calidad Alta: en Liviana la escena va directo
+   * a la pantalla y un destino aparte compilaría otros sombreadores.
+   */
+  private dryRenderStudio(keeper: WizardView, rules: GameRules): void {
+    const source = this.post.sceneTarget;
+    if (!source || this.preview) return;
+    const target = new THREE.WebGLRenderTarget(1, 1, {
+      type: source.texture.type,
+      samples: PREVIEW_SAMPLES,
+    });
+    target.texture.colorSpace = source.texture.colorSpace;
+    const camera = this.camera.clone();
+    placeStudioCamera(camera, 0.5);
+    const wizard = createMatch(
+      { seed: 1, deathRule: 'out', wizards: [{ team: 0, spawn: { x: 0, z: 0 } }] },
+      rules,
+    ).wizards[0];
+    const restore = this.enterStudioState(keeper);
+    const previous = this.renderer.getRenderTarget();
+    try {
+      if (wizard) keeper.update(wizard, 0, 0, 0, 0, rules);
+      this.renderer.setRenderTarget(target);
+      this.renderer.render(this.scene, camera);
+    } finally {
+      this.renderer.setRenderTarget(previous);
+      restore();
+      target.dispose();
+    }
+  }
+
+  /**
+   * Deja la escena como en el Vestidor (luces, piso y lo escondido) con `keeper` en el centro,
+   * solo mientras dura la preparación. Devuelve cómo volver a como estaba.
+   */
+  private enterStudioState(keeper: WizardView): () => void {
+    const jungle = this.maps.jungle.group.visible;
+    this.scene.add(keeper.group);
+    this.arena.setStudio(true);
+    this.maps.jungle.group.visible = false;
+    this.previewKey.visible = true;
+    this.previewRim.visible = true;
+    return () => {
+      this.previewKey.visible = false;
+      this.previewRim.visible = false;
+      this.maps.jungle.group.visible = jungle;
+      this.arena.setStudio(false);
+      // Se saca sin liberarlo: liberarlo borraría los sombreadores recién armados.
+      this.scene.remove(keeper.group);
+    };
   }
 
   /**
@@ -412,6 +495,27 @@ export class GameScene {
     this.particles.update(simDelta);
     if (!this.holding) this.post.render();
   }
+}
+
+/**
+ * Cámara del Vestidor: el mago entero (de los pies a la punta del sombrero) centrado en la franja
+ * libre a la izquierda del panel. `stageWidth` es esa franja como parte del ancho de la pantalla
+ * (0 a 1). La distancia se calcula con la proporción de la pantalla, así el mago no queda cortado
+ * ni debajo del panel en ningún celular.
+ */
+function placeStudioCamera(camera: THREE.PerspectiveCamera, stageWidth: number): void {
+  const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const aspect = camera.aspect;
+  const stage = Math.min(Math.max(stageWidth, 0.2), 1);
+  // Que quepa a lo alto (con aire arriba y abajo) y a lo ancho de la franja libre.
+  const byHeight = PREVIEW_HEIGHT / 2 / (tanHalf * PREVIEW_FILL);
+  const byWidth = PREVIEW_WIDTH / 2 / (tanHalf * aspect * stage * PREVIEW_FILL);
+  const distance = Math.max(byHeight, byWidth);
+  // El centro de la franja, en coordenadas de pantalla (-1 a 1); la derecha de la cámara es -x.
+  const center = stage - 1;
+  const sideways = center * distance * tanHalf * aspect;
+  camera.position.set(sideways, PREVIEW_MIDDLE + 0.2, -distance);
+  camera.lookAt(sideways, PREVIEW_MIDDLE, 0);
 }
 
 /** Cuánto se espera a que el navegador devuelva el dibujo antes de ofrecer recargar. */

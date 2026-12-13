@@ -208,6 +208,7 @@ function setQuality(next: QualityName): void {
   view.applyQuality(quality);
   menu.setLight(quality === 'liviana');
   if (match) diagnostics.qualityChanged(quality);
+  else prewarmStudio();
 }
 const input = new PlayerInput();
 const human = new HumanController(
@@ -1005,6 +1006,15 @@ function adventureResult(won: boolean): ResultPath {
   };
 }
 
+/**
+ * Deja compilado lo que dibuja el Vestidor mientras se está en el menú, para que abra al tiro
+ * (ver `GameScene.prewarmStudio`). En partida o con el Vestidor abierto no hace nada.
+ */
+function prewarmStudio(): void {
+  if (match !== null || view.previewing) return;
+  void view.prewarmStudio(ownLook(profile), rules, () => match === null);
+}
+
 function openWardrobe(): void {
   menu.visible = false;
   wardrobe.show(profile);
@@ -1037,9 +1047,13 @@ function unlockCounts(): UnlockCounts {
   };
 }
 
-/** El Grimorio desde el menú: ahí se puede ir a probar lo que leas. */
+/**
+ * El Grimorio desde el menú: ahí se puede ir a probar lo que leas. El menú queda detrás con su
+ * campamento, como con la sala: el libro tapa casi todo y así no se dibuja la arena 3D entera
+ * detrás de él (la primera vez, medio segundo de pantalla congelada al abrirlo).
+ */
 function openGrimoire(opening: GrimoireOpening = {}): void {
-  menu.visible = false;
+  menu.showBehind();
   grimoireBook.show(grimoire, comboLog, profile.school ? schoolOf(profile.school) : null, {
     canTry: true,
     ...opening,
@@ -1747,6 +1761,9 @@ renderer.setAnimationLoop((now) => {
 
 // ---------- Inicio ----------
 
+/** Cuánto se espera, con el menú ya a la vista, para preparar el Vestidor: que termine de entrar. */
+const STUDIO_PREWARM_DELAY_MS = 1500;
+
 // Un enlace de invitación (…?sala=K7QF) entra directo a la sala del amigo. Se lee antes de
 // mostrar el menú, que limpia la dirección: antes se leía después y el enlace no servía.
 // Sin invitación, si la página se recargó o cerró en plena partida, se vuelve a esa sala.
@@ -1760,6 +1777,8 @@ boot.track('Tejiendo la Trama…', 1, document.fonts.ready);
 boot.track('Encendiendo el campamento…', 2, menu.campReady);
 boot.track('Llamando a tu hechicero…', 3, ownWizard);
 boot.finish(() => menu.replayEntrance());
+// Con tu hechicero ya bajado y el menú a la vista, se prepara el Vestidor en un rato libre.
+void ownWizard.then(() => setTimeout(prewarmStudio, STUDIO_PREWARM_DELAY_MS));
 // La primera vez eliges nombre y personaje, y después tu linaje (también los perfiles de antes).
 if (!profile.name) openWardrobe();
 else if (!profile.school) {

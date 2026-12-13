@@ -16,14 +16,25 @@ export function blockBrowserGestures(target: Document = document): void {
     { passive: false },
   );
 
-  // Dos toques seguidos en menos de 300 ms disparan el zoom de iOS.
+  // Dos toques seguidos en menos de 300 ms disparan el zoom de iOS. Cancelar el segundo también
+  // cancela su clic, así que en un botón no se cancela: si no, el segundo toque rápido (pasar
+  // de a uno con las flechas del Vestidor, o tocar Pausa justo al soltar el joystick con el otro
+  // pulgar) no hacía nada. Los botones ya no hacen zoom (`touch-action: manipulation`).
   let lastTouchEnd = 0;
   target.addEventListener(
     'touchend',
     (event) => {
-      if (event.timeStamp - lastTouchEnd < 300) event.preventDefault();
+      const quick = event.timeStamp - lastTouchEnd < 300;
       lastTouchEnd = event.timeStamp;
+      if (quick && !tappable(event.target)) event.preventDefault();
     },
     { passive: false },
   );
+}
+
+/** Lo que se toca para hacer algo: su clic no se puede perder. */
+const TAPPABLE = 'button, a, input, select, textarea, label';
+
+function tappable(target: EventTarget | null): boolean {
+  return typeof Element !== 'undefined' && target instanceof Element && !!target.closest(TAPPABLE);
 }

@@ -411,6 +411,11 @@ export class WizardView {
     disposeTree(this.group);
   }
 
+  /** Si ya tiene puesto el hechicero de Meshy (si no, se ve solo su anillo). */
+  get hasModel(): boolean {
+    return this.skinned !== null;
+  }
+
   /** Arma el hechicero de Meshy si ya bajó (si no, se reintenta en el próximo cuadro). */
   private attachModel(): void {
     this.skinned = SkinnedWizard.create(this.look, this.teamColor, this.lighting);
