@@ -2,8 +2,13 @@ import { MAP_DECOR } from '@crisol/content';
 import type { MapLayout, Obstacle } from '@crisol/core';
 import * as THREE from 'three';
 import { elementColor, glow } from '../palette';
+import { createFireLights, type FireLights } from './fireLight';
 import { matte } from './matte';
 import { bySector, type PropPlacement, placeHash, propMesh } from './props';
+
+/** Altura del piso de la cámara del farol (el modelo mide 2,6 m) y el color de su fuego. */
+const LANTERN_FLAME_Y = 1.36;
+const LANTERN_COLOR = new THREE.Color('#ff9a40');
 
 /** Un número estable por obstáculo, para variar giro y forma sin azar. */
 function hash(o: Obstacle, salt: number): number {
@@ -169,6 +174,7 @@ function instanced(
 export class JungleView {
   readonly group = new THREE.Group();
   private readonly campMaterials: THREE.MeshBasicMaterial[] = [];
+  private lanternFires: FireLights | null = null;
   private readonly uniforms: SeeThroughUniforms = {
     uJungleCamera: { value: new THREE.Vector3() },
     uJunglePlayer: { value: new THREE.Vector3() },
@@ -457,6 +463,19 @@ export class JungleView {
         { onMaterial: see },
       ),
     );
+    // Los faroles encendidos: una llamita cálida en la cámara de piedra y su charco de luz en
+    // las losas. Sin luces reales; una sola malla para los seis.
+    this.lanternFires = createFireLights(
+      ruins.filter(lantern).map((o) => ({
+        position: new THREE.Vector3(o.x, LANTERN_FLAME_Y, o.z),
+        color: LANTERN_COLOR,
+        width: 0.32,
+        height: 0.5,
+        halo: 1.6,
+        pool: { size: 5, y: 0.04 },
+      })),
+    );
+    this.group.add(this.lanternFires.mesh);
 
     // Matas de helechos entre los árboles: solo de adorno (no estorban el paso).
     if (trees.length > 0) {
@@ -504,6 +523,7 @@ export class JungleView {
     this.uniforms.uJungleActive.value = player ? 1 : 0;
     this.uniforms.uJungleCamera.value.copy(camera);
     if (player) this.uniforms.uJunglePlayer.value.set(player.x, 1.1, player.z);
+    this.lanternFires?.update(timeSeconds);
     this.campMaterials.forEach((material, i) => {
       material.opacity = 0.35 + 0.12 * Math.sin(timeSeconds * 1.3 + i);
     });
