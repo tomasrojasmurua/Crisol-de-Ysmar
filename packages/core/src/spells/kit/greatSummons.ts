@@ -1,11 +1,12 @@
 import { applyHit, applyStatus } from '../../combat/hit';
 import { moveMultiplier } from '../../combat/statuses';
-import { lineBlocked, placeInArena } from '../../match/obstacles';
+import { placeInArena } from '../../match/obstacles';
 import { wizardById } from '../../match/queries';
 import type { MatchState, SpellPayload, Summon, Wizard } from '../../match/state';
 import { add, distance, length, normalize, scale, sub, type Vec2 } from '../../math/vec2';
 import type { GameRules } from '../../rules';
 import { TICK_RATE } from '../../sim/fixedStep';
+import { sightBlocked } from '../sight';
 import { type CastContext, nextId, payloadFor, summon } from './context';
 import { sweeper } from './greatTormenta';
 import { hitArea, hitTarget, placedAt, targetInCone, targetPos } from './shared';
@@ -303,7 +304,7 @@ export function updateShadowTwin(
     twin.facing = normalize(sub(at, twin.pos), twin.facing);
   }
   if (twin.cooldown > 0 || gap > spell.boltRange) return;
-  if (lineBlocked(twin.pos, at, rules.map.obstacles)) return;
+  if (sightBlocked(state, twin.pos, at, twin.team, rules)) return;
   twin.cooldown = spell.intervalTicks;
   shoot(state, twin, twin.facing, spell.boltSpeed, spell.boltRange + 1, twin.payload);
 }

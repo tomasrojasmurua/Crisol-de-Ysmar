@@ -110,6 +110,11 @@ export interface SpellPayload {
   readonly blastRadius: number;
   /** Si atraviesa escudos (la Llama negra). */
   readonly pierce: boolean;
+  /**
+   * El potenciador de quien lo lanzó que ya trae el daño (Velo o Forja). Los potenciadores no se
+   * suman: contra un blanco con Ácido vale solo el mayor de los dos.
+   */
+  readonly boost?: number;
 }
 
 /**
@@ -186,6 +191,8 @@ export interface Zone {
   readonly pos: Vec2;
   readonly radius: number;
   readonly effect: ZoneEffect;
+  /** El tejido que la dejó: decide qué opuesto la deshace. */
+  readonly weave: Weave;
   readonly durationTicks: number;
   ticksLeft: number;
 }
@@ -200,6 +207,8 @@ export interface Current {
   readonly dir: Vec2;
   readonly length: number;
   readonly halfWidth: number;
+  /** El tejido que la dejó: decide qué opuesto la deshace. */
+  readonly weave: Weave;
   readonly durationTicks: number;
   ticksLeft: number;
 }

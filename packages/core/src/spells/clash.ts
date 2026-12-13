@@ -3,6 +3,7 @@ import type { EntityId, MatchState, Projectile } from '../match/state';
 import { add, distance, distanceToSegment, scale, type Vec2 } from '../math/vec2';
 import type { GameRules } from '../rules';
 import { TICK_RATE } from '../sim/fixedStep';
+import { undoInArea } from './undo';
 
 /**
  * Choque de tejidos. Lo único que se desarma son proyectiles rivales en el aire; lo que los
@@ -21,7 +22,8 @@ import { TICK_RATE } from '../sim/fixedStep';
 export function resolveClashes(state: MatchState, rules: GameRules): Set<EntityId> {
   const gone = new Set<EntityId>();
   const flying = state.spells.filter(
-    (s): s is Projectile => s.kind === 'projectile' && !s.held && s.payload.weave.length > 0,
+    (s): s is Projectile =>
+      s.kind === 'projectile' && !s.held && s.power !== 0 && s.payload.weave.length > 0,
   );
   const margin = rules.interactions.clash.margin;
   for (let i = 0; i < flying.length; i++) {
@@ -71,9 +73,10 @@ function clash(state: MatchState, a: Projectile, b: Projectile, gone: Set<Entity
 }
 
 /**
- * El área de un hechizo tuyo recién lanzado (el cono del Salpicón, una explosión) desarma los
- * proyectiles rivales opuestos que toca. Con tantos o más elementos que el proyectil, lo
- * deshace; con menos, lo debilita en esa proporción y el proyectil sigue.
+ * El área de un hechizo tuyo (el cono del Salpicón, una explosión, un golpe que cae) desarma lo
+ * rival opuesto que toca. A los proyectiles los alcanza también un poco antes de que lleguen. Con
+ * tantos o más elementos lo deshace; con menos, lo debilita a la mitad. Lo demás (zonas, muros,
+ * trampas…) lo resuelve `undoInArea`.
  */
 export function dismantleInArea(
   state: MatchState,
@@ -86,6 +89,7 @@ export function dismantleInArea(
   const gone = new Set<EntityId>();
   const first = weave[0];
   if (first === undefined) return gone;
+  const done: EntityId[] = [];
   const { margin, lookaheadTicks } = rules.interactions.clash;
   for (const projectile of state.spells) {
     if (projectile.kind !== 'projectile' || projectile.team === team || projectile.held) continue;
@@ -96,9 +100,10 @@ export function dismantleInArea(
     if (distanceToSegment(pos, projectile.pos, ahead) > radius + projectile.radius + margin) {
       continue;
     }
-    const length = projectile.payload.weave.length;
-    if (weave.length >= length) {
+    done.push(projectile.id);
+    if (weave.length >= projectile.payload.weave.length) {
       gone.add(projectile.id);
+      projectile.power = 0;
       state.events.push({
         type: 'clash',
         pos: projectile.pos,
@@ -107,9 +112,8 @@ export function dismantleInArea(
       });
       continue;
     }
-    const left = 1 - weave.length / length;
-    projectile.power = (projectile.power ?? 1) * left;
-    projectile.payload = { ...projectile.payload, damage: projectile.payload.damage * left };
+    projectile.power = (projectile.power ?? 1) * 0.5;
+    projectile.payload = { ...projectile.payload, damage: projectile.payload.damage * 0.5 };
     state.events.push({
       type: 'clash',
       pos: projectile.pos,
@@ -117,6 +121,7 @@ export function dismantleInArea(
       survivorId: projectile.id,
     });
   }
+  undoInArea(state, team, [...weave], pos, pos, radius, rules, done);
   if (gone.size > 0) state.spells = state.spells.filter((s) => !gone.has(s.id));
   return gone;
 }

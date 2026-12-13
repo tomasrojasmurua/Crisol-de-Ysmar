@@ -1,5 +1,5 @@
 import { applyHit, applyStatus, healWizard } from '../../combat/hit';
-import { HARMFUL_STATUSES } from '../../combat/statuses';
+import { breakConcentration, concentrationBroken, HARMFUL_STATUSES } from '../../combat/statuses';
 import { lineBlocked, placeInArena } from '../../match/obstacles';
 import { isAlive, wizardById } from '../../match/queries';
 import { standUp } from '../../match/round';
@@ -234,6 +234,7 @@ export function updateAura(state: MatchState, aura: Aura, rules: GameRules): boo
   const owner = wizardById(state, aura.ownerId);
   if (!owner || owner.hp <= 0) return false;
   if (aura.mode === 'immolation') {
+    if (concentrationBroken(owner)) return breakConcentration(state, owner);
     if (--aura.cooldown <= 0) {
       aura.cooldown = rules.spells.immolation.intervalTicks;
       burnAround(state, aura, owner, rules);

@@ -38,6 +38,37 @@ export const HARMFUL_STATUSES: readonly StatusId[] = [
   'muted',
 ];
 
+/**
+ * Limpiarse se teje (regla 4 del combate): el agua del Manantial le quita a quien está dentro los
+ * estados que molestan pero no desarman. Lo que desarma (aturdir, dormir, silenciar, congelar)
+ * no se limpia: mientras dura no se teje nada.
+ */
+export const SPRING_CLEANSES: readonly StatusId[] = [
+  'burn',
+  'slow',
+  'root',
+  'curse',
+  'soaked',
+  'weak',
+  'blind',
+  'exposed',
+  'combusting',
+  'plague',
+  'rotting',
+  'hexed',
+];
+
+/**
+ * El control duro: aturdido, dormido, congelado o detenido en el tiempo. Al salir de uno queda un
+ * respiro (`steadfast`, regla 5 del combate) en que no entra otro.
+ */
+export const HARD_CONTROL: readonly StatusId[] = ['stunned', 'asleep', 'frozen', 'halted'];
+
+/** Da el respiro a quien acaba de salir de un control duro. */
+export function grantRespite(wizard: Wizard, rules: GameRules): void {
+  wizard.statuses.steadfast = { ticks: rules.statuses.steadfast.ticks, sourceId: wizard.id };
+}
+
 /** Lo que no le entra a una forma: el magma no se frena ni se enraíza, y las raíces no ceden. */
 const IMMUNE: Partial<Record<StatusId, readonly StatusId[]>> = {
   magma: ['slow', 'root', 'soaked'],
@@ -87,6 +118,7 @@ export function tickStatuses(state: MatchState, wizard: Wizard, rules: GameRules
     const status = wizard.statuses[id];
     if (status && --status.ticks <= 0) {
       delete wizard.statuses[id];
+      if (HARD_CONTROL.includes(id)) grantRespite(wizard, rules);
     }
   }
 }
@@ -98,6 +130,22 @@ export function tickStatuses(state: MatchState, wizard: Wizard, rules: GameRules
 export function canAct(wizard: Wizard): boolean {
   const s = wizard.statuses;
   return !s.airborne && !s.stasis && !s.frozen && !s.asleep && !s.stunned && !s.halted;
+}
+
+/**
+ * Concentración (regla 2 del combate): lo que sigue atado a un mago después de lanzarlo (Lluvia
+ * de fuego, Drenaje, Ahogo, Inmolación, Relámpago guiado) se corta si lo aturden, lo duermen, lo
+ * congelan, lo levantan por los aires o lo detienen en el tiempo. Silenciar o empujar no lo corta.
+ */
+export function concentrationBroken(wizard: Wizard): boolean {
+  const s = wizard.statuses;
+  return !!(s.stunned || s.asleep || s.frozen || s.airborne || s.halted);
+}
+
+/** Corta lo que un mago mantenía y avisa que se apagó. */
+export function breakConcentration(state: MatchState, wizard: Wizard): false {
+  state.events.push({ type: 'fizzle', wizardId: wizard.id });
+  return false;
 }
 
 /** Silenciado, se puede mover pero no tejer ni lanzar. */

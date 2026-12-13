@@ -1,7 +1,7 @@
 import { wizardById } from '../match/queries';
 import type { GameEvent, MatchState, SpellPayload, Wizard } from '../match/state';
 import type { ElementCombo, GameRules, StatusId } from '../rules';
-import { HARMFUL_STATUSES, immuneTo } from './statuses';
+import { HARD_CONTROL, HARMFUL_STATUSES, immuneTo } from './statuses';
 
 type HitForm = Extract<GameEvent, { type: 'hit' }>['form'];
 
@@ -20,7 +20,12 @@ export function applyHit(
     return;
   }
   const combo = comboFor(target, payload, rules);
-  const multiplier = combo ? combo.damageMultiplier : 1;
+  // El mejor bono gana (regla 9): si el golpe ya trae Velo o Forja y el blanco tiene Ácido, vale
+  // solo el mayor de los dos. El Ácido se multiplica después, así que aquí se compensa.
+  const exposed = target.statuses.exposed?.power ?? 1;
+  const boost = payload.boost ?? 1;
+  const best = exposed > 1 && boost > 1 ? Math.max(exposed, boost) / (exposed * boost) : 1;
+  const multiplier = (combo ? combo.damageMultiplier : 1) * best;
   const before = target.hp;
   dealDamage(
     state,
@@ -61,9 +66,13 @@ function react(
   combo: ElementCombo,
   rules: GameRules,
 ): void {
+  // Encadenar paga (regla 8): el estado nuevo suma lo que le quedaba al que se consumió. El
+  // control duro no: un aturdir de la Conducción dura lo suyo, no lo que quedaba de agua.
+  const left = combo.consume ? (target.statuses[combo.status]?.ticks ?? 0) : 0;
   if (combo.consume) delete target.statuses[combo.status];
   for (const effect of combo.applies) {
-    applyStatus(state, target, effect.status, sourceId, rules, effect.ticks);
+    const extra = HARD_CONTROL.includes(effect.status) ? 0 : left;
+    applyStatus(state, target, effect.status, sourceId, rules, effect.ticks + extra);
   }
   state.events.push({ type: 'combo', combo: combo.id, targetId: target.id, sourceId });
 }
@@ -94,7 +103,8 @@ export function dealDamage(
   }
   // Recibir daño rompe el Velo, aunque lo ataje la coraza, y despierta de la Pesadilla.
   delete target.statuses.veiled;
-  delete target.statuses.asleep;
+  // Despierta en este paso: el sueño se acaba al avanzar los estados y deja el respiro.
+  if (target.statuses.asleep) target.statuses.asleep.ticks = 1;
   if (target.shield > 0 && !pierce) {
     const absorbed = Math.min(target.shield, amount);
     target.shield -= absorbed;
@@ -142,6 +152,10 @@ export function applyStatus(
   if (immuneTo(target, status)) {
     return;
   }
+  // Recién salido de un control duro, no entra otro (regla 5).
+  if (target.statuses.steadfast && HARD_CONTROL.includes(status)) {
+    return;
+  }
   if (status === 'slow' && rules.interactions.tideExtinguishesBurn) {
     delete target.statuses.burn;
   }
@@ -155,6 +169,7 @@ export function applyStatus(
     ...(status === 'depth' ? { power: rules.statuses.depth.spreadTicks } : {}),
     ...(status === 'grafted' ? { power: rules.statuses.grafted.share } : {}),
     ...(status === 'overcharged' ? { power: rules.statuses.overcharged.charges } : {}),
+    ...(status === 'burn' ? { power: rules.statuses.burn.healMultiplier } : {}),
   };
 }
 
@@ -196,7 +211,9 @@ export function healWizard(state: MatchState, wizard: Wizard, amount: number): v
     dealDamage(state, wizard, rot.sourceId, amount, 'mark', true, true);
     return;
   }
-  wizard.hp = Math.min(wizard.maxHp, wizard.hp + amount);
+  // Quien arde se cura menos (regla 8): la respuesta básica de Brasa a la curación.
+  const burning = wizard.statuses.burn?.power;
+  wizard.hp = Math.min(wizard.maxHp, wizard.hp + amount * (burning ?? 1));
 }
 
 /** Juramento: quien juró y su marcado no se pueden hacer daño. */

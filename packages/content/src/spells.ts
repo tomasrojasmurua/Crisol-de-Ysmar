@@ -44,9 +44,10 @@ export const SPELL_RULES: GameRules['spells'] = {
   ignite: { fraction: 0.6, range: 9, coneDot: 0.75, durationTicks: 150 },
   // Tormenta → Marea · Ventisca: torbellino de 3,5 m por 4 s.
   blizzard: { range: 6, radius: 3.5, durationTicks: 120, deflectAngle: 1 },
-  // Tormenta → Raíz · Pararrayos: 8 s, un rayo de 6 por segundo a 7 m; cae con dos golpes.
+  // Tormenta → Raíz · Pararrayos: 8 s, un rayo de 6 por segundo a 7 m. Invocación mediana: 25
+  // de vida, cae con un hechizo de dos elementos (una Bola ígnea).
   lightningRod: {
-    hp: 2,
+    hp: 25,
     radius: 0.45,
     durationTicks: 240,
     distance: 1.5,
@@ -59,8 +60,9 @@ export const SPELL_RULES: GameRules['spells'] = {
   shadowStep: { range: 6, coneDot: 0.6, behind: 1.3, damage: 10 },
   // Marea → Tormenta · Corriente: río de 10 m por 4 s; el rival que lo cruza queda empapado 1 s.
   current: { length: 10, halfWidth: 1.4, durationTicks: 120, soakTicks: 30 },
-  // Marea → Marea · Muro de hielo: 5 m por 4 s; solo frena a los rivales.
-  iceWall: { distance: 2, halfLength: 2.5, thickness: 0.45, durationTicks: 120 },
+  // Marea → Marea · Muro de hielo: 5 m por 4 s; solo frena a los rivales. Lanzado sin arrastrar
+  // sale a 1,2 m, para alcanzar a frenar un proyectil que ya viene; arrastrando, hasta 2 m.
+  iceWall: { distance: 2, autoDistance: 1.2, halfLength: 2.5, thickness: 0.45, durationTicks: 120 },
   // Marea → Raíz · Manantial: fuente de 3 m por 5 s que cura 6 por segundo.
   spring: { range: 0, radius: 3, durationTicks: 150, healPerSecond: 6 },
   // Raíz → Tormenta · Liana: 9 m; enraíza 1 s al rival que toca.

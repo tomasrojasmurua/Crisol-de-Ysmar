@@ -1,6 +1,10 @@
 import { applyHit, applyStatus, dealDamage, healWizard } from '../../combat/hit';
-import { HARMFUL_STATUSES } from '../../combat/statuses';
-import { lineBlocked } from '../../match/obstacles';
+import {
+  breakConcentration,
+  concentrationBroken,
+  HARMFUL_STATUSES,
+  SPRING_CLEANSES,
+} from '../../combat/statuses';
 import { wizardById } from '../../match/queries';
 import type {
   Current,
@@ -15,6 +19,7 @@ import type {
 import { add, distance, dot, length, scale, sub } from '../../math/vec2';
 import type { GameRules } from '../../rules';
 import { TICK_RATE } from '../../sim/fixedStep';
+import { sightBlocked } from '../sight';
 import { hitArea } from './shared';
 
 /**
@@ -30,7 +35,11 @@ export function updateZone(state: MatchState, zone: Zone, rules: GameRules): boo
     const ally = wizard.team === zone.team;
     switch (zone.effect) {
       case 'spring':
-        if (ally) healWizard(state, wizard, rules.spells.spring.healPerSecond / TICK_RATE);
+        if (ally) {
+          // Primero limpia (también la quemadura, que corta la cura), después cura.
+          for (const id of SPRING_CLEANSES) delete wizard.statuses[id];
+          healWizard(state, wizard, rules.spells.spring.healPerSecond / TICK_RATE);
+        }
         break;
       case 'healingRain':
         if (ally) {
@@ -98,8 +107,9 @@ export function updateTether(state: MatchState, tether: Tether, rules: GameRules
   const caster = wizardById(state, tether.ownerId);
   const target = wizardById(state, tether.targetId);
   if (!caster || !target || caster.hp <= 0 || target.hp <= 0) return false;
+  if (concentrationBroken(caster)) return breakConcentration(state, caster);
   if (distance(caster.pos, target.pos) > rules.spells.drain.breakRange) return false;
-  if (lineBlocked(caster.pos, target.pos, rules.map.obstacles)) return false;
+  if (sightBlocked(state, caster.pos, target.pos, caster.team, rules)) return false;
   const before = target.hp;
   dealDamage(state, target, caster.id, tether.payload.damage / TICK_RATE, tether.payload.form);
   healWizard(state, caster, before - target.hp);

@@ -250,7 +250,9 @@ export class BotController implements Controller {
     const goal = ally?.pos ?? beast?.pos ?? shrine?.pos ?? target.pos;
     const obstacles = this.rules.map.obstacles;
     const hidden = lineBlocked(self.pos, goal, obstacles, 0.5);
-    if (hidden) {
+    // El rival imaginado de una prueba no busca caminos: en 1,5 s apenas rodea nada, y cada
+    // prueba nueva empezaba su búsqueda de cero (en la Sala, varias por paso).
+    if (hidden && this.profile !== ROLLOUT_RIVAL) {
       move = this.keepInZone(state, self, this.nav.directionTo(self.pos, goal));
     }
     // Mientras dirige el Relámpago guiado, el pulgar de moverse lleva el rayo hacia el rival.

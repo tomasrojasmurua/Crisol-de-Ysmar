@@ -28,7 +28,8 @@ export const GAME_RULES: GameRules = {
   },
   spells: SPELL_RULES,
   statuses: {
-    burn: { ticks: 90, damagePerSecond: 4 },
+    // Quien arde se cura la mitad (la respuesta básica de Brasa a la curación).
+    burn: { ticks: 90, damagePerSecond: 4, healMultiplier: 0.5 },
     slow: { ticks: 75, moveMultiplier: 0.55 },
     root: { ticks: 36 },
     curse: { ticks: 90, damagePerSecond: 3, lifesteal: 0.5 },
@@ -87,6 +88,8 @@ export const GAME_RULES: GameRules = {
     panther: { ticks: 180, moveMultiplier: 1.5, damage: 12, reach: 1.8, intervalTicks: 20 },
     // Aturdido: 1 segundo sin moverse ni tejer (cada hechizo da su tiempo).
     stunned: { ticks: 30 },
+    // Respiro: 1,5 segundos tras un aturdir, sueño o congelado sin que entre otro.
+    steadfast: { ticks: 45 },
     // Instante: 1,5 segundos detenido en el tiempo.
     halted: { ticks: 45 },
     // Mil pasos: 1,5 segundos intocable.
@@ -119,8 +122,8 @@ export const GAME_RULES: GameRules = {
     depth: { ticks: 150, spreadTicks: 150 },
     // Renacer: 6 segundos; si cae, vuelve con 40% de vida.
     rebirth: { ticks: 180, hpFraction: 0.4 },
-    // Forja: 6 segundos para que el próximo hechizo de daño pegue el doble.
-    forged: { ticks: 180, damageMultiplier: 2 },
+    // Forja: 6 segundos para que el próximo hechizo de daño pegue 50% más.
+    forged: { ticks: 180, damageMultiplier: 1.5 },
     // Sobrecarga: los próximos 3 hechizos en 5 segundos salen con el aviso mínimo.
     overcharged: { ticks: 150, charges: 3 },
     // Propulsión: 4 segundos; cada hechizo da un salto de 3 m que deja fuego.

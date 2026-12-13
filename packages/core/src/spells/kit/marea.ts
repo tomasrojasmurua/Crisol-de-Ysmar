@@ -79,6 +79,7 @@ export function castCurrent(ctx: CastContext): void {
     dir: ctx.aim,
     length: spell.length,
     halfWidth: spell.halfWidth,
+    weave: ctx.weave,
     durationTicks: spell.durationTicks,
     ticksLeft: spell.durationTicks,
   });
@@ -93,7 +94,10 @@ export function castIceWall(ctx: CastContext): void {
     id: nextId(state),
     ownerId: caster.id,
     team: caster.team,
-    center: placedAt(ctx, spell.distance),
+    center:
+      ctx.reach === undefined
+        ? add(caster.pos, scale(ctx.aim, spell.autoDistance))
+        : placedAt(ctx, spell.distance),
     along: perpendicular(ctx.aim),
     halfLength: spell.halfLength,
     thickness: spell.thickness,

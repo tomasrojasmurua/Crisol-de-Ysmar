@@ -19,7 +19,8 @@ import type { SpellRules } from './spells/spellRules';
  * `mirroring`, `wailing`, `oath`, `grafted`), el desgaste (`scalded`, `rotting`, `withered`,
  * `grounded`), las marcas (`ashHunger`, `vengeful`), el ritmo (`kindled`, `forged`,
  * `overcharged`, `propelled`, `dewy`, `echoing`, `steering`) la Esencia (`harvesting`) y el
- * Cortocircuito armado (`primed`).
+ * Cortocircuito armado (`primed`). `steadfast` es el respiro tras un control duro: no le
+ * entra otro aturdir, sueño ni congelado.
  */
 export type StatusId =
   | 'burn'
@@ -88,7 +89,8 @@ export type StatusId =
   | 'wailing'
   | 'steering'
   | 'harvesting'
-  | 'primed';
+  | 'primed'
+  | 'steadfast';
 
 /** Todos los estados, en un orden fijo. */
 export const STATUS_IDS: readonly StatusId[] = [
@@ -159,6 +161,7 @@ export const STATUS_IDS: readonly StatusId[] = [
   'steering',
   'harvesting',
   'primed',
+  'steadfast',
 ];
 
 /**
@@ -259,7 +262,12 @@ export interface GameRules {
   /** Los hechizos propios, cada uno con sus números. */
   readonly spells: SpellRules;
   readonly statuses: {
-    readonly burn: { readonly ticks: number; readonly damagePerSecond: number };
+    /** `healMultiplier`: quien arde se cura menos. */
+    readonly burn: {
+      readonly ticks: number;
+      readonly damagePerSecond: number;
+      readonly healMultiplier: number;
+    };
     readonly slow: { readonly ticks: number; readonly moveMultiplier: number };
     readonly root: { readonly ticks: number };
     readonly curse: {
@@ -350,6 +358,8 @@ export interface GameRules {
     };
     /** Aturdido: no se mueve ni teje (Cortocircuito, Círculo de tótems, Rayo de enlace). */
     readonly stunned: { readonly ticks: number };
+    /** Respiro: tras salir de un aturdir, sueño o congelado, no entra otro por un rato. */
+    readonly steadfast: { readonly ticks: number };
     /** Instante: detenido en el tiempo; no actúa, no recibe daño ni estados. */
     readonly halted: { readonly ticks: number };
     /** Mil pasos: no recibe daño ni estados dañinos. */

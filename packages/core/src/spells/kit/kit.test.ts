@@ -275,15 +275,14 @@ describe('segunda tanda: Tormenta', () => {
     expect(wizard(state, 1).hp).toBe(wizard(state, 1).maxHp);
   });
 
-  it('el Pararrayos da rayos y cae con dos golpes', () => {
+  it('el Pararrayos da rayos, aguanta una Chispa y cae con una Bola ígnea', () => {
     const state = scene([{ x: 0, z: 6 }]);
     run(state, 40, cast(['tormenta', 'raiz']));
     expect(wizard(state, 2).hp).toBeLessThan(wizard(state, 2).maxHp);
-    const rival = wizard(state, 2);
-    for (let i = 0; i < 2; i++) {
-      rival.fatigue.brasa = 0;
-      run(state, 20, [], rules, new Map([[2, cast(['brasa'], { x: 0, z: -1 })]]));
-    }
+    run(state, 20, [], rules, new Map([[2, cast(['brasa'], { x: 0, z: -1 })]]));
+    expect(state.spells.some((s) => s.kind === 'summon')).toBe(true);
+    wizard(state, 2).fatigue.brasa = 0;
+    run(state, 30, [], rules, new Map([[2, cast(['brasa', 'brasa'], { x: 0, z: -1 })]]));
     expect(state.spells.some((s) => s.kind === 'summon')).toBe(false);
   });
 

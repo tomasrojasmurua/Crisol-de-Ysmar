@@ -117,6 +117,8 @@ export interface SpellRules {
   /** Marea → Marea: muro corto que solo frena a los rivales y sus proyectiles. */
   readonly iceWall: {
     readonly distance: number;
+    /** Dónde sale si se lanza sin arrastrar ✦: más cerca, para frenar lo que ya viene. */
+    readonly autoDistance: number;
     readonly halfLength: number;
     readonly thickness: number;
     readonly durationTicks: number;

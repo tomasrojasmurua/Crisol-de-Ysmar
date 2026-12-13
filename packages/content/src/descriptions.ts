@@ -23,7 +23,7 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
   thornRush:
     'Cinco brotes de espinas avanzan en línea 10 m, uno cada 0,1 s; cada uno golpea 2 m alrededor (13 cada uno).',
   rootWall:
-    'Golpeas el suelo y brota una muralla de 8 m por 5 s, de lado a donde miras. Bloquea paso y proyectiles de todos.',
+    'Golpeas el suelo y brota una muralla de 8 m por 5 s, de lado a donde miras. Bloquea paso, proyectiles y vista de todos.',
   veil: 'Invisible 4 s: te ven solo a 2 m o si te pegan. El primer hechizo que lances desde el velo hace 30% más.',
   drain:
     'Atas un hilo a un rival a 7 m: le robas 7 por segundo hasta 3 s. Se corta si se aleja a más de 10 m o pasa tras un árbol.',
@@ -35,13 +35,15 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
   blizzard:
     'Torbellino fijo de 3,5 m por 4 s: rivales dentro 40% más lentos y los proyectiles que lo cruzan se desvían.',
   lightningRod:
-    'Poste por 8 s que da un rayo de 6 al rival más cercano a 7 m cada segundo. Cae con dos golpes.',
+    'Poste por 8 s que da un rayo de 6 al rival más cercano a 7 m cada segundo. Tiene 25 de vida.',
   shadowStep:
     'Apareces detrás de un rival a 6 m, lo golpeas con 10 y lo silencias 1,2 s: no puede tejer.',
   current:
     'Río de 10 m por 4 s: tú y tus aliados a favor corren 50% más rápido; los rivales que lo cruzan quedan empapados: muy lentos, y Tormenta o Raíz encima reaccionan.',
-  iceWall: 'Muro de 5 m que bloquea paso y proyectiles por 4 s.',
-  spring: 'Fuente de 3 m por 5 s que cura 6 por segundo a ti y a tus aliados.',
+  iceWall:
+    'Muro de 5 m que frena a los rivales, sus proyectiles y su vista por 4 s. Sin arrastrar, sale pegado a ti.',
+  spring:
+    'Fuente de 3 m por 5 s que cura 6 por segundo a ti y a tus aliados, y les quita ceguera, lentitud, quemaduras y otros estados que no desarman.',
   vine: 'Lanzas una liana a 9 m. Si toca un árbol o una roca, vuelas hacia ahí; si toca a un rival, vas hacia él y lo enraízas 1 s.',
   mossGuardian:
     'Invocas por 10 s una criatura de 30 de vida que te sigue, pega de cerca y se pone delante de los proyectiles.',
@@ -137,7 +139,7 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
   propulsion:
     '4 s: cada hechizo que lanzas te da un salto de 3 m hacia donde apuntas y deja fuego.',
   monsoon: 'Tormenta de 6 m a 8 m por 5 s: un rayo de 12 por segundo a cada rival adentro.',
-  forge: 'Tu próximo hechizo de daño en 6 s hace el doble.',
+  forge: 'Tu próximo hechizo de daño en 6 s hace 50% más.',
   scald:
     'Cono de vapor de 6 m: 10, rompe escudos (Burbuja y Obsidiana sin estallar) y 4 s sin escudos.',
   emberSeed: 'En un aliado a 10 m o en ti, 8 s: al recibir un golpe, explota (40 en 3 m).',

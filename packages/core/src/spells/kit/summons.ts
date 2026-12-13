@@ -1,11 +1,12 @@
 import { applyHit, applyStatus, dealDamage } from '../../combat/hit';
 import { beastStats, damageBeast } from '../../match/beasts';
-import { lineBlocked, placeInArena } from '../../match/obstacles';
+import { placeInArena } from '../../match/obstacles';
 import { isHiddenFromServantsOf, summonById, wizardById } from '../../match/queries';
 import type { Beast, MatchState, Summon, Wizard } from '../../match/state';
 import { add, distance, normalize, scale, sub, type Vec2 } from '../../math/vec2';
 import type { GameRules } from '../../rules';
 import { TICK_RATE } from '../../sim/fixedStep';
+import { sightBlocked } from '../sight';
 import {
   summonGone,
   updateAncientTree,
@@ -47,7 +48,7 @@ export function damageSummon(state: MatchState, summon: Summon, amount: number):
     }
     return;
   }
-  summon.hp = Math.max(0, summon.hp - (summon.summon === 'lightningRod' ? 1 : amount));
+  summon.hp = Math.max(0, summon.hp - amount);
   if (summon.hp === 0) {
     state.events.push({ type: 'summonGone', summon: summon.summon, pos: summon.pos });
   }
@@ -145,7 +146,7 @@ export function nearestVisibleEnemy(
     if (wizard.team === owner.team || wizard.hp <= 0) continue;
     if (isHiddenFromServantsOf(wizard, owner, rules)) continue;
     const d = distance(wizard.pos, from);
-    if (d <= bestDistance && !lineBlocked(from, wizard.pos, rules.map.obstacles)) {
+    if (d <= bestDistance && !sightBlocked(state, from, wizard.pos, owner.team, rules)) {
       best = wizard;
       bestDistance = d;
     }
@@ -186,7 +187,7 @@ export function nearestFoe(
   for (const beast of state.beasts) {
     if (!isHostileBeast(state, beast, owner)) continue;
     const d = distance(beast.pos, from);
-    if (d < bestDistance && !lineBlocked(from, beast.pos, rules.map.obstacles)) {
+    if (d < bestDistance && !sightBlocked(state, from, beast.pos, owner.team, rules)) {
       best = { kind: 'beast', beast };
       bestDistance = d;
     }
