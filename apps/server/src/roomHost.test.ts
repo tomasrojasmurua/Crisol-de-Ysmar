@@ -160,6 +160,52 @@ describe('RoomHost: la Sala sin saber dónde corre', () => {
     }
   });
 
+  it('la confirmación puede venir junto con los toques (un paquete por paso)', () => {
+    vi.useFakeTimers();
+    try {
+      const a = new FakePeer();
+      const host = new RoomHost({ code: 'K7QF', peers: () => [a], report: () => {} });
+      rooms.push(host);
+      host.message(
+        a,
+        encode({ type: 'hello', protocol: PROTOCOL_VERSION, playerName: 'Ana', fast: true }),
+      );
+      const link = new FakeFast();
+      a.fast = link;
+      host.fastOpened(a);
+      host.message(a, encode({ type: 'begin' }));
+      const decoder = new DatagramStateDecoder();
+      let seq = 0;
+      // Como el celular: cada paso, los toques con la confirmación del último estado leído.
+      const step = () => {
+        let ack = 0;
+        for (const data of link.got.splice(0)) ack = decoder.decode(data)?.seq ?? ack;
+        seq++;
+        const batch = { seq, intents: [{ kind: 'move' as const, x: 1, z: 0 }] };
+        host.fastMessage(
+          a,
+          encode({ type: 'intentsBatch', batches: [batch], ...(ack ? { ack } : {}) }),
+        );
+      };
+      for (let i = 0; i < 60; i++) {
+        vi.advanceTimersByTime(33);
+        step();
+      }
+      const socketBefore = a.statesAt.length;
+      for (let i = 0; i < 10; i++) {
+        vi.advanceTimersByTime(33);
+        step();
+      }
+      // Confirmado así, los estados siguen solo por el canal y en diferencias (cuadros chicos).
+      expect(a.statesAt.length).toBe(socketBefore);
+      const sizes = link.got.map((d) => d.byteLength);
+      vi.advanceTimersByTime(33);
+      expect(Math.max(...link.got.map((d) => d.byteLength), ...sizes)).toBeLessThan(1500);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('el mismo toque por los dos canales cuenta una vez', () => {
     const a = new FakePeer();
     const host = room([a]);

@@ -12,6 +12,7 @@
  */
 import { type RTCDataChannel, RTCPeerConnection } from 'werift';
 import type { FastLink, Peer } from '../src/roomHost';
+import { NativeRtcLink, nativeRtc } from './rtcNativo';
 
 /** `SALA_RTC=0` apaga el canal (todo por WebSocket, como antes). */
 export const RTC_ENABLED = process.env.SALA_RTC !== '0';
@@ -54,8 +55,35 @@ export interface FastHandlers {
   message(data: string | Uint8Array): void;
 }
 
-/** El canal de un celular: se arma con la oferta y vive lo que viva su WebSocket. */
-export class RtcLink implements FastLink {
+/** El canal de un celular, con la librería que sea: se arma con la oferta y vive lo que viva su WebSocket. */
+export interface RtcChannel extends FastLink {
+  answer(sdp: string): Promise<void>;
+  close(): void;
+}
+
+/** Qué librería arma los canales: la nativa si la máquina la tiene (ver `rtcNativo.ts`). */
+export function rtcLibrary(): 'libdatachannel' | 'werift' {
+  return nativeRtc() ? 'libdatachannel' : 'werift';
+}
+
+/** Arma el canal de un celular y devuelve la oferta para mandarle (null si no se pudo). */
+export async function offerRtc(
+  peer: Peer,
+  handlers: FastHandlers,
+): Promise<{ link: RtcChannel; sdp: string } | null> {
+  const native = nativeRtc();
+  if (!native) return RtcLink.offer(peer, handlers);
+  return NativeRtcLink.offer(native, peer, handlers, {
+    ports: PORTS,
+    ip: await publicAddress(),
+    openTimeoutMs: OPEN_TIMEOUT_MS,
+    testLoss: TEST_LOSS,
+    maxBuffered: MAX_BUFFERED,
+  });
+}
+
+/** El canal con werift (todo en JavaScript): el respaldo si no está la librería nativa. */
+export class RtcLink implements RtcChannel {
   private readonly pc: RTCPeerConnection;
   private channel: RTCDataChannel | null = null;
   private closed = false;

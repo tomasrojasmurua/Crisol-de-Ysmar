@@ -34,6 +34,25 @@ Ojo: la prueba corrió en otra máquina con la CPU limitada; la de verdad puede 
 (la ráfaga ayuda al principio). Para medirla de verdad: Actions → "Probar la carga del servidor de
 salas" → Run workflow, cuando nadie esté jugando (ver más abajo).
 
+## Lo que pasó el 12 de diciembre: la ráfaga se acaba
+
+En una partida en red de 3 personas, a los 3 o 4 minutos la Sala empezó a quedarse pegada unos
+220 ms cuatro veces por segundo y ya no se recuperó, ni en la revancha ni en una sala nueva
+(`pnpm errores`: "reloj atrasado" más de 1.000 veces, silencios de más de 100 ms en los tres
+celulares a la vez). Los celulares dibujaban bien (el iPhone a 60 fps): era la máquina. Una sala
+de 3 personas usa más que el cuarto de núcleo fijo de la e2-micro; la ráfaga la cubre unos
+minutos y después Google la frena para todas las salas. Lo mismo pasó el 8 de diciembre. O sea:
+**la e2-micro no aguanta ni una sala de 3 personas jugando seguido**; la tabla de arriba, medida
+con CPU limitada pero sin WebRTC, se queda corta.
+
+Para bajar el gasto (protocolo 26): un paquete por paso desde cada celular (la confirmación del
+estado va con los toques, y los toques ya no se repiten por el WebSocket mientras el canal anda),
+y WebRTC nativo (libdatachannel, `node/rtcNativo.ts`) en vez de werift. En el banco de la Sala
+(`pnpm --filter @crisol/server banco`, sala de 3 con WebRTC de verdad) la CPU bajó de ~11,8% a
+~9,6% de un núcleo, un 20% menos, sin contar lo que se ahorra Caddy al no recibir los toques por
+el WebSocket. Ayuda, pero no alcanza para que una sala de 3 quepa en un cuarto de núcleo: para
+jugar seguido hace falta al menos una e2-medium.
+
 ## Qué hace el servidor cuando se llena
 
 Cada máquina sabe cuántas salas le caben (`MAX_SALAS`, lo fija `scripts/sala/instalar.sh` según el

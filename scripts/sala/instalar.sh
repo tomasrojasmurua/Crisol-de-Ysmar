@@ -11,6 +11,7 @@
 #      archivo en main, lo vuelve a correr (así la máquina se mantiene al día sin entrar a ella).
 #   4. Cada minuto vigila que el servidor conteste; si no contesta 3 veces seguidas, lo reinicia.
 #   5. Deja 1 GB de memoria de intercambio (la e2-micro trae solo 1 GB).
+#   6. Instala WebRTC nativo (node-datachannel), que la Sala usa si está.
 set -euo pipefail
 
 REPO="tomasrojasmurua/Crisol-de-Ysmar"
@@ -41,6 +42,15 @@ fi
 
 id sala >/dev/null 2>&1 || useradd --system --home "$DIR" --shell /usr/sbin/nologin sala
 mkdir -p "$DIR"
+
+# WebRTC nativo (libdatachannel) para el canal que no espera: gasta bastante menos CPU que werift,
+# que va dentro de sala.mjs. Si no se instala, la Sala sigue sola con werift (ver rtcNativo.ts).
+NDC_VERSION=0.33.7
+if [ "$(cat "$DIR/ndc.txt" 2>/dev/null || true)" != "$NDC_VERSION" ]; then
+  if npm install --prefix "$DIR" --no-save --no-audit --no-fund "node-datachannel@$NDC_VERSION"; then
+    echo "$NDC_VERSION" >"$DIR/ndc.txt"
+  fi
+fi
 
 # La dirección pública: IP con guiones en sslip.io (34-176-10-20.sslip.io), sin comprar dominio.
 IP=$(curl -fs -H 'Metadata-Flavor: Google' \

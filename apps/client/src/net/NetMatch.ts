@@ -151,6 +151,13 @@ const MAX_FILLED = 8;
  * (hasta este total): si uno se pierde, el siguiente lo trae.
  */
 const FAST_INTENT_REPEATS = 3;
+/**
+ * Con estados llegando por el canal que no espera hace menos que esto (ms), los toques van solo
+ * por él. Si no, también por el WebSocket.
+ */
+const FAST_HEALTHY_MS = 250;
+/** Cuántos pasos atrás se repiten, por el canal, los toques que no son caminar y siguen sin confirmar. */
+const MAX_FAST_ACTIONS = 12;
 /** Toques guardados a la espera de que el servidor los confirme (unos 4 s). */
 const MAX_PENDING = 120;
 /** Se lee al cargar la página, antes de que el menú limpie la dirección. */
@@ -430,6 +437,8 @@ export class NetMatch implements MatchView {
   private decoder = new StateDecoder();
   /** El canal que no espera (WebRTC) de la conexión actual, si la Sala lo ofreció. */
   private fast: FastLink | null = null;
+  /** El último toque mandado por el WebSocket. */
+  private socketSeq = 0;
   /**
    * El último estado jugando que se aceptó (ronda y paso) y por dónde llegó: con dos canales, uno
    * repetido o más viejo se descarta.
@@ -500,8 +509,6 @@ export class NetMatch implements MatchView {
       const intents = this.human.intentsFor(this.state, this.player);
       if (intents.length > 0) {
         const seq = ++this.seq;
-        this.send({ type: 'intents', seq, intents: [...intents] });
-        this.sendFastIntents(seq, intents);
         const move = intents.find((i) => i.kind === 'move');
         this.sent.push({
           seq,
@@ -510,10 +517,13 @@ export class NetMatch implements MatchView {
           sentAt: performance.now(),
         });
         if (this.sent.length > MAX_PENDING) this.sent.shift();
+        this.sendIntents();
         const lock = [...intents].reverse().find((i) => i.kind === 'lockTarget');
         if (lock?.kind === 'lockTarget') this.pendingLock = { seq, target: lock.targetId };
       }
     }
+    // Sin toques este paso: el estado recibido se confirma solo.
+    this.fast?.flushAck();
     let resumed = false;
     if (!this.primed) {
       if (this.buffer.length < this.target) {
@@ -1336,15 +1346,37 @@ export class NetMatch implements MatchView {
       });
   }
 
-  /** Los últimos toques sin confirmar, también por el canal que no espera (llegan sin esperas). */
-  private sendFastIntents(seq: number, intents: readonly Intent[]): void {
+  /**
+   * Manda los toques del paso. Con el canal que no espera andando van solo por él, en un paquete
+   * que repite los últimos (por si se perdió uno), todo lo que no sea caminar y siga sin
+   * confirmar, y la confirmación del último estado. Si el canal no anda, van por el WebSocket:
+   * cada toque que todavía no fue por ahí, en orden (la Sala ignora los que ya jugó).
+   */
+  private sendIntents(): void {
     const fast = this.fast;
-    if (!fast?.open) return;
-    const batches = this.sent
-      .slice(-(FAST_INTENT_REPEATS - 1))
-      .map((s) => ({ seq: s.seq, intents: [...s.intents] }));
-    batches.push({ seq, intents: [...intents] });
-    fast.send(encode({ type: 'intentsBatch', batches }));
+    if (fast?.healthy(FAST_HEALTHY_MS)) {
+      const last = this.sent.length - FAST_INTENT_REPEATS;
+      const picked = this.sent.filter(
+        (s, i) => i >= last || (i >= last - MAX_FAST_ACTIONS && s.intents.some(isAction)),
+      );
+      const batches = picked.map((s) => ({ seq: s.seq, intents: [...s.intents] }));
+      const ack = fast.takeAck();
+      fast.send(encode({ type: 'intentsBatch', batches, ...(ack ? { ack } : {}) }));
+      return;
+    }
+    // Sin canal: también por él, por si vuelve (lo que llegue dos veces cuenta una).
+    if (fast?.open) {
+      const batches = this.sent
+        .slice(-FAST_INTENT_REPEATS)
+        .map((s) => ({ seq: s.seq, intents: [...s.intents] }));
+      const ack = fast.takeAck();
+      fast.send(encode({ type: 'intentsBatch', batches, ...(ack ? { ack } : {}) }));
+    }
+    for (const s of this.sent) {
+      if (s.seq <= this.socketSeq) continue;
+      this.socketSeq = s.seq;
+      this.send({ type: 'intents', seq: s.seq, intents: [...s.intents] });
+    }
   }
 
   private closeFast(): void {
@@ -1582,4 +1614,9 @@ function emptyState(): MatchState {
     events: [],
     winnerTeam: null,
   } as unknown as MatchState;
+}
+
+/** Un toque que no es caminar: si se pierde no lo reemplaza el siguiente, así que se repite. */
+function isAction(intent: Intent): boolean {
+  return intent.kind !== 'move';
 }

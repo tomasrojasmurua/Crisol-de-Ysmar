@@ -16,7 +16,7 @@ import { encode, isValidRoomCode, PROTOCOL_VERSION, REPORT_LIMITS } from '@criso
 import { WebSocket, WebSocketServer } from 'ws';
 import { generateRoomCode } from '../src/roomCode';
 import { type FastLink, type Peer, RoomHost } from '../src/roomHost';
-import { RTC_ENABLED, RtcLink } from './rtc';
+import { offerRtc, RTC_ENABLED, type RtcChannel, rtcLibrary } from './rtc';
 
 const PORT = Number(process.env.PORT ?? 8080);
 /** Dónde se anotan los errores (el Worker de Cloudflare guarda en D1). */
@@ -44,7 +44,7 @@ class WsPeer implements Peer {
   alive = true;
   fast: FastLink | undefined = undefined;
   /** El canal que no espera, mientras se arma o anda. */
-  rtc: RtcLink | null = null;
+  rtc: RtcChannel | null = null;
   constructor(readonly socket: WebSocket) {}
 
   send(data: string | Uint8Array): void {
@@ -159,7 +159,7 @@ function recentWorst(): string {
   const cpu = Math.max(...recent.map((sample) => sample.cpu));
   const machineCpu = Math.max(...recent.map((sample) => sample.machineCpu));
   const gc = Math.max(...recent.map((sample) => sample.gcMax));
-  return ` · peor en 10 min: CPU ${cpu}% (máquina ${machineCpu}%) · atraso máx ${lag} ms · CPU robada ${steal}% · pausa de memoria ${gc} ms`;
+  return ` · peor en 10 min: CPU ${cpu}% (máquina ${machineCpu}%) · atraso máx ${lag} ms · CPU robada ${steal}% · pausa de memoria ${gc} ms · WebRTC ${rtcLibrary()}`;
 }
 
 /** Salas con el reloj corriendo (alguien conectado). */
@@ -219,7 +219,7 @@ function offerFast(code: string, peer: WsPeer): void {
   peer.rtc = null;
   const room = rooms.get(code);
   if (!room) return;
-  RtcLink.offer(peer, {
+  offerRtc(peer, {
     opened: () => room.host.fastOpened(peer),
     message: (data) => room.host.fastMessage(peer, data),
   })
@@ -289,6 +289,7 @@ const server = createServer((request, response) => {
         active: activeRooms(),
         players,
         protocol: PROTOCOL_VERSION,
+        webrtc: RTC_ENABLED ? rtcLibrary() : 'apagado',
         full: isFull(),
         ...load,
         uptime: Math.round(process.uptime()),

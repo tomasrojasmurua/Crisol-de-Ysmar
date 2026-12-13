@@ -2,7 +2,7 @@ import type { ElementId, Highlight, Intent, MatchState, WizardMatchStats } from 
 import type { RoomSettings } from './settings';
 
 /** Se sube cuando cambia el formato de los mensajes; cliente y Sala deben coincidir. */
-export const PROTOCOL_VERSION = 25;
+export const PROTOCOL_VERSION = 26;
 
 /** Cómo se ve un hechicero: su modelo de Meshy y el color de su ropa. Solo cosmético. */
 export interface PlayerLook {
@@ -89,11 +89,13 @@ export type ClientMessage =
   | { readonly type: 'rtcAnswer'; readonly sdp: string }
   /**
    * Por el canal que no espera: los últimos toques sin confirmar, todos juntos. Si un paquete se
-   * pierde, sus toques llegan con el siguiente; la Sala ignora los que ya jugó.
+   * pierde, sus toques llegan con el siguiente; la Sala ignora los que ya jugó. `ack` confirma el
+   * último estado leído por el canal (así va un paquete por paso y no dos).
    */
   | {
       readonly type: 'intentsBatch';
       readonly batches: readonly { readonly seq: number; readonly intents: readonly Intent[] }[];
+      readonly ack?: number;
     };
 
 /** De la Sala al celular. */
