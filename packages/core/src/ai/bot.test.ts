@@ -262,6 +262,25 @@ describe('bots de la Historia', () => {
       expect(distinct({ ...thinker, curiosity: 40 })).toBeGreaterThan(distinct(thinker));
     });
 
+    it('con varias pruebas por opción juega igual de determinista y termina el duelo', () => {
+      const thinker: BotProfile = { ...DEFAULT_BOT, lookahead: 3, samples: 2 };
+      const play = (): string => {
+        const state = createMatch(duelSetup(21, TEST_RULES), TEST_RULES);
+        const bots = new Map(
+          state.wizards.map((w) => [w.id, new BotController(21 * 31 + w.id, TEST_RULES, thinker)]),
+        );
+        while (state.winnerTeam === null && state.tick < MAX_TICKS) {
+          const intents = new Map(
+            state.wizards.map((w) => [w.id, bots.get(w.id)?.intentsFor(state, w) ?? []]),
+          );
+          stepMatch(state, intents, TEST_RULES);
+        }
+        expect(state.winnerTeam).not.toBeNull();
+        return stateHash(state);
+      };
+      expect(play()).toBe(play());
+    });
+
     const FIRE = { name: 'Fuego', likes: { fireball: 50, spark: 50 } };
     const DARK = { name: 'Sombra', likes: { veil: 50 } };
     const styled: BotProfile = { ...DEFAULT_BOT, styles: [FIRE, DARK] };
