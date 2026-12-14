@@ -1,4 +1,10 @@
-import type { ComboId, ElementId, SpellId, StatusId } from '@crisol/core';
+import {
+  type ComboId,
+  type ElementId,
+  SPELL_WEAVES,
+  type SpellId,
+  type StatusId,
+} from '@crisol/core';
 
 /**
  * Un paso de un combo, tal como se dibuja en el Grimorio:
@@ -32,18 +38,21 @@ export interface Combo {
    * catálogo, pero el detector no lo cuenta.
    */
   readonly unverified?: true;
+  /**
+   * Las otras formas de la misma idea: pares de hechizos distintos que hacen lo mismo (ver
+   * `comboForms`). `steps` es la forma de ejemplo que se dibuja primero.
+   */
+  readonly forms?: readonly (readonly ComboStep[])[];
+  /** Ids de seguidillas que ahora son una forma de esta: sus aciertos pasan a esta. */
+  readonly formerIds?: readonly string[];
 }
 
 const s = (spell: SpellId): ComboStep => ({ spell });
 const anyOf = (element: ElementId): ComboStep => ({ element });
 const ANY: ComboStep = { any: true };
 
-/**
- * El catálogo cerrado de combos: 6 reacciones y 73 seguidillas de hechizos. Solo documenta
- * sinergias que ya existen en el juego; acertarlos no da nada extra, el premio es descubrirlos.
- * Ver `claude/crisol-combos-grimorio.md` en el proyecto para las reglas que les dan forma.
- */
-export const COMBOS: readonly Combo[] = [
+/** Los combos tal como se escriben, antes de sumar las otras formas de cada idea. */
+const RAW_COMBOS: readonly Combo[] = [
   // ---------- Reacciones: el primer hechizo es un ejemplo de cómo poner el estado ----------
   {
     id: 'brasa-maldita',
@@ -148,7 +157,7 @@ export const COMBOS: readonly Combo[] = [
     level: 1,
     needed: 2,
     steps: [s('shackle'), s('fireball')],
-    detail: 'El Garfio lo arrastra hasta ti: a esa distancia la Bola ígnea, lenta, no falla.',
+    detail: 'El Garfio lo arrastra hasta ti: a esa distancia lo que lanzas no falla.',
   },
   {
     id: 'hilo-a-ciegas',
@@ -190,11 +199,12 @@ export const COMBOS: readonly Combo[] = [
   // ---------- Control y golpe ----------
   {
     id: 'sueno-y-lanza',
-    name: 'Sueño y lanza',
+    name: 'Sueño y cielo',
     level: 2,
     needed: 2,
     steps: [s('nightmare'), s('skySpear')],
-    detail: 'Dormido 3 s: la Lanza llega a tiempo, pega 45 y, como lo despierta, 50% más.',
+    detail:
+      'Dormido 3 s no ve el aviso de lo que cae del cielo, y el golpe que lo despierta pega 50% más.',
   },
   {
     id: 'por-los-aires',
@@ -202,7 +212,7 @@ export const COMBOS: readonly Combo[] = [
     level: 2,
     needed: 2,
     steps: [s('hurricane'), s('fireball')],
-    detail: 'Un segundo por los aires: la Bola ígnea, lenta, alcanza a llegar.',
+    detail: 'Un segundo por los aires: no puede esquivar lo que le lanzas ni dónde cae.',
   },
   {
     id: 'caida-en-raices',
@@ -226,19 +236,19 @@ export const COMBOS: readonly Combo[] = [
     id: 'sueno-tras-el-muro',
     // El id queda del combo de antes (con la Muralla de raíces), que ya no sale: la muralla
     // tapa también tus Rayos. Se guarda para no perder lo que cada jugador ya descubrió.
-    name: 'Sueño y relámpago',
+    name: 'Despertar de golpe',
     level: 2,
     needed: 2,
     steps: [s('nightmare'), s('chainLightning')],
-    detail: 'Lo duermes y el Rayo en cadena lo despierta de golpe, con el primer salto entero.',
+    detail: 'Lo duermes y lo despiertas con un golpe directo, que pega 50% más.',
   },
   {
     id: 'punalada-ignea',
-    name: 'Puñalada ígnea',
+    name: 'Puñalada',
     level: 2,
     needed: 2,
     steps: [s('shadowStep'), s('fireball')],
-    detail: 'Apareces a su espalda y queda aturdido 0,6 s: la Bola ígnea no falla.',
+    detail: 'Aturdido 0,6 s no esquiva: lo que lanzas justo después le llega entero.',
   },
   {
     id: 'olla-cerrada',
@@ -280,15 +290,15 @@ export const COMBOS: readonly Combo[] = [
     level: 2,
     needed: 2,
     steps: [s('veil'), s('chainLightning')],
-    detail: 'Desde el Velo, el Rayo en cadena pega 30% más y sale al instante.',
+    detail: 'Desde el Velo, el primer golpe pega 30% más y el rival no lo ve venir.',
   },
   {
     id: 'corrosion-electrica',
-    name: 'Corrosión eléctrica',
+    name: 'Corrosión',
     level: 2,
     needed: 2,
     steps: [s('acid'), s('tempest')],
-    detail: 'Tres llegadas de la Tempestad sobre quien recibe 30% más.',
+    detail: 'Con el Ácido recibe 30% más de cada golpe: mientras más golpes, más rinde.',
   },
 
   // ---------- Zonas, trampas y cuerpo a cuerpo ----------
@@ -401,7 +411,7 @@ export const COMBOS: readonly Combo[] = [
     level: 2,
     needed: 2,
     steps: [s('vine'), s('drown')],
-    detail: 'Enraizado a tu lado, no alcanza a salir del Ahogo.',
+    detail: 'Enraizado a tu lado, no alcanza a salir de lo que canalizas.',
   },
   {
     id: 'enjambre-y-ahogo',
@@ -421,11 +431,11 @@ export const COMBOS: readonly Combo[] = [
   },
   {
     id: 'vuelo-de-regreso',
-    name: 'Vuelo de regreso',
+    name: 'Blanco lento',
     level: 2,
     needed: 2,
     steps: [s('speedTheft'), s('ashBird')],
-    detail: 'Lento 5 s: el ave lo quema a la ida y a la vuelta.',
+    detail: 'Lento no alcanza a esquivar lo que va lento hacia él.',
   },
   {
     id: 'silencio-entre-espinas',
@@ -441,7 +451,7 @@ export const COMBOS: readonly Combo[] = [
     level: 2,
     needed: 2,
     steps: [s('mandrake'), s('skySpear')],
-    detail: 'Cuando pisa la Mandrágora queda silenciado 2 s y a la vista: cae la Lanza.',
+    detail: 'Silenciado no puede responder: lo que cae del cielo le llega sin que pueda cubrirse.',
   },
   {
     id: 'lluvia-a-ciegas',
@@ -449,7 +459,7 @@ export const COMBOS: readonly Combo[] = [
     level: 2,
     needed: 2,
     steps: [s('blinding'), s('meteor')],
-    detail: 'Ciego, no ve venir el meteoro.',
+    detail: 'Ciego no ve el aviso de lo que cae lejos de él.',
   },
   {
     id: 'pista-falsa',
@@ -613,7 +623,7 @@ export const COMBOS: readonly Combo[] = [
     level: 2,
     needed: 2,
     steps: [s('evilEye'), s('vine')],
-    detail: 'Con el Mal de ojo encima, la Liana lo deja enraizado el doble.',
+    detail: 'Con el Mal de ojo encima, lo que lo enraíza dura el doble.',
   },
   {
     id: 'corona-de-fuego',
@@ -649,6 +659,88 @@ export const COMBOS: readonly Combo[] = [
     steps: [s('carnivore'), s('iceTrack')],
     detail:
       'La Pista de hielo termina en la planta: quien entra se desliza sin frenar hasta su boca.',
+  },
+
+  // ---------- Ideas nuevas: estado del rival + lo que lo aprovecha ----------
+  {
+    id: 'sueno-y-lazo',
+    name: 'Sueño y lazo',
+    level: 2,
+    needed: 2,
+    steps: [s('nightmare'), s('vine')],
+    detail: 'Despierta atado: el control se encadena y no alcanza a moverse.',
+  },
+  {
+    id: 'sueno-y-respiro',
+    name: 'Sueño y respiro',
+    level: 1,
+    needed: 2,
+    steps: [s('nightmare'), s('sap')],
+    detail: 'Mientras duerme, te curas o te alejas sin que te persiga.',
+  },
+  {
+    id: 'hielo-y-espinas',
+    name: 'Hielo y espinas',
+    level: 2,
+    needed: 2,
+    steps: [s('iceAge'), s('thornRush')],
+    detail: 'Congelado no esquiva lo que avanza por el suelo, y la Estampida le pega 50% más.',
+  },
+  {
+    id: 'congelar-y-huir',
+    name: 'Congelar y huir',
+    level: 1,
+    needed: 2,
+    steps: [s('iceAge'), s('blink')],
+    detail: 'Lo congelas y te vas: cuando sale del hielo ya estás lejos.',
+  },
+  {
+    id: 'tregua',
+    name: 'Tregua',
+    level: 2,
+    needed: 2,
+    steps: [s('drown'), s('sap')],
+    detail: 'Silenciado no puede tejer: es tu momento para curarte o cubrirte.',
+  },
+  {
+    id: 'perderse',
+    name: 'Perderse',
+    level: 2,
+    needed: 2,
+    steps: [s('blinding'), s('blink')],
+    detail: 'Ciego solo ve 3 m: te mueves y te pierde.',
+  },
+  {
+    id: 'olla-lenta',
+    name: 'Olla lenta',
+    level: 2,
+    needed: 2,
+    steps: [s('speedTheft'), s('cauldron')],
+    detail: 'Lento no alcanza a salir de la zona antes de que estalle.',
+  },
+  {
+    id: 'pelea-en-la-niebla',
+    name: 'Pelea en la niebla',
+    level: 2,
+    needed: 2,
+    steps: [s('spores'), s('magmaForm')],
+    detail: 'Débil, pega 40% menos: te le pegas encima y peleas cuerpo a cuerpo.',
+  },
+  {
+    id: 'golpe-y-escudo',
+    name: 'Golpe y escudo',
+    level: 1,
+    needed: 2,
+    steps: [s('chainLightning'), s('iceWall')],
+    detail: 'Pegas y te cubres al tiro con lo que dejaste libre.',
+  },
+  {
+    id: 'golpe-y-savia',
+    name: 'Golpe y savia',
+    level: 1,
+    needed: 2,
+    steps: [s('chainLightning'), s('sap')],
+    detail: 'Pegas y te curas al tiro con lo que dejaste libre.',
   },
 
   // ---------- En equipo (segunda tanda) ----------
@@ -741,6 +833,79 @@ export const COMBOS: readonly Combo[] = [
 ];
 
 /**
+ * Las otras formas de cada idea: más hechizos que pueden ir de primero (`first`) o de remate
+ * (`second`). Las formas son todos los pares que no repiten elementos; la de `steps` va primero.
+ */
+const MORE_FORMS: Readonly<
+  Record<string, { readonly first?: readonly SpellId[]; readonly second?: readonly SpellId[] }>
+> = {
+  'sueno-y-lanza': { second: ['meteor'] },
+  'sueno-tras-el-muro': { second: ['guidedBolt', 'fireball', 'thornRush'] },
+  'sueno-y-lazo': { second: ['rootCatapult'] },
+  'sueno-y-respiro': { second: ['blink', 'comet'] },
+  'hielo-y-espinas': { second: ['rootPack'] },
+  'congelar-y-huir': { second: ['comet', 'step'] },
+  amarre: { first: ['rootPack'] },
+  'abrazo-del-rio': { first: ['rootPack'] },
+  'por-los-aires': { first: ['geyser'], second: ['thornRush', 'ashBird', 'rootPack'] },
+  'punalada-ignea': { second: ['thornRush'] },
+  'grito-y-lanza': { first: ['abyss'], second: ['meteor'] },
+  tregua: { first: ['abyss', 'mandrake'], second: ['bubble', 'spring', 'obsidian'] },
+  'lluvia-a-ciegas': { first: ['eclipse'], second: ['skySpear', 'cauldron'] },
+  perderse: { first: ['eclipse'], second: ['comet', 'rootCatapult'] },
+  'vuelo-de-regreso': { first: ['swarm'], second: ['fireball', 'wisp'] },
+  'olla-lenta': { first: ['swarm', 'blizzard'], second: ['meteor', 'eruption'] },
+  'corrosion-electrica': { second: ['rootPack'] },
+  'pelea-en-la-niebla': { second: ['obsidian'] },
+  'ojo-ardiente': { second: ['rootPack'] },
+  'atado-y-a-salvo': { second: ['scald'] },
+  emboscada: { second: ['skySpear', 'fireball', 'geyser', 'thornRush'] },
+  'golpe-y-escudo': {
+    first: ['thornRush', 'fireball', 'skySpear'],
+    second: ['bubble', 'waterMirror', 'iceCoffin'],
+  },
+  'golpe-y-savia': { first: ['thornRush', 'fireball', 'skySpear'], second: ['spring'] },
+};
+
+/** Seguidillas que pasaron a ser una forma de otra idea: id viejo → id de la idea. */
+const ABSORBED: Readonly<Record<string, string>> = {
+  'sueno-guiado': 'sueno-tras-el-muro',
+  'caida-en-raices': 'por-los-aires',
+};
+
+const sharesElement = (a: SpellId, b: SpellId): boolean =>
+  SPELL_WEAVES[a].some((e) => SPELL_WEAVES[b].includes(e));
+
+function withForms(combo: Combo): Combo {
+  const more = MORE_FORMS[combo.id];
+  const formerIds = Object.keys(ABSORBED).filter((id) => ABSORBED[id] === combo.id);
+  const [a, b] = combo.steps;
+  if (!more || !a || !b || !('spell' in a) || !('spell' in b)) {
+    return formerIds.length > 0 ? { ...combo, formerIds } : combo;
+  }
+  const firsts = [a.spell, ...(more.first ?? [])];
+  const seconds = [b.spell, ...(more.second ?? [])];
+  const forms = firsts.flatMap((x) =>
+    seconds.filter((y) => !sharesElement(x, y)).map((y) => [s(x), s(y)] as const),
+  );
+  return { ...combo, forms, ...(formerIds.length > 0 ? { formerIds } : {}) };
+}
+
+/**
+ * El catálogo cerrado de combos: 6 reacciones y las seguidillas, cada una una idea con una o
+ * varias formas. Solo documenta sinergias que ya existen en el juego; acertarlos no da nada
+ * extra, el premio es descubrirlos.
+ */
+export const COMBOS: readonly Combo[] = RAW_COMBOS.filter((c) => !(c.id in ABSORBED)).map(
+  withForms,
+);
+
+/** Las formas de un combo: sus pasos, o todos los pares de la idea. */
+export function comboForms(combo: Combo): readonly (readonly ComboStep[])[] {
+  return combo.forms ?? [combo.steps];
+}
+
+/**
  * Cómo se reconoce en partida que un combo de hechizos salió (las reacciones ya tienen su
  * evento). Los pasos se leen de los hechizos que lanzas ('release'), en orden y sin otro hechizo
  * tuyo entre medio; el combo cuenta cuando ocurre el remate:
@@ -773,8 +938,11 @@ export interface ComboDetect {
  * - `twoAttackers`: dos rivales distintos te atacaron (aunque no te hicieran daño) desde poco antes
  *   del primer paso hasta el último.
  * - `selfShield`: tenías escudo cuando tu remate los alcanzó.
+ * - `hitBefore`: le pegaste a un rival desde el primer paso (pegar y después cubrirte).
+ * En un remate `cast` con `status`, algún rival tiene que tener ese estado al lanzarlo.
  */
 export type ComboCheck =
+  | 'hitBefore'
   | 'sleepWhileStunned'
   | 'sharedShield'
   | 'seedOnAlly'
@@ -807,13 +975,23 @@ export const COMBO_DETECT: Readonly<Record<string, ComboDetect>> = {
   'caer-dormido': { status: 'asleep' },
   'sueno-tras-el-muro': { status: 'asleep' },
   'luz-en-la-pesadilla': { status: 'asleep' },
-  'sueno-guiado': { status: 'asleep' },
   'rio-de-sangre': { trickle: true },
   'vuelo-de-regreso': { status: 'slow' },
   // Las zarzas queman al cruzarlas: el remate es una quemadura.
   'silencio-entre-espinas': { status: 'silenced', trickle: true },
   'grito-y-lanza': { status: 'silenced' },
   'lluvia-a-ciegas': { status: 'blind' },
+  'sueno-y-lazo': { finish: 'status', status: 'root' },
+  'sueno-y-respiro': { finish: 'cast', status: 'asleep' },
+  'hielo-y-espinas': { status: 'frozen' },
+  'congelar-y-huir': { finish: 'cast', status: 'frozen' },
+  tregua: { finish: 'cast', status: 'silenced' },
+  perderse: { finish: 'cast', status: 'blind' },
+  'olla-lenta': { status: 'slow', window: 6 },
+  'pelea-en-la-niebla': { finish: 'cast', status: 'weak' },
+  'punalada-ignea': { status: 'stunned' },
+  'golpe-y-escudo': { finish: 'cast', check: 'hitBefore' },
+  'golpe-y-savia': { finish: 'cast', check: 'hitBefore' },
   'hilo-a-ciegas': { trickle: true },
   'gemelo-abonado': { finish: 'cast' },
   'separar-a-los-enlazados': { finish: 'cast' },

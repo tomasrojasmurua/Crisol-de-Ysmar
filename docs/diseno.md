@@ -140,6 +140,19 @@ es lo vigente.
     hacerla a tiempo (hubo un premio así y se sacó). Lo que gana es el efecto de los hechizos:
     el dormido no ve el aviso, el congelado no esquiva, el golpe que despierta pega 50% más. Así
     ninguna combinación queda en desventaja por no estar en el catálogo.
+  - **Cada seguidilla es una idea con varias formas** (`forms` y `comboForms` en
+    `packages/content/src/combos.ts`): "dormido + golpe directo" se hace con Pesadilla y Rayo en
+    cadena, Bola ígnea, Rayo guiado o Estampida. Cualquier par que haga lo mismo cuenta como la
+    misma idea, así ninguna combinación equivalente queda fuera. El Grimorio dice "Formas: 2 de 5",
+    lista las que hiciste con los elementos que cada una deja libres (para planear el escudo o la
+    curación que sigue) y, en partida, una forma nueva avisa "· forma nueva". Una forma nunca está
+    en dos ideas, y todas se prueban en la simulación (`ComboDetector.test.ts`). Las seguidillas que
+    pasaron a ser forma de otra idea dejan sus aciertos en ella (`formerIds`).
+  - **Remates contra un estado** (`finishers` en las reglas): algunos remates que no son de
+    Brasa pura pegan más contra un estado, para que no todas las seguidillas fuertes terminen en
+    fuego. Hoy: la Estampida de espinas pega 50% más al congelado.
+  - **Planta carnívora:** se traga también al que pasa por su boca deslizándose o empujado (Pista
+    de hielo, Chorro); solo se salva quien va por el aire.
   - **La partida te devuelve al libro** (`game/matchLesson.ts`): si el maestro no tiene consejo,
     el resultado trae una sola lección, primera en "Para tu Grimorio" (reemplaza a "Te derribó"). En orden: **lo que más te
     dolió** (un hechizo rival con más de un tercio del daño que recibiste; abre su página con

@@ -1,5 +1,6 @@
 import type { ElementId } from './elements';
 import type { Vec2 } from './math/vec2';
+import type { SpellId } from './spells/catalog';
 import type { SpellRules } from './spells/spellRules';
 
 /**
@@ -269,6 +270,13 @@ export interface GameRules {
   };
   /** Los hechizos propios, cada uno con sus números. */
   readonly spells: SpellRules;
+  /**
+   * Remates que pegan más contra un estado: el daño del hechizo se multiplica si el blanco lo
+   * tiene al recibirlo. Así hay seguidillas fuertes que no rematan con Brasa.
+   */
+  readonly finishers?: Readonly<
+    Partial<Record<SpellId, { readonly status: StatusId; readonly multiplier: number }>>
+  >;
   readonly statuses: {
     /** `healMultiplier`: quien arde se cura menos. */
     readonly burn: {

@@ -311,7 +311,8 @@ export function updateShadowTwin(
 
 /**
  * La Planta carnívora se traga al primer rival que se le acerca: adentro no actúa ni recibe
- * daño, y al rato lo escupe herido. Luego se marchita.
+ * daño, y al rato lo escupe herido. Luego se marchita. También atrapa a quien pasa por su boca
+ * deslizándose o empujado; solo se salva quien va por el aire (un salto en arco, levantado).
  */
 export function updateCarnivore(state: MatchState, plant: Summon, rules: GameRules): boolean {
   const spell = rules.spells.carnivore;
@@ -332,7 +333,8 @@ export function updateCarnivore(state: MatchState, plant: Summon, rules: GameRul
     return false;
   }
   for (const wizard of state.wizards) {
-    if (wizard.team === plant.team || wizard.hp <= 0 || wizard.leap) continue;
+    if (wizard.team === plant.team || wizard.hp <= 0) continue;
+    if (wizard.leap?.landing || wizard.statuses.airborne) continue;
     if (wizard.statuses.stasis) continue;
     if (distance(wizard.pos, plant.pos) > spell.reach + rules.wizard.radius) continue;
     plant.targetId = wizard.id;
@@ -341,6 +343,7 @@ export function updateCarnivore(state: MatchState, plant: Summon, rules: GameRul
     wizard.statuses.stasis = { ticks: spell.swallowTicks + 1, sourceId: plant.ownerId };
     wizard.channel = null;
     wizard.weave = [];
+    wizard.leap = null;
     wizard.pos = plant.pos;
     state.events.push({ type: 'burst', spell: 'carnivore', pos: plant.pos, radius: 1.2 });
     return true;

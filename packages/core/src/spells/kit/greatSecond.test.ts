@@ -131,6 +131,27 @@ describe('Grandes hechizos: invocaciones', () => {
     expect(rival.hp).toBe(rival.maxHp - spells.carnivore.damage);
     expect(summons(state, 'carnivore')).toHaveLength(0);
   });
+
+  it('la Planta carnívora atrapa al que pasa deslizándose, pero no al que va en arco', () => {
+    for (const arc of [false, true]) {
+      const state = scene([{ x: 0, z: 14 }]);
+      run(state, CHANNEL + 3, cast(['raiz', 'umbra', 'brasa']));
+      const rival = wizard(state, 2);
+      const plant = summons(state, 'carnivore')[0];
+      expect(plant).toBeDefined();
+      expect(rival.statuses.stasis).toBeUndefined();
+      // Una pista de hielo (o un empujón) lo lleva recto hacia ti, pasando por la planta.
+      rival.leap = {
+        ticksLeft: 40,
+        step: { x: 0, z: -0.5 },
+        trail: null,
+        ...(arc && plant ? { landing: plant.payload } : {}),
+      };
+      // A mitad de camino ya pasó la boca de la planta.
+      run(state, 30);
+      expect(!!rival.statuses.stasis, arc ? 'en arco' : 'deslizándose').toBe(!arc);
+    }
+  });
 });
 
 describe('Grandes hechizos: apoyo', () => {

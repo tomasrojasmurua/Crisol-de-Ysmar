@@ -1,6 +1,7 @@
 import { wizardById } from '../match/queries';
 import type { GameEvent, MatchState, SpellPayload, Wizard } from '../match/state';
 import type { ElementCombo, GameRules, StatusId } from '../rules';
+import type { SpellId } from '../spells/catalog';
 import { DISARMING, HARD_CONTROL, HARMFUL_STATUSES, immuneTo, MARKS } from './statuses';
 
 type HitForm = Extract<GameEvent, { type: 'hit' }>['form'];
@@ -49,7 +50,8 @@ export function applyHit(
   const exposed = target.statuses.exposed?.power ?? 1;
   const boost = payload.boost ?? 1;
   const best = exposed > 1 && boost > 1 ? Math.max(exposed, boost) / (exposed * boost) : 1;
-  const multiplier = (combo ? combo.damageMultiplier : 1) * best;
+  const multiplier =
+    (combo ? combo.damageMultiplier : 1) * best * finisherBonus(target, payload.spell, rules);
   const base = payload.damage * damageScale * multiplier;
   const before = target.hp;
   dealDamage(state, target, sourceId, base, payload.form, payload.pierce);
@@ -68,6 +70,12 @@ export function applyHit(
     state.events.push({ type: 'burst', spell: 'magmaForm', pos: target.pos, radius: 1.2 });
   }
   return true;
+}
+
+/** Cuánto más pega este hechizo contra el estado que tiene el blanco (ver `finishers`). */
+export function finisherBonus(target: Wizard, spell: SpellId, rules: GameRules): number {
+  const finisher = rules.finishers?.[spell];
+  return finisher && target.statuses[finisher.status] ? finisher.multiplier : 1;
 }
 
 /**

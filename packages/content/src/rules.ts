@@ -27,6 +27,11 @@ export const GAME_RULES: GameRules = {
     aimSnap: 2,
   },
   spells: SPELL_RULES,
+  // Remates que castigan un estado sin ser de Brasa pura: la Estampida de espinas (Raíz) le
+  // pega 50% más al congelado, que no puede esquivar las ráfagas.
+  finishers: {
+    thornRush: { status: 'frozen', multiplier: 1.5 },
+  },
   statuses: {
     // Quien arde se cura la mitad (la respuesta básica de Brasa a la curación).
     burn: { ticks: 90, damagePerSecond: 4, healMultiplier: 0.5 },

@@ -1,4 +1,4 @@
-import { COMBO_UNDETECTABLE, COMBOS, DUEL_RULES } from '@crisol/content';
+import { COMBO_UNDETECTABLE, COMBOS, comboForms, DUEL_RULES } from '@crisol/content';
 import {
   createMatch,
   type ElementId,
@@ -117,12 +117,18 @@ describe('ComboDetector en la simulación', () => {
       !NEEDS_RIVAL.has(c.id) &&
       c.steps.every((s) => 'spell' in s && !s.ally),
   );
+  // Cada forma de cada idea: todas tienen que salir, no solo la de ejemplo.
+  const forms = simple.flatMap((combo) =>
+    comboForms(combo).map((steps) => {
+      const spells = steps.map((s) => ('spell' in s ? s.spell : 'spark'));
+      return [`${combo.id} (${spells.join(' > ')})`, combo, spells] as const;
+    }),
+  );
 
-  it.each(simple.map((c) => [c.id, c] as const))('%s sale contra un rival quieto', (_, combo) => {
-    const spells = combo.steps.map((s) => ('spell' in s ? s.spell : 'spark'));
+  it.each(forms)('%s sale contra un rival quieto', (_, combo, spells) => {
     // Prueba distancias y esperas entre pasos: ninguno repite elementos, así que el segundo
     // sale enseguida (algunos esperan a que el primero llegue o caiga).
-    const tries = [3, 6, 9, 12].flatMap((d) => [8, 15, 25, 40, 60].map((gap) => [d, gap]));
+    const tries = [3, 6, 9, 12].flatMap((d) => [8, 15, 25, 40, 60, 90].map((gap) => [d, gap]));
     const works = tries.some(([distance = 6, gap = 25]) =>
       play(
         distance,

@@ -88,3 +88,21 @@ describe('reacciones entre estados', () => {
     expect(rival.statuses.frozen).toBeDefined();
   });
 });
+
+describe('remates contra un estado', () => {
+  it('un remate con `finishers` pega más solo si el blanco tiene ese estado', () => {
+    const strong = {
+      ...rules,
+      finishers: { thornRush: { status: 'frozen', multiplier: 1.5 } },
+    } as const;
+    const rush = { ...payload(['raiz', 'brasa']), spell: 'thornRush' } as const;
+    for (const frozen of [false, true]) {
+      const state = scene([{ x: 0, z: 4 }]);
+      const rival = wizard(state, 2);
+      // Congelado a mano, sin reacción: Raíz no rompe el hielo.
+      if (frozen) rival.statuses.frozen = { ticks: 60, sourceId: 1 };
+      applyHit(state, rival, 1, rush, strong);
+      expect(rival.hp).toBeCloseTo(rival.maxHp - (frozen ? 15 : 10));
+    }
+  });
+});

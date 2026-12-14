@@ -45,6 +45,7 @@ export {
   type ComboCheck,
   type ComboDetect,
   type ComboStep,
+  comboForms,
 } from './combos';
 export {
   ELEMENT_GUIDES,
