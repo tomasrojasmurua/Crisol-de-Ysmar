@@ -530,10 +530,16 @@ export interface SpellRules {
   };
   /** Tormenta → Brasa → Tormenta: atraes los proyectiles y te dan escudo (estado `attracting`). */
   readonly humanRod: Record<string, never>;
-  /** Tormenta → Brasa → Raíz: armado un rato, cancela el tejido del rival y lo aturde (estado `primed`). */
-  readonly shortCircuit: { readonly range: number; readonly stunTicks: number };
-  /** Tormenta → Brasa → Umbra: cansa el último elemento que usaron los rivales cercanos. */
-  readonly thunderclap: { readonly radius: number; readonly fatigueTicks: number };
+  /**
+   * Tormenta → Brasa → Raíz · Cortocircuito: un instante en guardia (estado `primed`); el primer
+   * hechizo rival que te golpea no te hace nada y aturde a quien lo lanzó.
+   */
+  readonly shortCircuit: { readonly stunTicks: number };
+  /**
+   * Tormenta → Brasa → Umbra · Estampido (el tejido del Estruendo): estallido a tu alrededor; los
+   * rivales alcanzados no pueden fijarte por un rato (estado `dazzled`).
+   */
+  readonly thunderclap: { readonly radius: number; readonly damage: number };
   /** Tormenta → Tormenta → Raíz: tres tótems unidos por rayos que aturden a quien cruza. */
   readonly totemCircle: {
     readonly range: number;
@@ -590,7 +596,7 @@ export interface SpellRules {
     readonly maxGap: number;
     readonly stunTicks: number;
   };
-  /** Marea → Tormenta → Brasa: si acierta, robas una Esencia o, si no tiene, descanso. */
+  /** Marea → Tormenta → Brasa: si acierta, robas una Esencia o, si no tiene, un estado bueno. */
   readonly siphon: ProjectileSpell;
   /** Marea → Tormenta → Marea: nadie salta ni se teletransporta adentro (estado `grounded`). */
   readonly deluge: AreaSpell;
@@ -635,8 +641,11 @@ export interface SpellRules {
   readonly graft: { readonly range: number; readonly coneDot: number };
   /** Raíz → Marea → Umbra: las curaciones del rival le hacen daño (estado `rotting`). */
   readonly rot: { readonly range: number; readonly coneDot: number };
-  /** Raíz → Umbra → Raíz: los rivales adentro no descansan (estado `withered`). */
-  readonly wither: AreaSpell;
+  /**
+   * Raíz → Umbra → Raíz · Zarzal sombrío (el tejido de Marchitar): el rival que termina un Gran
+   * hechizo dentro queda enraizado (estado `brambled` mientras está dentro).
+   */
+  readonly wither: AreaSpell & { readonly rootTicks: number };
   /** Raíz → Umbra → Umbra: te quedas el próximo hechizo del rival (estado `robbed`). */
   readonly pickpocket: {
     readonly range: number;

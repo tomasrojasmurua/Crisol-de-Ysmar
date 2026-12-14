@@ -380,10 +380,12 @@ export const SPELL_RULES: GameRules['spells'] = {
   overload: { minDamage: 15, maxDamage: 40, length: 15, halfWidth: 1, stunTicks: 15 },
   // Tormenta → Brasa → Tormenta · Pararrayos humano: el alcance lo da el estado `attracting`.
   humanRod: {},
-  // Tormenta → Brasa → Raíz · Cortocircuito: armado 4 s (estado `primed`); el primer rival a 8 m que teja pierde su hechizo y queda 1 s aturdido.
-  shortCircuit: { range: 8, stunTicks: 30 },
-  // Tormenta → Brasa → Umbra · Estruendo: a 6 m, el último elemento que usó cada rival queda 5 s cansado.
-  thunderclap: { radius: 6, fatigueTicks: 150 },
+  // Tormenta → Brasa → Raíz · Cortocircuito: 1 s en guardia (estado `primed`); el primer hechizo
+  // rival que te golpea no te hace nada y quien lo lanzó queda 1 s aturdido.
+  shortCircuit: { stunTicks: 30 },
+  // Tormenta → Brasa → Umbra · Estampido: 15 a los rivales a 6 m, que por 3 s no pueden fijarte
+  // (estado `dazzled`).
+  thunderclap: { radius: 6, damage: 15 },
   // Tormenta → Tormenta → Raíz · Círculo de tótems: triángulo de 3 m a 6 m por 6 s; cruzar una línea aturde 0,8 s.
   totemCircle: { range: 6, spread: 3, durationTicks: 180, stunTicks: 24, halfWidth: 0.35 },
   // Tormenta → Tormenta → Umbra · Mil pasos: intocable 1,5 s; 4 saltos de 14 entre rivales a 8 m.
@@ -406,7 +408,8 @@ export const SPELL_RULES: GameRules['spells'] = {
   instant: { range: 9, coneDot: 0.7 },
   // Tormenta → Umbra → Raíz · Rayo de enlace: 4 s; si se separan a más de 5 m, el rival queda 1 s aturdido.
   linkBolt: { range: 9, coneDot: 0.6, durationTicks: 120, maxGap: 5, stunTicks: 30 },
-  // Marea → Tormenta → Brasa · Sifón: dardo rápido de 8; si acierta, roba una Esencia o un descanso.
+  // Marea → Tormenta → Brasa · Sifón: dardo rápido de 8; si acierta, roba una Esencia o, si no
+  // tiene, un estado bueno (escudo, Savia, Forja…).
   siphon: { damage: 8, speed: 26, range: 12, radius: 0.3 },
   // Marea → Tormenta → Marea · Diluvio: 8 m por 6 s a 6 m; nadie salta ni se teletransporta (estado `grounded`).
   deluge: { range: 6, radius: 8, durationTicks: 180 },
@@ -446,8 +449,9 @@ export const SPELL_RULES: GameRules['spells'] = {
   graft: { range: 10, coneDot: 0.6 },
   // Raíz → Marea → Umbra · Podredumbre: rival a 9 m; la duración la da el estado `rotting`.
   rot: { range: 9, coneDot: 0.7 },
-  // Raíz → Umbra → Raíz · Marchitar: 6 m por 6 s a 7 m (estado `withered`).
-  wither: { range: 7, radius: 6, durationTicks: 180 },
+  // Raíz → Umbra → Raíz · Zarzal sombrío: 6 m por 6 s a 7 m; el rival que termina un Gran hechizo
+  // adentro queda enraizado 1,5 s.
+  wither: { range: 7, radius: 6, durationTicks: 180, rootTicks: 45 },
   // Raíz → Umbra → Umbra · Hurto: rival a 10 m; lo robado espera 8 s tu próximo lanzamiento.
   pickpocket: { range: 10, coneDot: 0.6, heldTicks: 240 },
   // Umbra → Brasa → Brasa · Sombra fatal: rival a 10 m con menos de 25% de vida.

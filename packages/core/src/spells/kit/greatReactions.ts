@@ -10,7 +10,6 @@ import { SPELL_FORM_BY_ELEMENT, type SpellForm, type Weave } from '../../weaving
 import { SPELL_IDS, SPELL_WEAVES, type SpellId, spellOf } from '../catalog';
 import { empowerPayload, spellPayload } from '../payload';
 import { detonateOrb } from './greatFieldUpdates';
-import { discharge } from './greatMind';
 import { hitArea } from './shared';
 
 /**
@@ -241,7 +240,6 @@ export function resolveReactions(state: MatchState, rules: GameRules): void {
   }
   for (const wizard of state.wizards) {
     if (wizard.fallen) continue;
-    discharge(state, wizard, rules);
     avenge(state, wizard, rules);
     rise(state, wizard, rules);
   }

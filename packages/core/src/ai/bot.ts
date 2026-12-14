@@ -2,7 +2,7 @@ import type { Controller, Intent } from '../controllers/intent';
 import type { ElementId } from '../elements';
 import { ELEMENT_IDS } from '../elements';
 import { lineBlocked } from '../match/obstacles';
-import { currentTarget, isAlive, isHiddenFrom, wizardById } from '../match/queries';
+import { currentTarget, isAlive, isDazzledBy, isHiddenFrom, wizardById } from '../match/queries';
 import { roundPhase } from '../match/round';
 import type {
   Beast,
@@ -417,7 +417,10 @@ export class BotController implements Controller {
     if (self.weave.length === 0) {
       return null;
     }
-    const aim = this.aimFor(self, target, this.aimMode);
+    // Deslumbrado por su Estampido, no le puede apuntar: sale hacia donde mira, como a una persona.
+    const aim = isDazzledBy(self, target.id)
+      ? self.facing
+      : this.aimFor(self, target, this.aimMode);
     return { kind: 'cast', dirX: aim.x, dirZ: aim.z };
   }
 
@@ -1248,7 +1251,8 @@ const HARMFUL: readonly StatusId[] = [
   'stunned',
   'halted',
   'scalded',
-  'withered',
+  'brambled',
+  'dazzled',
   'grounded',
   'hexed',
   'rotting',
@@ -1276,6 +1280,8 @@ const HELPFUL: readonly StatusId[] = [
   'thorny',
   'vengeful',
   'leeching',
+  // En guardia con el Cortocircuito: en la prueba casi nunca alcanza a atajar algo, pero vale.
+  'primed',
 ];
 
 /**
