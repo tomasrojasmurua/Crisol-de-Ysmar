@@ -876,7 +876,7 @@ export class BotController implements Controller {
         ...(follow ? [0] : []),
         ...(chain ? [prior(this.weightOf(chain.opener))] : []),
       ],
-      // Con una seguidilla o su remate en la prueba, todas se juegan más largo: el premio del
+      // Con una seguidilla o su remate en la prueba, todas se juegan más largo: lo que gana el
       // remate llega tarde (un Gran hechizo tarda en caer) y así se ve, parejo para todas.
       ticks: chain || follow ? LOOKAHEAD_TICKS + CHAIN_EXTRA_TICKS : LOOKAHEAD_TICKS,
       next: 0,
@@ -958,8 +958,7 @@ export class BotController implements Controller {
 
   /**
    * El hechizo que sigue a lo último que lanzó según `combos`, o el remate de una seguidilla que
-   * sabe (`chains`) mientras siga a tiempo, si se puede tejer ahora. Así remata también las que
-   * repiten elemento: espera a que descanse y la remata.
+   * sabe (`chains`) mientras siga a tiempo, si se puede tejer ahora.
    */
   private comboFollowUp(
     tick: number,
@@ -979,13 +978,8 @@ export class BotController implements Controller {
       if (known) return { elements: [...known.elements], aimMode: known.aimMode };
       return { elements: [...weave], aimMode: weave[0] === 'brasa' ? 'lead' : 'target' };
     };
-    if (tick - last.tick <= this.rules.chains.windowTicks) {
-      // Primero las del Grimorio (las que tienen premio), después las que sabe por su cuenta.
-      const known = this.profile.chains?.[last.spell] ?? [];
-      const rewarded = (this.rules.chains.links[last.spell] ?? [])
-        .map((link) => link.to)
-        .filter((to) => known.includes(to));
-      for (const step of [...rewarded, ...known]) {
+    if (tick - last.tick <= CHAIN_WINDOW_TICKS) {
+      for (const step of this.profile.chains?.[last.spell] ?? []) {
         let weave: readonly ElementId[] | null = null;
         if ((ELEMENT_IDS as readonly string[]).includes(step)) {
           const pool = options.filter((o) => o.elements[0] === step && fits(o.elements));

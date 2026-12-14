@@ -36,7 +36,6 @@ let wins = 0;
 let losses = 0;
 let seconds = 0;
 const finished = { master: 0, plain: 0 };
-const rewarded = { master: 0, plain: 0 };
 for (let k = 0; k < matches; k++) {
   const seed = firstSeed + k;
   // En los duelos pares el Maestro con seguidillas juega de un lado; en los impares, del otro.
@@ -56,7 +55,6 @@ for (let k = 0; k < matches; k++) {
     );
     stepMatch(state, intents, RULES);
     for (const e of state.events) {
-      if (e.type === 'finisher') rewarded[e.sourceId === masterId ? 'master' : 'plain']++;
       if (e.type !== 'release') continue;
       const before = last.get(e.wizardId);
       if (before && state.tick - before.tick <= WINDOW && finishes(before.spell, e.spell)) {
@@ -78,7 +76,4 @@ console.log(
 );
 console.log(
   `  Seguidillas rematadas por duelo: con ${(finished.master / matches).toFixed(1)}, sin ${(finished.plain / matches).toFixed(1)}`,
-);
-console.log(
-  `  Remates con premio por duelo: con ${(rewarded.master / matches).toFixed(1)}, sin ${(rewarded.plain / matches).toFixed(1)}`,
 );

@@ -121,7 +121,7 @@ describe('ComboDetector en la simulación', () => {
   it.each(simple.map((c) => [c.id, c] as const))('%s sale contra un rival quieto', (_, combo) => {
     const spells = combo.steps.map((s) => ('spell' in s ? s.spell : 'spark'));
     // Prueba distancias y esperas entre pasos: ninguno repite elementos, así que el segundo
-    // sale dentro de los 2 s del premio (algunos esperan a que el primero llegue o caiga).
+    // sale enseguida (algunos esperan a que el primero llegue o caiga).
     const tries = [3, 6, 9, 12].flatMap((d) => [8, 15, 25, 40, 60].map((gap) => [d, gap]));
     const works = tries.some(([distance = 6, gap = 25]) =>
       play(

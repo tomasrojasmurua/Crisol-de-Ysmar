@@ -220,16 +220,6 @@ export class GameAudio {
           if (place) this.sound('combo', place, () => this.synth.combo(place));
           break;
         }
-        case 'finisher': {
-          // Remate de seguidilla: el golpe de combo y una campana más aguda cuanto más nivel.
-          const pos = wizardPos(event.targetId);
-          const mine = event.targetId === this.playerId || event.sourceId === this.playerId;
-          const place = mine ? CENTER : pos ? this.at(pos) : null;
-          if (!place) break;
-          this.sound('combo', place, () => this.synth.combo(place));
-          this.synth.bell(place, [523.25, 659.25, 783.99][event.level - 1] ?? 523.25, 0.16, 1.2);
-          break;
-        }
         case 'combo': {
           const pos = wizardPos(event.targetId);
           const mine = event.targetId === this.playerId || event.sourceId === this.playerId;

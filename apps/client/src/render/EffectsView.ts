@@ -40,8 +40,6 @@ const LIFE_COLOR = new THREE.Color('#9effc8');
 const ZONE_COLOR = new THREE.Color('#b49cff');
 const SHRINE_COLOR = new THREE.Color('#f0d9a0');
 const COMBO_COLOR = new THREE.Color('#fff4d6');
-/** El remate de una seguidilla: dorado, para que se distinga de una reacción. */
-const FINISHER_COLOR = new THREE.Color('#ffc94a');
 /** Explosiones que sacuden la cámara si te pillan cerca. */
 const SHAKERS: ReadonlySet<SpellId> = new Set([
   'fireball',
@@ -385,24 +383,6 @@ export class EffectsView {
             0.5,
           );
           this.ring(target.pos.x, target.pos.z, COMBO_COLOR, 2.2, 0.4);
-          break;
-        }
-        case 'finisher': {
-          // Remate de seguidilla: un estallido dorado y dos anillos, más grandes cuanto más nivel.
-          const target = byId(event.targetId);
-          if (!target) break;
-          const size = 1.6 + 0.5 * event.level;
-          this.particles.burst(
-            target.pos.x,
-            HIT_HEIGHT,
-            target.pos.z,
-            glow(FINISHER_COLOR, 2.4),
-            20 + 10 * event.level,
-            6,
-            0.55,
-          );
-          this.ring(target.pos.x, target.pos.z, FINISHER_COLOR, size, 0.35);
-          this.ring(target.pos.x, target.pos.z, FINISHER_COLOR, size * 1.5, 0.55);
           break;
         }
         case 'clash': {

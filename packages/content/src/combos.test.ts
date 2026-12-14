@@ -2,7 +2,6 @@ import { SPELL_WEAVES } from '@crisol/core';
 import { describe, expect, it } from 'vitest';
 import { BOT_CHAINS } from './botChains';
 import { BOT_COMBOS } from './botCombos';
-import { chainRewardText } from './chainRules';
 import { COMBOS } from './combos';
 import { REACTION_TEXT } from './reactions';
 
@@ -78,18 +77,6 @@ describe('seguidillas de la IA', () => {
       if (!other && !BOT_COMBOS[a.spell]?.includes(b.spell)) {
         expect(BOT_CHAINS[a.spell] ?? []).not.toContain(b.spell);
       }
-    }
-  });
-
-  it('el Grimorio cuenta el premio de cada seguidilla con premio, con sus números', () => {
-    const quiebre = COMBOS.find((c) => c.reaction === 'shatter');
-    const sleepSpear = COMBOS.find((c) => c.id === 'sueno-y-lanza');
-    expect(quiebre && chainRewardText(quiebre)).toBeNull();
-    expect(sleepSpear && chainRewardText(sleepSpear)).toBe(
-      'Remate a tiempo (2 s): pega 30% más (al menos 6) y sus estados duran 35% más. Si no ataca, sus elementos descansan 40% menos.',
-    );
-    for (const combo of COMBOS.filter((c) => c.team || c.unverified)) {
-      expect(chainRewardText(combo)).toBeNull();
     }
   });
 });

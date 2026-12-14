@@ -1,9 +1,9 @@
 import { resolveAim } from '../match/queries';
 import type { MatchState, Wizard } from '../match/state';
 import type { Vec2 } from '../math/vec2';
-import type { ChainLink, GameRules } from '../rules';
+import type { GameRules } from '../rules';
 import { SPELL_FORM_BY_ELEMENT, type Weave } from '../weaving/weave';
-import { SPELL_WEAVES, type SpellId } from './catalog';
+import type { SpellId } from './catalog';
 import { dismantleInArea } from './clash';
 import {
   castComet,
@@ -421,8 +421,6 @@ export function castSpell(
   const aim = resolveAim(state, caster, rawAim, rules, leadSpeedOf(spell, rules));
   const form = SPELL_FORM_BY_ELEMENT[weave[0] ?? 'brasa'];
   state.events.push({ type: 'release', wizardId: caster.id, form, spell });
-  // La segunda salida del Eco ardiente no es un hechizo nuevo: ni abre ni remata seguidillas.
-  if (!fromEcho) armChain(state, caster, spell, weave, rules);
   // Con Raíces profundas, todo llega más lejos.
   const far = caster.statuses.deepRooted ? farRules(rules) : rules;
   const before = state.events.length;
@@ -441,67 +439,6 @@ export function castSpell(
   // Choque de tejidos: el área de lo que acabas de lanzar desarma proyectiles rivales opuestos.
   if (muted) dismantleWithCast(state, caster, weave, before, rules);
   afterCast(state, caster, spell, weave, aim, rules, fromEcho);
-  if (!fromEcho) restAfterChain(state, caster, spell, weave, rules);
-}
-
-/** Hechizos que no le hacen daño ni le ponen estados a un rival, aunque rompan el Velo. */
-const HARMLESS: ReadonlySet<SpellId> = new Set(['fertilize', 'healingRain', 'swap']);
-
-/**
- * Un remate de seguidilla que no ataca (moverse, curarse, protegerse) no tiene a quién pegarle:
- * su premio es que sus elementos descansen antes (`restBonus`), al instante.
- */
-function restAfterChain(
-  state: MatchState,
-  caster: Wizard,
-  spell: SpellId,
-  weave: Weave,
-  rules: GameRules,
-): void {
-  const chain = caster.chain;
-  if (!chain || chain.tick !== state.tick || !(QUIET.has(spell) || HARMLESS.has(spell))) return;
-  const cut = 1 - (rules.chains.restBonus[chain.level - 1] ?? 0);
-  for (const element of new Set(weave)) {
-    caster.fatigue[element] = Math.round(caster.fatigue[element] * cut);
-  }
-  chain.struck.push(caster.id);
-  state.events.push({
-    type: 'finisher',
-    combo: chain.combo,
-    level: chain.level,
-    targetId: caster.id,
-    sourceId: caster.id,
-  });
-}
-
-/**
- * Si este hechizo remata al anterior en una seguidilla del Grimorio, lo deja armado (ver
- * `GameRules.chains`); si no, desarma el que hubiera. Entre los que calzan, vale el de más nivel.
- */
-function armChain(
-  state: MatchState,
-  caster: Wizard,
-  spell: SpellId,
-  weave: Weave,
-  rules: GameRules,
-): void {
-  const before = caster.lastRelease;
-  // Lo que le falta descansar a lo que acaba de tejer: una seguidilla que repite elemento tiene
-  // ese tiempo más para rematarse.
-  const rest = Math.max(0, ...weave.map((e) => caster.fatigue[e]));
-  caster.lastRelease = { spell, tick: state.tick, rest };
-  caster.chain = null;
-  if (!before) return;
-  const repeats = weave.some((e) => SPELL_WEAVES[before.spell].includes(e));
-  const window = rules.chains.windowTicks + (repeats ? before.rest : 0);
-  if (state.tick - before.tick > window) return;
-  let best: ChainLink | null = null;
-  for (const link of rules.chains.links[before.spell] ?? []) {
-    if (link.to !== spell && link.to !== weave[0]) continue;
-    if (!best || link.level > best.level) best = link;
-  }
-  if (!best) return;
-  caster.chain = { spell, level: best.level, combo: best.combo, tick: state.tick, struck: [] };
 }
 
 /** Revisa las explosiones y conos que salieron de este lanzamiento (eventos `burst`). */
