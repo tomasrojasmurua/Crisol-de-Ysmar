@@ -27,7 +27,7 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
     'Golpeas el suelo y brota una muralla de 8 m por 5 s, de lado a donde miras. Bloquea paso, proyectiles y vista de todos. El rival sobre el que brota sale por los aires 0,5 s.',
   veil: 'Invisible 4 s: te ven solo a 2 m o si te pegan. El primer hechizo que lances desde el velo hace 30% más.',
   drain:
-    'Atas un hilo a un rival a 7 m: le robas 7 por segundo hasta 3 s. Se corta si se aleja a más de 10 m o pasa tras un árbol.',
+    'Atas un hilo a un rival a 7 m: le robas 8,5 por segundo hasta 3 s. Se corta si se aleja a más de 10 m o pasa tras un árbol.',
   obsidian:
     'Coraza que absorbe 40 por 4 s; al romperse o terminar, estalla en 2,5 m con 15 de daño.',
   wisp: 'Invoca una llama que persigue al rival más cercano por 6 s y explota al tocarlo (16). Se esquiva o se apaga de un golpe.',
