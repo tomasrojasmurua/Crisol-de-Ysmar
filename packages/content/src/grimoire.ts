@@ -142,7 +142,7 @@ export const SPELL_NAMES: Readonly<Record<SpellId, string>> = {
   lilyPads: 'Nenúfares',
   rebirth: 'Renacer',
   depth: 'Profundidad',
-  oblivionMist: 'Bruma del olvido',
+  oblivionMist: 'Marea negra',
   pollen: 'Polen',
   giantMushroom: 'Hongo gigante',
   nettle: 'Ortiga',

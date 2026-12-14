@@ -535,7 +535,6 @@ const STATUS_MARKS: readonly {
   { status: 'vengeful', color: '#c0203a', height: 2.0, size: 0.6, spin: 1.5 },
   { status: 'ashHunger', color: '#ff6a2a', height: 2.0, size: 0.6, spin: -1.5 },
   { status: 'hexed', color: '#b05aff', height: 2.3, size: 0.4, spin: 4 },
-  { status: 'forgetful', color: '#9aa0b8', height: 2.3, size: 0.5, spin: -1 },
   { status: 'robbed', color: '#3a1f55', height: 1.6, size: 0.8, spin: 2 },
   { status: 'scalded', color: '#ffd0b0', height: 1.0, size: 1.0, spin: 2 },
   { status: 'grafted', color: '#6fe8a0', height: 0.9, size: 0.95, spin: 1 },

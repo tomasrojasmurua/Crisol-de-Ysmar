@@ -197,7 +197,7 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
   rebirth: 'Si caes en 6 s, vuelves ahí mismo con 40% de vida. Una vez por ronda.',
   depth: '5 s: el daño que recibes no llega de golpe; se reparte en los 5 s siguientes.',
   oblivionMist:
-    'Los rivales a 6 m pierden su tejido y no pueden repetir su último hechizo por 6 s.',
+    'Las invocaciones rivales a 8 m pelean para ti por 5 s; después vuelven a su dueño. El Muñeco vudú y la Planta carnívora no.',
   pollen:
     'Nube de 5 m a 7 m por 6 s; si la toca un hechizo con Brasa (de quien sea), explota con 50.',
   giantMushroom:

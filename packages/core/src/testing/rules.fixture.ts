@@ -272,7 +272,7 @@ export const TEST_RULES: GameRules = {
     lilyPads: { count: 4, spread: 5, radius: 0.7, durationTicks: 300 },
     rebirth: {},
     depth: {},
-    oblivionMist: { radius: 6 },
+    oblivionMist: { radius: 8, durationTicks: 150 },
     pollen: { range: 7, radius: 5, durationTicks: 180, damage: 50 },
     giantMushroom: {
       hp: 80,
@@ -367,7 +367,6 @@ export const TEST_RULES: GameRules = {
     dewy: { ticks: 180, heal: 8, radius: 8 },
     echoing: { ticks: 300, delayTicks: 30, damageMultiplier: 0.5 },
     robbed: { ticks: 180 },
-    forgetful: { ticks: 180 },
     muted: { ticks: 90 },
     attracting: { ticks: 90, radius: 6, pull: 0.25 },
     mirroring: { ticks: 90 },

@@ -7,7 +7,7 @@ import type { Echo, MatchState, Wizard } from '../../match/state';
 import { add, distance, distanceToSegment, normalize, scale, type Vec2 } from '../../math/vec2';
 import type { GameRules } from '../../rules';
 import { SPELL_FORM_BY_ELEMENT, type SpellForm, type Weave } from '../../weaving/weave';
-import { SPELL_IDS, SPELL_WEAVES, type SpellId, spellOf } from '../catalog';
+import { SPELL_WEAVES, type SpellId } from '../catalog';
 import { empowerPayload, spellPayload } from '../payload';
 import { detonateOrb } from './greatFieldUpdates';
 import { hitArea } from './shared';
@@ -34,20 +34,6 @@ export const MOBILITY: ReadonlySet<SpellId> = new Set([
   'zipline',
   'thrownShadow',
 ]);
-
-/**
- * Antes de canalizar: con la Bruma del olvido no se puede repetir el último hechizo.
- * Devuelve false si el tejido no sale (se vacía y no cansa nada).
- */
-export function mayChannel(state: MatchState, wizard: Wizard, weave: Weave): boolean {
-  const forgetful = wizard.statuses.forgetful;
-  if (!forgetful || forgetful.power === undefined || forgetful.power < 0) return true;
-  const spell = spellOf(weave);
-  if (!spell || SPELL_IDS.indexOf(spell) !== forgetful.power) return true;
-  wizard.weave = [];
-  state.events.push({ type: 'fizzle', wizardId: wizard.id });
-  return false;
-}
 
 /** Después de lanzar: lo recuerda, y lo repiten el Eco ardiente, la Propulsión y el Rocío. */
 export function afterCast(

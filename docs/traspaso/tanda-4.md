@@ -47,7 +47,7 @@ Valores de partida. "Cono" quiere decir que el hechizo busca al rival hacia dond
 | Marea → Raíz → Tormenta     | **Nenúfares**             | Cuatro hojas en rombo por 10 s; pisando una saltas a la que tengas más adelante.                                          |
 | Marea → Raíz → Umbra        | **Renacer**               | Si caes en 6 s, vuelves ahí mismo con 40% de vida. Una vez por ronda.                                                     |
 | Marea → Umbra → Marea       | **Profundidad**           | 5 s: el daño que recibes no llega de golpe; se reparte en los 5 s siguientes.                                             |
-| Marea → Umbra → Umbra       | **Bruma del olvido**      | Los rivales a 6 m pierden su tejido y no pueden repetir su último hechizo por 6 s.                                        |
+| Marea → Umbra → Umbra       | **Marea negra**           | Desde diciembre (reemplazó a la Bruma del olvido): las invocaciones rivales a 8 m pelean para ti 5 s.                     |
 | Raíz → Brasa → Tormenta     | **Polen**                 | Nube de 5 m a 7 m por 6 s; si la toca un hechizo con Brasa (de quien sea), explota con 50.                                |
 | Raíz → Brasa → Marea        | **Hongo gigante**         | Hongo de 3 m por 10 s que tapa vista y paso; al golpearlo frena a los rivales cercanos.                                   |
 | Raíz → Brasa → Umbra        | **Ortiga**                | 6 s: quien te pegue recibe de vuelta la mitad del daño.                                                                   |

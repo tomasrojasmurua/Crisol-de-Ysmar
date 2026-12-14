@@ -159,7 +159,7 @@ export const SPELL_LORE: Readonly<Partial<Record<SpellId, string>>> = {
   lilyPads: 'Saltar de hoja en hoja, como cruzábamos el estero de niños.',
   rebirth: 'Caes y vuelves. Escribo tu nombre en lápiz, por si acaso.',
   depth: 'El daño llega despacio, como la marea. Así se aguanta lo que no se puede evitar.',
-  oblivionMist: 'Una bruma que borra lo que tejiste. Ojalá borrara también lo que perdimos.',
+  oblivionMist: 'El agua negra no tiene dueño. Lo que la toca, pelea para quien la llamó.',
   pollen: 'Polen que espera una chispa. Brasa siempre aparece, mijo.',
   giantMushroom: 'Un hongo grande para esconderse. En Anvel jugamos así de chicos.',
   nettle: 'Quien te pega, se pica. La ortiga no ataca: se defiende.',

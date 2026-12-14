@@ -779,12 +779,11 @@ export const COMBOS: readonly Combo[] = [
   },
   {
     id: 'olvido-y-fuga',
-    name: 'Olvido y fuga',
+    name: 'Marea y fuga',
     level: 2,
     needed: 2,
     steps: [s('oblivionMist'), s('blink')],
-    detail:
-      'Los que te rodean pierden lo que estaban tejiendo y tú te vas antes de que vuelvan a tejer.',
+    detail: 'Las invocaciones del rival se vuelven contra él y tú te vas mientras pelean.',
   },
   {
     id: 'trueno-y-lluvia',

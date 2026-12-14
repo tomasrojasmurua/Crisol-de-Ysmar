@@ -73,7 +73,7 @@ export interface Wizard {
   shield: number;
   /** Todo el daño recibido en la ronda. */
   damageTaken: number;
-  /** El último tejido que salió: lo leen el Reflejo y la Bruma del olvido. */
+  /** El último tejido que salió: lo lee el Reflejo. */
   lastWeave: Weave | null;
   /** Un hechizo ajeno guardado (Reflejo, Hurto): sale en su próximo lanzamiento. */
   held: HeldSpell | null;
@@ -503,6 +503,15 @@ export interface Summon {
   readonly slot: number;
   /** Fertilizar lo cambia por un rato. */
   payload: SpellPayload;
+  /** Marea negra: pelea prestada para un rival; al acabarse vuelve a su dueño y su bando. */
+  loan?: SummonLoan;
+}
+
+/** De quién era una invocación que la Marea negra puso a pelear para otro, y por cuánto. */
+export interface SummonLoan {
+  readonly ownerId: EntityId;
+  readonly team: number;
+  ticksLeft: number;
 }
 
 /** Brote de árbol: un árbol nuevo en la jungla, hasta que termine la ronda. */
