@@ -36,9 +36,15 @@ import { MAX_WEAVE_LENGTH } from '../weaving/weave';
 import { Navigator } from './navigation';
 import { type AimMode, type Plan, spellOptions } from './spellPlans';
 
-/** Las dificultades de la IA: Aprendiz, Duelista y Maestro. */
-export type BotLevel = 'apprentice' | 'duelist' | 'master';
-export const BOT_LEVELS: readonly BotLevel[] = ['apprentice', 'duelist', 'master'];
+/** Las dificultades de la IA, de la más suave a la más fuerte: Iniciado, Aprendiz, Adepto, Duelista y Maestro. */
+export type BotLevel = 'novice' | 'apprentice' | 'adept' | 'duelist' | 'master';
+export const BOT_LEVELS: readonly BotLevel[] = [
+  'novice',
+  'apprentice',
+  'adept',
+  'duelist',
+  'master',
+];
 
 /** Cómo juega un bot. Los valores de cada dificultad viven en `packages/content`. */
 export interface BotProfile {

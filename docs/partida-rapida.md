@@ -5,7 +5,7 @@ Para que un desconocido pueda entrar y jugar al tiro, sin amigos ni código de s
 
 ## Reglas
 
-- Siempre **todos contra todos de 4** con IA **Duelista** (`QUICK_ROOM_SETTINGS` en
+- Siempre **todos contra todos de 4** con IA **Adepto** (`QUICK_ROOM_SETTINGS` en
   `packages/protocol/src/settings.ts`). Nadie cambia los ajustes y la sala no crece. Funciona igual
   con 1, 2, 3 o 4 personas.
 - La partida **empieza sola 10 s después de que entra el primero** (`QUICK_START_TICKS` en

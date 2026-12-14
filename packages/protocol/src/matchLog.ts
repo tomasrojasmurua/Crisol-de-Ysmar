@@ -1,4 +1,5 @@
 import {
+  BOT_LEVELS,
   type BotLevel,
   type GameMode,
   MATCH_LOG_ROW_LIMIT,
@@ -55,7 +56,6 @@ export function modeKey(mode: GameMode): string {
   }
 }
 
-const LEVELS: readonly BotLevel[] = ['apprentice', 'duelist', 'master'];
 const SPELLS = new Set<string>(SPELL_IDS);
 const COMBOS = new Set(['conduction', 'shatter', 'kindling', 'steam', 'ashenCurse', 'mire']);
 
@@ -109,7 +109,7 @@ export function parseMatchLog(text: string): MatchLog | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const r = raw as Record<string, unknown>;
   if (r.format !== 1 || (r.source !== 'ia' && r.source !== 'red')) return null;
-  const botLevel = LEVELS.find((l) => l === r.botLevel);
+  const botLevel = BOT_LEVELS.find((l) => l === r.botLevel);
   if (!botLevel || typeof r.mode !== 'string' || !/^(duel|teams[23]|ffa[3-6])$/.test(r.mode)) {
     return null;
   }

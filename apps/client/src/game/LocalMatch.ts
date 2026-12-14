@@ -4,6 +4,7 @@ import {
   GLYPHS,
   type Glyph,
   HIGHLIGHT_RULES,
+  LEARNING_BOT_PROFILES,
   NO_OMEN,
   OMENS,
   type Omen,
@@ -361,7 +362,9 @@ export class LocalMatch implements MatchView {
    * pendiente se buscan; si no, juega libre.
    */
   private botProfile(id: number): BotProfile {
-    const base = BOT_PROFILES[this.options.botLevel];
+    // Quien aprende (la Historia, el examen del tutorial) juega contra los rivales más suaves.
+    const learning = this.options.story !== undefined || this.options.exam !== undefined;
+    const base = (learning ? LEARNING_BOT_PROFILES : BOT_PROFILES)[this.options.botLevel];
     const story = this.options.story;
     if (story) {
       const school = this.seats.get(id)?.school;

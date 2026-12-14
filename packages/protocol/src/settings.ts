@@ -27,11 +27,11 @@ export const DEFAULT_ROOM_SETTINGS: RoomSettings = {
   glyphs: true,
   omen: true,
   lives: false,
-  botLevel: 'duelist',
+  botLevel: 'adept',
 };
 
 /**
- * La Partida rápida (sala pública con desconocidos): todos contra todos de 4 con IA Duelista,
+ * La Partida rápida (sala pública con desconocidos): todos contra todos de 4 con IA Adepta,
  * porque funciona igual de bien con 1, 2, 3 o 4 personas. Nadie la cambia.
  */
 export const QUICK_ROOM_SETTINGS: RoomSettings = {

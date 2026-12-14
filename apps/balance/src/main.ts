@@ -80,8 +80,10 @@ for (const [spell, count] of [...spellCounts].sort((a, b) => b[1] - a[1])) {
 // Las dificultades entre sí: cada cruce juega en los dos lados, para no premiar al sur.
 const PAIRS: readonly [BotLevel, BotLevel][] = [
   ['master', 'duelist'],
-  ['duelist', 'apprentice'],
-  ['master', 'apprentice'],
+  ['duelist', 'adept'],
+  ['adept', 'apprentice'],
+  ['apprentice', 'novice'],
+  ['master', 'novice'],
 ];
 const perPair = Math.max(20, Math.round(matches / 4));
 console.log(`Dificultades (${perPair} duelos por cruce, mitad de cada lado):`);
