@@ -18,7 +18,7 @@ import {
  * entre Maestros y, desde cada una, prueba lanzar los dos hechizos seguidos, cada uno solo y
  * ninguno. La sinergia es el daño de la seguidilla menos lo que harían los dos por separado:
  * si es cercana a 0, rematar no rinde más que lanzarlos sueltos. También cuenta en cuántas el
- * remate pegó a tiempo (y se llevó el premio). Mide daño en 4 s contra un Duelista; las
+ * remate pegó a tiempo (y se llevó el premio). Mide daño en 6 s contra un Duelista; las
  * seguidillas de control o de escape valen por otra cosa.
  * Uso: pnpm sinergias [duelos] [semilla inicial]
  */
@@ -27,8 +27,11 @@ const firstSeed = Number(process.argv[3] ?? 500);
 const RULES = rulesForMode({ kind: 'duel' });
 /** Cada cuánto se saca una foto del duelo: 4 s. */
 const SNAPSHOT_EVERY = TICK_RATE * 4;
-/** Cuánto se juega cada prueba: 4 s, para que alcancen a pegar los dos. */
-const TRIAL_TICKS = TICK_RATE * 4;
+/**
+ * Cuánto se juega cada prueba: 6 s, para que alcancen a pegar los dos aunque el remate espere
+ * a que descanse un elemento que se repite.
+ */
+const TRIAL_TICKS = TICK_RATE * 6;
 /** Pausa entre el primer hechizo y el remate: lo que tarda en pensar el Maestro. */
 const THINK_TICKS = 8;
 /** Pasos entre toque y toque. */
@@ -98,10 +101,11 @@ function trial(
   let rewarded = false;
   for (let t = 0; t < TRIAL_TICKS && state.winnerTeam === null; t++) {
     const mine: Intent[] = [{ kind: 'move', x: 0, z: 0 }];
+    const woven = me.weave.length;
+    let step: (typeof steps)[number] | undefined;
     if (wait > 0) wait--;
     else if (!me.channel && steps.length > 0) {
-      const step = steps.shift();
-      if (step?.second && secondStart < 0) secondStart = t;
+      step = steps.shift();
       if (step?.intent?.kind === 'cast') {
         const dx = foe.pos.x - me.pos.x;
         const dz = foe.pos.z - me.pos.z;
@@ -118,6 +122,11 @@ function trial(
       ]),
       RULES,
     );
+    // Si no pudo tejer (el elemento descansa, o está quieto en el Ataúd), lo intenta de nuevo.
+    if (step?.intent?.kind === 'weave' && me.weave.length === woven) {
+      steps.unshift(step);
+      wait = 0;
+    } else if (step?.second && secondStart < 0) secondStart = t;
     if (state.events.some((e) => e.type === 'finisher' && e.sourceId === me.id)) rewarded = true;
   }
   return {
@@ -142,16 +151,12 @@ for (const [from, links] of Object.entries(RULES.chains.links) as [
   readonly ChainLink[],
 ][]) {
   for (const { to, level, combo } of links) {
-    // Las de "cualquiera de un elemento" y las que repiten elemento (descansa) no se miden.
+    // Las de "cualquiera de un elemento" no se miden (hoy no hay ninguna fuera de las reacciones).
     if ((ELEMENT_IDS as readonly string[]).includes(to)) {
       skipped++;
       continue;
     }
     const finisher = to as SpellId;
-    if (SPELL_WEAVES[finisher].some((e) => SPELL_WEAVES[from].includes(e))) {
-      skipped++;
-      continue;
-    }
     let synergy = 0;
     let together = 0;
     let alone = 0;
@@ -191,4 +196,4 @@ for (const row of rows) {
 }
 const paying = rows.filter((r) => r.synergy >= 2).length;
 console.log(`Rinden al menos 2 de vida extra: ${paying} de ${rows.length}.`);
-console.log(`Sin medir (cualquiera de un elemento, o repiten elemento): ${skipped}.`);
+if (skipped > 0) console.log(`Sin medir (cualquiera de un elemento): ${skipped}.`);

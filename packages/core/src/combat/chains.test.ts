@@ -79,6 +79,19 @@ describe('seguidillas del Grimorio', () => {
     run(slow, 20, cast(['umbra']), rules);
     expect(wizard(slow, 1).chain).toBeNull();
 
+    // Si el remate repite elemento, tiene además lo que le faltaba descansar.
+    const again: GameRules = {
+      ...rules,
+      chains: { ...rules.chains, links: { spark: [{ to: 'fireball', level: 1, combo: 'otra' }] } },
+    };
+    const patient = scene([{ x: 0, z: 30 }], again);
+    const caster = wizard(patient, 1);
+    run(patient, 20, cast(['brasa']), again);
+    const released = caster.lastRelease?.tick ?? 0;
+    while (patient.tick < released + again.chains.windowTicks + 10) run(patient, 1, [], again);
+    run(patient, 30, cast([...SPELL_WEAVES.fireball]), again);
+    expect(caster.chain).toMatchObject({ spell: 'fireball', combo: 'otra' });
+
     const alone = scene([{ x: 0, z: 30 }], rules);
     run(alone, 20, cast(['umbra']), rules);
     expect(wizard(alone, 1).chain).toBeNull();

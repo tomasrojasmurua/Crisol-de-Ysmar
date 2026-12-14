@@ -525,7 +525,8 @@ export type ComboId = 'conduction' | 'shatter' | 'kindling' | 'steam' | 'ashenCu
  */
 /**
  * Las seguidillas del Grimorio. Si un mago lanza un hechizo hasta `windowTicks` después del que
- * abre una seguidilla, ese remate queda armado: cada golpe suyo a un rival en los `hitTicks`
+ * abre una seguidilla (más lo que le faltaba descansar si repite elemento), ese remate queda
+ * armado: cada golpe suyo a un rival en los `hitTicks`
  * siguientes pega `damageBonus` más (el primero, al menos `minDamage` más) y sus estados duran
  * `statusBonus` más, según el nivel del combo (★, ★★, ★★★). El premio llega solo si el remate
  * pega.

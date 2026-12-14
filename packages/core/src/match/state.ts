@@ -78,7 +78,12 @@ export interface Wizard {
   /** Un hechizo ajeno guardado (Reflejo, Hurto): sale en su próximo lanzamiento. */
   held: HeldSpell | null;
   /** El último hechizo que lanzó y cuándo: puede abrir una seguidilla del Grimorio. */
-  lastRelease: { readonly spell: SpellId; readonly tick: number } | null;
+  lastRelease: {
+    readonly spell: SpellId;
+    readonly tick: number;
+    /** Lo que le faltaba descansar a sus elementos al salir. */
+    readonly rest: number;
+  } | null;
   /** El remate de seguidilla que tiene armado (ver `GameRules.chains`). */
   chain: ChainStrike | null;
   /** Dónde estuvo y con cuánta vida, cada medio segundo: el Retroceso vuelve atrás. */
