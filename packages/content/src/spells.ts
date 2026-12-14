@@ -43,8 +43,8 @@ export const SPELL_RULES: GameRules['spells'] = {
   rootWall: { liftTicks: 15, distance: 2.5, halfLength: 4, thickness: 0.4, durationTicks: 150 },
   // Umbra → Umbra · Velo: sus números están en el estado `veiled`.
   veil: {},
-  // Umbra → Brasa · Drenaje: 7 por segundo hasta 3 s; se corta a 10 m.
-  drain: { damagePerSecond: 7, range: 7, coneDot: 0.7, breakRange: 10, durationTicks: 90 },
+  // Umbra → Brasa · Drenaje: 8,5 por segundo hasta 3 s; se corta a 10 m.
+  drain: { damagePerSecond: 8.5, range: 7, coneDot: 0.7, breakRange: 10, durationTicks: 90 },
   // Brasa → Marea · Obsidiana: absorbe 40 por 4 s y estalla en 2,5 m con 15.
   obsidian: { shield: 40, durationTicks: 120, damage: 15, blastRadius: 2.5 },
   // Brasa → Raíz · Fuego fatuo: persigue 6 s, explota con 16; un golpe lo apaga.
