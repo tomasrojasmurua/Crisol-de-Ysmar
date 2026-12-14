@@ -1260,3 +1260,15 @@
   font-style: italic;
   color: #5b3d1c;
 }
+
+/* Una forma de la idea que ya hiciste, con los elementos que deja libres. */
+#ui .grimoire .grimoire-combo-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+#ui .grimoire .grimoire-combo-form .grimoire-entry-facts {
+  margin: 0;
+}

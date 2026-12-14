@@ -6,6 +6,7 @@ import {
   type Combo,
   type ComboDetect,
   type ComboStep,
+  comboForms,
 } from '@crisol/content';
 import {
   type EntityId,
@@ -20,6 +21,8 @@ import {
 /** Un combo del catálogo que acaba de salir. */
 export interface ComboHit {
   readonly combo: Combo;
+  /** Los hechizos con que salió: cuál de las formas de la idea. */
+  readonly form: readonly SpellId[];
   /** Sobre quién mostrar el nombre: el rival golpeado o, si el remate no es un golpe, tú. */
   readonly targetId: EntityId;
 }
@@ -33,6 +36,7 @@ interface Release {
 /** Un combo con todos sus pasos lanzados que espera su remate. */
 interface Pending {
   readonly combo: Combo;
+  readonly form: readonly SpellId[];
   readonly detect: ComboDetect;
   readonly finisher: EntityId;
   readonly casters: ReadonlySet<EntityId>;
@@ -48,14 +52,11 @@ interface Snapshot {
 
 /** Los combos de hechizos que el detector sabe reconocer (las reacciones van por su evento). */
 const DETECTABLE = COMBOS.filter((c) => !c.reaction && !COMBO_UNDETECTABLE.has(c.id));
-const MAX_STEPS = Math.max(...DETECTABLE.map((c) => c.steps.length));
+const MAX_STEPS = Math.max(...DETECTABLE.flatMap((c) => comboForms(c).map((f) => f.length)));
 const MAX_GAP = Math.round(COMBO_TIMING.maxGap * TICK_RATE);
 const FINISH_WINDOW = Math.round(COMBO_TIMING.finishWindow * TICK_RATE);
 /** Cuánto antes del primer paso cuentan los ataques que recibiste (ver `twoAttackers`). */
 const ATTACK_LEAD = 3 * TICK_RATE;
-
-/** Combos de equipo con un paso del aliado: los pasos los ponen dos magos distintos. */
-const isTeamPlay = (combo: Combo): boolean => combo.steps.some((s) => s.ally);
 
 function stepMatches(step: ComboStep, spell: SpellId): boolean {
   if ('spell' in step) return step.spell === spell;
@@ -80,6 +81,8 @@ export class ComboDetector {
    * es una repetición (el segundo meteoro del Eco ardiente) y no cuenta como paso.
    */
   private woven = new Set<EntityId>();
+  /** Cuándo le pegó a un rival cada mago de tu equipo por última vez (ver `hitBefore`). */
+  private struck = new Map<EntityId, number>();
   /** Quién te atacó y cuándo por última vez (con daño o sin él). */
   private attackedBy = new Map<EntityId, number>();
   private readonly sequences: readonly Combo[];
@@ -101,6 +104,7 @@ export class ComboDetector {
     this.before.clear();
     this.woven.clear();
     this.attackedBy.clear();
+    this.struck.clear();
   }
 
   /** Procesa un paso de la partida y devuelve los combos del jugador que salieron. */
@@ -111,7 +115,9 @@ export class ComboDetector {
     const hits: ComboHit[] = [];
     const succeed = (pending: Pending, targetId: EntityId): void => {
       this.pending = this.pending.filter((p) => p !== pending);
-      if (pending.casters.has(this.playerId)) hits.push({ combo: pending.combo, targetId });
+      if (pending.casters.has(this.playerId)) {
+        hits.push({ combo: pending.combo, form: pending.form, targetId });
+      }
     };
     this.pending = this.pending.filter((p) => p.deadline >= tick);
 
@@ -132,8 +138,15 @@ export class ComboDetector {
           if (detect.check === 'twoAttackers' && !this.underTwoAttackers(matched.firstTick)) {
             continue;
           }
+          if (
+            detect.check === 'hitBefore' &&
+            (this.struck.get(event.wizardId) ?? -1) < matched.firstTick
+          ) {
+            continue;
+          }
           const pending: Pending = {
             combo,
+            form: matched.form,
             detect,
             finisher: event.wizardId,
             casters: matched.casters,
@@ -143,7 +156,7 @@ export class ComboDetector {
           if ((detect.finish ?? 'hit') !== 'cast') {
             this.pending.push(pending);
           } else if (this.castHolds(pending, state) && matched.casters.has(this.playerId)) {
-            hits.push({ combo, targetId: event.wizardId });
+            hits.push({ combo, form: matched.form, targetId: event.wizardId });
           }
         }
       } else if (event.type === 'attacked') {
@@ -156,6 +169,9 @@ export class ComboDetector {
         if (targetTeam === undefined) continue;
         if (event.targetId === this.playerId && sourceTeam !== undefined && sourceTeam !== myTeam) {
           this.attackedBy.set(event.sourceId, tick);
+        }
+        if (sourceTeam === myTeam && targetTeam !== myTeam && event.amount >= COMBO_TIMING.minHit) {
+          this.struck.set(event.sourceId, tick);
         }
         for (const pending of [...this.pending]) {
           if (this.hitFinishes(pending, event, targetTeam === myTeam, state)) {
@@ -254,6 +270,19 @@ export class ComboDetector {
   /** Para los remates `cast`: lo que además tiene que cumplirse al lanzar el último paso. */
   private castHolds(pending: Pending, state: MatchState): boolean {
     const me = state.wizards.find((w) => w.id === pending.finisher);
+    // Con `status`, algún rival tiene que estar así al lanzarlo (o justo antes).
+    const status = pending.detect.status;
+    if (
+      status &&
+      !state.wizards.some(
+        (w) =>
+          w.team !== me?.team &&
+          w.hp > 0 &&
+          (w.statuses[status] !== undefined || this.before.get(w.id)?.statuses.has(status)),
+      )
+    ) {
+      return false;
+    }
     switch (pending.detect.check) {
       case 'ringActive': {
         // Tu anillo sigue en pie y tiene a un rival adentro.
@@ -287,16 +316,29 @@ export class ComboDetector {
    * lanzaron y cuándo fue el primero. En un combo de un solo mago cuentan solo los hechizos de
    * quien lanzó el último.
    */
-  private matchSteps(combo: Combo): { casters: Set<EntityId>; firstTick: number } | null {
+  private matchSteps(
+    combo: Combo,
+  ): { casters: Set<EntityId>; firstTick: number; form: readonly SpellId[] } | null {
+    for (const form of comboForms(combo)) {
+      const matched = this.matchForm(form);
+      if (matched) return matched;
+    }
+    return null;
+  }
+
+  /** Lo mismo para una forma: sus pasos, en orden, al final de lo que lanzó el equipo. */
+  private matchForm(
+    steps: readonly ComboStep[],
+  ): { casters: Set<EntityId>; firstTick: number; form: readonly SpellId[] } | null {
     const last = this.releases[this.releases.length - 1];
     if (!last) return null;
-    const team = isTeamPlay(combo);
+    const team = steps.some((s) => s.ally);
     const pool = team ? this.releases : this.releases.filter((r) => r.wizardId === last.wizardId);
-    const window = pool.slice(-combo.steps.length);
-    if (window.length < combo.steps.length) return null;
+    const window = pool.slice(-steps.length);
+    if (window.length < steps.length) return null;
     const casters = new Set<EntityId>();
-    for (let i = 0; i < combo.steps.length; i++) {
-      const step = combo.steps[i];
+    for (let i = 0; i < steps.length; i++) {
+      const step = steps[i];
       const release = window[i];
       if (!step || !release || !stepMatches(step, release.spell)) return null;
       const previous = window[i - 1];
@@ -305,11 +347,11 @@ export class ComboDetector {
     }
     if (team) {
       // El paso del aliado lo pone otro mago que los demás pasos.
-      const allyIndex = combo.steps.findIndex((s) => s.ally);
+      const allyIndex = steps.findIndex((s) => s.ally);
       const ally = window[allyIndex]?.wizardId;
       if (window.some((r, i) => i !== allyIndex && r.wizardId === ally)) return null;
     }
-    return { casters, firstTick: window[0]?.tick ?? 0 };
+    return { casters, firstTick: window[0]?.tick ?? 0, form: window.map((r) => r.spell) };
   }
 }
 

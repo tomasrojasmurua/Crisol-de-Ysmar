@@ -2,12 +2,12 @@ import { SPELL_WEAVES } from '@crisol/core';
 import { describe, expect, it } from 'vitest';
 import { BOT_CHAINS } from './botChains';
 import { BOT_COMBOS } from './botCombos';
-import { COMBOS } from './combos';
+import { COMBOS, comboForms } from './combos';
 import { REACTION_TEXT } from './reactions';
 
 describe('catálogo de combos', () => {
-  it('tiene los 79 combos acordados, cada uno con su id', () => {
-    expect(COMBOS).toHaveLength(79);
+  it('tiene los 87 combos acordados, cada uno con su id', () => {
+    expect(COMBOS).toHaveLength(87);
     expect(new Set(COMBOS.map((c) => c.id)).size).toBe(COMBOS.length);
     expect(new Set(COMBOS.map((c) => c.name)).size).toBe(COMBOS.length);
   });
@@ -39,13 +39,33 @@ describe('catálogo de combos', () => {
     const elementsOf = (step: (typeof COMBOS)[number]['steps'][number]): readonly string[] =>
       'spell' in step ? SPELL_WEAVES[step.spell] : 'element' in step ? [step.element] : [];
     for (const combo of COMBOS.filter((c) => !c.reaction && !c.team)) {
-      for (let i = 0; i + 1 < combo.steps.length; i++) {
-        const a = combo.steps[i];
-        const b = combo.steps[i + 1];
-        if (!a || !b) continue;
-        const shared = elementsOf(a).filter((e) => elementsOf(b).includes(e));
-        expect(shared, `${combo.id}, paso ${i + 1}`).toEqual([]);
+      for (const steps of comboForms(combo)) {
+        for (let i = 0; i + 1 < steps.length; i++) {
+          const a = steps[i];
+          const b = steps[i + 1];
+          if (!a || !b) continue;
+          const shared = elementsOf(a).filter((e) => elementsOf(b).includes(e));
+          expect(shared, `${combo.id}, paso ${i + 1}`).toEqual([]);
+        }
       }
+    }
+  });
+
+  it('cada idea es distinta: ninguna forma está en dos seguidillas', () => {
+    const owner = new Map<string, string>();
+    for (const combo of COMBOS.filter((c) => !c.reaction && !c.team)) {
+      for (const steps of comboForms(combo)) {
+        const key = steps.map((st) => ('spell' in st ? st.spell : JSON.stringify(st))).join('>');
+        expect(owner.get(key), `${key} en ${combo.id}`).toBeUndefined();
+        owner.set(key, combo.id);
+      }
+    }
+  });
+
+  it('las formas de una idea empiezan con su forma de ejemplo', () => {
+    for (const combo of COMBOS.filter((c) => c.forms)) {
+      expect(combo.forms?.[0], combo.id).toEqual(combo.steps);
+      expect(combo.forms?.length, combo.id).toBeGreaterThan(1);
     }
   });
 

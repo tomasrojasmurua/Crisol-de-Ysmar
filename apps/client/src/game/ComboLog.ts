@@ -1,7 +1,9 @@
-import { COMBOS, type Combo } from '@crisol/content';
+import { COMBOS, type Combo, comboForms } from '@crisol/content';
 import { type ComboId, SPELL_IDS, type SpellId } from '@crisol/core';
 
 const HITS_KEY = 'crisol.combos';
+/** Las formas de cada idea que ya hiciste: id → hechizos de cada forma, unidos por `>`. */
+const FORMS_KEY = 'crisol.formas';
 const OWN_KEY = 'crisol.misCombos';
 /** Quien terminó el tutorial de antes (el de los 3 combos) los conserva. */
 const TUTORIAL_KEY = 'crisol.tutorial';
@@ -30,12 +32,14 @@ export interface OwnCombo {
  */
 export class ComboLog {
   private readonly hits: Map<string, number>;
+  private readonly forms: Map<string, Set<string>>;
   private own: OwnCombo[];
   private readonly legacyTutorial: boolean;
   private readonly gifts: Set<string>;
 
   constructor() {
     this.hits = loadHits();
+    this.forms = loadForms();
     this.own = loadOwn();
     this.legacyTutorial = load(TUTORIAL_KEY) === true;
     const gifts = load(GIFTS_KEY);
@@ -79,12 +83,37 @@ export class ComboLog {
    * Suma un acierto de una partida (no de entrenamiento). Devuelve el combo si con este acierto
    * aparece en el Grimorio.
    */
-  record(id: string): Combo | null {
+  record(id: string, form?: readonly SpellId[]): Combo | null {
     const combo = COMBOS.find((c) => c.id === id);
-    if (!combo || this.isUnlocked(combo)) return null;
+    if (!combo) return null;
+    if (form && form.length > 0) this.addForm(combo, form);
+    if (this.isUnlocked(combo)) return null;
     this.hits.set(id, (this.hits.get(id) ?? 0) + 1);
     save(HITS_KEY, Object.fromEntries(this.hits));
     return this.isUnlocked(combo) ? combo : null;
+  }
+
+  /** Si esa forma de la idea todavía no la habías hecho. */
+  isNewForm(combo: Combo, form: readonly SpellId[]): boolean {
+    return !this.forms.get(combo.id)?.has(form.join('>'));
+  }
+
+  /** Las formas de la idea que ya hiciste, en el orden del catálogo. */
+  foundForms(combo: Combo): readonly (readonly SpellId[])[] {
+    const found = this.forms.get(combo.id);
+    if (!found) return [];
+    return comboForms(combo)
+      .map((steps) => steps.flatMap((step) => ('spell' in step ? [step.spell] : [])))
+      .filter((spells) => found.has(spells.join('>')));
+  }
+
+  private addForm(combo: Combo, form: readonly SpellId[]): void {
+    const key = form.join('>');
+    const found = this.forms.get(combo.id) ?? new Set<string>();
+    if (found.has(key)) return;
+    found.add(key);
+    this.forms.set(combo.id, found);
+    save(FORMS_KEY, Object.fromEntries([...this.forms].map(([id, set]) => [id, [...set]])));
   }
 
   /** Cuántas veces lo acertaste en partidas. */
@@ -148,16 +177,33 @@ function loadHits(): Map<string, number> {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(HITS_KEY) ?? '{}');
     if (!saved || typeof saved !== 'object') return hits;
+    // Las seguidillas que pasaron a ser una forma de otra idea suman sus aciertos a esa idea.
     for (const combo of COMBOS) {
-      const count = (saved as Record<string, unknown>)[combo.id];
-      if (typeof count === 'number' && Number.isFinite(count) && count > 0) {
-        hits.set(combo.id, Math.floor(count));
+      let total = 0;
+      for (const id of [combo.id, ...(combo.formerIds ?? [])]) {
+        const count = (saved as Record<string, unknown>)[id];
+        if (typeof count === 'number' && Number.isFinite(count) && count > 0) {
+          total += Math.floor(count);
+        }
       }
+      if (total > 0) hits.set(combo.id, total);
     }
   } catch {
     // Guardado roto: se parte de cero.
   }
   return hits;
+}
+
+function loadForms(): Map<string, Set<string>> {
+  const forms = new Map<string, Set<string>>();
+  const saved = load(FORMS_KEY);
+  if (!saved || typeof saved !== 'object') return forms;
+  for (const combo of COMBOS) {
+    const list = (saved as Record<string, unknown>)[combo.id];
+    if (!Array.isArray(list)) continue;
+    forms.set(combo.id, new Set(list.filter((f): f is string => typeof f === 'string')));
+  }
+  return forms;
 }
 
 function loadOwn(): OwnCombo[] {

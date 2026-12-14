@@ -3,6 +3,7 @@ import {
   COMBOS,
   type Combo,
   type ComboStep,
+  comboForms,
   ELEMENT_GUIDES,
   ELEMENTS,
   ESCAPE_TEXT,
@@ -607,6 +608,7 @@ export class GrimoireBook {
     );
     if (combo.team)
       entry.append(el('p', 'grimoire-entry-facts', 'En equipo: un paso lo pone un aliado'));
+    if (!combo.reaction) entry.append(...this.formsBlock(combo));
     // En equipo no se puede probar: frente al muñeco no hay compañero.
     if (this.canTry && !combo.team) {
       const actions = el('div', 'grimoire-entry-actions');
@@ -614,6 +616,39 @@ export class GrimoireBook {
       entry.append(actions);
     }
     return entry;
+  }
+
+  /**
+   * Las formas de la idea: cuántas encontraste de cuántas hay, y cada una que hiciste con los
+   * elementos que te deja libres para lo que sigue (un escudo, curarte, otra seguidilla).
+   */
+  private formsBlock(combo: Combo): HTMLElement[] {
+    const total = comboForms(combo).length;
+    const found = this.comboLog?.foundForms(combo) ?? [];
+    if (total <= 1 && found.length === 0) return [];
+    const label = total > 1 ? `Formas: ${found.length} de ${total}` : 'Tu forma';
+    const block = el('div', 'grimoire-entry-links');
+    for (const spells of found) {
+      const line = el('div', 'grimoire-combo-form');
+      line.append(
+        spellStepsView(spells, (spell) => this.openStep(spell)),
+        el('span', 'grimoire-entry-facts', freeElementsText(spells)),
+      );
+      block.append(line);
+    }
+    if (found.length < total) {
+      const left = total - found.length;
+      block.append(
+        el(
+          'p',
+          'grimoire-entry-facts',
+          left === 1
+            ? 'Falta una forma: otro par de hechizos que hace lo mismo.'
+            : `Faltan ${left} formas: otros pares de hechizos que hacen lo mismo.`,
+        ),
+      );
+    }
+    return [el('h4', 'grimoire-entry-label', label), block];
   }
 
   /**
@@ -1622,6 +1657,16 @@ export class GrimoireBook {
     line.addEventListener('click', () => this.editor.open(log, grimoire, combo));
     return line;
   }
+}
+
+/** Los elementos que una forma no usa: los que quedan listos para el hechizo que sigue. */
+function freeElementsText(spells: readonly SpellId[]): string {
+  const used = new Set(spells.flatMap((spell) => SPELL_WEAVES[spell]));
+  const free = (Object.keys(ELEMENT_NAMES) as ElementId[]).filter((e) => !used.has(e));
+  if (free.length === 0) return 'No deja elementos libres';
+  const names = free.map((e) => ELEMENT_NAMES[e]);
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} y ${names.at(-1)}`;
+  return `Deja libre: ${list}`;
 }
 
 function readingKey(reading: Reading): string {

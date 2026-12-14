@@ -682,10 +682,13 @@ export class MatchFlow {
     for (const hit of this.detector.onStep(events, current.state)) {
       const combo = hit.combo;
       const known = !!combo.reaction || log.isUnlocked(combo);
-      this.countCombo(combo, current);
+      const newForm = known && !current.endless && log.isNewForm(combo, hit.form);
+      this.countCombo(combo, current, hit.form);
       // Lo que no está en el Grimorio no dice su nombre: deja una huella y cuánto lleva (en
       // Entrenamiento no cuenta, así que no dice cuánto). Al completarla, la celebración la nombra.
-      if (known || log.isUnlocked(combo))
+      // Una idea que ya conoces, hecha con hechizos nuevos, avisa que encontraste otra forma.
+      if (newForm) this.deps.comboCallouts.showCombo(`${combo.name} · forma nueva`, hit.targetId);
+      else if (known || log.isUnlocked(combo))
         this.deps.comboCallouts.showCombo(combo.name, hit.targetId);
       else if (current.endless) this.deps.comboCallouts.showTrace('Huella', hit.targetId);
       else {
@@ -699,11 +702,11 @@ export class MatchFlow {
    * Suma un acierto: solo en partidas, no en Entrenamiento (ahí basta con el nombre en
    * pantalla). Si con este el combo aparece en el Grimorio, se celebra.
    */
-  private countCombo(combo: Combo, current: MatchView): void {
+  private countCombo(combo: Combo, current: MatchView, form?: readonly SpellId[]): void {
     if (current.endless) return;
     this.comboHits.set(combo.id, (this.comboHits.get(combo.id) ?? 0) + 1);
     this.moments.combo();
-    const unlocked = this.deps.comboLog.record(combo.id);
+    const unlocked = this.deps.comboLog.record(combo.id, form);
     if (!unlocked) return;
     this.newCombos.push(unlocked);
     this.deps.audio.discover();

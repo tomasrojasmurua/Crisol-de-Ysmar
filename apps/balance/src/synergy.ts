@@ -1,4 +1,4 @@
-import { BOT_PROFILES, COMBOS, rulesForMode, SPELL_NAMES } from '@crisol/content';
+import { BOT_PROFILES, COMBOS, comboForms, rulesForMode, SPELL_NAMES } from '@crisol/content';
 import {
   BotController,
   createMatch,
@@ -140,9 +140,11 @@ interface Row {
 const rows: Row[] = [];
 let skipped = 0;
 const COMBO_NAMES = new Map(COMBOS.map((c) => [c.id, c.name]));
-// Cada par de pasos seguidos que pone el mismo mago, en las seguidillas del Grimorio.
+// Cada par de pasos seguidos que pone el mismo mago, en cada forma de las seguidillas.
 const links = COMBOS.filter((c) => !c.reaction && !c.team && !c.unverified).flatMap((c) =>
-  c.steps.slice(1).map((to, i) => ({ from: c.steps[i], to, level: c.level, combo: c.id })),
+  comboForms(c).flatMap((steps) =>
+    steps.slice(1).map((to, i) => ({ from: steps[i], to, level: c.level, combo: c.id })),
+  ),
 );
 for (const link of links) {
   const { from: step, level, combo } = link;

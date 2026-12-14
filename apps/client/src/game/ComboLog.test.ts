@@ -26,6 +26,27 @@ describe('ComboLog', () => {
   beforeEach(() => vi.stubGlobal('localStorage', memoryStorage()));
   afterEach(() => vi.unstubAllGlobals());
 
+  it('guarda las formas de cada idea que hiciste, aunque ya la conozcas', () => {
+    const log = new ComboLog();
+    const idea = byId('sueno-tras-el-muro');
+    expect(log.isNewForm(idea, ['nightmare', 'fireball'])).toBe(true);
+    log.record(idea.id, ['nightmare', 'chainLightning']);
+    log.record(idea.id, ['nightmare', 'chainLightning']);
+    expect(log.isUnlocked(idea)).toBe(true);
+    log.record(idea.id, ['nightmare', 'fireball']);
+    const again = new ComboLog();
+    expect(again.foundForms(idea)).toEqual([
+      ['nightmare', 'chainLightning'],
+      ['nightmare', 'fireball'],
+    ]);
+    expect(again.isNewForm(idea, ['nightmare', 'fireball'])).toBe(false);
+  });
+
+  it('una seguidilla que pasó a ser forma de otra idea le deja sus aciertos', () => {
+    localStorage.setItem('crisol.combos', JSON.stringify({ 'sueno-guiado': 2 }));
+    expect(new ComboLog().isUnlocked(byId('sueno-tras-el-muro'))).toBe(true);
+  });
+
   it('empieza sin combos y el tutorial entrega el de tu linaje', () => {
     const log = new ComboLog();
     expect(log.unlockedCount).toBe(0);
