@@ -93,7 +93,7 @@ export const BOT_TASTE: Readonly<Partial<Record<SpellId, number>>> = {
   nettle: 0.08,
   nightmare: 0.08,
   oath: 0.82,
-  oblivionMist: 0.08,
+  oblivionMist: 0.6,
   obsidian: 0.08,
   overload: 5.42,
   phantom: 0.08,

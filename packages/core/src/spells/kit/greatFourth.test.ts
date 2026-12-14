@@ -407,14 +407,6 @@ describe('Grandes hechizos, cuarta tanda: control y contrahechizos', () => {
     expect(wizard(state, 1).hp).toBe(100);
   });
 
-  it('con la Bruma del olvido el rival no puede repetir su último hechizo', () => {
-    const state = scene([{ x: 0, z: 4 }]);
-    wizard(state, 2).lastWeave = ['brasa'];
-    run(state, CHANNEL + 1, cast(['marea', 'umbra', 'umbra']));
-    run(state, 10, [], rules, rival(cast(['brasa'], { x: 0, z: -1 })));
-    expect(wizard(state, 1).hp).toBe(100);
-  });
-
   it('el Estampido golpea y el rival no puede fijar a quien lo lanzó', () => {
     const state = scene([{ x: 0, z: 4 }]);
     wizard(state, 2).lockTarget = 1;

@@ -314,10 +314,22 @@ function fourthOptions(
   const tired = Object.values(self.fatigue).filter((f) => f > 0).length;
   const past = self.past[0];
 
-  // Ponerse en guardia (Cortocircuito) cuando le preparan un conjuro grande; robarlo u olvidarlo.
+  // Ponerse en guardia (Cortocircuito) cuando le preparan un conjuro grande, o robarlo.
   add(['tormenta', 'brasa', 'raiz'], 'target', d <= 12 && !me.primed ? (bigCast ? 3 : 0.3) : 0);
   add(['raiz', 'umbra', 'umbra'], 'target', bigCast && d < 10 ? 2.5 : 0);
-  add(['marea', 'umbra', 'umbra'], 'target', bigCast && d < 6 ? 3 : 0);
+  // Marea negra: las invocaciones rivales cerca pelean para él (más si son varias o grandes).
+  const rivalPets = state.spells.filter(
+    (e) =>
+      e.kind === 'summon' &&
+      e.team !== self.team &&
+      e.summon !== 'voodooDoll' &&
+      e.summon !== 'carnivore' &&
+      e.summon !== 'mushroom' &&
+      e.summon !== 'decoy' &&
+      e.summon !== 'mirage' &&
+      distance(e.pos, self.pos) < 8,
+  ).length;
+  add(['marea', 'umbra', 'umbra'], 'target', rivalPets > 0 ? 1.5 + rivalPets : 0);
   add(['tormenta', 'umbra', 'marea'], 'target', bigCast && d < 9 ? 2 : 0);
   add(['umbra', 'marea', 'brasa'], 'target', d < 6 ? (threatened ? 2 : 0.8) : 0);
   // Estampido: de cerca, y más si el rival lo tiene fijado.

@@ -299,6 +299,27 @@ describe('fichas de los Grandes: los rehechos de Raíz y Umbra', () => {
     expect(rod.ticksLeft).toBeLessThanOrEqual(rules.spells.tameBeast.durationTicks);
   });
 
+  it('la Marea negra pone a pelear para ti las invocaciones rivales, también las grandes', () => {
+    const state = scene([{ x: 20, z: 20 }]);
+    const tree = rivalSummon(state, 'ancientTree', { x: 0, z: 6 });
+    const far = rivalSummon(state, 'lightningRod', { x: 0, z: -15 });
+    run(state, 25, cast(['marea', 'umbra', 'umbra']));
+    expect(tree.team).toBe(0);
+    expect(tree.ownerId).toBe(1);
+    expect(far.team).toBe(1);
+    run(state, rules.spells.oblivionMist.durationTicks);
+    expect(tree.team).toBe(1);
+    expect(tree.ownerId).toBe(2);
+    expect(tree.loan).toBeUndefined();
+  });
+
+  it('la Marea negra no se lleva al Muñeco vudú', () => {
+    const state = scene([{ x: 20, z: 20 }]);
+    const doll = rivalSummon(state, 'voodooDoll', { x: 0, z: 4 });
+    run(state, 25, cast(['marea', 'umbra', 'umbra']));
+    expect(doll.team).toBe(1);
+  });
+
   it('Domar no puede con una invocación grande', () => {
     const state = scene([{ x: 20, z: 20 }]);
     const golem = rivalSummon(state, 'magmaGolem', { x: 0, z: 5 });

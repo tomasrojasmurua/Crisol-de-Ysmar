@@ -84,10 +84,6 @@ export const STATUS_GUIDE: Readonly<Partial<Record<StatusId, StatusGuide>>> = {
     name: 'Torpe',
     text: 'Teje más lento mientras siga en la nube: sus hechizos tardan más en salir.',
   },
-  forgetful: {
-    name: 'Olvido',
-    text: 'Pierde el tejido que llevaba y no puede repetir su último hechizo por un rato.',
-  },
   grounded: {
     name: 'Sin saltos',
     text: 'Mientras siga en la zona no puede saltar ni teletransportarse.',
@@ -201,7 +197,6 @@ export const ELEMENT_GUIDES: Readonly<Record<ElementId, ElementGuide>> = {
       { status: 'exposed', spells: ['acid'] },
       { status: 'sluggish', spells: ['mist'] },
       { status: 'silenced', spells: ['drown'] },
-      { status: 'forgetful', spells: ['oblivionMist'] },
       { status: 'grounded', spells: ['deluge'] },
     ],
   },

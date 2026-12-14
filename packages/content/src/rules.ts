@@ -143,8 +143,6 @@ export const GAME_RULES: GameRules = {
     echoing: { ticks: 300, delayTicks: 30, damageMultiplier: 0.5 },
     // Hurto: 6 segundos para robarle el próximo hechizo.
     robbed: { ticks: 180 },
-    // Bruma del olvido: 6 segundos sin poder repetir el último hechizo.
-    forgetful: { ticks: 180 },
     // Réquiem: 3 segundos en que sus hechizos no hacen daño.
     muted: { ticks: 90 },
     // Pararrayos humano: 3 segundos atrayendo proyectiles a 6 m.

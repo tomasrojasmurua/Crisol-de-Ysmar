@@ -423,8 +423,9 @@ export const SPELL_RULES: GameRules['spells'] = {
   rebirth: {},
   // Marea → Umbra → Marea · Profundidad: la duración y el reparto los da el estado `depth`.
   depth: {},
-  // Marea → Umbra → Umbra · Bruma del olvido: a 6 m; el olvido lo da el estado `forgetful`.
-  oblivionMist: { radius: 6 },
+  // Marea → Umbra → Umbra · Marea negra: las invocaciones rivales a 8 m pelean para ti 5 s y
+  // después vuelven a su dueño (el Muñeco vudú, la Planta carnívora y los señuelos no).
+  oblivionMist: { radius: 8, durationTicks: 150 },
   // Raíz → Brasa → Tormenta · Polen: nube de 5 m por 6 s a 7 m; con Brasa explota con 50.
   pollen: { range: 7, radius: 5, durationTicks: 180, damage: 50 },
   // Raíz → Brasa → Marea · Hongo gigante: 80 de vida por 10 s a 6 m; al golpearlo frena 1,5 s a quien esté a 3 m.

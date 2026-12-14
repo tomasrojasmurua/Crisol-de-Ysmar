@@ -104,6 +104,7 @@ export type {
   StrikeEffect,
   Summon,
   SummonKind,
+  SummonLoan,
   Sweeper,
   SweeperMode,
   Tempest,

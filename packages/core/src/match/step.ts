@@ -11,7 +11,6 @@ import {
   detonateOwnOrbs,
   fireEchoes,
   jumpToShadow,
-  mayChannel,
   recordPast,
   releaseChargedBolt,
   resolveReactions,
@@ -149,8 +148,6 @@ function startChannel(
     return;
   }
   const weave = wizard.weave;
-  // Con la Bruma del olvido, el último hechizo no se puede repetir.
-  if (!mayChannel(state, wizard, weave)) return;
   const baseTicks = rules.weave.castTicksByLength[weave.length - 1] ?? 1;
   // La Fuente termal apura el tejido y el Vaho lo traba.
   const pace =

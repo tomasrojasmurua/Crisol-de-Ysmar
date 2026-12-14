@@ -35,7 +35,6 @@ export const HARMFUL_STATUSES: readonly StatusId[] = [
   'hexed',
   'rotting',
   'robbed',
-  'forgetful',
   'muted',
   'tapped',
   'creeping',

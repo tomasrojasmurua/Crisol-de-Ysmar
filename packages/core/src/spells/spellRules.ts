@@ -615,8 +615,11 @@ export interface SpellRules {
   readonly rebirth: Record<string, never>;
   /** Marea → Umbra → Marea: el daño te llega de a poco (estado `depth`). */
   readonly depth: Record<string, never>;
-  /** Marea → Umbra → Umbra: vacía el tejido rival y no deja repetir (estado `forgetful`). */
-  readonly oblivionMist: { readonly radius: number };
+  /**
+   * Marea → Umbra → Umbra · Marea negra (el tejido de la Bruma del olvido): las invocaciones
+   * rivales cercanas pelean para ti un rato.
+   */
+  readonly oblivionMist: { readonly radius: number; readonly durationTicks: number };
   /** Raíz → Brasa → Tormenta: polen que explota si lo toca un hechizo con Brasa. */
   readonly pollen: AreaSpell & { readonly damage: number };
   /** Raíz → Brasa → Marea: un hongo que tapa la vista y suelta esporas al golpearlo. */
