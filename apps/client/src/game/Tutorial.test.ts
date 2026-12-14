@@ -470,15 +470,15 @@ describe('Tutorial por linaje', () => {
   });
 
   /**
-   * El combo de cada linaje, como lo haría el jugador: primer paso y el segundo apenas
-   * descansa el elemento que comparten (3 s, o 2,25 s el de tu Afinidad).
+   * El combo de cada linaje, como lo haría el jugador: primer paso y, sin esperar, el segundo
+   * (no repite elementos). El de Marea es una reacción: el rayo, recién cuando el hielo cayó.
    */
   const SCHOOL_COMBOS: readonly [ElementId, SpellId, SpellId, number][] = [
-    ['brasa', 'fireRain', 'fireball', 140],
-    ['tormenta', 'lightningRod', 'tempest', 95],
+    ['brasa', 'obsidian', 'step', 20],
+    ['tormenta', 'lightningRod', 'splash', 20],
     ['marea', 'lightningRod', 'iceAge', 35],
-    ['raiz', 'mossGuardian', 'vine', 95],
-    ['umbra', 'blinding', 'drain', 70],
+    ['raiz', 'vine', 'splash', 20],
+    ['umbra', 'drain', 'step', 20],
   ];
 
   it.each(SCHOOL_COMBOS)('el capítulo de combos de %s se completa', (school, a, b, gap) => {
@@ -501,8 +501,8 @@ describe('Tutorial por linaje', () => {
   });
 
   /**
-   * El Drenaje alcanza 7 m y la Ceguera 12: quien lanza el combo de Umbra desde lejos ve que la
-   * Ceguera pega y el Drenaje no. El tutorial le avisa que se acerque, y de cerca sale.
+   * El Drenaje alcanza 7 m: quien lanza el combo de Umbra desde lejos ve que el hilo no sale. El
+   * tutorial le avisa que se acerque, y de cerca sale.
    */
   it.each([
     [6, 3, ''],
@@ -514,8 +514,8 @@ describe('Tutorial por linaje', () => {
     ];
     // Camina hasta quedar a esa distancia y se queda quieto, como un jugador.
     const plan = (tick: number, state: MatchState): Intent[] => {
-      if (tick === 170) return tap(state, 'blinding');
-      if (tick === 240) return tap(state, 'drain');
+      if (tick === 170) return tap(state, 'drain');
+      if (tick === 190) return tap(state, 'step');
       const walk = approach(state, meters);
       return walk.length > 0 ? walk : [{ kind: 'move', x: 0, z: 0 }];
     };
@@ -535,48 +535,46 @@ describe('Tutorial por linaje', () => {
       true,
       1,
     );
-    expect(tutorial.step?.title).toBe('Hilo a ciegas');
-    // Ceguera: Umbra, Marea y ✦; si tejiste otra cosa, la flecha para deshacer.
-    expect(tutorial.press([])).toBe('umbra');
-    expect(tutorial.press(['umbra'])).toBe('marea');
-    expect(tutorial.press(['umbra', 'marea'])).toBe('cast');
-    expect(tutorial.press(['brasa'])).toBe('undo');
-    expect(tutorial.press(['umbra', 'marea'], true)).toBeNull();
-    // Salió la Ceguera: ahora el Drenaje, Umbra y después Brasa.
-    tutorial.onStep(
-      [{ type: 'release', wizardId: match.playerId, form: 'projectile', spell: 'blinding' }],
-      match.state,
-    );
+    expect(tutorial.step?.title).toBe('Hilo tenso');
+    // Drenaje: Umbra, Brasa y ✦; si tejiste otra cosa, la flecha para deshacer.
     expect(tutorial.press([])).toBe('umbra');
     expect(tutorial.press(['umbra'])).toBe('brasa');
-    // Umbra todavía descansa: la guía dice que hay que esperarla y lanzar apenas vuelva.
-    match.player.fatigue.umbra = 60;
+    expect(tutorial.press(['umbra', 'brasa'])).toBe('cast');
+    expect(tutorial.press(['marea'])).toBe('undo');
+    expect(tutorial.press(['umbra', 'brasa'], true)).toBeNull();
+    // Salió el Drenaje: ahora Paso, Tormenta.
+    tutorial.onStep(
+      [{ type: 'release', wizardId: match.playerId, form: 'mark', spell: 'drain' }],
+      match.state,
+    );
+    expect(tutorial.press([])).toBe('tormenta');
+    // Si Tormenta todavía descansara, la guía lo diría.
+    match.player.fatigue.tormenta = 60;
     tutorial.onStep([], match.state);
-    expect(tutorial.progress).toBe('Umbra descansa: lanza apenas vuelva');
-    match.player.fatigue.umbra = 0;
-    // Lanzar otro hechizo corta la cadena: vuelve a pedir la Ceguera.
+    expect(tutorial.progress).toBe('Tormenta descansa: lanza apenas vuelva');
+    match.player.fatigue.tormenta = 0;
+    // Lanzar otro hechizo corta la cadena: vuelve a pedir el Drenaje.
     tutorial.onStep(
       [{ type: 'release', wizardId: match.playerId, form: 'projectile', spell: 'spark' }],
       match.state,
     );
-    expect(tutorial.press(['umbra'])).toBe('marea');
+    expect(tutorial.press(['umbra'])).toBe('brasa');
   });
 
   /**
-   * En una partida de verdad (con descanso y sin Afinidad de Umbra): Umbra vuelve a los 3 s y la
-   * Ceguera dura 4, así que queda 1 s para tejer el Drenaje. Con 0,8 s de reacción, sale.
+   * En una partida de verdad (con descanso): el Paso no comparte elementos con el Drenaje, así
+   * que sale enseguida. Con 0,5 s de reacción, cuenta.
    */
-  it('Hilo a ciegas sale sin Afinidad, esperando que Umbra descanse', () => {
-    let drainSent = false;
+  it('Hilo tenso sale en una partida de verdad, sin esperar descanso', () => {
+    let stepSent = false;
     const match = new TrainingMatch(
       DUEL_RULES,
       new Script((tick, state) => {
-        if (tick === 150) return castAt(state, 'blinding');
-        // Umbra vuelve 3 s después de tejer la Ceguera; 0,8 s más para ver que volvió y tocar
-        // Umbra, Brasa y ✦.
-        if (!drainSent && me(state).fatigue.umbra <= 0 && tick >= 150 + 90 + 24) {
-          drainSent = true;
-          return castAt(state, 'drain');
+        if (tick === 150) return castAt(state, 'drain');
+        // 0,5 s después de que sale el Drenaje: Tormenta y ✦.
+        if (!stepSent && tick >= 150 + 9 + 15) {
+          stepSent = true;
+          return castAt(state, 'step');
         }
         const walk = approach(state);
         return walk.length > 0 ? walk : [{ kind: 'move', x: 0, z: 0 }];
@@ -591,7 +589,7 @@ describe('Tutorial por linaje', () => {
         .onStep(match.step(), match.state)
         .some((hit) => hit.combo.id === 'hilo-a-ciegas');
     }
-    expect(drainSent).toBe(true);
+    expect(stepSent).toBe(true);
     expect(found).toBe(true);
   });
 

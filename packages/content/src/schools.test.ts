@@ -18,11 +18,12 @@ describe('linajes', () => {
     }
   });
 
-  it('su combo se hace solo con su set y Paso', () => {
+  it('su combo se hace solo con su set y los cinco básicos', () => {
+    const basics = ['spark', 'step', 'splash', 'sap', 'claw'] as const;
     for (const school of SCHOOLS) {
       const combo = COMBOS.find((c) => c.id === school.combo);
       expect(combo).toBeDefined();
-      const book = schoolSpellbook(school.element);
+      const book = [...schoolSpellbook(school.element), ...basics];
       for (const step of combo?.steps ?? []) {
         if ('spell' in step) expect(book).toContain(step.spell);
         else if ('element' in step) {

@@ -1,3 +1,4 @@
+import { SPELL_WEAVES } from '@crisol/core';
 import { describe, expect, it } from 'vitest';
 import { BOT_CHAINS } from './botChains';
 import { BOT_COMBOS } from './botCombos';
@@ -6,8 +7,8 @@ import { COMBOS } from './combos';
 import { REACTION_TEXT } from './reactions';
 
 describe('catálogo de combos', () => {
-  it('tiene los 89 combos acordados, cada uno con su id', () => {
-    expect(COMBOS).toHaveLength(89);
+  it('tiene los 79 combos acordados, cada uno con su id', () => {
+    expect(COMBOS).toHaveLength(79);
     expect(new Set(COMBOS.map((c) => c.id)).size).toBe(COMBOS.length);
     expect(new Set(COMBOS.map((c) => c.name)).size).toBe(COMBOS.length);
   });
@@ -30,6 +31,22 @@ describe('catálogo de combos', () => {
       expect(combo.steps.length).toBeGreaterThanOrEqual(1);
       expect(combo.steps.length).toBeLessThanOrEqual(3);
       expect(combo.detail.length).toBeGreaterThan(10);
+    }
+  });
+
+  it('en una seguidilla, ningún paso repite un elemento del anterior', () => {
+    // La idea de la seguidilla: mientras descansan los elementos del primer hechizo, rematas
+    // con los que te quedan. Las reacciones van por estado y las de equipo las tejen dos.
+    const elementsOf = (step: (typeof COMBOS)[number]['steps'][number]): readonly string[] =>
+      'spell' in step ? SPELL_WEAVES[step.spell] : 'element' in step ? [step.element] : [];
+    for (const combo of COMBOS.filter((c) => !c.reaction && !c.team)) {
+      for (let i = 0; i + 1 < combo.steps.length; i++) {
+        const a = combo.steps[i];
+        const b = combo.steps[i + 1];
+        if (!a || !b) continue;
+        const shared = elementsOf(a).filter((e) => elementsOf(b).includes(e));
+        expect(shared, `${combo.id}, paso ${i + 1}`).toEqual([]);
+      }
     }
   });
 
@@ -69,7 +86,7 @@ describe('seguidillas de la IA', () => {
     const sleepSpear = COMBOS.find((c) => c.id === 'sueno-y-lanza');
     expect(quiebre && chainRewardText(quiebre)).toBeNull();
     expect(sleepSpear && chainRewardText(sleepSpear)).toBe(
-      'Remate a tiempo (4 s): pega 30% más (al menos 6) y sus estados duran 35% más. Si no ataca, sus elementos descansan 40% menos.',
+      'Remate a tiempo (2 s): pega 30% más (al menos 6) y sus estados duran 35% más. Si no ataca, sus elementos descansan 40% menos.',
     );
     for (const combo of COMBOS.filter((c) => c.team || c.unverified)) {
       expect(chainRewardText(combo)).toBeNull();

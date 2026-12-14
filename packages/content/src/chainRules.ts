@@ -12,9 +12,9 @@ import { COMBOS, type Combo } from './combos';
  * hace más daño y deja sus estados más tiempo, más cuanto más difícil el combo.
  */
 export const CHAIN_RULES: ChainRules = {
-  // 4 s para rematar después de abrir (alcanza para que descanse un elemento que se repite), y
-  // 3 s para que el remate pegue (lo que vuela, o una lluvia).
-  windowTicks: 120,
+  // 2 s para rematar después de abrir: el remate usa otros elementos, así que sale enseguida.
+  // Y 3 s para que el remate pegue (lo que vuela, o una lluvia).
+  windowTicks: 60,
   hitTicks: 90,
   // ★ 20% más de daño, ★★ 30%, ★★★ 45%.
   damageBonus: [0.2, 0.3, 0.45],

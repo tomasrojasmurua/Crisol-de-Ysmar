@@ -39,7 +39,7 @@ const anyOf = (element: ElementId): ComboStep => ({ element });
 const ANY: ComboStep = { any: true };
 
 /**
- * El catálogo cerrado de combos: 6 reacciones y 83 seguidillas de hechizos. Solo documenta
+ * El catálogo cerrado de combos: 6 reacciones y 73 seguidillas de hechizos. Solo documenta
  * sinergias que ya existen en el juego; acertarlos no da nada extra, el premio es descubrirlos.
  * Ver `claude/crisol-combos-grimorio.md` en el proyecto para las reglas que les dan forma.
  */
@@ -117,48 +117,47 @@ export const COMBOS: readonly Combo[] = [
   // ---------- Combos de linaje (los enseña el tutorial de cada uno) ----------
   {
     id: 'blanco-quieto',
-    name: 'Blanco quieto',
+    name: 'Coraza encima',
     level: 1,
     needed: 2,
-    steps: [s('fireRain'), s('fireball')],
+    steps: [s('obsidian'), s('step')],
     detail:
-      'Bajo la Lluvia de fuego moverse quema: el rival se queda quieto y la Bola ígnea, lenta, no falla.',
+      'Con la Obsidiana puesta, el Paso te deja encima del rival: la coraza aguanta sus golpes y, al romperse o terminar, le estalla en la cara.',
   },
   {
     id: 'tormenta-electrica',
-    name: 'Tormenta eléctrica',
+    name: 'Poste mojado',
     level: 1,
     needed: 2,
-    steps: [s('lightningRod'), s('tempest')],
+    steps: [s('lightningRod'), s('splash')],
     detail:
-      'El Pararrayos sigue soltando rayos mientras la Tempestad te lleva de salto en salto alrededor del rival.',
+      'Deja el Pararrayos y moja al rival con el Chorro: el siguiente rayo cae sobre agua y lo aturde.',
   },
   {
     id: 'liana-y-guardian',
-    name: 'Liana y guardián',
-    level: 1,
+    name: 'Guardián a la espalda',
+    level: 2,
     needed: 2,
-    steps: [s('mossGuardian'), s('vine')],
+    steps: [s('mossGuardian'), s('shadowStep')],
     detail:
-      'Tu Guardián de musgo te sigue: la Liana te lleva al rival y lo enraíza, y el guardián llega a pegarle antes de que se suelte.',
+      'Tu Guardián de musgo te sigue: el Paso sombrío te deja detrás del rival y lo aturde, y el guardián llega a pegarle.',
   },
   {
     id: 'atado-y-a-salvo',
-    name: 'Gancho y estallido',
+    name: 'A quemarropa',
     level: 1,
     needed: 2,
-    steps: [s('shackle'), s('ignite')],
-    detail:
-      'El Garfio lo arrastra hasta ti y el Estallido lo quema y lo aturde a quemarropa: lo que estaba canalizando se pierde.',
+    steps: [s('shackle'), s('fireball')],
+    detail: 'El Garfio lo arrastra hasta ti: a esa distancia la Bola ígnea, lenta, no falla.',
   },
   {
     id: 'hilo-a-ciegas',
-    name: 'Hilo a ciegas',
+    name: 'Hilo tenso',
     level: 1,
     needed: 2,
-    steps: [s('blinding'), s('drain')],
+    steps: [s('drain'), s('step')],
     detail:
-      'Ciego, el rival no ve de quién alejarse ni dónde hay un árbol: el Drenaje no se corta.',
+      'El Drenaje se corta a 10 m o tras un árbol: cuando el rival huye, el Paso te deja cerca otra vez y el hilo sigue.',
   },
 
   // ---------- Reacciones encadenadas ----------
@@ -276,14 +275,6 @@ export const COMBOS: readonly Combo[] = [
     detail: 'Congelado más de 2 s seguidos, y el rayo lo quiebra.',
   },
   {
-    id: 'forja-paciente',
-    name: 'Forja paciente',
-    level: 2,
-    needed: 2,
-    steps: [s('forge'), s('skySpear')],
-    detail: 'Con la Forja, y tras el descanso de Brasa, la Lanza del cielo pega 50% más.',
-  },
-  {
     id: 'emboscada',
     name: 'Emboscada',
     level: 2,
@@ -324,15 +315,6 @@ export const COMBOS: readonly Combo[] = [
     needed: 2,
     steps: [s('cauldron'), s('swap')],
     detail: 'Hervidero bajo tus pies e Intercambio: él queda hirviendo.',
-  },
-  {
-    id: 'jaula-y-respiro',
-    name: 'Jaula y respiro',
-    level: 2,
-    needed: 2,
-    steps: [s('thornRing'), s('sap')],
-    detail:
-      'Encierras al rival en el Anillo de zarzas: si sale, se quema. Mientras tanto te alejas y te curas con la Savia.',
   },
   {
     id: 'abrazo-ardiente',
@@ -462,14 +444,6 @@ export const COMBOS: readonly Combo[] = [
     detail: 'Cuando pisa la Mandrágora queda silenciado 2 s y a la vista: cae la Lanza.',
   },
   {
-    id: 'cadena-rota',
-    name: 'Cadena rota',
-    level: 3,
-    needed: 2,
-    steps: [s('linkBolt'), s('blink'), s('spark')],
-    detail: 'Te alejas más de 5 m de un salto: queda aturdido 1 s y la Chispa lo alcanza.',
-  },
-  {
     id: 'lluvia-a-ciegas',
     name: 'Lluvia a ciegas',
     level: 2,
@@ -553,14 +527,6 @@ export const COMBOS: readonly Combo[] = [
     steps: [s('iceTrack'), s('meteor')],
     detail: 'Quien entra se desliza hasta el final sin poder frenar: ahí cae el meteoro.',
   },
-  {
-    id: 'campo-electrico',
-    name: 'Campo eléctrico',
-    level: 2,
-    needed: 2,
-    steps: [s('sowing'), s('powerGrid')],
-    detail: 'Detonas a la vez todas las trampas cerca de él.',
-  },
 
   // ---------- Detonar y desde el cielo ----------
   {
@@ -572,20 +538,13 @@ export const COMBOS: readonly Combo[] = [
     detail: 'La Era de hielo lo congela y hace estallar la granada (40) en el mismo momento.',
   },
   {
-    id: 'detonador',
-    name: 'Detonador',
-    level: 2,
-    needed: 2,
-    steps: [s('solarGrenade'), s('powerGrid')],
-    detail: 'La haces estallar a distancia cuando él pasa.',
-  },
-  {
     id: 'caer-con-el-meteoro',
-    name: 'Caer con el meteoro',
+    name: 'Sin salida',
     level: 2,
     needed: 2,
-    steps: [s('meteor'), s('emberStride')],
-    detail: 'El cráter arde 4 s: te teletransportas encima.',
+    steps: [s('meteor'), s('blizzard')],
+    detail:
+      'Durante el aviso del Meteoro, la Ventisca lo deja 45% más lento: no alcanza a salir del círculo.',
   },
   {
     id: 'cambio-de-cielo',
@@ -596,20 +555,12 @@ export const COMBOS: readonly Combo[] = [
     detail: 'Meteoro sobre ti y cambias de lugar justo antes de que caiga.',
   },
   {
-    id: 'doble-cielo',
-    name: 'Doble cielo',
-    level: 3,
-    needed: 2,
-    steps: [s('burningEcho'), s('meteor')],
-    detail: 'El segundo meteoro cae 1 s después en el mismo lugar: esquivar el primero no basta.',
-  },
-  {
     id: 'muneco-y-meteoro',
-    name: 'Muñeco y meteoro',
+    name: 'Muñeco y tempestad',
     level: 3,
     needed: 2,
-    steps: [s('voodooDoll'), s('meteor')],
-    detail: 'El muñeco no se mueve: los 60 le llegan enteros al marcado.',
+    steps: [s('voodooDoll'), s('tempest')],
+    detail: 'El muñeco no se mueve: cada descarga de la Tempestad le llega entera al marcado.',
   },
   {
     id: 'tras-la-muralla',
@@ -639,12 +590,12 @@ export const COMBOS: readonly Combo[] = [
   },
   {
     id: 'escudo-y-hoguera',
-    name: 'Escudo y hoguera',
+    name: 'Escudo y plaga',
     level: 3,
     needed: 2,
-    steps: [s('humanRod'), s('immolation')],
+    steps: [s('humanRod'), s('plague')],
     detail:
-      'El Pararrayos convierte en escudo los proyectiles que te lanzan; con ese escudo te metes entre ellos ardiendo y te curas con el fuego.',
+      'El Pararrayos humano convierte en escudo los proyectiles que te lanzan; con ese escudo te metes entre ellos y la Plaga salta de uno a otro.',
   },
   {
     id: 'tormenta-de-vuelta',
@@ -658,27 +609,11 @@ export const COMBOS: readonly Combo[] = [
   // ---------- Rematar y sobrevivir ----------
   {
     id: 'ojo-ardiente',
-    name: 'Ojo ardiente',
+    name: 'Raíz maldita',
     level: 2,
     needed: 2,
-    steps: [s('evilEye'), s('spark')],
-    detail: 'Con el Mal de ojo encima, la quemadura de la Chispa le dura el doble.',
-  },
-  {
-    id: 'brasa-eterna',
-    name: 'Brasa eterna',
-    level: 2,
-    needed: 2,
-    steps: [s('ashHunger'), s('spark')],
-    detail: 'Con el Hambre encima, la quemadura de la Chispa dura el doble y te cura lo que quema.',
-  },
-  {
-    id: 'venganza-y-regreso',
-    name: 'Venganza y regreso',
-    level: 3,
-    needed: 2,
-    steps: [s('vengeance'), s('rewind')],
-    detail: 'Al bajar de 20%, él recibe 45 y tú vuelves a la vida que tenías hace 3 s.',
+    steps: [s('evilEye'), s('vine')],
+    detail: 'Con el Mal de ojo encima, la Liana lo deja enraizado el doble.',
   },
   {
     id: 'corona-de-fuego',
@@ -696,14 +631,6 @@ export const COMBOS: readonly Combo[] = [
     steps: [s('crimsonMist'), s('tempest')],
     detail: 'Nadie ve a más de 2 m y cada llegada de la Tempestad te devuelve vida.',
   },
-  {
-    id: 'puerta-propia',
-    name: 'Puerta propia',
-    level: 2,
-    needed: 2,
-    steps: [s('treeSprout'), s('treeStride')],
-    detail: 'Tu propio árbol como salida, donde lo quieras.',
-  },
 
   // ---------- Invocaciones ----------
   {
@@ -715,20 +642,13 @@ export const COMBOS: readonly Combo[] = [
     detail: 'El doble de vida y de daño para tu clon.',
   },
   {
-    id: 'guardian-abonado',
-    name: 'Guardián abonado',
-    level: 2,
-    needed: 2,
-    steps: [s('mossGuardian'), s('fertilize')],
-    detail: 'Tras el descanso de Raíz y Marea, tu guardián se vuelve más fuerte.',
-  },
-  {
     id: 'plato-servido',
     name: 'Plato servido',
     level: 3,
     needed: 2,
-    steps: [s('carnivore'), s('swap')],
-    detail: 'Te paras junto a la planta, cambias de lugar y él queda al lado de su boca.',
+    steps: [s('carnivore'), s('iceTrack')],
+    detail:
+      'La Pista de hielo termina en la planta: quien entra se desliza sin frenar hasta su boca.',
   },
 
   // ---------- En equipo (segunda tanda) ----------
@@ -848,18 +768,15 @@ export interface ComboDetect {
 /**
  * Condiciones propias de algunos combos, que el detector revisa en la partida:
  * - `sleepWhileStunned`: el rival se duerme estando aturdido (la Pesadilla no hace daño).
- * - `priorBigHit`: entre el primer paso y el último le hiciste un golpe de 40 o más (los 45 de
- *   la Venganza).
  * - `sharedShield`: te pegan y la burbuja de tu aliado injertado absorbe su parte.
  * - `seedOnAlly`: la Semilla de fuego que explota la llevaba un aliado, no tú.
  * - `ringActive`: tu Anillo de zarzas sigue en pie y encierra a un rival.
  * - `twoAttackers`: dos rivales distintos te atacaron (aunque no te hicieran daño) desde poco antes
  *   del primer paso hasta el último.
- * - `selfShield`: tenías escudo cuando tu fuego lo alcanzó.
+ * - `selfShield`: tenías escudo cuando tu remate los alcanzó.
  */
 export type ComboCheck =
   | 'sleepWhileStunned'
-  | 'priorBigHit'
   | 'sharedShield'
   | 'seedOnAlly'
   | 'ringActive'
@@ -898,20 +815,19 @@ export const COMBO_DETECT: Readonly<Record<string, ComboDetect>> = {
   'silencio-entre-espinas': { status: 'silenced', trickle: true },
   'grito-y-lanza': { status: 'silenced' },
   'lluvia-a-ciegas': { status: 'blind' },
-  'hilo-a-ciegas': { status: 'blind', trickle: true },
-  'caer-con-el-meteoro': { finish: 'cast' },
-  'venganza-y-regreso': { finish: 'cast', check: 'priorBigHit' },
-  'puerta-propia': { finish: 'cast' },
+  'hilo-a-ciegas': { trickle: true },
   'gemelo-abonado': { finish: 'cast' },
-  'guardian-abonado': { finish: 'cast' },
   'separar-a-los-enlazados': { finish: 'cast' },
   // Remata cuando te pegan y la burbuja de tu aliado absorbe su parte.
   'escudo-compartido': { finish: 'hit', check: 'sharedShield' },
   apagon: { finish: 'status', status: 'asleep', check: 'sleepWhileStunned' },
   'orbe-y-cadena': { trickle: true },
   'aliado-bomba': { check: 'seedOnAlly' },
-  'jaula-y-respiro': { finish: 'cast', check: 'ringActive' },
-  'atado-y-a-salvo': { finish: 'status', status: 'stunned' },
+  // El Pararrayos da el rayo que reacciona con el agua del Chorro.
+  'tormenta-electrica': { finish: 'reaction', reaction: 'conduction' },
+  'ojo-ardiente': { finish: 'status', status: 'root' },
+  // Deslizarse 12 m, quedar 1,5 s en la planta y salir escupido.
+  'plato-servido': { window: 7 },
   'escudo-y-hoguera': { check: 'selfShield', trickle: true },
   // Aguantar, devolver y escapar: cuentan si dos rivales distintos te estaban atacando, o si
   // tienes a uno encerrado en las zarzas.

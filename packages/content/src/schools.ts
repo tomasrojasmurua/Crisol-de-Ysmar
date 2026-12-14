@@ -41,7 +41,7 @@ export const SCHOOLS: readonly School[] = [
     },
     combo: 'blanco-quieto',
     comboTip: {
-      text: 'Bajo la lluvia, moverse quema: el muñeco se queda quieto y la bola, que es lenta, no falla.',
+      text: 'Ponte la Obsidiana y, sin esperar, Paso hasta el muñeco: la coraza le estalla encima.',
     },
   },
   {
@@ -57,7 +57,7 @@ export const SCHOOLS: readonly School[] = [
     },
     combo: 'tormenta-electrica',
     comboTip: {
-      text: 'Deja el Pararrayos cerca del muñeco: sigue tirando rayos mientras tú saltas a su alrededor.',
+      text: 'Deja el Pararrayos cerca del muñeco y, sin esperar, mójalo con el Chorro: el rayo que cae sobre el agua aturde.',
     },
   },
   {
@@ -88,9 +88,9 @@ export const SCHOOLS: readonly School[] = [
       mossGuardian: 'Defensa: guardián que recibe los golpes',
       rootCatapult: 'Escape: salto largo que enraíza',
     },
-    combo: 'liana-y-guardian',
+    combo: 'amarre',
     comboTip: {
-      text: 'Invoca al Guardián y lánzale la Liana al muñeco: llegas, lo enraízas y el guardián lo alcanza.',
+      text: 'Lánzale la Liana al muñeco y, apenas llegues, el Chorro: lo enraízas, lo mojas y lo alejas.',
     },
   },
   {
@@ -106,7 +106,7 @@ export const SCHOOLS: readonly School[] = [
     },
     combo: 'hilo-a-ciegas',
     comboTip: {
-      text: 'Acércate (el Drenaje alcanza 7 m). La ceguera dura 4 s y Umbra descansa 3: lanza el Drenaje apenas vuelva Umbra.',
+      text: 'Átale el Drenaje al muñeco (alcanza 7 m) y, sin esperar, Paso para quedar cerca: el hilo no se corta.',
     },
   },
 ];

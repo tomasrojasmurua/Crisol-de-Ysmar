@@ -70,7 +70,7 @@ describe('readPlan', () => {
 
   it('ve cuando un hechizo de la tríada es el primer paso de tu seguidilla', () => {
     const notes = readPlan(
-      plan({ attack: combo('blanco-quieto'), defense: spell('sap'), finish: spell('fireRain') }),
+      plan({ attack: combo('blanco-quieto'), defense: spell('sap'), finish: spell('obsidian') }),
       GAME_RULES,
       none,
     );
