@@ -37,7 +37,7 @@ export interface StatusGuide {
 export const STATUS_GUIDE: Readonly<Partial<Record<StatusId, StatusGuide>>> = {
   burn: {
     name: 'Quemado',
-    text: 'Pierde vida de a poco mientras arde. Marea encima apaga el fuego; Umbra lo vuelve maldición.',
+    text: 'Pierde vida de a poco y se cura la mitad mientras arde. Marea encima apaga el fuego; Umbra lo vuelve maldición.',
     hurts: true,
   },
   combusting: {
@@ -118,7 +118,7 @@ export const STATUS_GUIDE: Readonly<Partial<Record<StatusId, StatusGuide>>> = {
   },
   asleep: {
     name: 'Dormido',
-    text: 'No se mueve ni teje hasta que despierta, o hasta que alguien le pega.',
+    text: 'No se mueve ni teje hasta que despierta, o hasta que alguien le pega: ese golpe pega 50% más.',
   },
   plague: {
     name: 'Plaga',

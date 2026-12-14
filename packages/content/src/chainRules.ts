@@ -1,5 +1,11 @@
-import type { ChainLink, ChainRules, ElementId, SpellId } from '@crisol/core';
-import { COMBOS } from './combos';
+import {
+  type ChainLink,
+  type ChainRules,
+  type ElementId,
+  type SpellId,
+  TICK_RATE,
+} from '@crisol/core';
+import { COMBOS, type Combo } from './combos';
 
 /**
  * El premio de las seguidillas del Grimorio (ver `ChainRules`): el remate que pega a tiempo
@@ -45,4 +51,27 @@ function chainLinks(): Partial<Record<SpellId, ChainLink[]>> {
     }
   }
   return links;
+}
+
+const percent = (fraction: number): string => `${Math.round(fraction * 100)}%`;
+const seconds = (ticks: number): string => `${String(ticks / TICK_RATE).replace('.', ',')} s`;
+
+/**
+ * El premio de una seguidilla como lo cuenta el Grimorio, con los números de las reglas. null si
+ * no tiene: las reacciones (tienen el suyo), las de equipo y las sin confirmar.
+ */
+export function chainRewardText(combo: Combo, rules: ChainRules = CHAIN_RULES): string | null {
+  const rewarded = Object.values(rules.links).some((list) =>
+    list?.some((link) => link.combo === combo.id),
+  );
+  if (!rewarded) return null;
+  const i = combo.level - 1;
+  const damage = rules.damageBonus[i] ?? 0;
+  const least = rules.minDamage[i] ?? 0;
+  const status = rules.statusBonus[i] ?? 0;
+  const rest = rules.restBonus[i] ?? 0;
+  return (
+    `Remate a tiempo (${seconds(rules.windowTicks)}): pega ${percent(damage)} más (al menos ${least}) ` +
+    `y sus estados duran ${percent(status)} más. Si no ataca, sus elementos descansan ${percent(rest)} menos.`
+  );
 }
