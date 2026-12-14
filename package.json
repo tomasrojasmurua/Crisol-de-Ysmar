@@ -22,6 +22,8 @@
     "escuelas": "pnpm --filter @crisol/balance schools",
     "valor": "pnpm --filter @crisol/balance valor",
     "repertorio": "pnpm --filter @crisol/balance repertorio",
+    "seguidillas": "pnpm --filter @crisol/balance seguidillas",
+    "sinergias": "pnpm --filter @crisol/balance sinergias",
     "errores": "node scripts/errores.mjs"
   },
   "devDependencies": {
