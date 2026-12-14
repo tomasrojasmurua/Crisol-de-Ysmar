@@ -73,11 +73,15 @@ export const BOT_PROFILES: Readonly<Record<BotLevel, BotProfile>> = {
     wear: 0.9,
     explore: 1,
     readHabits: 0.08,
-    // Con más de media vida, prueba lo que todavía no usó en la partida: así el Maestro juega
-    // todo su repertorio (y el simulador lo mide entero).
-    curiosity: 20,
   },
 };
+
+/**
+ * Curiosidad del Maestro de pruebas (`pnpm repertorio`): con más de media vida prueba lo que
+ * todavía no usó en la partida. Juega peor, pero recorre todo el repertorio y así muestra qué
+ * hechizos nunca encuentran su momento. El Maestro del juego no la usa.
+ */
+export const EXPLORER_CURIOSITY = 20;
 
 /** Cómo se llama cada dificultad en el menú y en la sala. */
 export const BOT_LEVEL_NAMES: Readonly<Record<BotLevel, string>> = {

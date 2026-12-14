@@ -1,4 +1,4 @@
-import { BOT_PROFILES, rulesForMode, SPELL_NAMES } from '@crisol/content';
+import { BOT_PROFILES, EXPLORER_CURIOSITY, rulesForMode, SPELL_NAMES } from '@crisol/content';
 import {
   BotController,
   createMatch,
@@ -12,14 +12,16 @@ import {
 } from '@crisol/core';
 
 /**
- * El repertorio del Maestro: juega duelos de Maestro contra Maestro y cuenta cuántas veces
- * lanza cada hechizo. Los que nunca salen no entran en el balance: la IA no sabe usarlos.
+ * El repertorio del Maestro: juega duelos entre Maestros de pruebas (el Maestro con curiosidad,
+ * que prueba lo que aún no usó) y cuenta cuántas veces lanza cada hechizo. Los que nunca salen
+ * no encuentran su momento en las reglas de la IA.
  * Uso: pnpm repertorio [duelos] [semilla inicial]
  */
 const matches = Number(process.argv[2] ?? 100);
 const firstSeed = Number(process.argv[3] ?? 1);
 const MAX_TICKS = TICK_RATE * 60 * 6;
 const RULES = rulesForMode({ kind: 'duel' });
+const EXPLORER = { ...BOT_PROFILES.master, curiosity: EXPLORER_CURIOSITY };
 
 const counts = new Map<SpellId, number>(SPELL_IDS.map((id) => [id, 0]));
 let casts = 0;
@@ -27,10 +29,7 @@ for (let k = 0; k < matches; k++) {
   const seed = firstSeed + k;
   const state: MatchState = createMatch(duelSetup(seed, RULES), RULES);
   const bots = new Map(
-    state.wizards.map((w) => [
-      w.id,
-      new BotController(seed * 31 + w.id, RULES, BOT_PROFILES.master),
-    ]),
+    state.wizards.map((w) => [w.id, new BotController(seed * 31 + w.id, RULES, EXPLORER)]),
   );
   while (state.winnerTeam === null && state.tick < MAX_TICKS) {
     const intents = new Map(
