@@ -126,6 +126,14 @@ export interface BotProfile {
    */
   readonly explore?: number;
   /**
+   * Cuántas veces prueba cada opción (con un rival imaginado distinto cada vez) antes de
+   * comparar el promedio. Una sola prueba es ruidosa: un esquive con suerte cambia la cuenta.
+   * Las hace en el mismo paso: pensar más lento le quita más de lo que gana (con 2 pruebas
+   * repartidas en dos pasos, el Maestro pierde 58% contra sí mismo). Cuesta ese trabajo más por
+   * paso. 1 si no se dice.
+   */
+  readonly samples?: number;
+  /**
    * Cuántos puntos de vida vale, al comparar sus pruebas, un hechizo que todavía no lanzó en la
    * partida (0: nada). Con más de media vida, la primera sorpresa que prueba (ver `explore`) sale
    * de lo que no usó, sacada a la suerte entre todas por igual, y en la cuenta vale esto en vez de
@@ -1003,9 +1011,21 @@ export class BotController implements Controller {
     const option = trial.options[trial.next] ?? null;
     // El plan elegido empieza cuando termine de probar: en la copia también.
     const delay = trial.options.length;
-    const score =
-      this.rollout(trial.snapshot, self.id, trial.targetId, option, delay, trial.ticks) +
-      (trial.priors[trial.next] ?? 0);
+    // Cada opción se prueba `samples` veces en este paso, y cuenta el promedio.
+    const samples = this.profile.samples ?? 1;
+    let sum = 0;
+    for (let sample = 0; sample < samples; sample++) {
+      sum += this.rollout(
+        trial.snapshot,
+        self.id,
+        trial.targetId,
+        option,
+        delay,
+        trial.ticks,
+        sample,
+      );
+    }
+    const score = sum / samples + (trial.priors[trial.next] ?? 0);
     // Ante un empate, la primera probada (esperar va primero): no gasta por gastar.
     if (score > trial.bestScore) {
       trial.bestScore = score;
@@ -1031,6 +1051,8 @@ export class BotController implements Controller {
     plan: ChainPlan | null,
     delay: number,
     ticks: number,
+    /** Cuál de las pruebas de esta opción: cambia el rival imaginado. */
+    sample = 0,
   ): number {
     const sim = copyOf(state) as MatchState;
     const me = sim.wizards.find((w) => w.id === selfId);
@@ -1044,7 +1066,11 @@ export class BotController implements Controller {
         distance(b.pos, me.pos) < ROLLOUT_BEAST_REACH ||
         distance(b.pos, foe.pos) < ROLLOUT_BEAST_REACH,
     );
-    const rival = new BotController(sim.tick * 7 + foe.id, this.rules, ROLLOUT_RIVAL);
+    const rival = new BotController(
+      sim.tick * 7 + foe.id + sample * 1009,
+      this.rules,
+      ROLLOUT_RIVAL,
+    );
     let current: Plan | null = plan;
     let then = plan?.then ?? null;
     let queue = plan ? [...plan.elements] : [];

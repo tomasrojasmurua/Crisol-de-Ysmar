@@ -76,6 +76,9 @@ export const BOT_PROFILES: Readonly<Record<BotLevel, BotProfile>> = {
     readHabits: 0.08,
     // Sabe preparar las seguidillas del Grimorio: prueba abrir una y rematarla.
     chains: BOT_CHAINS,
+    // Prueba cada opción 2 veces y compara el promedio: menos engañado por un esquive con suerte.
+    // Le gana 56% al Maestro de una prueba (1.200 duelos); cuesta el doble al pensar.
+    samples: 2,
   },
 };
 
