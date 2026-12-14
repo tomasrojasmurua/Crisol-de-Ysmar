@@ -256,19 +256,25 @@ describe('bots de la Historia', () => {
     });
 
     it('el estilo inclina lo que lanza', () => {
+      // Suma varios duelos: en uno solo, el azar de la partida pesa más que el estilo.
       const casts = (profile: BotProfile): number => {
-        const state = createMatch(duelSetup(4, TEST_RULES), TEST_RULES);
-        const bots = new Map(
-          state.wizards.map((w) => [w.id, new BotController(4 * 31 + w.id, TEST_RULES, profile)]),
-        );
         let fire = 0;
-        while (state.winnerTeam === null && state.tick < MAX_TICKS) {
-          const intents = new Map(
-            state.wizards.map((w) => [w.id, bots.get(w.id)?.intentsFor(state, w) ?? []]),
+        for (const seed of [4, 5, 6]) {
+          const state = createMatch(duelSetup(seed, TEST_RULES), TEST_RULES);
+          const bots = new Map(
+            state.wizards.map((w) => [
+              w.id,
+              new BotController(seed * 31 + w.id, TEST_RULES, profile),
+            ]),
           );
-          stepMatch(state, intents, TEST_RULES);
-          for (const e of state.events) {
-            if (e.type === 'release' && (e.spell === 'fireball' || e.spell === 'spark')) fire++;
+          while (state.winnerTeam === null && state.tick < MAX_TICKS) {
+            const intents = new Map(
+              state.wizards.map((w) => [w.id, bots.get(w.id)?.intentsFor(state, w) ?? []]),
+            );
+            stepMatch(state, intents, TEST_RULES);
+            for (const e of state.events) {
+              if (e.type === 'release' && (e.spell === 'fireball' || e.spell === 'spark')) fire++;
+            }
           }
         }
         return fire;

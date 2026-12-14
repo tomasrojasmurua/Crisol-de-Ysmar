@@ -10,8 +10,6 @@ import {
 import {
   autoTarget,
   type Beast,
-  ELEMENT_IDS,
-  type ElementId,
   type GameRules,
   PLACED_SPELLS,
   placedShape,
@@ -267,10 +265,12 @@ export class MatchRenderer {
         current.isHidden?.(wizard.id) === true ||
         veiledFromTeam(state, player.team, wizard.id, rules) ||
         blindedFrom(player, wizard, rules);
-      // Ilusión de tejido: el rival ve otros elementos en lo que tejes.
+      // Tejido mudo: el rival no ve lo que tejes ni el aviso de lo que sale.
       const base = current.present?.(wizard) ?? wizard;
       const shown =
-        base.team !== player.team && base.statuses.disguised ? disguise(base, state.tick) : base;
+        base.team !== player.team && base.statuses.disguised
+          ? { ...base, weave: [], channel: null }
+          : base;
       if (wizard.id === watched?.id && !hidden) watchedWeave = shown;
       wizardView.local = wizard.id === player.id;
       wizardView.update(shown, pos.x, pos.z, time, slowDelta, rules, hidden);
@@ -414,9 +414,7 @@ export class MatchRenderer {
       camera,
       player.team,
       badges,
-      rules,
       seen,
-      player.statuses.insight !== undefined,
     );
     view.maps.jungle.setBurned(state.burnedTrees);
     ui.comboCallouts.update(camera, wizardPos, delta);
@@ -461,18 +459,4 @@ function placedSpotFor(
   const snapped =
     targetPos && Math.hypot(targetPos.x - chosen.x, targetPos.z - chosen.z) <= rules.weave.aimSnap;
   return { pos: snapped ? targetPos : chosen, radius };
-}
-
-/** Un tejido falso, que cambia cada segundo y medio, igual en todas las pantallas. */
-function disguise(wizard: Wizard, tick: number): Wizard {
-  const shift = (Math.floor(tick / 45) + wizard.id) % ELEMENT_IDS.length;
-  const fake = (weave: readonly ElementId[]): ElementId[] =>
-    weave.map(
-      (e, i) => ELEMENT_IDS[(ELEMENT_IDS.indexOf(e) + shift + i) % ELEMENT_IDS.length] ?? e,
-    );
-  return {
-    ...wizard,
-    weave: fake(wizard.weave),
-    channel: wizard.channel ? { ...wizard.channel, weave: fake(wizard.channel.weave) } : null,
-  };
 }

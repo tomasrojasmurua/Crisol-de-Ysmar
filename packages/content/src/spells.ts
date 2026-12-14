@@ -296,17 +296,17 @@ export const SPELL_RULES: GameRules['spells'] = {
 
   // Grandes hechizos, tercera tanda: mapa vivo, información, sigilo y transformaciones.
 
-  // Brasa → Tormenta → Raíz · Incendio forestal: 14 m de frente de 3 m; 10 y quema a los rivales, y los árboles que toca no vuelven en la ronda.
-  forestFire: { damage: 10, speed: 7, range: 14, radius: 1.2, halfWidth: 1.6 },
-  // Raíz → Brasa → Brasa · Domar bestia: la bestia apuntada a 10 m pelea para ti 20 s (el Guardián no se doma).
-  tameBeast: { range: 10, coneDot: 0.6, durationTicks: 600 },
+  // Brasa → Tormenta → Raíz · Incendio forestal: muro de fuego de 8 m cruzado a 6 m, por 4 s; quema a quien lo cruza y a los árboles que toca.
+  forestFire: { range: 6, length: 8, radius: 1, durationTicks: 120 },
+  // Raíz → Brasa → Brasa · Domar: la invocación rival chica o mediana (o la bestia) apuntada a 10 m pelea para ti 8 s.
+  tameBeast: { range: 10, coneDot: 0.6, durationTicks: 240 },
   // Raíz → Brasa → Raíz · Brote de árbol: a 10 m, hasta el fin de la ronda; con un tercero se va el más viejo.
   treeSprout: { range: 10, radius: 0.8, maxPerWizard: 2 },
-  // Tormenta → Marea → Brasa · Barómetro: la duración la da el estado `insight`.
+  // Tormenta → Marea → Brasa · Carga estática: la duración y el aturdir los da el estado `staticCharge`.
   barometer: {},
   // Tormenta → Raíz → Umbra · Cazador: la duración y la velocidad las da el estado `hunting`.
   hunter: {},
-  // Raíz → Tormenta → Umbra · Huella: a 14 m; la duración la da el estado `tracked`.
+  // Raíz → Tormenta → Umbra · Raíz rastrera: a 14 m; la duración y el enraizar los da el estado `creeping`.
   track: { range: 14, coneDot: 0.7 },
   // Umbra → Tormenta → Raíz · Centinela: a 10 m por 60 s; ve todo a 8 m. Se rompe a golpes.
   sentinel: { hp: 30, radius: 0.4, durationTicks: 1800, range: 10, sightRadius: 8 },
@@ -318,9 +318,9 @@ export const SPELL_RULES: GameRules['spells'] = {
   mirage: { hp: 1, radius: 0.5, durationTicks: 120, count: 3, spread: 2 },
   // Raíz → Raíz → Umbra · Bosque maldito: 4 m por 6 s (lo invisible lo da `shrouded`).
   cursedGrove: { range: 8, radius: 4, durationTicks: 180 },
-  // Raíz → Umbra → Marea · Alfombra de musgo: 6 m por 8 s a tus pies.
-  mossCarpet: { range: 0, radius: 6, durationTicks: 240 },
-  // Umbra → Tormenta → Umbra · Ilusión de tejido: la duración la da el estado `disguised`.
+  // Raíz → Umbra → Marea · Alfombra de musgo: 6 m por 6 s a tus pies; tu equipo se cura 4 por segundo y nadie adentro es invisible.
+  mossCarpet: { range: 0, radius: 6, durationTicks: 180, healPerSecond: 4 },
+  // Umbra → Tormenta → Umbra · Tejido mudo: tu próximo hechizo en 6 s (estado `disguised`) no muestra tejido ni aviso.
   weaveIllusion: {},
   // Umbra → Raíz → Umbra · Sombra prestada: a 14 m; la duración la da el estado `shadowed`.
   borrowedShadow: { range: 14, coneDot: 0.7 },
@@ -348,7 +348,7 @@ export const SPELL_RULES: GameRules['spells'] = {
     intervalTicks: 20,
     throwRadius: 5,
   },
-  // Brasa → Tormenta → Brasa · Granada solar: una esfera por 6 s a 8 m; explota con 40 en 3 m si la toca un hechizo tuyo.
+  // Brasa → Tormenta → Brasa · Granada solar: una esfera por 6 s a 8 m; explota con 40 en 3 m al tocar ✦ sin tejer o si la toca un hechizo tuyo.
   solarGrenade: { range: 8, radius: 0.6, durationTicks: 180, damage: 40, blastRadius: 3 },
   // Brasa → Tormenta → Tormenta · Propulsión: la duración y el salto los da el estado `propelled`.
   propulsion: {},
@@ -364,12 +364,12 @@ export const SPELL_RULES: GameRules['spells'] = {
   bonfireSmoke: { range: 6, radius: 4, durationTicks: 240 },
   // Brasa → Raíz → Raíz · Hoguera: fogata de 3 m por 20 s a tus pies (el descanso lo da `kindled`).
   bonfire: { range: 0, radius: 3, durationTicks: 600 },
-  // Brasa → Umbra → Raíz · Hambre de ceniza: marca a 10 m; si cae o baja de 25%, descansas todo y recuperas 30.
-  ashHunger: { range: 10, coneDot: 0.6, heal: 30 },
+  // Brasa → Umbra → Raíz · Hambre de ceniza: marca a 10 m; la duración y el doble de quemadura los da el estado `ashHunger`.
+  ashHunger: { range: 10, coneDot: 0.6 },
   // Brasa → Umbra → Umbra · Eco ardiente: la espera y el 50% de la copia los da el estado `echoing`.
   burningEcho: {},
-  // Tormenta → Brasa → Brasa · Sobrecarga: las cargas las da el estado `overcharged`.
-  overload: {},
+  // Tormenta → Brasa → Brasa · Rayo cargado: cargas hasta 1,5 s (estado `overcharged`) y sueltas un rayo de 15 m: de 15 a 40; a carga llena aturde 0,5 s.
+  overload: { minDamage: 15, maxDamage: 40, length: 15, halfWidth: 1, stunTicks: 15 },
   // Tormenta → Brasa → Tormenta · Pararrayos humano: el alcance lo da el estado `attracting`.
   humanRod: {},
   // Tormenta → Brasa → Raíz · Cortocircuito: armado 4 s (estado `primed`); el primer rival a 8 m que teja pierde su hechizo y queda 1 s aturdido.
@@ -444,7 +444,7 @@ export const SPELL_RULES: GameRules['spells'] = {
   pickpocket: { range: 10, coneDot: 0.6, heldTicks: 240 },
   // Umbra → Brasa → Brasa · Sombra fatal: rival a 10 m con menos de 25% de vida.
   fatalShadow: { range: 10, coneDot: 0.7, threshold: 0.25 },
-  // Umbra → Brasa → Marea · Mal de ojo: rival a 10 m; la duración la da el estado `hexed`.
+  // Umbra → Brasa → Marea · Mal de ojo: rival a 10 m; 5 s (estado `hexed`): el próximo estado que le pongas dura el doble, salvo los que desarman.
   evilEye: { range: 10, coneDot: 0.7 },
   // Umbra → Brasa → Umbra · Juramento: rival a 9 m; la duración la da el estado `oath`.
   oath: { range: 9, coneDot: 0.7 },
@@ -454,7 +454,7 @@ export const SPELL_RULES: GameRules['spells'] = {
   lament: { range: 6, coneDot: 0.5 },
   // Umbra → Marea → Marea · Llanto del abismo: la duración y el alcance los da el estado `wailing`.
   abyssWail: {},
-  // Umbra → Marea → Umbra · Transfusión: rival a 10 m; una vez por ronda.
+  // Umbra → Marea → Umbra · Transfusión: rival a 10 m; le pasas tus estados dañinos.
   transfusion: { range: 10, coneDot: 0.6 },
   // Umbra → Raíz → Brasa · Muñeco vudú: a 3 m por 8 s; el rival marcado a 10 m recibe lo que le
   // pegues. Un hilo a la vista lo une al marcado.

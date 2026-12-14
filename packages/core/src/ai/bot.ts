@@ -265,8 +265,27 @@ export class BotController implements Controller {
     if (self.channel || self.leap) {
       return intents;
     }
+    // Suelta el Rayo cargado cuando el rival queda a tiro, y hace estallar su Granada solar
+    // cuando el rival pasa al lado.
+    if (self.weave.length === 0 && this.shouldReleaseBolt(self, target)) {
+      const dir = normalize(sub(target.pos, self.pos), self.facing);
+      intents.push({ kind: 'cast', dirX: dir.x, dirZ: dir.z });
+      return intents;
+    }
+    if (
+      self.weave.length === 0 &&
+      !self.statuses.overcharged &&
+      this.shouldDetonateOrb(state, self, target)
+    ) {
+      intents.push({ kind: 'cast', dirX: 0, dirZ: 0 });
+      return intents;
+    }
     // Con la Sombra lanzada, salta a ella si lo encimaron o está mal.
-    if (self.weave.length === 0 && this.shouldJumpToShadow(state, self, target)) {
+    if (
+      self.weave.length === 0 &&
+      !self.statuses.overcharged &&
+      this.shouldJumpToShadow(state, self, target)
+    ) {
       intents.push({ kind: 'cast', dirX: 0, dirZ: 0 });
       return intents;
     }
@@ -285,6 +304,32 @@ export class BotController implements Controller {
       intents.push(weaveIntent);
     }
     return intents;
+  }
+
+  /** Rayo cargado: lo suelta con el rival a tiro y la carga a más de la mitad. */
+  private shouldReleaseBolt(self: Readonly<Wizard>, target: Wizard): boolean {
+    const charge = self.statuses.overcharged;
+    if (!charge) return false;
+    const total = charge.power ?? this.rules.statuses.overcharged.ticks;
+    const charged = (total - charge.ticks) / total >= 0.5;
+    return charged && distance(self.pos, target.pos) <= this.rules.spells.overload.length;
+  }
+
+  /** Granada solar: la hace estallar si el rival quedó dentro de la explosión. */
+  private shouldDetonateOrb(
+    state: Readonly<MatchState>,
+    self: Readonly<Wizard>,
+    target: Wizard,
+  ): boolean {
+    const reach = this.rules.spells.solarGrenade.blastRadius + this.rules.wizard.radius;
+    return state.spells.some(
+      (e) =>
+        e.kind === 'field' &&
+        e.mode === 'solarOrb' &&
+        e.ownerId === self.id &&
+        e.ticksLeft > 0 &&
+        distance(e.pos, target.pos) <= reach,
+    );
   }
 
   private shouldJumpToShadow(
@@ -1012,7 +1057,7 @@ const HELPFUL: readonly StatusId[] = [
   'phased',
   'quickened',
   'warded',
-  'insight',
+  'staticCharge',
   'hunting',
   'unseen',
   'shrouded',

@@ -182,14 +182,6 @@ describe('Grandes hechizos, cuarta tanda: carga y ritmo', () => {
     expect(wizard(state, 1).statuses.forged).toBeUndefined();
   });
 
-  it('la Sobrecarga hace salir un Gran hechizo con el aviso mínimo', () => {
-    const state = scene([{ x: 15, z: 0 }]);
-    run(state, CHANNEL + 1, cast(['tormenta', 'brasa', 'brasa']));
-    rest(state);
-    run(state, 1, cast(['marea', 'raiz', 'umbra']));
-    expect(wizard(state, 1).channel?.ticksLeft).toBe(rules.weave.castTicksByLength[0] - 1);
-  });
-
   it('el Eco ardiente hace salir el próximo hechizo dos veces', () => {
     const state = scene([{ x: 0, z: 5 }]);
     run(state, CHANNEL + 1, cast(['brasa', 'umbra', 'umbra']));
@@ -361,27 +353,6 @@ describe('Grandes hechizos, cuarta tanda: control y contrahechizos', () => {
     expect(wizard(state, 1).spent).not.toContain('transfusion');
   });
 
-  it('con la Podredumbre, lo que gana la Transfusión le hace daño', () => {
-    const state = scene([{ x: 0, z: 6 }]);
-    wizard(state, 1).hp = 50;
-    wizard(state, 1).statuses.rotting = { ticks: 150, sourceId: 2 };
-    run(state, CHANNEL + 1, cast(['umbra', 'marea', 'umbra']));
-    // Ganaba 50 y le duelen 50: cae por su propia Transfusión.
-    expect(wizard(state, 1).hp).toBe(0);
-    expect(wizard(state, 2).hp).toBe(50);
-  });
-
-  it('con la Profundidad, lo que quita la Transfusión llega de a poco', () => {
-    const state = scene([{ x: 0, z: 6 }]);
-    wizard(state, 1).hp = 30;
-    wizard(state, 2).statuses.depth = { ticks: 150, sourceId: 2, power: 150 };
-    run(state, CHANNEL + 1, cast(['umbra', 'marea', 'umbra']));
-    expect(wizard(state, 1).hp).toBe(100);
-    expect(wizard(state, 2).hp).toBeGreaterThan(90);
-    run(state, 150);
-    expect(wizard(state, 2).hp).toBeCloseTo(30, 5);
-  });
-
   it('con la Profundidad, la Sombra fatal no derriba al instante', () => {
     const state = scene([{ x: 0, z: 6 }]);
     wizard(state, 2).hp = 20;
@@ -450,14 +421,6 @@ describe('Grandes hechizos, cuarta tanda: control y contrahechizos', () => {
     expect(wizard(state, 1).statuses.stunned).toBeUndefined();
   });
 
-  it('el Mal de ojo cambia los botones del rival de 1 a 4 lugares', () => {
-    const state = scene([{ x: 0, z: 6 }]);
-    run(state, CHANNEL + 1, cast(['umbra', 'brasa', 'marea']));
-    const shift = wizard(state, 2).statuses.hexed?.power ?? 0;
-    expect(shift).toBeGreaterThanOrEqual(1);
-    expect(shift).toBeLessThanOrEqual(4);
-  });
-
   it('la Podredumbre hace que curarse duela', () => {
     const state = scene([{ x: 0, z: 6 }]);
     run(state, CHANNEL + 1, cast(['raiz', 'marea', 'umbra']));
@@ -508,15 +471,6 @@ describe('Grandes hechizos, cuarta tanda: copias, tiempo y economía', () => {
     expect(wizard(state, 1).pos.z).toBeLessThan(8);
   });
 
-  it('la Transfusión intercambia el porcentaje de vida una sola vez por ronda', () => {
-    const state = scene([{ x: 0, z: 6 }]);
-    wizard(state, 1).hp = 30;
-    run(state, CHANNEL + 1, cast(['umbra', 'marea', 'umbra']));
-    expect(wizard(state, 1).hp).toBe(100);
-    expect(wizard(state, 2).hp).toBe(30);
-    expect(wizard(state, 1).spent).toContain('transfusion');
-  });
-
   it('el Sifón roba una Esencia o, si no hay, un descanso', () => {
     const state = scene([{ x: 0, z: 6 }]);
     wizard(state, 2).essence.raiz = 2;
@@ -531,16 +485,6 @@ describe('Grandes hechizos, cuarta tanda: copias, tiempo y economía', () => {
     rest(state);
     run(state, 40, cast(['brasa', 'brasa']));
     expect(wizard(state, 1).essence.brasa).toBe(1);
-  });
-
-  it('el Hambre de ceniza te descansa y cura cuando el marcado queda muy herido', () => {
-    const state = scene([{ x: 0, z: 6 }]);
-    wizard(state, 1).hp = 50;
-    run(state, CHANNEL + 1, cast(['brasa', 'umbra', 'raiz']));
-    wizard(state, 2).hp = 20;
-    run(state, 1);
-    expect(wizard(state, 1).hp).toBe(50 + spells.ashHunger.heal);
-    expect(wizard(state, 1).fatigue.umbra).toBe(0);
   });
 });
 

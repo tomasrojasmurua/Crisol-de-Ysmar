@@ -225,7 +225,9 @@ export class EffectsView {
         case 'cast': {
           if (this.ownCastShown && event.wizardId === this.playerId) break;
           const caster = byId(event.wizardId);
-          if (caster) this.castFlash(caster.pos, event.weave);
+          // Tejido mudo: el conjuro del rival sale sin destello.
+          const muted = caster?.statuses.disguised && event.wizardId !== this.playerId;
+          if (caster && !muted) this.castFlash(caster.pos, event.weave);
           break;
         }
         case 'release': {

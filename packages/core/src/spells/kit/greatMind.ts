@@ -1,7 +1,7 @@
-import { applyStatus, dealDamage, healWizard } from '../../combat/hit';
+import { applyStatus, dealDamage } from '../../combat/hit';
+import { HARMFUL_STATUSES } from '../../combat/statuses';
 import { lineBlocked, placeInArena } from '../../match/obstacles';
 import { currentTarget, isAlive, wizardById } from '../../match/queries';
-import { withRng } from '../../match/random';
 import type { MatchState, Summon, Wizard } from '../../match/state';
 import { add, distance, dot, normalize, scale, sub } from '../../math/vec2';
 import type { GameRules, StatusId } from '../../rules';
@@ -85,9 +85,14 @@ export function castForge(ctx: CastContext): void {
   selfStatus(ctx, 'forged');
 }
 
-/** Sobrecarga: tus próximos hechizos salen sin canalizar (nunca antes del aviso mínimo). */
+/**
+ * Rayo cargado: empiezas a cargar. Tocando ✦ sin tejer lo sueltas; a la carga llena sale solo.
+ * Guarda cuánto dura la carga para medir cuánto se cargó.
+ */
 export function castOverload(ctx: CastContext): void {
   selfStatus(ctx, 'overcharged');
+  const charge = ctx.caster.statuses.overcharged;
+  if (charge) ctx.caster.statuses.overcharged = { ...charge, power: charge.ticks };
 }
 
 /** Rocío: por un rato, cada hechizo que lanzas cura a tu equipo cercano, a ti incluido. */
@@ -177,7 +182,7 @@ export function castVengeance(ctx: CastContext): void {
 
 // Marcas y estados sobre el rival.
 
-/** Hambre de ceniza: si el marcado cae o queda muy herido, descansas todo y te curas. */
+/** Hambre de ceniza: las quemaduras del marcado duran el doble y te curan lo que queman. */
 export function castAshHunger(ctx: CastContext): void {
   const spell = ctx.rules.spells.ashHunger;
   const rival = rivalInCone(ctx, spell.range, spell.coneDot);
@@ -195,15 +200,16 @@ export function castRot(ctx: CastContext): void {
   ctx.state.events.push({ type: 'burst', spell: 'rot', pos: rival.pos, radius: 1 });
 }
 
-/** Mal de ojo: al rival se le cambian de lugar los botones de los elementos. */
+/**
+ * Mal de ojo: maldición sobre el rival. El próximo estado dañino que le pongas dura el doble,
+ * salvo los que desarman (ver `applyStatus`).
+ */
 export function castEvilEye(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
   const spell = rules.spells.evilEye;
   const rival = rivalInCone(ctx, spell.range, spell.coneDot);
   if (!rival) return;
-  // Cuántos lugares rotan los botones: de 1 a 4, nunca quedan donde estaban.
-  const shift = withRng(state, (rng) => rng.int(1, 4));
-  markStatus(state, rival, 'hexed', caster.id, rules, { power: shift });
+  applyStatus(state, rival, 'hexed', caster.id, rules);
   state.events.push({ type: 'burst', spell: 'evilEye', pos: rival.pos, radius: 1 });
 }
 
@@ -246,44 +252,28 @@ export function castFatalShadow(ctx: CastContext): void {
 }
 
 /**
- * Transfusión: si tienes menos vida que el rival, intercambian el porcentaje. Una vez por ronda.
- * Respeta las defensas: con el Juramento, Mil pasos o el Instante no sale; con la Profundidad, lo
- * que pierde el rival le llega de a poco; con la Podredumbre, lo que ganas te hace daño.
+ * Transfusión: le pasas al rival tus estados dañinos (quemado, ciego, lento…), con lo que les
+ * quedaba. Si no tienes ninguno, no sale. Con el Juramento, Mil pasos o el Instante, tampoco.
  */
 export function castTransfusion(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
   const spell = rules.spells.transfusion;
   const rival = rivalInCone(ctx, spell.range, spell.coneDot);
   if (!rival) return;
-  const mine = caster.hp / caster.maxHp;
-  const theirs = rival.hp / rival.maxHp;
   const r = rival.statuses;
   const sworn = r.oath?.targetId === caster.id || caster.statuses.oath?.targetId === rival.id;
-  if (mine >= theirs || r.halted || r.stasis || r.untouchable || sworn) {
+  const mine = HARMFUL_STATUSES.filter((id) => caster.statuses[id]);
+  if (mine.length === 0 || r.halted || r.stasis || r.untouchable || sworn) {
     fizzle(ctx);
     return;
   }
-  if (!oncePerRound(ctx)) return;
-  const gain = theirs * caster.maxHp - caster.hp;
-  const loss = rival.hp - Math.max(1, mine * rival.maxHp);
-  healWizard(state, caster, gain);
-  const depth = r.depth;
-  if (depth?.power) {
-    const ticks = Math.max(1, Math.round(depth.power));
-    state.spells.push({
-      kind: 'deferred',
-      id: nextId(state),
-      ownerId: caster.id,
-      team: caster.team,
-      targetId: rival.id,
-      perTick: loss / ticks,
-      ticksLeft: ticks,
-    });
-  } else {
-    rival.hp -= loss;
+  for (const id of mine) {
+    const ticks = caster.statuses[id]?.ticks ?? 1;
+    delete caster.statuses[id];
+    applyStatus(state, rival, id, caster.id, rules, ticks);
   }
-  state.events.push({ type: 'zap', from: rival.pos, to: caster.pos });
-  state.events.push({ type: 'burst', spell: 'transfusion', pos: caster.pos, radius: 1.2 });
+  state.events.push({ type: 'zap', from: caster.pos, to: rival.pos });
+  state.events.push({ type: 'burst', spell: 'transfusion', pos: rival.pos, radius: 1.2 });
 }
 
 // Contrahechizos.

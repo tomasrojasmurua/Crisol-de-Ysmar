@@ -1,19 +1,9 @@
-import { ELEMENTS } from '@crisol/content';
-import {
-  type Beast,
-  ELEMENT_IDS,
-  type GameRules,
-  type MatchState,
-  TICK_RATE,
-  type Vec2,
-} from '@crisol/core';
+import { type Beast, type MatchState, TICK_RATE, type Vec2 } from '@crisol/core';
 import * as THREE from 'three';
 import { barWidth, el, setHidden, setStyle, setText } from './dom';
 import type { WizardBadge } from './Hud';
 import type { UiObstacles } from './UiObstacles';
 import { viewportSize } from './viewport';
-
-const elementHex = (id: string): string => ELEMENTS.find((e) => e.id === id)?.color ?? '#fff';
 
 const LABEL_HEIGHT = 2.55;
 const BEAST_LABEL_RANGE = 26;
@@ -27,9 +17,6 @@ interface Label {
   readonly name: HTMLElement;
   readonly fill: HTMLElement;
   readonly arrow: HTMLElement;
-  /** Barómetro: cuánto le falta a cada elemento para descansar. */
-  readonly fatigue?: HTMLElement;
-  readonly fatigueBars?: readonly HTMLElement[];
 }
 
 /**
@@ -67,21 +54,11 @@ export class WorldLabels {
       const bar = el('div', 'world-label-bar');
       const fill = el('div', 'world-label-fill');
       bar.append(fill);
-      const fatigue = el('div', 'world-label-fatigue');
-      const fatigueBars = ELEMENT_IDS.map((element) => {
-        const slot = el('span', 'world-label-fatigue-slot');
-        slot.style.setProperty('--element', elementHex(element));
-        const level = el('span', 'world-label-fatigue-fill');
-        slot.append(level);
-        fatigue.append(slot);
-        return level;
-      });
-      fatigue.hidden = true;
-      root.append(name, bar, fatigue);
+      root.append(name, bar);
       const arrow = el('div', 'edge-arrow');
       arrow.style.setProperty('--team', badge.color);
       this.layer.append(root, arrow);
-      this.labels.set(id, { root, name, fill, arrow, fatigue, fatigueBars });
+      this.labels.set(id, { root, name, fill, arrow });
     }
   }
 
@@ -102,10 +79,7 @@ export class WorldLabels {
     camera: THREE.Camera,
     playerTeam: number,
     badges: ReadonlyMap<number, WizardBadge>,
-    rules: GameRules,
     seen: ReadonlySet<number>,
-    /** Con el Barómetro se ve el cansancio de los rivales. */
-    insight = false,
   ): void {
     const { width, height } = viewportSize();
     for (const wizard of state.wizards) {
@@ -134,16 +108,6 @@ export class WorldLabels {
         );
         setStyle(label.fill, 'width', barWidth(wizard.hp, wizard.maxHp));
         label.root.classList.toggle('fallen', wizard.hp <= 0);
-        const showFatigue = insight && wizard.team !== playerTeam && wizard.hp > 0;
-        if (label.fatigue) setHidden(label.fatigue, !showFatigue);
-        const bars = label.fatigueBars;
-        if (showFatigue && bars) {
-          ELEMENT_IDS.forEach((element, i) => {
-            const left = wizard.fatigue[element] / rules.weave.fatigueTicks;
-            const bar = bars[i];
-            if (bar) setStyle(bar, 'height', `${Math.round((1 - Math.min(1, left)) * 100)}%`);
-          });
-        }
         const respawn = wizard.fallen?.respawnTicks;
         const badgeName = badges.get(wizard.id)?.name ?? '';
         setText(

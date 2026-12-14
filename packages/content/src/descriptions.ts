@@ -120,13 +120,15 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
   eclipse: 'Por 5 s los rivales solo ven 3 m en todo el campo; tu equipo ve normal.',
   plague: '10 de daño por segundo por 4 s, y salta a cualquier rival que se acerque a 2 m.',
   forestFire:
-    'Un fuego avanza hacia donde miras y quema los árboles: abre senderos en la jungla por el resto de la ronda.',
-  tameBeast: 'La bestia de la jungla que golpees pelea para ti por 20 s.',
+    'Muro de fuego de 8 m, cruzado a 6 m, por 4 s: quema a quien lo cruza y a los árboles que toca. Marea lo apaga.',
+  tameBeast:
+    'La invocación rival chica o mediana que apuntes a 10 m pelea para ti 8 s y se deshace. Sin una, doma la bestia de la jungla.',
   treeSprout: 'Haces crecer un árbol a 10 m que queda toda la ronda. Máximo 2 por mago.',
-  barometer: 'Por 10 s ves cuánto le falta a cada elemento del rival para descansar.',
+  barometer:
+    'Por 5 s, el primer rival que te pegue de cerca o con un hechizo queda aturdido 0,8 s. Las zonas no la gastan.',
   hunter:
     'Por 6 s ves a todos los rivales del mapa y corres 30% más rápido. Les arranca el Velo a los rivales.',
-  track: 'Por 15 s ves el rastro del rival marcado, aunque esté en la jungla.',
+  track: 'Marca 6 s: si el rival salta o se teletransporta, queda enraizado 1 s al llegar.',
   sentinel:
     'Un ojo de sombra por 60 s en un punto: ves todo a 8 m a su alrededor y les quita el Velo a los rivales que pasan.',
   crimsonMist: 'Niebla de 7 m por 5 s: nadie ve a más de 2 m y tú robas vida con cada golpe.',
@@ -136,8 +138,9 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
     'Tres copias tuyas aparecen y se mueven como tú por 4 s; la verdadera es la que lanza hechizos.',
   cursedGrove:
     'Brota un bosquecillo que tapa la vista; adentro eres invisible y los rivales quedan débiles.',
-  mossCarpet: 'Zona de 6 m por 8 s: tu equipo adentro no aparece en el minimapa rival.',
-  weaveIllusion: 'Por 8 s el rival ve elementos falsos en tu tejido.',
+  mossCarpet:
+    'Zona de 6 m por 6 s a tus pies: tu equipo adentro se cura 4 por segundo y nadie adentro es invisible.',
+  weaveIllusion: 'Tu próximo hechizo en 6 s sale sin que el rival vea tu tejido ni el aviso.',
   borrowedShadow: 'Por 6 s eres invisible solo para el rival marcado.',
   magmaForm:
     'Por 5 s eres magma: lento, inmune a ralentizar y enraizar, dejas suelo ardiendo al caminar y quemas a quien te toca. Un golpe de Marea te enfría y termina la forma.',
@@ -147,7 +150,8 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
   shadowPanther: 'Por 6 s eres una pantera: rápida, con zarpazos que roban vida, pero sin tejer.',
   eruption:
     'Volcán a 8 m por 6 s: corta el paso y cada 0,7 s lanza una roca de 15 que quema sobre el rival más cercano a 5 m. Se ve dónde cae.',
-  solarGrenade: 'Esfera a 8 m por 6 s; explota (40 en 3 m) cuando la toca un hechizo tuyo.',
+  solarGrenade:
+    'Esfera a 8 m por 6 s. Toca ✦ sin tejer para que estalle (40 en 3 m); también estalla si la toca un hechizo tuyo.',
   propulsion:
     '4 s: cada hechizo que lanzas te da un salto de 3 m hacia donde apuntas y deja fuego.',
   monsoon: 'Tormenta de 6 m a 8 m por 5 s: un rayo de 12 por segundo a cada rival adentro.',
@@ -158,10 +162,11 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
   bonfireSmoke:
     'Columna de 4 m a 6 m por 8 s: quien está adentro no ve afuera ni lo ven desde afuera, y los hechizos instantáneos rivales no lo cruzan.',
   bonfire: 'Fogata de 3 m por 20 s: tu equipo cerca descansa los elementos el doble de rápido.',
-  ashHunger: 'Marca 8 s: si el rival cae o baja de 25%, descansas todo y recuperas 30.',
+  ashHunger: 'Marca 6 s: cada quemadura que le pongas dura el doble y te cura lo que le quema.',
   burningEcho:
     'Tu próximo hechizo en 10 s sale dos veces: la copia sale 1 s después desde el mismo lugar y pega la mitad.',
-  overload: 'Tus próximos 3 hechizos en 5 s salen con el aviso mínimo de 0,17 s.',
+  overload:
+    'Cargas hasta 1,5 s y sueltas tocando ✦ sin tejer: rayo de 15 m que pega de 15 a 40. A carga llena sale solo y aturde 0,5 s.',
   humanRod: '3 s: atraes los proyectiles rivales a 6 m y cada uno te da escudo en vez de daño.',
   shortCircuit:
     'Armado 4 s, con un anillo que se ve: el primer rival a 8 m que teja (o ya esté tejiendo) lo pierde y queda 1 s aturdido.',
@@ -209,13 +214,15 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
     'El próximo hechizo del rival en 6 s no sale: te lo quedas para tu próximo lanzamiento.',
   fatalShadow:
     'Si el rival tiene menos de 25%, cae al instante (con la Profundidad, de a poco); si no, nada.',
-  evilEye: '5 s: al rival se le corren de lugar los botones de elementos (y las teclas 1-5).',
+  evilEye:
+    'Maldición de 5 s: el próximo estado que le pongas dura el doble, salvo los que desarman (aturdir, dormir, silenciar, congelar).',
   oath: '3 s: ni tú ni el rival marcado pueden hacerse daño.',
   thrownShadow: 'Tu sombra vuela 10 m; en 4 s, tocar ✦ sin tejer te lleva a ella.',
   lament: 'Cono de 6 m: por 3 s, los hechizos de esos rivales no hacen daño ni queman.',
   abyssWail:
     '5 s: los proyectiles a 3 m quedan flotando; al terminar salen hacia donde miras, ya tuyos.',
-  transfusion: 'Si tienes menos vida que el rival, intercambian el porcentaje. Una vez por ronda.',
+  transfusion:
+    'Le pasas al rival tus estados dañinos (quemado, ciego, lento…) con lo que les quedaba.',
   voodooDoll:
     'Un muñeco frente a ti por 8 s, unido al rival marcado por un hilo: todo el daño que le hagas lo recibe él.',
   soulHarvest:

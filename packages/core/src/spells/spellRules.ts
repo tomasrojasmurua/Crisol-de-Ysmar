@@ -429,9 +429,14 @@ export interface SpellRules {
 
   // Grandes hechizos, tercera tanda: mapa vivo, información, sigilo y transformaciones.
 
-  /** Brasa → Tormenta → Raíz: Un fuego avanza y quema los árboles: abre senderos en la jungla por el resto de la ronda. */
-  readonly forestFire: SweeperSpell & { readonly halfWidth: number };
-  /** Raíz → Brasa → Brasa: La bestia apuntada pelea para ti por un rato. */
+  /** Brasa → Tormenta → Raíz: un muro de fuego cruzado que quema a quien lo pasa (y a los árboles). */
+  readonly forestFire: {
+    readonly range: number;
+    readonly length: number;
+    readonly radius: number;
+    readonly durationTicks: number;
+  };
+  /** Raíz → Brasa → Brasa: la invocación rival chica o mediana (o la bestia) apuntada pelea para ti un rato. */
   readonly tameBeast: {
     readonly range: number;
     readonly coneDot: number;
@@ -443,11 +448,11 @@ export interface SpellRules {
     readonly radius: number;
     readonly maxPerWizard: number;
   };
-  /** Tormenta → Marea → Brasa: Ves cuánto le falta a cada elemento del rival para descansar (estado `insight`). */
+  /** Tormenta → Marea → Brasa: el primer rival que te pegue queda aturdido (estado `staticCharge`). */
   readonly barometer: Record<string, never>;
   /** Tormenta → Raíz → Umbra: Ves a todos los rivales del mapa y corres más (estado `hunting`). */
   readonly hunter: Record<string, never>;
-  /** Raíz → Tormenta → Umbra: Marcas al rival apuntado: tu equipo lo ve aunque se meta en la jungla (estado `tracked`). */
+  /** Raíz → Tormenta → Umbra: si el rival marcado salta o se teletransporta, queda enraizado (estado `creeping`). */
   readonly track: { readonly range: number; readonly coneDot: number };
   /** Umbra → Tormenta → Raíz: Un ojo de sombra en un punto: tu equipo ve todo a su alrededor. */
   readonly sentinel: SummonSpell & { readonly range: number; readonly sightRadius: number };
@@ -459,9 +464,9 @@ export interface SpellRules {
   readonly mirage: SummonSpell & { readonly count: number; readonly spread: number };
   /** Raíz → Raíz → Umbra: Un bosquecillo: adentro tu equipo es invisible y los rivales quedan débiles. */
   readonly cursedGrove: AreaSpell;
-  /** Raíz → Umbra → Marea: Tu equipo dentro no aparece en el minimapa rival (estado `unseen`). */
-  readonly mossCarpet: AreaSpell;
-  /** Umbra → Tormenta → Umbra: El rival ve elementos falsos en tu tejido (estado `disguised`). */
+  /** Raíz → Umbra → Marea: tu equipo dentro se cura y nadie adentro es invisible. */
+  readonly mossCarpet: AreaSpell & { readonly healPerSecond: number };
+  /** Umbra → Tormenta → Umbra: tu próximo hechizo no muestra tejido ni aviso (estado `disguised`). */
   readonly weaveIllusion: Record<string, never>;
   /** Umbra → Raíz → Umbra: Eres invisible solo para el rival apuntado (estado `shadowed`). */
   readonly borrowedShadow: { readonly range: number; readonly coneDot: number };
@@ -487,7 +492,7 @@ export interface SpellRules {
     readonly intervalTicks: number;
     readonly throwRadius: number;
   };
-  /** Brasa → Tormenta → Brasa: una esfera que explota cuando un hechizo tuyo la toca. */
+  /** Brasa → Tormenta → Brasa: una esfera que explota al tocar ✦ sin tejer o con un hechizo tuyo. */
   readonly solarGrenade: {
     readonly range: number;
     readonly radius: number;
@@ -509,12 +514,18 @@ export interface SpellRules {
   readonly bonfireSmoke: AreaSpell;
   /** Brasa → Raíz → Raíz: una fogata donde tu equipo descansa los elementos (estado `kindled`). */
   readonly bonfire: AreaSpell;
-  /** Brasa → Umbra → Raíz: si el marcado cae o queda muy herido, descansas y te curas. */
-  readonly ashHunger: { readonly range: number; readonly coneDot: number; readonly heal: number };
+  /** Brasa → Umbra → Raíz: las quemaduras del marcado duran más y te curan (estado `ashHunger`). */
+  readonly ashHunger: { readonly range: number; readonly coneDot: number };
   /** Brasa → Umbra → Umbra: tu próximo hechizo sale dos veces (estado `echoing`). */
   readonly burningEcho: Record<string, never>;
-  /** Tormenta → Brasa → Brasa: tus próximos hechizos salen sin canalizar (estado `overcharged`). */
-  readonly overload: Record<string, never>;
+  /** Tormenta → Brasa → Brasa: cargas un rayo (estado `overcharged`) y lo sueltas en línea. */
+  readonly overload: {
+    readonly minDamage: number;
+    readonly maxDamage: number;
+    readonly length: number;
+    readonly halfWidth: number;
+    readonly stunTicks: number;
+  };
   /** Tormenta → Brasa → Tormenta: atraes los proyectiles y te dan escudo (estado `attracting`). */
   readonly humanRod: Record<string, never>;
   /** Tormenta → Brasa → Raíz: armado un rato, cancela el tejido del rival y lo aturde (estado `primed`). */
@@ -636,7 +647,7 @@ export interface SpellRules {
     readonly coneDot: number;
     readonly threshold: number;
   };
-  /** Umbra → Brasa → Marea: los botones del rival cambian de lugar (estado `hexed`). */
+  /** Umbra → Brasa → Marea: el próximo estado que le pongas dura el doble (estado `hexed`). */
   readonly evilEye: { readonly range: number; readonly coneDot: number };
   /** Umbra → Brasa → Umbra: tú y el rival no pueden hacerse daño (estado `oath`). */
   readonly oath: { readonly range: number; readonly coneDot: number };
@@ -646,7 +657,7 @@ export interface SpellRules {
   readonly lament: { readonly range: number; readonly coneDot: number };
   /** Umbra → Marea → Marea: los proyectiles cercanos quedan flotando (estado `wailing`). */
   readonly abyssWail: Record<string, never>;
-  /** Umbra → Marea → Umbra: si tienes menos vida que el rival, intercambian el porcentaje. */
+  /** Umbra → Marea → Umbra: le pasas al rival tus estados dañinos. */
   readonly transfusion: { readonly range: number; readonly coneDot: number };
   /** Umbra → Raíz → Brasa: un muñeco: el daño que le haces lo recibe el rival marcado. */
   readonly voodooDoll: SummonSpell & {

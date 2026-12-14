@@ -116,7 +116,6 @@ export function updateSweeper(state: MatchState, sweeper: Sweeper, rules: GameRu
   } else {
     sweep(state, sweeper, rules);
   }
-  if (sweeper.mode === 'wildfire') burnTrees(state, sweeper, rules);
   // El Ave de ceniza da la vuelta a mitad de camino y puede volver a quemar a los mismos.
   if (sweeper.mode === 'bird' && !sweeper.returning && sweeper.travelled >= sweeper.maxRange / 2) {
     sweeper.returning = true;
@@ -127,12 +126,9 @@ export function updateSweeper(state: MatchState, sweeper: Sweeper, rules: GameRu
 }
 
 /** El Incendio forestal quema los árboles que toca: no vuelven en lo que queda de la ronda. */
-function burnTrees(state: MatchState, fire: Sweeper, rules: GameRules): void {
-  const side = scale(perpendicular(normalize(fire.velocity)), fire.halfWidth);
-  const a = add(fire.pos, scale(side, -1));
-  const b = add(fire.pos, side);
+export function burnTreesAt(state: MatchState, pos: Vec2, radius: number, rules: GameRules): void {
   for (const o of rules.map.obstacles) {
-    if (o.kind !== 'tree' || distanceToSegment(o, a, b) > fire.radius + o.radius) continue;
+    if (o.kind !== 'tree' || distance(o, pos) > radius + o.radius) continue;
     const grown = state.spells.find(
       (s): s is GrownTree => s.kind === 'grownTree' && s.pos.x === o.x && s.pos.z === o.z,
     );

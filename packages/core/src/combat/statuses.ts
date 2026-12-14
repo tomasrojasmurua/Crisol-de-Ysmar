@@ -3,7 +3,7 @@ import type { MatchState, Wizard } from '../match/state';
 import { distance } from '../math/vec2';
 import { type GameRules, STATUS_IDS, type StatusId } from '../rules';
 import { TICK_RATE } from '../sim/fixedStep';
-import { dealDamage, healWizard } from './hit';
+import { applyStatus, dealDamage, healWizard } from './hit';
 
 /**
  * Los estados que hacen daño o estorban: el Ataúd helado y la Purificación los quitan,
@@ -37,6 +37,7 @@ export const HARMFUL_STATUSES: readonly StatusId[] = [
   'forgetful',
   'muted',
   'tapped',
+  'creeping',
 ];
 
 /**
@@ -58,6 +59,7 @@ export const SPRING_CLEANSES: readonly StatusId[] = [
   'rotting',
   'hexed',
   'tapped',
+  'creeping',
 ];
 
 /**
@@ -67,7 +69,19 @@ export const SPRING_CLEANSES: readonly StatusId[] = [
 export const HARD_CONTROL: readonly StatusId[] = ['stunned', 'asleep', 'frozen', 'halted'];
 
 /** Las marcas que un rival te pone encima: la Lluvia que borra las lava y no deja que vuelvan. */
-export const MARKS: readonly StatusId[] = ['tracked', 'ashHunger', 'oath', 'hexed'];
+export const MARKS: readonly StatusId[] = ['tracked', 'ashHunger', 'oath', 'hexed', 'creeping'];
+
+/** Lo que desarma: el Mal de ojo no lo alarga. */
+export const DISARMING: readonly StatusId[] = ['stunned', 'asleep', 'silenced', 'frozen'];
+
+/** Raíz rastrera: quien la tiene y llega de un salto o un teletransporte queda enraizado. */
+export function snareOnArrival(state: MatchState, wizard: Wizard, rules: GameRules): void {
+  const mark = wizard.statuses.creeping;
+  if (!mark || wizard.hp <= 0) return;
+  delete wizard.statuses.creeping;
+  applyStatus(state, wizard, 'root', mark.sourceId, rules, rules.statuses.creeping.rootTicks);
+  state.events.push({ type: 'burst', spell: 'track', pos: wizard.pos, radius: 1.2 });
+}
 
 /** Da el respiro a quien acaba de salir de un control duro. */
 export function grantRespite(wizard: Wizard, rules: GameRules): void {
@@ -94,6 +108,7 @@ export function immuneTo(wizard: Wizard, status: StatusId): boolean {
 export function tickStatuses(state: MatchState, wizard: Wizard, rules: GameRules): void {
   const burn = wizard.statuses.burn;
   if (burn) {
+    const before = wizard.hp;
     dealDamage(
       state,
       wizard,
@@ -101,6 +116,10 @@ export function tickStatuses(state: MatchState, wizard: Wizard, rules: GameRules
       rules.statuses.burn.damagePerSecond / TICK_RATE,
       'projectile',
     );
+    // Hambre de ceniza: lo que quema cura a quien lo marcó.
+    const hunter =
+      wizard.statuses.ashHunger && wizardById(state, wizard.statuses.ashHunger.sourceId);
+    if (hunter && hunter.hp > 0) healWizard(state, hunter, before - wizard.hp);
   }
   const curse = wizard.statuses.curse;
   if (curse) {

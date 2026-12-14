@@ -1,7 +1,7 @@
 import { wizardById } from '../match/queries';
 import type { GameEvent, MatchState, SpellPayload, Wizard } from '../match/state';
 import type { ElementCombo, GameRules, StatusId } from '../rules';
-import { HARD_CONTROL, HARMFUL_STATUSES, immuneTo, MARKS } from './statuses';
+import { DISARMING, HARD_CONTROL, HARMFUL_STATUSES, immuneTo, MARKS } from './statuses';
 
 type HitForm = Extract<GameEvent, { type: 'hit' }>['form'];
 
@@ -29,6 +29,15 @@ export function applyHit(
       applyHit(state, thrower, target.id, payload, rules, damageScale);
     }
     return;
+  }
+  // Carga estática: el primer rival que te pega queda aturdido.
+  const charge = target.statuses.staticCharge;
+  const striker = charge ? wizardById(state, sourceId) : undefined;
+  if (striker && striker.team !== target.team && striker.hp > 0) {
+    delete target.statuses.staticCharge;
+    applyStatus(state, striker, 'stunned', target.id, rules, rules.statuses.staticCharge.stunTicks);
+    striker.channel = null;
+    state.events.push({ type: 'zap', from: target.pos, to: striker.pos });
   }
   const combo = comboFor(target, payload, rules);
   // El mejor bono gana (regla 9): si el golpe ya trae Velo o Forja y el blanco tiene Ácido, vale
@@ -185,7 +194,20 @@ export function applyStatus(
     delete target.statuses.burn;
   }
   const source = wizardById(state, sourceId);
-  const duration = source ? source.mods.statusDuration[status] : 1;
+  // Con el Hambre de ceniza, las quemaduras duran más.
+  const hunger =
+    status === 'burn' && target.statuses.ashHunger ? rules.statuses.ashHunger.burnMultiplier : 1;
+  // Mal de ojo: el próximo estado dañino que le pone quien lo maldijo dura el doble (salvo los
+  // que desarman), y la maldición se gasta.
+  const hex = target.statuses.hexed;
+  const cursed =
+    hex !== undefined &&
+    hex.sourceId === sourceId &&
+    status !== 'hexed' &&
+    HARMFUL_STATUSES.includes(status) &&
+    !DISARMING.includes(status);
+  if (cursed) delete target.statuses.hexed;
+  const duration = (source ? source.mods.statusDuration[status] : 1) * hunger * (cursed ? 2 : 1);
   target.statuses[status] = {
     ticks: Math.max(1, Math.round(ticks * duration)),
     sourceId,
@@ -193,7 +215,6 @@ export function applyStatus(
     ...(status === 'leeching' ? { power: rules.statuses.leeching.lifesteal } : {}),
     ...(status === 'depth' ? { power: rules.statuses.depth.spreadTicks } : {}),
     ...(status === 'grafted' ? { power: rules.statuses.grafted.share } : {}),
-    ...(status === 'overcharged' ? { power: rules.statuses.overcharged.charges } : {}),
     ...(status === 'burn' ? { power: rules.statuses.burn.healMultiplier } : {}),
     ...(status === 'asleep' ? { power: rules.statuses.asleep.wakeMultiplier } : {}),
     ...(status === 'linked' ? { power: rules.statuses.linked.selfShare } : {}),

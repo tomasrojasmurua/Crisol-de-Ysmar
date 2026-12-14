@@ -131,7 +131,15 @@ export const STATUS_GUIDE: Readonly<Partial<Record<StatusId, StatusGuide>>> = {
   },
   hexed: {
     name: 'Mal de ojo',
-    text: 'Se le cambian de lugar los botones de los elementos.',
+    text: 'El próximo estado que le pongan dura el doble, salvo los que desarman.',
+  },
+  creeping: {
+    name: 'Raíz rastrera',
+    text: 'Si salta o se teletransporta, queda enraizado al llegar. Caminar no la gasta.',
+  },
+  tapped: {
+    name: 'Injertado',
+    text: 'Lo que se cure también cura a quien le puso el Injerto.',
   },
   curse: {
     name: 'Maldito',
@@ -205,6 +213,8 @@ export const ELEMENT_GUIDES: Readonly<Record<ElementId, ElementGuide>> = {
       { status: 'slow', spells: ['giantMushroom', 'swarm'] },
       { status: 'blind', spells: ['swarm'] },
       { status: 'rotting', spells: ['rot'] },
+      { status: 'creeping', spells: ['track'] },
+      { status: 'tapped', spells: ['graft'] },
       { status: 'withered', spells: ['wither'] },
       { status: 'robbed', spells: ['pickpocket'] },
     ],

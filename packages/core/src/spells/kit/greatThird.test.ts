@@ -81,12 +81,12 @@ describe('Grandes hechizos: información', () => {
     expect(isHiddenFrom(rival, wizard(state, 1), rules)).toBe(true);
   });
 
-  it('la Huella marca al rival y la Lluvia que borra la quita', () => {
+  it('la Raíz rastrera marca al rival y la Lluvia que borra la quita', () => {
     const state = scene([{ x: 0, z: 8 }]);
     run(state, CHANNEL + 1, cast(['raiz', 'tormenta', 'umbra']));
-    expect(wizard(state, 2).statuses.tracked).toBeDefined();
+    expect(wizard(state, 2).statuses.creeping).toBeDefined();
     run(state, CHANNEL + 1, [], rules, new Map([[2, cast(['marea', 'tormenta', 'raiz'])]]));
-    expect(wizard(state, 2).statuses.tracked).toBeUndefined();
+    expect(wizard(state, 2).statuses.creeping).toBeUndefined();
     expect(wizard(state, 2).statuses.unseen).toBeDefined();
   });
 
@@ -95,12 +95,6 @@ describe('Grandes hechizos: información', () => {
     run(state, CHANNEL + 30, cast(['umbra', 'tormenta', 'raiz']));
     const eye = state.spells.find((s) => s.kind === 'summon' && s.summon === 'sentinel');
     expect(eye?.kind === 'summon' && eye.pos.z).toBeCloseTo(spells.sentinel.range, 0);
-  });
-
-  it('el Barómetro deja ver el cansancio del rival', () => {
-    const state = scene([{ x: 20, z: 20 }]);
-    run(state, CHANNEL + 1, cast(['tormenta', 'marea', 'brasa']));
-    expect(wizard(state, 1).statuses.insight).toBeDefined();
   });
 });
 
@@ -134,12 +128,6 @@ describe('Grandes hechizos: sigilo', () => {
     expect(wizard(state, 2).statuses.weak).toBeDefined();
     run(state, 40, [{ kind: 'move', x: 0, z: 1 }]);
     expect(wizard(state, 1).statuses.shrouded).toBeDefined();
-  });
-
-  it('la Alfombra de musgo saca del minimapa a tu equipo', () => {
-    const state = scene([{ x: 20, z: 20 }]);
-    run(state, CHANNEL + 2, cast(['raiz', 'umbra', 'marea']));
-    expect(wizard(state, 1).statuses.unseen).toBeDefined();
   });
 
   it('la Ilusión de tejido disfraza tu tejido', () => {

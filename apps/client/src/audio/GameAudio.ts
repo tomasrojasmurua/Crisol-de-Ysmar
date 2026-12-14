@@ -112,6 +112,8 @@ export class GameAudio {
         case 'cast': {
           // Tu acorde ya sonó al tocar ✦.
           if (event.wizardId === this.playerId) break;
+          // Tejido mudo: el conjuro del rival no suena.
+          if (state.wizards.find((w) => w.id === event.wizardId)?.statuses.disguised) break;
           const pos = wizardPos(event.wizardId);
           const place = pos ? this.at(pos, 0.7) : null;
           if (place) this.synth.chord(event.weave, place, event.weave.length === MAX_WEAVE_LENGTH);

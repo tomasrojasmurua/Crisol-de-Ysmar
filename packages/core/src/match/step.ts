@@ -8,11 +8,12 @@ import { castSpell } from '../spells/cast';
 import { spellOf } from '../spells/catalog';
 import { stealSpell } from '../spells/kit/greatMind';
 import {
+  detonateOwnOrbs,
   fireEchoes,
   jumpToShadow,
   mayChannel,
-  overchargedTicks,
   recordPast,
+  releaseChargedBolt,
   resolveReactions,
 } from '../spells/kit/greatReactions';
 import { updateLeap, updateSpells } from '../spells/update';
@@ -108,8 +109,15 @@ function applyIntents(
         }
         break;
       case 'cast':
-        // Sin tejer, ✦ lleva a la Sombra lanzada si hay una.
-        if (wizard.weave.length === 0 && !wizard.channel && jumpToShadow(state, wizard, rules)) {
+        // Sin tejer, ✦ suelta el Rayo cargado, lleva a la Sombra lanzada o hace estallar la
+        // Granada solar, en ese orden.
+        if (
+          wizard.weave.length === 0 &&
+          !wizard.channel &&
+          (releaseChargedBolt(state, wizard, { x: intent.dirX, z: intent.dirZ }, rules) ||
+            jumpToShadow(state, wizard, rules) ||
+            detonateOwnOrbs(state, wizard, rules))
+        ) {
           break;
         }
         startChannel(
@@ -147,9 +155,7 @@ function startChannel(
     (wizard.statuses.sluggish ? rules.statuses.sluggish.castMultiplier : 1);
   // Nada sale más rápido que un tejido de 1 elemento sin ayudas: el rival siempre ve el aviso.
   const floor = rules.weave.castTicksByLength[0];
-  const paced = Math.max(floor, Math.round(baseTicks * wizard.mods.castTime * pace));
-  // Con la Sobrecarga sale con el aviso mínimo, nunca antes.
-  const castTicks = overchargedTicks(wizard, paced, floor);
+  const castTicks = Math.max(floor, Math.round(baseTicks * wizard.mods.castTime * pace));
   // Con la Combustión, cada conjuro quema a quien lo teje.
   const combusting = wizard.statuses.combusting;
   if (combusting) {
@@ -197,12 +203,17 @@ function updateWizard(state: MatchState, wizard: Wizard, rules: GameRules): void
   if (wizard.held && --wizard.held.ticksLeft <= 0) wizard.held = null;
 
   // Por los aires o congelado, no se teje ni se salta; y un control duro arranca las Raíces
-  // profundas.
+  // profundas y corta el Rayo cargado.
   if (!canAct(wizard)) {
     wizard.channel = null;
     wizard.leap = null;
     delete wizard.statuses.deepRooted;
+    delete wizard.statuses.overcharged;
     return;
+  }
+  // El Rayo cargado sale solo cuando llega a la carga llena.
+  if (wizard.statuses.overcharged?.ticks === 1) {
+    releaseChargedBolt(state, wizard, wizard.facing, rules);
   }
 
   const channel = wizard.channel;
@@ -242,6 +253,8 @@ function release(
 ): void {
   const held = wizard.held;
   wizard.held = null;
+  // El Tejido mudo tapa un solo hechizo: el que sale ahora.
+  delete wizard.statuses.disguised;
   const spell = held ? held.spell : spellOf(weave);
   const castWeave = held ? held.weave : weave;
   if (!spell) return;

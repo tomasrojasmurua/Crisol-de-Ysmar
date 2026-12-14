@@ -74,12 +74,14 @@ export const GAME_RULES: GameRules = {
     plague: { ticks: 120, damagePerSecond: 10, spreadRadius: 2 },
     // Vínculo vital: 6 segundos.
     linked: { ticks: 180, selfShare: 0.5 },
-    insight: { ticks: 300 },
+    // Carga estática: 5 segundos; el primer rival que te pegue queda aturdido 0,8 s.
+    staticCharge: { ticks: 150, stunTicks: 24 },
     hunting: { ticks: 180, moveMultiplier: 1.3 },
     tracked: { ticks: 450 },
     unseen: { ticks: 120 },
     shrouded: { ticks: 6 },
-    disguised: { ticks: 240 },
+    // Tejido mudo: 6 segundos para lanzar el hechizo sin que el rival vea el tejido.
+    disguised: { ticks: 180 },
     shadowed: { ticks: 180 },
     leeching: { ticks: 150, lifesteal: 0.5 },
     magma: { ticks: 150, moveMultiplier: 0.75, trailEvery: 8 },
@@ -107,17 +109,19 @@ export const GAME_RULES: GameRules = {
     withered: { ticks: 6 },
     // Diluvio: no se salta ni se teletransporta mientras se esté dentro.
     grounded: { ticks: 6 },
-    // Hambre de ceniza: 8 segundos; se cumple si cae o baja de 25% de vida.
-    ashHunger: { ticks: 240, threshold: 0.25 },
+    // Hambre de ceniza: 6 segundos; las quemaduras que le pongas duran el doble y te curan lo que queman.
+    ashHunger: { ticks: 180, burnMultiplier: 2 },
     // Venganza: 6 segundos; si cae o baja de 20%, el marcado recibe 45.
     vengeful: { ticks: 180, threshold: 0.2, damage: 45 },
-    // Mal de ojo: 5 segundos con los botones cambiados de lugar.
+    // Mal de ojo: 5 segundos; el próximo estado que le ponga quien lo maldijo dura el doble.
     hexed: { ticks: 150 },
     // Juramento: 3 segundos sin poder hacerse daño.
     oath: { ticks: 90 },
     // Injerto: 6 segundos repartiendo el daño mitad y mitad.
     grafted: { ticks: 180, share: 0.5 },
     tapped: { ticks: 180 },
+    // Raíz rastrera: 6 segundos; si salta o se teletransporta, queda enraizado 1 s al llegar.
+    creeping: { ticks: 180, rootTicks: 30 },
     // Podredumbre: 5 segundos en que curarse hace daño.
     rotting: { ticks: 150 },
     // Profundidad: 5 segundos; cada golpe llega repartido en los 5 siguientes.
@@ -126,8 +130,8 @@ export const GAME_RULES: GameRules = {
     rebirth: { ticks: 180, hpFraction: 0.4 },
     // Forja: 6 segundos para que el próximo hechizo de daño pegue 50% más.
     forged: { ticks: 180, damageMultiplier: 1.5 },
-    // Sobrecarga: los próximos 3 hechizos en 5 segundos salen con el aviso mínimo.
-    overcharged: { ticks: 150, charges: 3 },
+    // Rayo cargado: se carga hasta 1,5 segundos; al llegar, sale solo.
+    overcharged: { ticks: 45 },
     // Propulsión: 4 segundos; cada hechizo da un salto de 3 m que deja fuego.
     propelled: { ticks: 120, distance: 3, leapTicks: 6 },
     // Rocío: 6 segundos; cada hechizo cura 8 a tu equipo a 8 m.
