@@ -1,4 +1,4 @@
-import { applyHit, applyStatus, dealDamage, healWizard } from '../../combat/hit';
+import { applyHit, applyStatus, dealDamage, finisherBonus, healWizard } from '../../combat/hit';
 import { breakConcentration, canAct, concentrationBroken } from '../../combat/statuses';
 import { beastStats, damageBeast } from '../../match/beasts';
 import { isBurned } from '../../match/liveMap';
@@ -167,11 +167,14 @@ function sweep(state: MatchState, sweeper: Sweeper, rules: GameRules): void {
     if (sweeper.struck.includes(wizard.id) || !touches(wizard.pos, rules.wizard.radius)) continue;
     sweeper.struck.push(wizard.id);
     if (wizard.statuses.stasis) continue;
-    // La Marea de almas te cura por cada rival que cruza.
+    // La Marea de almas te cura por cada rival que cruza (más si arde, ver `finishers`). Los
+    // estados se leen antes del golpe, que puede apagarlos o cambiarlos.
     if (soulTide) {
       const owner = wizardById(state, sweeper.ownerId);
-      if (owner && owner.hp > 0) healWizard(state, owner, rules.spells.soulTide.heal);
+      const heal = rules.spells.soulTide.heal * finisherBonus(wizard, 'soulTide', rules, 'heal');
+      if (owner && owner.hp > 0) healWizard(state, owner, heal);
     }
+    const hold = finisherBonus(wizard, sweeper.payload.spell, rules, 'control');
     applyHit(state, wizard, sweeper.ownerId, sweeper.payload, rules);
     if (sweeper.mode === 'tornado') {
       applyStatus(state, wizard, 'airborne', sweeper.ownerId, rules);
@@ -179,7 +182,8 @@ function sweep(state: MatchState, sweeper: Sweeper, rules: GameRules): void {
     } else if (sweeper.mode === 'wave') {
       applyStatus(state, wizard, 'soaked', sweeper.ownerId, rules);
     } else if (sweeper.mode === 'stampede') {
-      applyStatus(state, wizard, 'root', sweeper.ownerId, rules, rules.spells.rootPack.rootTicks);
+      const ticks = Math.round(rules.spells.rootPack.rootTicks * hold);
+      applyStatus(state, wizard, 'root', sweeper.ownerId, rules, ticks);
       wizard.leap = null;
     }
     state.events.push({

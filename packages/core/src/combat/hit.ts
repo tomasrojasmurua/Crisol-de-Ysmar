@@ -72,10 +72,15 @@ export function applyHit(
   return true;
 }
 
-/** Cuánto más pega este hechizo contra el estado que tiene el blanco (ver `finishers`). */
-export function finisherBonus(target: Wizard, spell: SpellId, rules: GameRules): number {
+/** Cuánto más rinde este hechizo contra el estado que tiene el blanco (ver `finishers`). */
+export function finisherBonus(
+  target: Wizard,
+  spell: SpellId,
+  rules: GameRules,
+  kind: 'damage' | 'heal' | 'control' = 'damage',
+): number {
   const finisher = rules.finishers?.[spell];
-  return finisher && target.statuses[finisher.status] ? finisher.multiplier : 1;
+  return finisher && target.statuses[finisher.status] ? (finisher[kind] ?? 1) : 1;
 }
 
 /**

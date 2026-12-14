@@ -150,7 +150,11 @@ es lo vigente.
     pasaron a ser forma de otra idea dejan sus aciertos en ella (`formerIds`).
   - **Remates contra un estado** (`finishers` en las reglas): algunos remates que no son de
     Brasa pura pegan más contra un estado, para que no todas las seguidillas fuertes terminen en
-    fuego. Hoy: la Estampida de espinas pega 50% más al congelado.
+    fuego. Solo contra estados livianos (ciego o silenciado ya son desventaja de sobra), y cada
+    uno multiplica algo distinto: daño, curación o control. Hoy: la Estampida de espinas pega 50%
+    más al congelado (Hielo y espinas), la Marea de almas cura el doble por cada rival que arde
+    (Alma que arde), la Manada de raíces enraíza el doble al mojado (Barro) y la Tempestad pega
+    30% más al que arde (Tormenta de brasas).
   - **Planta carnívora:** se traga también al que pasa por su boca deslizándose o empujado (Pista
     de hielo, Chorro); solo se salva quien va por el aire.
   - **La partida te devuelve al libro** (`game/matchLesson.ts`): si el maestro no tiene consejo,

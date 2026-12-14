@@ -6,8 +6,8 @@ import { COMBOS, comboForms } from './combos';
 import { REACTION_TEXT } from './reactions';
 
 describe('catálogo de combos', () => {
-  it('tiene los 87 combos acordados, cada uno con su id', () => {
-    expect(COMBOS).toHaveLength(87);
+  it('tiene los 90 combos acordados, cada uno con su id', () => {
+    expect(COMBOS).toHaveLength(90);
     expect(new Set(COMBOS.map((c) => c.id)).size).toBe(COMBOS.length);
     expect(new Set(COMBOS.map((c) => c.name)).size).toBe(COMBOS.length);
   });

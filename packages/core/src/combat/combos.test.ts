@@ -93,7 +93,7 @@ describe('remates contra un estado', () => {
   it('un remate con `finishers` pega más solo si el blanco tiene ese estado', () => {
     const strong = {
       ...rules,
-      finishers: { thornRush: { status: 'frozen', multiplier: 1.5 } },
+      finishers: { thornRush: { status: 'frozen', damage: 1.5 } },
     } as const;
     const rush = { ...payload(['raiz', 'brasa']), spell: 'thornRush' } as const;
     for (const frozen of [false, true]) {

@@ -242,6 +242,14 @@ export interface MapLayout {
   readonly mechanisms?: readonly MechanismSpec[];
 }
 
+/** Un remate contra un estado: qué estado busca y qué multiplica (ver `finishers`). */
+export interface Finisher {
+  readonly status: StatusId;
+  readonly damage?: number;
+  readonly heal?: number;
+  readonly control?: number;
+}
+
 export interface GameRules {
   readonly arenaRadius: number;
   readonly map: MapLayout;
@@ -271,12 +279,11 @@ export interface GameRules {
   /** Los hechizos propios, cada uno con sus números. */
   readonly spells: SpellRules;
   /**
-   * Remates que pegan más contra un estado: el daño del hechizo se multiplica si el blanco lo
-   * tiene al recibirlo. Así hay seguidillas fuertes que no rematan con Brasa.
+   * Remates que rinden más contra un estado que el blanco tiene al recibirlos. Así hay
+   * seguidillas fuertes que no rematan con Brasa. Cada uno multiplica una cosa: `damage` (el
+   * daño), `heal` (lo que te cura) o `control` (lo que dura el estado que pone).
    */
-  readonly finishers?: Readonly<
-    Partial<Record<SpellId, { readonly status: StatusId; readonly multiplier: number }>>
-  >;
+  readonly finishers?: Readonly<Partial<Record<SpellId, Finisher>>>;
   readonly statuses: {
     /** `healMultiplier`: quien arde se cura menos. */
     readonly burn: {

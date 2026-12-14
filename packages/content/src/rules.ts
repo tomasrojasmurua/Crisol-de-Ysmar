@@ -27,10 +27,17 @@ export const GAME_RULES: GameRules = {
     aimSnap: 2,
   },
   spells: SPELL_RULES,
-  // Remates que castigan un estado sin ser de Brasa pura: la Estampida de espinas (Raíz) le
-  // pega 50% más al congelado, que no puede esquivar las ráfagas.
+  // Remates sin Brasa al frente que aprovechan un estado. Solo estados que no desarman: contra
+  // el ciego o el silenciado no hace falta ayuda.
   finishers: {
-    thornRush: { status: 'frozen', multiplier: 1.5 },
+    // Estampida de espinas: el congelado no esquiva las ráfagas, 50% más.
+    thornRush: { status: 'frozen', damage: 1.5 },
+    // Alma que arde: la Marea de almas te cura el doble por cada rival que se está quemando.
+    soulTide: { status: 'burn', heal: 2 },
+    // Barro: la Manada de raíces deja al mojado enraizado el doble (3 s).
+    rootPack: { status: 'soaked', control: 2 },
+    // Tempestad: cada descarga pega 30% más al que se está quemando.
+    tempest: { status: 'burn', damage: 1.3 },
   },
   statuses: {
     // Quien arde se cura la mitad (la respuesta básica de Brasa a la curación).
