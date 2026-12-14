@@ -131,6 +131,22 @@ function castChainLevel(
 }
 
 /**
+ * El daño de un golpe que no pasa por `applyHit` (el hilo del Drenaje), con el premio si es el
+ * remate armado de una seguidilla.
+ */
+export function withChainBonus(
+  state: MatchState,
+  target: Wizard,
+  sourceId: number,
+  payload: SpellPayload,
+  damage: number,
+  rules: GameRules,
+): number {
+  const { level, first } = chainStrike(state, target, sourceId, payload, rules);
+  return damage + chainExtra(damage, level, first, rules);
+}
+
+/**
  * El daño extra de un remate: `damageBonus` del golpe y, en el primero a cada rival, al menos
  * `minDamage` (así también rinde un remate que pega poco). Un golpe sin daño (dormir, atar)
  * no suma: su premio es que el estado dure más.

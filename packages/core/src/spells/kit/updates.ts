@@ -1,4 +1,4 @@
-import { applyStatus, dealDamage, healWizard } from '../../combat/hit';
+import { applyStatus, dealDamage, healWizard, withChainBonus } from '../../combat/hit';
 import {
   breakConcentration,
   concentrationBroken,
@@ -110,7 +110,9 @@ export function updateTether(state: MatchState, tether: Tether, rules: GameRules
   if (distance(caster.pos, target.pos) > rules.spells.drain.breakRange) return false;
   if (sightBlocked(state, caster.pos, target.pos, caster.team, rules)) return false;
   const before = target.hp;
-  dealDamage(state, target, caster.id, tether.payload.damage / TICK_RATE, tether.payload.form);
+  const damage = tether.payload.damage / TICK_RATE;
+  const amount = withChainBonus(state, target, caster.id, tether.payload, damage, rules);
+  dealDamage(state, target, caster.id, amount, tether.payload.form);
   healWizard(state, caster, before - target.hp);
   return --tether.ticksLeft > 0;
 }

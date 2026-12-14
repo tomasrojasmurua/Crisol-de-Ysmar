@@ -3,7 +3,7 @@ import type { MatchState, Wizard } from '../match/state';
 import type { Vec2 } from '../math/vec2';
 import type { ChainLink, GameRules } from '../rules';
 import { SPELL_FORM_BY_ELEMENT, type Weave } from '../weaving/weave';
-import type { SpellId } from './catalog';
+import { SPELL_WEAVES, type SpellId } from './catalog';
 import { dismantleInArea } from './clash';
 import {
   castComet,
@@ -444,6 +444,9 @@ export function castSpell(
   if (!fromEcho) restAfterChain(state, caster, spell, weave, rules);
 }
 
+/** Hechizos que no le hacen daño ni le ponen estados a un rival, aunque rompan el Velo. */
+const HARMLESS: ReadonlySet<SpellId> = new Set(['fertilize', 'healingRain', 'swap']);
+
 /**
  * Un remate de seguidilla que no ataca (moverse, curarse, protegerse) no tiene a quién pegarle:
  * su premio es que sus elementos descansen antes (`restBonus`), al instante.
@@ -456,7 +459,7 @@ function restAfterChain(
   rules: GameRules,
 ): void {
   const chain = caster.chain;
-  if (!chain || chain.tick !== state.tick || !QUIET.has(spell)) return;
+  if (!chain || chain.tick !== state.tick || !(QUIET.has(spell) || HARMLESS.has(spell))) return;
   const cut = 1 - (rules.chains.restBonus[chain.level - 1] ?? 0);
   for (const element of new Set(weave)) {
     caster.fatigue[element] = Math.round(caster.fatigue[element] * cut);
@@ -483,9 +486,15 @@ function armChain(
   rules: GameRules,
 ): void {
   const before = caster.lastRelease;
-  caster.lastRelease = { spell, tick: state.tick };
+  // Lo que le falta descansar a lo que acaba de tejer: una seguidilla que repite elemento tiene
+  // ese tiempo más para rematarse.
+  const rest = Math.max(0, ...weave.map((e) => caster.fatigue[e]));
+  caster.lastRelease = { spell, tick: state.tick, rest };
   caster.chain = null;
-  if (!before || state.tick - before.tick > rules.chains.windowTicks) return;
+  if (!before) return;
+  const repeats = weave.some((e) => SPELL_WEAVES[before.spell].includes(e));
+  const window = rules.chains.windowTicks + (repeats ? before.rest : 0);
+  if (state.tick - before.tick > window) return;
   let best: ChainLink | null = null;
   for (const link of rules.chains.links[before.spell] ?? []) {
     if (link.to !== spell && link.to !== weave[0]) continue;
