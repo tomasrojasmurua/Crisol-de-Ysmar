@@ -51,8 +51,6 @@ const DETECTABLE = COMBOS.filter((c) => !c.reaction && !COMBO_UNDETECTABLE.has(c
 const MAX_STEPS = Math.max(...DETECTABLE.map((c) => c.steps.length));
 const MAX_GAP = Math.round(COMBO_TIMING.maxGap * TICK_RATE);
 const FINISH_WINDOW = Math.round(COMBO_TIMING.finishWindow * TICK_RATE);
-/** Un golpe así de grande entre pasos es el de la Venganza (45). */
-const BIG_HIT = 40;
 /** Cuánto antes del primer paso cuentan los ataques que recibiste (ver `twoAttackers`). */
 const ATTACK_LEAD = 3 * TICK_RATE;
 
@@ -82,8 +80,6 @@ export class ComboDetector {
    * es una repetición (el segundo meteoro del Eco ardiente) y no cuenta como paso.
    */
   private woven = new Set<EntityId>();
-  /** Cuándo hizo cada mago de tu equipo su último golpe grande (ver `priorBigHit`). */
-  private bigHits = new Map<EntityId, number>();
   /** Quién te atacó y cuándo por última vez (con daño o sin él). */
   private attackedBy = new Map<EntityId, number>();
   private readonly sequences: readonly Combo[];
@@ -104,7 +100,6 @@ export class ComboDetector {
     this.pending = [];
     this.before.clear();
     this.woven.clear();
-    this.bigHits.clear();
     this.attackedBy.clear();
   }
 
@@ -134,12 +129,6 @@ export class ComboDetector {
           const matched = this.matchSteps(combo);
           if (!matched) continue;
           const detect = COMBO_DETECT[combo.id] ?? {};
-          if (
-            detect.check === 'priorBigHit' &&
-            (this.bigHits.get(event.wizardId) ?? -1) < matched.firstTick
-          ) {
-            continue;
-          }
           if (detect.check === 'twoAttackers' && !this.underTwoAttackers(matched.firstTick)) {
             continue;
           }
@@ -167,9 +156,6 @@ export class ComboDetector {
         if (targetTeam === undefined) continue;
         if (event.targetId === this.playerId && sourceTeam !== undefined && sourceTeam !== myTeam) {
           this.attackedBy.set(event.sourceId, tick);
-        }
-        if (sourceTeam === myTeam && targetTeam !== myTeam && event.amount >= BIG_HIT) {
-          this.bigHits.set(event.sourceId, tick);
         }
         for (const pending of [...this.pending]) {
           if (this.hitFinishes(pending, event, targetTeam === myTeam, state)) {

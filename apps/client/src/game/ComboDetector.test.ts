@@ -91,9 +91,7 @@ const NEEDS_RIVAL = new Set([
   'orbe-y-cadena',
   'tormenta-de-vuelta',
   'escudo-y-hoguera',
-  'venganza-y-regreso',
   'escudo-compartido',
-  'jaula-y-respiro',
   'aliado-bomba',
   // Piden que dos rivales te estén atacando o tener a uno encerrado.
   'coraza-y-mil-pasos',
@@ -106,6 +104,7 @@ const NEEDS_RIVAL = new Set([
   'doble-y-respiro',
   // Piden elegir dónde cae el hechizo de suelo.
   'cambio-de-cielo',
+  // Pide que el rival esté entre tú y la planta.
   'plato-servido',
 ]);
 
@@ -121,10 +120,9 @@ describe('ComboDetector en la simulación', () => {
 
   it.each(simple.map((c) => [c.id, c] as const))('%s sale contra un rival quieto', (_, combo) => {
     const spells = combo.steps.map((s) => ('spell' in s ? s.spell : 'spark'));
-    // Prueba distancias y esperas entre pasos (algunos piden que un elemento descanse).
-    const tries = [3, 6, 9, 12].flatMap((d) =>
-      [8, 15, 25, 40, 60, 95, 140, 185].map((gap) => [d, gap]),
-    );
+    // Prueba distancias y esperas entre pasos: ninguno repite elementos, así que el segundo
+    // sale enseguida (algunos esperan a que el primero llegue o caiga).
+    const tries = [3, 6, 9, 12].flatMap((d) => [8, 15, 25, 40, 60].map((gap) => [d, gap]));
     const works = tries.some(([distance = 6, gap = 25]) =>
       play(
         distance,
@@ -236,14 +234,6 @@ describe('ComboDetector en la simulación', () => {
     ]);
     expect(found).not.toContain('sueno-y-lanza');
   });
-
-  it('el meteoro repetido del Eco ardiente no corta Doble cielo ni lo cuenta dos veces', () => {
-    const found = play(6, [
-      [1, 'burningEcho'],
-      [96, 'meteor'],
-    ]);
-    expect(found.filter((id) => id === 'doble-cielo')).toHaveLength(1);
-  });
 });
 
 /** Un mago en la escena: su equipo, dónde parte y, si se quiere, con menos vida. */
@@ -259,8 +249,16 @@ interface Spawn {
  */
 type Plan = Record<number, Record<number, readonly [SpellId, number, number?]>>;
 
-/** Escena con varios magos que actúan: tú eres el 1. Devuelve los combos que te salieron. */
-function scene(spawns: readonly Spawn[], plan: Plan, ticks = 300): string[] {
+/**
+ * Escena con varios magos que actúan: tú eres el 1. Devuelve los combos que te salieron. `walk`
+ * mueve a alguien antes de un paso (lo que haría caminando).
+ */
+function scene(
+  spawns: readonly Spawn[],
+  plan: Plan,
+  ticks = 300,
+  walk?: (tick: number, state: MatchState) => void,
+): string[] {
   const state = createMatch(
     {
       seed: 7,
@@ -276,6 +274,7 @@ function scene(spawns: readonly Spawn[], plan: Plan, ticks = 300): string[] {
   const detector = new ComboDetector(1);
   const found: string[] = [];
   for (let tick = 0; tick < ticks; tick++) {
+    walk?.(tick, state);
     const intents = new Map<number, Intent[]>();
     for (const [id, byTick] of Object.entries(plan)) {
       const action = byTick[tick];
@@ -327,33 +326,12 @@ describe('ComboDetector: combos que piden algo del rival o de un aliado', () => 
     expect(found).toContain('tormenta-de-vuelta');
   });
 
-  it('Escudo y hoguera: el Pararrayos te da escudo y entras ardiendo', () => {
+  it('Escudo y plaga: el Pararrayos te da escudo y le pegas la Plaga', () => {
     const found = scene([me, { team: 1, x: 0, z: 2 }], {
-      1: { 0: ['humanRod', 2], 110: ['immolation', 2] },
+      1: { 0: ['humanRod', 2], 35: ['plague', 2] },
       2: { 20: ['spark', 1] },
     });
     expect(found).toContain('escudo-y-hoguera');
-  });
-
-  it('Venganza y regreso: bajas de 20%, él recibe 45 y vuelves atrás', () => {
-    const found = scene(
-      [
-        { ...me, hp: 40 },
-        { team: 1, x: 0, z: 6 },
-      ],
-      {
-        1: { 0: ['vengeance', 2], 140: ['rewind', 2] },
-        2: { 70: ['spark', 1] },
-      },
-    );
-    expect(found).toContain('venganza-y-regreso');
-  });
-
-  it('sin los 45 de la Venganza, el Retroceso solo no es combo', () => {
-    const found = scene([me, { team: 1, x: 0, z: 6 }], {
-      1: { 0: ['vengeance', 2], 110: ['rewind', 2] },
-    });
-    expect(found).not.toContain('venganza-y-regreso');
   });
 
   it('Escudo compartido: te pegan y la burbuja de tu aliado injertado absorbe su parte', () => {
@@ -387,20 +365,19 @@ describe('ComboDetector: combos que piden algo del rival o de un aliado', () => 
     expect(found).toContain('cambio-de-cielo');
   });
 
-  it('Plato servido: dejas la planta a tu lado y él queda junto a su boca', () => {
+  it('Plato servido: la Pista de hielo lo hace deslizarse hasta la boca de la planta', () => {
+    // La planta queda 3 m hacia tu aliado (3); después te alejas hasta que la pista (12 m)
+    // termine en ella, con el rival entre los dos.
     const found = scene(
-      [me, { team: 1, x: 0, z: 8 }],
-      { 1: { 0: ['carnivore', 2, 0.1], 110: ['swap', 2] } },
+      [me, { team: 1, x: -6, z: 0 }, { team: 0, x: 9, z: 0 }],
+      { 1: { 0: ['carnivore', 3], 25: ['iceTrack', 3] } },
       400,
+      (tick, state) => {
+        const self = state.wizards[0];
+        if (tick === 20 && self) self.pos = { x: -10, z: 0 };
+      },
     );
     expect(found).toContain('plato-servido');
-  });
-
-  it('Jaula y respiro: te curas mientras él sigue encerrado en las zarzas', () => {
-    const found = scene([me, { team: 1, x: 0, z: 6 }], {
-      1: { 0: ['thornRing', 2], 140: ['sap', 1] },
-    });
-    expect(found).toContain('jaula-y-respiro');
   });
 });
 

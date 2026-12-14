@@ -1,6 +1,5 @@
 import type { ElementId } from './elements';
 import type { Vec2 } from './math/vec2';
-import type { SpellId } from './spells/catalog';
 import type { SpellRules } from './spells/spellRules';
 
 /**
@@ -464,8 +463,6 @@ export interface GameRules {
     /** Cortocircuito armado: el primer rival cercano que teja pierde su hechizo. */
     readonly primed: { readonly ticks: number };
   };
-  /** Seguidillas del Grimorio: el remate de una pega más y su estado dura más. */
-  readonly chains: ChainRules;
   readonly interactions: {
     /** Marea apaga Brasa: ralentizar a alguien le quita la quemadura. */
     readonly tideExtinguishesBurn: boolean;
@@ -523,37 +520,6 @@ export type ComboId = 'conduction' | 'shatter' | 'kindling' | 'steam' | 'ashenCu
  * ese golpe pega `damageMultiplier` veces y aplica `applies`. Con `consume`, el estado se gasta.
  * Se revisan en orden y solo sale la primera que calce.
  */
-/**
- * Las seguidillas del Grimorio. Si un mago lanza un hechizo hasta `windowTicks` después del que
- * abre una seguidilla (más lo que le faltaba descansar si repite elemento), ese remate queda
- * armado: cada golpe suyo a un rival en los `hitTicks`
- * siguientes pega `damageBonus` más (el primero, al menos `minDamage` más) y sus estados duran
- * `statusBonus` más, según el nivel del combo (★, ★★, ★★★). El premio llega solo si el remate
- * pega.
- */
-export interface ChainRules {
-  readonly windowTicks: number;
-  readonly hitTicks: number;
-  /** Cuánto más pega el remate, por nivel (0,2 es 20% más). */
-  readonly damageBonus: readonly [number, number, number];
-  /** Lo mínimo que suma el primer golpe del remate a cada rival, por nivel (si pega algo). */
-  readonly minDamage: readonly [number, number, number];
-  /** Cuánto menos descansan los elementos de un remate que no ataca (moverse, curarse), por nivel. */
-  readonly restBonus: readonly [number, number, number];
-  /** Cuánto más duran sus estados, por nivel. */
-  readonly statusBonus: readonly [number, number, number];
-  /** Después de cada hechizo, qué lo remata. */
-  readonly links: Readonly<Partial<Record<SpellId, readonly ChainLink[]>>>;
-}
-
-/** Un remate: un hechizo justo o cualquiera que empiece con ese elemento. */
-export interface ChainLink {
-  readonly to: SpellId | ElementId;
-  readonly level: 1 | 2 | 3;
-  /** El id del combo del Grimorio, para nombrarlo en pantalla. */
-  readonly combo: string;
-}
-
 export interface ElementCombo {
   readonly id: ComboId;
   readonly element: ElementId;

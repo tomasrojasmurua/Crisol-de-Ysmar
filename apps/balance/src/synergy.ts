@@ -1,7 +1,6 @@
 import { BOT_PROFILES, COMBOS, rulesForMode, SPELL_NAMES } from '@crisol/content';
 import {
   BotController,
-  type ChainLink,
   createMatch,
   duelSetup,
   ELEMENT_IDS,
@@ -14,11 +13,10 @@ import {
 } from '@crisol/core';
 
 /**
- * Cuánto rinde cada seguidilla del Grimorio (`rules.chains`): saca fotos de duelos reales
+ * Cuánto rinde cada seguidilla del Grimorio (`COMBOS`): saca fotos de duelos reales
  * entre Maestros y, desde cada una, prueba lanzar los dos hechizos seguidos, cada uno solo y
  * ninguno. La sinergia es el daño de la seguidilla menos lo que harían los dos por separado:
- * si es cercana a 0, rematar no rinde más que lanzarlos sueltos. También cuenta en cuántas el
- * remate pegó a tiempo (y se llevó el premio). Mide daño en 6 s contra un Duelista; las
+ * si es cercana a 0, rematar no rinde más que lanzarlos sueltos. Mide daño en 6 s contra un Duelista; las
  * seguidillas de control o de escape valen por otra cosa.
  * Uso: pnpm sinergias [duelos] [semilla inicial]
  */
@@ -71,11 +69,11 @@ function trial(
   first: SpellId | null,
   second: SpellId | null,
   secondAt: number,
-): { readonly dealt: number; readonly secondStart: number; readonly rewarded: boolean } {
+): { readonly dealt: number; readonly secondStart: number } {
   const state = structuredClone(snapshot);
   const me = state.wizards[0];
   const foe = state.wizards[1];
-  if (!me || !foe) return { dealt: 0, secondStart: 0, rewarded: false };
+  if (!me || !foe) return { dealt: 0, secondStart: 0 };
   for (const e of ELEMENT_IDS) me.fatigue[e] = 0;
   me.weave = [];
   const rival = new BotController(77, RULES, BOT_PROFILES.duelist);
@@ -98,7 +96,6 @@ function trial(
   const start = foe.hp;
   let wait = first ? 0 : secondAt;
   let secondStart = -1;
-  let rewarded = false;
   for (let t = 0; t < TRIAL_TICKS && state.winnerTeam === null; t++) {
     const mine: Intent[] = [{ kind: 'move', x: 0, z: 0 }];
     const woven = me.weave.length;
@@ -127,12 +124,10 @@ function trial(
       steps.unshift(step);
       wait = 0;
     } else if (step?.second && secondStart < 0) secondStart = t;
-    if (state.events.some((e) => e.type === 'finisher' && e.sourceId === me.id)) rewarded = true;
   }
   return {
     dealt: start - Math.max(0, foe.hp),
     secondStart: Math.max(0, secondStart),
-    rewarded,
   };
 }
 
@@ -141,16 +136,21 @@ interface Row {
   readonly synergy: number;
   readonly together: number;
   readonly alone: number;
-  readonly landed: number;
 }
 const rows: Row[] = [];
 let skipped = 0;
 const COMBO_NAMES = new Map(COMBOS.map((c) => [c.id, c.name]));
-for (const [from, links] of Object.entries(RULES.chains.links) as [
-  SpellId,
-  readonly ChainLink[],
-][]) {
-  for (const { to, level, combo } of links) {
+// Cada par de pasos seguidos que pone el mismo mago, en las seguidillas del Grimorio.
+const links = COMBOS.filter((c) => !c.reaction && !c.team && !c.unverified).flatMap((c) =>
+  c.steps.slice(1).map((to, i) => ({ from: c.steps[i], to, level: c.level, combo: c.id })),
+);
+for (const link of links) {
+  const { from: step, level, combo } = link;
+  if (!step || !('spell' in step)) continue;
+  const from = step.spell;
+  {
+    const to = 'spell' in link.to ? link.to.spell : 'element' in link.to ? link.to.element : null;
+    if (to === null) continue;
     // Las de "cualquiera de un elemento" no se miden (hoy no hay ninguna fuera de las reacciones).
     if ((ELEMENT_IDS as readonly string[]).includes(to)) {
       skipped++;
@@ -160,10 +160,8 @@ for (const [from, links] of Object.entries(RULES.chains.links) as [
     let synergy = 0;
     let together = 0;
     let alone = 0;
-    let landed = 0;
     for (const snapshot of snapshots) {
       const both = trial(snapshot, from, finisher, 0);
-      if (both.rewarded) landed++;
       const none = trial(snapshot, null, null, 0).dealt;
       const a = trial(snapshot, from, null, 0).dealt;
       const b = trial(snapshot, null, finisher, both.secondStart).dealt;
@@ -177,19 +175,16 @@ for (const [from, links] of Object.entries(RULES.chains.links) as [
       synergy: synergy / n,
       together: together / n,
       alone: alone / n,
-      landed: landed / n,
     });
   }
 }
 
 rows.sort((a, b) => b.synergy - a.synergy);
 console.log(`Sinergia de ${rows.length} seguidillas en ${snapshots.length} fotos de duelo`);
-console.log(
-  '(daño extra de lanzarlas seguidas frente a sueltas; seguidas y remate solo, en vida; en cuántas el remate pegó con premio)',
-);
+console.log('(daño extra de lanzarlas seguidas frente a sueltas; seguidas y remate solo, en vida)');
 for (const row of rows) {
   console.log(
-    `  ${row.name.padEnd(62)} ${row.synergy.toFixed(1).padStart(6)}   seguidas ${row.together.toFixed(1).padStart(5)}   remate solo ${row.alone.toFixed(1).padStart(5)}   pega ${Math.round(row.landed * 100)}%`.padStart(
+    `  ${row.name.padEnd(62)} ${row.synergy.toFixed(1).padStart(6)}   seguidas ${row.together.toFixed(1).padStart(5)}   remate solo ${row.alone.toFixed(1).padStart(5)}`.padStart(
       3,
     ),
   );

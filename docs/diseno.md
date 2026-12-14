@@ -132,11 +132,14 @@ es lo vigente.
     pasos que hiciste**, para repetirlos (y Probar frente al muñeco). Sin pistas: el libro te dice
     lo que hiciste, no te lo esconde. Con el segundo acierto se celebra con su nombre y recién ahí
     se puede llevar en tu tríada.
-  - **El premio de las seguidillas, en el libro:** cada página de seguidilla (y su huella) dice
-    su premio con los números de `CHAIN_RULES` (`chainRewardText`): cuánto más pega el remate a
-    tiempo, el mínimo que suma, cuánto más duran sus estados y cuánto menos descansa un remate que
-    no ataca. La lista de Seguidillas lo resume en una línea. Las reacciones, las de equipo y las
-    sin confirmar no lo muestran porque no tienen ese premio.
+  - **Qué es una seguidilla:** dos hechizos seguidos que se ayudan, donde el segundo no repite
+    ningún elemento del primero. Mientras descansan los elementos del primero, rematas con los que
+    te quedan, sin esperar. Las reacciones (por estado) y las de equipo quedan aparte. Lo exige
+    una prueba (`combos.test.ts`); en las de 3 pasos, cada paso respecto del anterior.
+  - **Sin premio por encadenar:** una seguidilla no da daño extra ni estados más largos por
+    hacerla a tiempo (hubo un premio así y se sacó). Lo que gana es el efecto de los hechizos:
+    el dormido no ve el aviso, el congelado no esquiva, el golpe que despierta pega 50% más. Así
+    ninguna combinación queda en desventaja por no estar en el catálogo.
   - **La partida te devuelve al libro** (`game/matchLesson.ts`): si el maestro no tiene consejo,
     el resultado trae una sola lección, primera en "Para tu Grimorio" (reemplaza a "Te derribó"). En orden: **lo que más te
     dolió** (un hechizo rival con más de un tercio del daño que recibiste; abre su página con
@@ -332,13 +335,16 @@ Sirve para ver los que rinden muy por encima o por debajo de lo que descansan. L
 escape y engaño (Velo, Señuelo, Ceguera, Ataúd helado) salen bajos porque la IA no sabe sacarles
 todo: para esos manda el informe de uso real.
 
-| Linaje   | Hechizos                                                          | Combo que enseña   |
-| -------- | ----------------------------------------------------------------- | ------------------ |
-| Brasa    | Bola ígnea, Obsidiana, Cometa, Lluvia de fuego                    | Blanco quieto      |
-| Tormenta | Rayo en cadena, Ventisca, Pararrayos, Tempestad                   | Tormenta eléctrica |
-| Marea    | Géiser, Pararrayos, Era de hielo, Ahogo                           | Quiebre            |
-| Raíz     | Estampida de espinas, Liana, Guardián de musgo, Catapulta de raíz | Liana y guardián   |
-| Umbra    | Drenaje, Ceguera, Velo, Señuelo                                   | Hilo a ciegas      |
+| Linaje   | Hechizos                                                          | Combo que enseña |
+| -------- | ----------------------------------------------------------------- | ---------------- |
+| Brasa    | Bola ígnea, Obsidiana, Cometa, Lluvia de fuego                    | Coraza encima    |
+| Tormenta | Rayo en cadena, Ventisca, Pararrayos, Tempestad                   | Poste mojado     |
+| Marea    | Géiser, Pararrayos, Era de hielo, Ahogo                           | Quiebre          |
+| Raíz     | Estampida de espinas, Liana, Guardián de musgo, Catapulta de raíz | Amarre           |
+| Umbra    | Drenaje, Ceguera, Velo, Señuelo                                   | Hilo tenso       |
+
+El combo de linaje se arma con los 4 hechizos del linaje y los cinco básicos: como los 4 llevan
+el elemento del linaje, el remate sale de un básico de otro elemento para no repetir.
 
 ## Historia
 

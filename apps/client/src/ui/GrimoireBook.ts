@@ -3,7 +3,6 @@ import {
   COMBOS,
   type Combo,
   type ComboStep,
-  chainRewardText,
   ELEMENT_GUIDES,
   ELEMENTS,
   ESCAPE_TEXT,
@@ -606,8 +605,6 @@ export class GrimoireBook {
       steps,
       el('p', 'grimoire-entry-text', combo.detail),
     );
-    const reward = chainRewardText(combo);
-    if (reward) entry.append(el('p', 'grimoire-entry-facts', reward));
     if (combo.team)
       entry.append(el('p', 'grimoire-entry-facts', 'En equipo: un paso lo pone un aliado'));
     // En equipo no se puede probar: frente al muñeco no hay compañero.
@@ -682,8 +679,6 @@ export class GrimoireBook {
         `Esto hiciste en partida. ${again} y el libro le pone nombre: ahí la puedes llevar en tu tríada.`,
       ),
     );
-    const reward = chainRewardText(combo);
-    if (reward) entry.append(el('p', 'grimoire-entry-facts', reward));
     if (combo.team) {
       entry.append(el('p', 'grimoire-entry-facts', 'En equipo: un paso lo pone un aliado'));
     } else if (this.canTry) {
@@ -1575,7 +1570,7 @@ export class GrimoireBook {
       'Seguidillas',
       [...unlocked].sort((a, b) => a.level - b.level),
       chains.length - unlocked.length,
-      'Remátalas a tiempo y el remate pega más: más cuantas más estrellas',
+      'Dos hechizos que se ayudan: el segundo no repite elementos del primero',
     );
 
     const own = this.group('Mis combos');

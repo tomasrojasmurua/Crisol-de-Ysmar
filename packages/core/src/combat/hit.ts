@@ -49,26 +49,17 @@ export function applyHit(
   const exposed = target.statuses.exposed?.power ?? 1;
   const boost = payload.boost ?? 1;
   const best = exposed > 1 && boost > 1 ? Math.max(exposed, boost) / (exposed * boost) : 1;
-  const { level: chain, first } = chainStrike(state, target, sourceId, payload, rules);
   const multiplier = (combo ? combo.damageMultiplier : 1) * best;
   const base = payload.damage * damageScale * multiplier;
   const before = target.hp;
-  dealDamage(
-    state,
-    target,
-    sourceId,
-    base + chainExtra(base, chain, first, rules),
-    payload.form,
-    payload.pierce,
-  );
+  dealDamage(state, target, sourceId, base, payload.form, payload.pierce);
   const dealt = before - target.hp;
   const caster = wizardById(state, sourceId);
   if (caster && caster.hp > 0 && caster.mods.lifesteal > 0) {
     healWizard(state, caster, dealt * caster.mods.lifesteal);
   }
-  // El remate de una seguidilla deja sus estados más tiempo.
   for (const status of payload.statuses) {
-    applyStatus(state, target, status, sourceId, rules, rules.statuses[status].ticks, chain);
+    applyStatus(state, target, status, sourceId, rules);
   }
   if (combo && target.hp > 0) react(state, target, sourceId, combo, rules);
   // Mojar la Forma de magma la enfría y la termina.
@@ -77,89 +68,6 @@ export function applyHit(
     state.events.push({ type: 'burst', spell: 'magmaForm', pos: target.pos, radius: 1.2 });
   }
   return true;
-}
-
-/**
- * El nivel del remate de seguidilla que trae este golpe (ver `GameRules.chains`), o 0: es el
- * hechizo que quedó armado, a tiempo y contra un rival. La primera vez que pega a cada rival,
- * lo avisa.
- */
-function chainStrike(
-  state: MatchState,
-  target: Wizard,
-  sourceId: number,
-  payload: SpellPayload,
-  rules: GameRules,
-): { readonly level: 0 | 1 | 2 | 3; readonly first: boolean } {
-  const none = { level: 0, first: false } as const;
-  const caster = wizardById(state, sourceId);
-  const chain = caster?.chain;
-  if (!caster || !chain || chain.spell !== payload.spell) return none;
-  if (caster.team === target.team) return none;
-  if (state.tick - chain.tick > rules.chains.hitTicks) return none;
-  if (chain.struck.includes(target.id)) return { level: chain.level, first: false };
-  chain.struck.push(target.id);
-  state.events.push({
-    type: 'finisher',
-    combo: chain.combo,
-    level: chain.level,
-    targetId: target.id,
-    sourceId,
-  });
-  return { level: chain.level, first: true };
-}
-
-/**
- * El nivel del remate que acaba de lanzar `source` en este mismo paso, si es un rival de
- * `target` (los hechizos que ponen su estado al salir, sin golpe). Lo avisa una vez por rival.
- */
-function castChainLevel(
-  state: MatchState,
-  target: Wizard,
-  source: Wizard | undefined,
-  rules: GameRules,
-): 0 | 1 | 2 | 3 {
-  const chain = source?.chain;
-  if (!source || !chain || chain.tick !== state.tick || source.team === target.team) return 0;
-  if (state.tick - chain.tick > rules.chains.hitTicks) return 0;
-  if (!chain.struck.includes(target.id)) {
-    chain.struck.push(target.id);
-    state.events.push({
-      type: 'finisher',
-      combo: chain.combo,
-      level: chain.level,
-      targetId: target.id,
-      sourceId: source.id,
-    });
-  }
-  return chain.level;
-}
-
-/**
- * El daño de un golpe que no pasa por `applyHit` (el hilo del Drenaje), con el premio si es el
- * remate armado de una seguidilla.
- */
-export function withChainBonus(
-  state: MatchState,
-  target: Wizard,
-  sourceId: number,
-  payload: SpellPayload,
-  damage: number,
-  rules: GameRules,
-): number {
-  const { level, first } = chainStrike(state, target, sourceId, payload, rules);
-  return damage + chainExtra(damage, level, first, rules);
-}
-
-/**
- * El daño extra de un remate: `damageBonus` del golpe y, en el primero a cada rival, al menos
- * `minDamage` (así también rinde un remate que pega poco). Un golpe sin daño (dormir, atar)
- * no suma: su premio es que el estado dure más.
- */
-function chainExtra(base: number, level: 0 | 1 | 2 | 3, first: boolean, rules: GameRules): number {
-  if (level === 0 || base <= 0) return 0;
-  const extra = base * (rules.chains.damageBonus[level - 1] ?? 0);
-  return first ? Math.max(extra, rules.chains.minDamage[level - 1] ?? 0) : extra;
 }
 
 /**
@@ -281,8 +189,6 @@ export function applyStatus(
   sourceId: number,
   rules: GameRules,
   ticks: number = rules.statuses[status].ticks,
-  /** El nivel del remate de seguidilla que lo pone (lo sabe `applyHit`); 0 si no es uno. */
-  chain: 0 | 1 | 2 | 3 = 0,
 ): void {
   // Dentro del Ataúd helado o detenido en el tiempo no entra ningún estado; con la Purificación
   // o los Mil pasos no entra ninguno dañino.
@@ -321,14 +227,7 @@ export function applyStatus(
     HARMFUL_STATUSES.includes(status) &&
     !DISARMING.includes(status);
   if (cursed) delete target.statuses.hexed;
-  // El remate de una seguidilla deja sus estados dañinos más tiempo: el que pega (`chain`) o el
-  // que lo pone al lanzarse, en el mismo paso (la Pesadilla).
-  const level = HARMFUL_STATUSES.includes(status)
-    ? chain || castChainLevel(state, target, source, rules)
-    : 0;
-  const longer = level ? 1 + (rules.chains.statusBonus[level - 1] ?? 0) : 1;
-  const duration =
-    (source ? source.mods.statusDuration[status] : 1) * hunger * (cursed ? 2 : 1) * longer;
+  const duration = (source ? source.mods.statusDuration[status] : 1) * hunger * (cursed ? 2 : 1);
   target.statuses[status] = {
     ticks: Math.max(1, Math.round(ticks * duration)),
     sourceId,

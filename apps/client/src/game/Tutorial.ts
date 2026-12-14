@@ -853,8 +853,8 @@ export class Tutorial {
   }
 
   /**
-   * En un combo, si el segundo hechizo usa un elemento que todavía descansa, la guía lo dice: hay
-   * que esperar que vuelva y lanzarlo apenas vuelva, antes de que se pase lo que hizo el primero.
+   * En un combo, si el segundo hechizo usa un elemento que todavía descansa (por ejemplo, porque
+   * lanzaste otra cosa entremedio), la guía lo dice.
    */
   private warnResting(fatigue: Readonly<Record<ElementId, number>> | undefined): void {
     if (!fatigue || !this.step?.combo || this.comboStage === 0) return;
@@ -933,7 +933,8 @@ export class Tutorial {
         e.type === 'release' && e.wizardId === this.playerId,
     );
     this.followCombo(mine.map((e) => e.spell));
-    this.warnResting(me?.fatigue);
+    // Mientras teje el segundo paso, su propio elemento ya cuenta como cansado: no es aviso.
+    this.warnResting(me?.channel ? undefined : me?.fatigue);
     const sent = intents.find((i): i is Extract<Intent, { kind: 'cast' }> => i.kind === 'cast');
     if (sent) this.lastCast = sent;
     const cast = this.lastCast;

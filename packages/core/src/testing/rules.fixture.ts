@@ -375,16 +375,6 @@ export const TEST_RULES: GameRules = {
     primed: { ticks: 30 },
     harvesting: { ticks: 450, radius: 10, minHit: 15, maxStacks: 3 },
   },
-  // Sin seguidillas: las pruebas que las usan ponen las suyas.
-  chains: {
-    windowTicks: 120,
-    hitTicks: 90,
-    damageBonus: [0.2, 0.3, 0.45],
-    minDamage: [4, 6, 9],
-    restBonus: [0.3, 0.4, 0.5],
-    statusBonus: [0.25, 0.35, 0.5],
-    links: {},
-  },
   interactions: {
     tideExtinguishesBurn: true,
     clash: { margin: 0.5, lookaheadTicks: 6 },
