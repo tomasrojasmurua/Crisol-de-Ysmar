@@ -196,10 +196,12 @@ function updateWizard(state: MatchState, wizard: Wizard, rules: GameRules): void
   recordPast(state, wizard, rules);
   if (wizard.held && --wizard.held.ticksLeft <= 0) wizard.held = null;
 
-  // Por los aires o congelado, no se teje ni se salta.
+  // Por los aires o congelado, no se teje ni se salta; y un control duro arranca las Raíces
+  // profundas.
   if (!canAct(wizard)) {
     wizard.channel = null;
     wizard.leap = null;
+    delete wizard.statuses.deepRooted;
     return;
   }
 

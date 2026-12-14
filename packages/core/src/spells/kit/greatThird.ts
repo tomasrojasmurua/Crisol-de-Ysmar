@@ -1,4 +1,5 @@
 import { applyStatus } from '../../combat/hit';
+import { MARKS } from '../../combat/statuses';
 import { placeInArena } from '../../match/obstacles';
 import type { GrownTree } from '../../match/state';
 import { add, clampToCircle, distance, scale } from '../../math/vec2';
@@ -142,13 +143,26 @@ export function castCrimsonMist(ctx: CastContext): void {
   applyStatus(state, caster, 'leeching', caster.id, rules, rules.spells.crimsonMist.durationTicks);
 }
 
-/** Lluvia que borra: te quita marcas y rastros, y desapareces del minimapa rival. */
+/**
+ * Lluvia que borra: te quita todas las marcas y rastros, desapareces del minimapa rival y por un
+ * rato no te pueden volver a marcar.
+ */
 export function castErasingRain(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
-  delete caster.statuses.tracked;
-  // Las marcas que otros te pusieron (Pira, Ahogo) se lavan.
+  for (const id of MARKS) delete caster.statuses[id];
+  // La Venganza y el Juramento que otros tienen contra ti se cortan.
+  for (const other of state.wizards) {
+    for (const id of ['vengeful', 'oath'] as const) {
+      if (other.statuses[id]?.targetId === caster.id) delete other.statuses[id];
+    }
+  }
+  // Las marcas que otros te pusieron (Pira, Ahogo, Rayo de enlace) se lavan.
   state.spells = state.spells.filter(
-    (s) => !((s.kind === 'pyre' || s.kind === 'drown') && s.targetId === caster.id),
+    (s) =>
+      !(
+        ((s.kind === 'pyre' || s.kind === 'drown') && s.targetId === caster.id) ||
+        (s.kind === 'bond' && (s.aId === caster.id || s.bId === caster.id))
+      ),
   );
   applyStatus(state, caster, 'unseen', caster.id, rules);
   state.events.push({ type: 'burst', spell: 'erasingRain', pos: caster.pos, radius: 1.5 });

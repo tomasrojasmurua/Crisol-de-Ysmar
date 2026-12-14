@@ -547,6 +547,7 @@ const STATUS_MARKS: readonly {
   { status: 'robbed', color: '#3a1f55', height: 1.6, size: 0.8, spin: 2 },
   { status: 'scalded', color: '#ffd0b0', height: 1.0, size: 1.0, spin: 2 },
   { status: 'grafted', color: '#6fe8a0', height: 0.9, size: 0.95, spin: 1 },
+  { status: 'tapped', color: '#3fa86a', height: 0.9, size: 0.85, spin: -1 },
   { status: 'forged', color: '#ffb347', height: 1.3, size: 0.5, spin: 3 },
   { status: 'overcharged', color: '#e9f6ff', height: 1.3, size: 0.55, spin: -4 },
   { status: 'echoing', color: '#ff7a3a', height: 1.4, size: 0.6, spin: 2.5 },

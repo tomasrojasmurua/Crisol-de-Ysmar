@@ -52,6 +52,11 @@ export function updateZone(state: MatchState, zone: Zone, rules: GameRules): boo
       case 'moss':
         if (ally) applyStatus(state, wizard, 'unseen', zone.ownerId, rules, 6);
         break;
+      case 'mist':
+        // El Vaho frena a los rivales y apaga las quemaduras de tu equipo.
+        if (ally) delete wizard.statuses.burn;
+        else applyStatus(state, wizard, 'sluggish', zone.ownerId, rules);
+        break;
       default:
         if (!ally) applyStatus(state, wizard, ZONE_STATUS[zone.effect], zone.ownerId, rules);
     }

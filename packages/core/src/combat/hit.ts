@@ -1,7 +1,7 @@
 import { wizardById } from '../match/queries';
 import type { GameEvent, MatchState, SpellPayload, Wizard } from '../match/state';
 import type { ElementCombo, GameRules, StatusId } from '../rules';
-import { HARD_CONTROL, HARMFUL_STATUSES, immuneTo } from './statuses';
+import { HARD_CONTROL, HARMFUL_STATUSES, immuneTo, MARKS } from './statuses';
 
 type HitForm = Extract<GameEvent, { type: 'hit' }>['form'];
 
@@ -17,6 +17,17 @@ export function applyHit(
   if (target.hp <= 0) return;
   if (target.statuses.stasis || target.statuses.halted) {
     state.events.push({ type: 'attacked', targetId: target.id, sourceId });
+    return;
+  }
+  // Espejo de agua: el hechizo rival que te toca vuelve a quien lo lanzó (los proyectiles ya
+  // vuelven al tocarte). Un golpe devuelto no rebota otra vez.
+  const thrower = target.statuses.mirroring ? wizardById(state, sourceId) : undefined;
+  if (thrower && thrower.team !== target.team && thrower.hp > 0) {
+    state.events.push({ type: 'attacked', targetId: target.id, sourceId });
+    state.events.push({ type: 'zap', from: target.pos, to: thrower.pos });
+    if (!thrower.statuses.mirroring) {
+      applyHit(state, thrower, target.id, payload, rules, damageScale);
+    }
     return;
   }
   const combo = comboFor(target, payload, rules);
@@ -108,8 +119,13 @@ export function dealDamage(
   }
   // Recibir daño rompe el Velo, aunque lo ataje la coraza, y despierta de la Pesadilla.
   delete target.statuses.veiled;
-  // Despierta en este paso: el sueño se acaba al avanzar los estados y deja el respiro.
-  if (target.statuses.asleep) target.statuses.asleep.ticks = 1;
+  // Despierta en este paso: el sueño se acaba al avanzar los estados y deja el respiro. El golpe
+  // que lo despierta pega más; con Ácido encima, vale solo el mayor de los dos (regla 9).
+  if (s.asleep && s.asleep.ticks > 1) {
+    const exposed = s.exposed?.power ?? 1;
+    amount *= Math.max(exposed, s.asleep.power ?? 1) / exposed;
+  }
+  if (s.asleep) s.asleep.ticks = 1;
   if (target.shield > 0 && !pierce) {
     const absorbed = Math.min(target.shield, amount);
     target.shield -= absorbed;
@@ -157,6 +173,10 @@ export function applyStatus(
   if (immuneTo(target, status)) {
     return;
   }
+  // Tras la Lluvia que borra, no te pueden volver a marcar.
+  if (target.statuses.unseen && MARKS.includes(status) && sourceId !== target.id) {
+    return;
+  }
   // Recién salido de un control duro, no entra otro (regla 5).
   if (target.statuses.steadfast && HARD_CONTROL.includes(status)) {
     return;
@@ -175,6 +195,8 @@ export function applyStatus(
     ...(status === 'grafted' ? { power: rules.statuses.grafted.share } : {}),
     ...(status === 'overcharged' ? { power: rules.statuses.overcharged.charges } : {}),
     ...(status === 'burn' ? { power: rules.statuses.burn.healMultiplier } : {}),
+    ...(status === 'asleep' ? { power: rules.statuses.asleep.wakeMultiplier } : {}),
+    ...(status === 'linked' ? { power: rules.statuses.linked.selfShare } : {}),
   };
 }
 
@@ -203,13 +225,20 @@ function shareWithLink(state: MatchState, sourceId: number, dealt: number): void
     }
   }
   if (best) healWizard(state, best, dealt);
+  else healWizard(state, source, dealt * (source.statuses.linked.power ?? 0));
 }
 
 /**
  * Cura a un mago hasta su máximo. Con la Podredumbre, la curación le hace daño en su lugar.
  * Toda curación pasa por aquí.
  */
-export function healWizard(state: MatchState, wizard: Wizard, amount: number): void {
+export function healWizard(
+  state: MatchState,
+  wizard: Wizard,
+  amount: number,
+  /** Una cura que ya viene de un Injerto: no se vuelve a pasar. */
+  tapped = false,
+): void {
   if (amount <= 0 || wizard.hp <= 0) return;
   const rot = wizard.statuses.rotting;
   if (rot) {
@@ -218,7 +247,12 @@ export function healWizard(state: MatchState, wizard: Wizard, amount: number): v
   }
   // Quien arde se cura menos (regla 8): la respuesta básica de Brasa a la curación.
   const burning = wizard.statuses.burn?.power;
+  const before = wizard.hp;
   wizard.hp = Math.min(wizard.maxHp, wizard.hp + amount * (burning ?? 1));
+  // Con el Injerto de un rival encima, lo que te curas lo cura también a él.
+  const tap = wizard.statuses.tapped;
+  const tapper = tap && !tapped ? wizardById(state, tap.sourceId) : undefined;
+  if (tapper) healWizard(state, tapper, wizard.hp - before, true);
 }
 
 /** Juramento: quien juró y su marcado no se pueden hacer daño. */

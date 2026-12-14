@@ -141,13 +141,22 @@ export function castEmberSeed(ctx: CastContext): void {
   state.events.push({ type: 'burst', spell: 'emberSeed', pos: target.pos, radius: 1 });
 }
 
-/** Injerto: te unes a un aliado; el daño que reciba cualquiera se reparte entre los dos. */
+/**
+ * Injerto: te unes a un aliado; el daño que reciba cualquiera se reparte entre los dos. Sin aliado
+ * a la vista, se lo pones al rival apuntado: lo que él se cure, te cura a ti.
+ */
 export function castGraft(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
   const spell = rules.spells.graft;
   const ally = allyInCone(ctx, spell.range, spell.coneDot);
   if (!ally) {
-    fizzle(ctx);
+    const rival = rivalInCone(ctx, spell.range, spell.coneDot);
+    if (!rival) {
+      fizzle(ctx);
+      return;
+    }
+    applyStatus(state, rival, 'tapped', caster.id, rules);
+    state.events.push({ type: 'zap', from: caster.pos, to: rival.pos });
     return;
   }
   markStatus(state, caster, 'grafted', caster.id, rules, { targetId: ally.id });
@@ -160,7 +169,8 @@ export function castVengeance(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
   const spell = rules.spells.vengeance;
   const rival = rivalInCone(ctx, spell.range, spell.coneDot);
-  if (!rival) return;
+  // Tras la Lluvia que borra no se lo puede marcar.
+  if (!rival || rival.statuses.unseen) return;
   markStatus(state, caster, 'vengeful', caster.id, rules, { targetId: rival.id });
   state.events.push({ type: 'zap', from: caster.pos, to: rival.pos });
 }
@@ -202,7 +212,7 @@ export function castOath(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
   const spell = rules.spells.oath;
   const rival = rivalInCone(ctx, spell.range, spell.coneDot);
-  if (!rival) return;
+  if (!rival || rival.statuses.unseen) return;
   markStatus(state, caster, 'oath', caster.id, rules, { targetId: rival.id });
   markStatus(state, rival, 'oath', caster.id, rules, { targetId: caster.id });
   state.events.push({ type: 'zap', from: caster.pos, to: rival.pos });
@@ -419,9 +429,9 @@ export function castLinkBolt(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
   const spell = rules.spells.linkBolt;
   const first = rivalInCone(ctx, spell.range, spell.coneDot);
-  if (!first) return;
+  if (!first || first.statuses.unseen) return;
   const second = state.wizards
-    .filter((w) => w.team !== caster.team && w.id !== first.id && isAlive(w))
+    .filter((w) => w.team !== caster.team && w.id !== first.id && isAlive(w) && !w.statuses.unseen)
     .sort((a, b) => distance(a.pos, first.pos) - distance(b.pos, first.pos))[0];
   const other = second ?? caster;
   state.spells.push({

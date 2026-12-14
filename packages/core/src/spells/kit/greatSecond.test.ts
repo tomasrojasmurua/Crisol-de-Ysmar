@@ -239,7 +239,7 @@ describe('Grandes hechizos: refuerzo', () => {
     expect(self.statuses.burn).toBeUndefined();
   });
 
-  it('la Marea de almas te cura por cada mago que cruza', () => {
+  it('la Marea de almas daña a los rivales que cruza y te cura por cada uno', () => {
     const state = scene([
       { x: 0, z: 4 },
       { x: 0.5, z: 7 },
@@ -247,7 +247,8 @@ describe('Grandes hechizos: refuerzo', () => {
     wizard(state, 1).hp = 50;
     run(state, CHANNEL + 40, cast(['umbra', 'marea', 'tormenta']));
     expect(wizard(state, 1).hp).toBe(50 + spells.soulTide.heal * 2);
-    expect(wizard(state, 2).hp).toBe(wizard(state, 2).maxHp);
+    expect(wizard(state, 2).hp).toBe(wizard(state, 2).maxHp - spells.soulTide.damage);
+    expect(wizard(state, 3).hp).toBe(wizard(state, 3).maxHp - spells.soulTide.damage);
   });
 });
 

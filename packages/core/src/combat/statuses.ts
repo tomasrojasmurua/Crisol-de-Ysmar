@@ -36,6 +36,7 @@ export const HARMFUL_STATUSES: readonly StatusId[] = [
   'robbed',
   'forgetful',
   'muted',
+  'tapped',
 ];
 
 /**
@@ -56,6 +57,7 @@ export const SPRING_CLEANSES: readonly StatusId[] = [
   'plague',
   'rotting',
   'hexed',
+  'tapped',
 ];
 
 /**
@@ -64,15 +66,21 @@ export const SPRING_CLEANSES: readonly StatusId[] = [
  */
 export const HARD_CONTROL: readonly StatusId[] = ['stunned', 'asleep', 'frozen', 'halted'];
 
+/** Las marcas que un rival te pone encima: la Lluvia que borra las lava y no deja que vuelvan. */
+export const MARKS: readonly StatusId[] = ['tracked', 'ashHunger', 'oath', 'hexed'];
+
 /** Da el respiro a quien acaba de salir de un control duro. */
 export function grantRespite(wizard: Wizard, rules: GameRules): void {
   wizard.statuses.steadfast = { ticks: rules.statuses.steadfast.ticks, sourceId: wizard.id };
 }
 
-/** Lo que no le entra a una forma: el magma no se frena ni se enraíza, y las raíces no ceden. */
+/**
+ * Lo que no le entra a una forma: el magma no se frena ni se enraíza. Las Raíces profundas ya
+ * están quietas, pero un control duro sí les entra y las arranca.
+ */
 const IMMUNE: Partial<Record<StatusId, readonly StatusId[]>> = {
   magma: ['slow', 'root', 'soaked'],
-  deepRooted: ['airborne', 'root', 'slow', 'frozen', 'asleep', 'soaked', 'silenced'],
+  deepRooted: ['root', 'slow', 'soaked'],
 };
 
 export function immuneTo(wizard: Wizard, status: StatusId): boolean {

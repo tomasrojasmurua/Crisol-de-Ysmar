@@ -167,18 +167,15 @@ function sweep(state: MatchState, sweeper: Sweeper, rules: GameRules): void {
     sweeper.struck,
   );
   for (const wizard of state.wizards) {
-    if (wizard.hp <= 0 || wizard.id === sweeper.ownerId) continue;
-    // La Marea de almas cruza a todos, aliados también; lo demás solo toca rivales.
-    if (wizard.team === sweeper.team && !soulTide) continue;
+    if (wizard.hp <= 0 || wizard.team === sweeper.team) continue;
     if (sweeper.struck.includes(wizard.id) || !touches(wizard.pos, rules.wizard.radius)) continue;
     sweeper.struck.push(wizard.id);
+    if (wizard.statuses.stasis) continue;
+    // La Marea de almas te cura por cada rival que cruza.
     if (soulTide) {
       const owner = wizardById(state, sweeper.ownerId);
-      if (owner && owner.hp > 0) {
-        healWizard(state, owner, rules.spells.soulTide.heal);
-      }
+      if (owner && owner.hp > 0) healWizard(state, owner, rules.spells.soulTide.heal);
     }
-    if (wizard.statuses.stasis || soulTide) continue;
     applyHit(state, wizard, sweeper.ownerId, sweeper.payload, rules);
     if (sweeper.mode === 'tornado') {
       applyStatus(state, wizard, 'airborne', sweeper.ownerId, rules);

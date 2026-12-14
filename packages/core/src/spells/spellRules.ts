@@ -276,6 +276,8 @@ export interface SpellRules {
     readonly entryRange: number;
     readonly range: number;
     readonly coneDot: number;
+    /** Si no hay por dónde entrar o salir: cuánto avanzas igual. */
+    readonly fallbackDistance: number;
   };
   /** Umbra → Umbra → Brasa: marca rivales que arden según la vida que les falta. */
   readonly soulPyre: {
@@ -369,12 +371,22 @@ export interface SpellRules {
     readonly shield: number;
     readonly durationTicks: number;
   };
-  /** Marea → Brasa → Raíz: revives al instante a un aliado caído. */
-  readonly lifeWater: { readonly range: number; readonly hpFraction: number };
+  /** Marea → Brasa → Raíz: revives al instante a un aliado caído; si no hay, curas. */
+  readonly lifeWater: {
+    readonly range: number;
+    readonly hpFraction: number;
+    /** Sin aliado caído: cuánto cura al aliado apuntado o a ti. */
+    readonly heal: number;
+  };
   /** Marea → Marea → Raíz: una lluvia que cura y limpia a tus aliados. */
   readonly healingRain: AreaSpell & { readonly healPerSecond: number };
-  /** Marea → Umbra → Raíz: le pasas vida tuya a un aliado. */
-  readonly sacrifice: { readonly range: number; readonly amount: number };
+  /** Marea → Umbra → Raíz: le pasas vida tuya a un aliado; sin aliado, la pagas para descansar. */
+  readonly sacrifice: {
+    readonly range: number;
+    readonly amount: number;
+    /** Sin aliado: la vida que pagas para descansar todos tus elementos. */
+    readonly selfCost: number;
+  };
   /** Raíz → Raíz → Marea: flores que curan al aliado que las pisa. */
   readonly garden: {
     readonly count: number;

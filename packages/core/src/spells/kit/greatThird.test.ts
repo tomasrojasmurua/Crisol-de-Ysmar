@@ -182,18 +182,30 @@ describe('Grandes hechizos: transformaciones', () => {
     expect(self.weave).toHaveLength(0);
   });
 
-  it('con Raíces profundas no te mueven y tus hechizos llegan más lejos', () => {
+  it('con Raíces profundas no te mueven, te curas y tus hechizos llegan más lejos', () => {
     const state = scene([{ x: 0, z: 18 }]);
-    run(state, CHANNEL + 1, cast(['raiz', 'tormenta', 'raiz']));
     const self = wizard(state, 1);
-    applyStatus(state, self, 'airborne', 2, rules);
-    expect(self.statuses.airborne).toBeUndefined();
+    self.hp = 50;
+    run(state, CHANNEL + 1, cast(['raiz', 'tormenta', 'raiz']));
+    applyStatus(state, self, 'slow', 2, rules);
+    expect(self.statuses.slow).toBeUndefined();
     run(state, 10, [{ kind: 'move', x: 1, z: 0 }]);
+    expect(self.hp).toBeGreaterThan(50);
     expect(self.pos.x).toBe(0);
     // La Chispa tiene 12 m de alcance; con raíces llega a 18.
     self.fatigue = { ...rested };
     run(state, 50, cast(['brasa']));
     expect(wizard(state, 2).hp).toBeLessThan(wizard(state, 2).maxHp);
+  });
+
+  it('un aturdir arranca las Raíces profundas', () => {
+    const state = scene([{ x: 0, z: 18 }]);
+    const self = wizard(state, 1);
+    run(state, CHANNEL + 1, cast(['raiz', 'tormenta', 'raiz']));
+    expect(self.statuses.deepRooted).toBeDefined();
+    applyStatus(state, self, 'stunned', 2, rules);
+    run(state, 1);
+    expect(self.statuses.deepRooted).toBeUndefined();
   });
 
   it('la Pantera da zarpazos que roban vida', () => {
