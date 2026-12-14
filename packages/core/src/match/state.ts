@@ -77,12 +77,26 @@ export interface Wizard {
   lastWeave: Weave | null;
   /** Un hechizo ajeno guardado (Reflejo, Hurto): sale en su próximo lanzamiento. */
   held: HeldSpell | null;
+  /** El último hechizo que lanzó y cuándo: puede abrir una seguidilla del Grimorio. */
+  lastRelease: { readonly spell: SpellId; readonly tick: number } | null;
+  /** El remate de seguidilla que tiene armado (ver `GameRules.chains`). */
+  chain: ChainStrike | null;
   /** Dónde estuvo y con cuánta vida, cada medio segundo: el Retroceso vuelve atrás. */
   past: PastSample[];
   /** Los hechizos de una vez por ronda que ya usó (Renacer, Transfusión). */
   spent: SpellId[];
   /** Lo que sabe tejer, solo en la Historia; sin esto, todo está libre. */
   readonly knows?: Knowledge;
+}
+
+/** Un remate armado: los golpes de ese hechizo pegan más hasta que pase su tiempo. */
+export interface ChainStrike {
+  readonly spell: SpellId;
+  readonly level: 1 | 2 | 3;
+  readonly combo: string;
+  readonly tick: number;
+  /** A quiénes ya les pegó (se avisa una vez por rival). */
+  readonly struck: EntityId[];
 }
 
 /** Un hechizo copiado o robado que espera su turno. */
@@ -754,6 +768,14 @@ export type GameEvent =
   | {
       readonly type: 'combo';
       readonly combo: ComboId;
+      readonly targetId: EntityId;
+      readonly sourceId: EntityId;
+    }
+  /** El remate de una seguidilla del Grimorio pegó: más daño y estados más largos. */
+  | {
+      readonly type: 'finisher';
+      readonly combo: string;
+      readonly level: 1 | 2 | 3;
       readonly targetId: EntityId;
       readonly sourceId: EntityId;
     }

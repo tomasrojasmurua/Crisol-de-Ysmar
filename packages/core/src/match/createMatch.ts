@@ -62,6 +62,8 @@ export function createMatch(setup: MatchSetup, rules: GameRules): MatchState {
       damageTaken: 0,
       lastWeave: null,
       held: null,
+      lastRelease: null,
+      chain: null,
       past: [],
       spent: [],
       // Solo si lo trae: en las partidas normales el estado queda igual que siempre.

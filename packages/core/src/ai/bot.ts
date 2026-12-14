@@ -862,8 +862,9 @@ export class BotController implements Controller {
         ...(follow ? [0] : []),
         ...(chain ? [prior(this.weightOf(chain.opener))] : []),
       ],
-      // Con una seguidilla en la prueba, todas se juegan más largo: así se comparan parejo.
-      ticks: chain ? LOOKAHEAD_TICKS + CHAIN_EXTRA_TICKS : LOOKAHEAD_TICKS,
+      // Con una seguidilla o su remate en la prueba, todas se juegan más largo: el premio del
+      // remate llega tarde (un Gran hechizo tarda en caer) y así se ve, parejo para todas.
+      ticks: chain || follow ? LOOKAHEAD_TICKS + CHAIN_EXTRA_TICKS : LOOKAHEAD_TICKS,
       next: 0,
       best: null,
       bestScore: -Infinity,
@@ -941,25 +942,54 @@ export class BotController implements Controller {
     return null;
   }
 
-  /** El hechizo que sigue a lo último que lanzó según `combos`, si se puede tejer ahora. */
+  /**
+   * El hechizo que sigue a lo último que lanzó según `combos`, o el remate de una seguidilla que
+   * sabe (`chains`) mientras siga a tiempo, si se puede tejer ahora. Así remata también las que
+   * repiten elemento: espera a que descanse y la remata.
+   */
   private comboFollowUp(
     tick: number,
     available: readonly ElementId[],
     limit: number,
     ranked: readonly Plan[],
-    options: readonly Plan[],
+    options: readonly (Plan & { readonly weight: number })[],
   ): Plan | null {
     const last = this.lastCast;
-    if (!last || tick - last.tick > COMBO_WINDOW_TICKS) return null;
+    if (!last) return null;
     const key = (elements: readonly ElementId[]): string => elements.join('>');
     const tried = new Set(ranked.map((o) => key(o.elements)));
-    for (const id of this.profile.combos?.[last.spell] ?? []) {
-      const weave = SPELL_WEAVES[id];
-      if (tried.has(key(weave))) return null;
-      if (weave.length > limit || !weave.every((e) => available.includes(e))) continue;
+    const fits = (weave: readonly ElementId[]): boolean =>
+      weave.length <= limit && weave.every((e) => available.includes(e));
+    const plan = (weave: readonly ElementId[]): Plan => {
       const known = options.find((o) => key(o.elements) === key(weave));
       if (known) return { elements: [...known.elements], aimMode: known.aimMode };
       return { elements: [...weave], aimMode: weave[0] === 'brasa' ? 'lead' : 'target' };
+    };
+    if (tick - last.tick <= this.rules.chains.windowTicks) {
+      // Primero las del Grimorio (las que tienen premio), después las que sabe por su cuenta.
+      const known = this.profile.chains?.[last.spell] ?? [];
+      const rewarded = (this.rules.chains.links[last.spell] ?? [])
+        .map((link) => link.to)
+        .filter((to) => known.includes(to));
+      for (const step of [...rewarded, ...known]) {
+        let weave: readonly ElementId[] | null = null;
+        if ((ELEMENT_IDS as readonly string[]).includes(step)) {
+          const pool = options.filter((o) => o.elements[0] === step && fits(o.elements));
+          weave = pool.sort((a, b) => this.weightOf(b) - this.weightOf(a))[0]?.elements ?? null;
+        } else if (fits(SPELL_WEAVES[step as SpellId])) {
+          weave = SPELL_WEAVES[step as SpellId];
+        }
+        if (!weave) continue;
+        if (tried.has(key(weave))) return null;
+        return plan(weave);
+      }
+    }
+    if (tick - last.tick > COMBO_WINDOW_TICKS) return null;
+    for (const id of this.profile.combos?.[last.spell] ?? []) {
+      const weave = SPELL_WEAVES[id];
+      if (tried.has(key(weave))) return null;
+      if (!fits(weave)) continue;
+      return plan(weave);
     }
     return null;
   }
