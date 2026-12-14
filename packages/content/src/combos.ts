@@ -743,6 +743,32 @@ const RAW_COMBOS: readonly Combo[] = [
     detail: 'Pegas y te curas al tiro con lo que dejaste libre.',
   },
 
+  // ---------- Remates sin Brasa contra estados livianos ----------
+  {
+    id: 'alma-que-arde',
+    name: 'Alma que arde',
+    level: 2,
+    needed: 2,
+    steps: [s('fireball'), s('soulTide')],
+    detail: 'Lo dejas ardiendo y la Marea de almas te cura el doble al cruzarlo.',
+  },
+  {
+    id: 'barro',
+    name: 'Barro',
+    level: 2,
+    needed: 2,
+    steps: [s('splash'), s('rootPack')],
+    detail: 'Mojado, la Manada de raíces lo deja enraizado el doble.',
+  },
+  {
+    id: 'tormenta-de-brasas',
+    name: 'Tormenta de brasas',
+    level: 2,
+    needed: 2,
+    steps: [s('fireball'), s('tempest')],
+    detail: 'Mientras arde, cada descarga de la Tempestad pega 30% más.',
+  },
+
   // ---------- En equipo (segunda tanda) ----------
   {
     id: 'separar-a-los-enlazados',
@@ -865,6 +891,8 @@ const MORE_FORMS: Readonly<
     second: ['bubble', 'waterMirror', 'iceCoffin'],
   },
   'golpe-y-savia': { first: ['thornRush', 'fireball', 'skySpear'], second: ['spring'] },
+  'alma-que-arde': { first: ['spark'] },
+  'tormenta-de-brasas': { first: ['spark'] },
 };
 
 /** Seguidillas que pasaron a ser una forma de otra idea: id viejo → id de la idea. */
@@ -990,6 +1018,9 @@ export const COMBO_DETECT: Readonly<Record<string, ComboDetect>> = {
   'olla-lenta': { status: 'slow', window: 6 },
   'pelea-en-la-niebla': { finish: 'cast', status: 'weak' },
   'punalada-ignea': { status: 'stunned' },
+  'alma-que-arde': { status: 'burn' },
+  barro: { status: 'soaked' },
+  'tormenta-de-brasas': { status: 'burn' },
   'golpe-y-escudo': { finish: 'cast', check: 'hitBefore' },
   'golpe-y-savia': { finish: 'cast', check: 'hitBefore' },
   'hilo-a-ciegas': { trickle: true },

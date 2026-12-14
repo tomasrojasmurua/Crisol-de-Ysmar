@@ -128,6 +128,7 @@ export type {
   ComboId,
   DeathRules,
   ElementCombo,
+  Finisher,
   GameRules,
   GuardianRules,
   MapLayout,

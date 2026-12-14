@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { applyStatus } from '../../combat/hit';
 import type { Intent } from '../../controllers/intent';
+import type { ElementId } from '../../elements';
 import { createMatch } from '../../match/createMatch';
 import type { MatchState, Summon } from '../../match/state';
 import type { Vec2 } from '../../math/vec2';
+import type { GameRules } from '../../rules';
 import { TEST_RULES } from '../../testing/rules.fixture';
 import { cast, run, scene, wizard } from '../../testing/spellScene';
 
@@ -151,6 +153,60 @@ describe('Grandes hechizos: invocaciones', () => {
       run(state, 30);
       expect(!!rival.statuses.stasis, arc ? 'en arco' : 'deslizándose').toBe(!arc);
     }
+  });
+});
+
+describe('Grandes hechizos: remates contra un estado', () => {
+  /** Lanza el hechizo con y sin el estado en el rival y devuelve lo que mide `read`. */
+  function compare(
+    elements: ElementId[],
+    status: 'burn' | 'soaked',
+    finishers: NonNullable<GameRules['finishers']>,
+    read: (state: MatchState) => number,
+  ): [number, number] {
+    const withRules: GameRules = { ...rules, finishers };
+    const out = [false, true].map((on) => {
+      const state = scene([{ x: 0, z: 4 }], withRules);
+      wizard(state, 1).hp = 50;
+      if (on) wizard(state, 2).statuses[status] = { ticks: 200, sourceId: 1 };
+      run(state, CHANNEL + 30, cast(elements), withRules);
+      return read(state);
+    });
+    return [out[0] ?? 0, out[1] ?? 0];
+  }
+
+  it('la Marea de almas cura el doble si el rival arde', () => {
+    const [plain, burning] = compare(
+      ['umbra', 'marea', 'tormenta'],
+      'burn',
+      { soulTide: { status: 'burn', heal: 2 } },
+      (state) => wizard(state, 1).hp - 50,
+    );
+    // Sobre quien arde también salta Brasa maldita (Umbra sobre quemado), que roba algo más.
+    expect(plain).toBeCloseTo(spells.soulTide.heal);
+    expect(burning).toBeGreaterThanOrEqual(spells.soulTide.heal * 2);
+  });
+
+  it('la Tempestad pega 30% más al que arde', () => {
+    const [plain, burning] = compare(
+      ['tormenta', 'tormenta', 'tormenta'],
+      'burn',
+      { tempest: { status: 'burn', damage: 1.3 } },
+      (state) => wizard(state, 2).damageTaken,
+    );
+    expect(plain).toBeGreaterThan(0);
+    expect(burning).toBeGreaterThan(plain * 1.2);
+  });
+
+  it('la Manada de raíces enraíza el doble al mojado', () => {
+    const [plain, soaked] = compare(
+      ['raiz', 'raiz', 'tormenta'],
+      'soaked',
+      { rootPack: { status: 'soaked', control: 2 } },
+      (state) => wizard(state, 2).statuses.root?.ticks ?? 0,
+    );
+    expect(plain).toBeGreaterThan(0);
+    expect(soaked).toBeGreaterThan(plain + spells.rootPack.rootTicks / 2);
   });
 });
 
