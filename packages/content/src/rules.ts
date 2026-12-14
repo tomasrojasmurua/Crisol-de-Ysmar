@@ -132,7 +132,7 @@ export const GAME_RULES: GameRules = {
     // Rocío: 6 segundos; cada hechizo cura 8 a tu equipo a 8 m.
     dewy: { ticks: 180, heal: 8, radius: 8 },
     // Eco ardiente: 10 segundos para que el próximo hechizo salga dos veces, la segunda 1 s después.
-    echoing: { ticks: 300, delayTicks: 30 },
+    echoing: { ticks: 300, delayTicks: 30, damageMultiplier: 0.5 },
     // Hurto: 6 segundos para robarle el próximo hechizo.
     robbed: { ticks: 180 },
     // Bruma del olvido: 6 segundos sin poder repetir el último hechizo.
@@ -149,7 +149,7 @@ export const GAME_RULES: GameRules = {
     steering: { ticks: 60 },
     // Cosecha de almas: 15 segundos; golpes de 15 o más dan Esencia (hasta 3), y las caídas a 10 m también.
     // Cortocircuito armado: 2 segundos esperando que un rival cercano teja.
-    primed: { ticks: 60 },
+    primed: { ticks: 120 },
     harvesting: { ticks: 450, radius: 10, minHit: 15, maxStacks: 3 },
   },
   interactions: {

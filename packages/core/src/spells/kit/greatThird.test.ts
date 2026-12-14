@@ -67,13 +67,15 @@ describe('Grandes hechizos: mapa vivo', () => {
 });
 
 describe('Grandes hechizos: información', () => {
-  it('el Cazador ve a quien tiene Velo, salvo si borró su rastro', () => {
+  it('el Cazador le arranca el Velo y ve a quien se vuelve a esconder, salvo si borró su rastro', () => {
     const state = scene([{ x: 0, z: 10 }]);
     const rival = wizard(state, 2);
     rival.statuses.veiled = { ticks: 300, sourceId: 2 };
     expect(isHiddenFrom(rival, wizard(state, 1), rules)).toBe(true);
     run(state, CHANNEL + 1, cast(['tormenta', 'raiz', 'umbra']));
     expect(wizard(state, 1).statuses.hunting).toBeDefined();
+    expect(rival.statuses.veiled).toBeUndefined();
+    rival.statuses.veiled = { ticks: 300, sourceId: 2 };
     expect(isHiddenFrom(rival, wizard(state, 1), rules)).toBe(false);
     rival.statuses.unseen = { ticks: 300, sourceId: 2 };
     expect(isHiddenFrom(rival, wizard(state, 1), rules)).toBe(true);

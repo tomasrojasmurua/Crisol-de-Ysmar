@@ -58,7 +58,8 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
   meteor: 'Tras 1,5 s de aviso cae en 5 m: 60 de daño.',
   fireRain: 'Por 5 s cae fuego sobre cada rival que se mueva a 10 m; quedarse quieto lo salva.',
   blackFlame: 'Proyectil que atraviesa muros, escudos e invocaciones.',
-  emberStride: 'Te teletransportas a cualquier suelo que esté ardiendo a 15 m.',
+  emberStride:
+    'Te teletransportas a un fuego tuyo a 15 m (suelo ardiendo, Hoguera o Chispas). Si no hay, saltas 6 m y dejas fuego en los dos lados.',
   darkComet: 'Proyectil que, si acierta, te lleva junto al rival y lo silencia 1 s.',
   skySpear: 'Tras 0,5 s cae un rayo en línea de 14 m: 45 de daño.',
   tempest: 'Tres destellos de 6 m en 2 s; cada llegada descarga 18 en 2 m.',
@@ -109,7 +110,7 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
   purify: 'Te limpias de todo estado y quedas inmune a estados por 3 s, pudiendo actuar.',
   soulTide: 'Una ola recorre 12 m y te cura 10 por cada mago que atraviesa.',
   combustion: 'Por 5 s, cada hechizo que el rival teja le hace 10 de daño a él mismo.',
-  speedTheft: 'Por 4 s el rival va 45% más lento y tú 50% más rápido.',
+  speedTheft: 'Por 5 s el rival va 45% más lento y tú 50% más rápido.',
   acid: 'El rival tocado recibe 30% más daño de todo por 4 s.',
   mist: 'Nube de 6 m por 5 s: los rivales adentro tejen 50% más lento.',
   eclipse: 'Por 5 s los rivales solo ven 3 m en todo el campo; tu equipo ve normal.',
@@ -119,7 +120,8 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
   tameBeast: 'La bestia de la jungla que golpees pelea para ti por 20 s.',
   treeSprout: 'Haces crecer un árbol a 10 m que queda toda la ronda. Máximo 2 por mago.',
   barometer: 'Por 10 s ves cuánto le falta a cada elemento del rival para descansar.',
-  hunter: 'Por 6 s ves a todos los rivales del mapa y corres 30% más rápido.',
+  hunter:
+    'Por 6 s ves a todos los rivales del mapa y corres 30% más rápido. Les arranca el Velo a los rivales.',
   track: 'Por 15 s ves el rastro del rival marcado, aunque esté en la jungla.',
   sentinel: 'Un ojo de sombra por 60 s en un punto: ves todo a 8 m a su alrededor.',
   crimsonMist: 'Niebla de 7 m por 5 s: nadie ve a más de 2 m y tú robas vida con cada golpe.',
@@ -132,12 +134,13 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
   weaveIllusion: 'Por 8 s el rival ve elementos falsos en tu tejido.',
   borrowedShadow: 'Por 6 s eres invisible solo para el rival marcado.',
   magmaForm:
-    'Por 5 s eres magma: lento, inmune a ralentizar y enraizar, y dejas suelo ardiendo al caminar.',
+    'Por 5 s eres magma: lento, inmune a ralentizar y enraizar, dejas suelo ardiendo al caminar y quemas a quien te toca. Un golpe de Marea te enfría y termina la forma.',
   surf: 'Por 5 s eres una ola: corres 80% más rápido y atraviesas magos, pero no tejes.',
   deepRoots:
     'Te enraízas tú mismo 4 s: no te mueves, pero eres inmune a control y tus hechizos llegan 50% más lejos.',
   shadowPanther: 'Por 6 s eres una pantera: rápida, con zarpazos que roban vida, pero sin tejer.',
-  eruption: 'Volcán a 8 m por 6 s: corta el paso y cada 0,7 s lanza una roca de 15 que quema.',
+  eruption:
+    'Volcán a 8 m por 6 s: corta el paso y cada 0,7 s lanza una roca de 15 que quema sobre el rival más cercano a 5 m. Se ve dónde cae.',
   solarGrenade: 'Esfera a 8 m por 6 s; explota (40 en 3 m) cuando la toca un hechizo tuyo.',
   propulsion:
     '4 s: cada hechizo que lanzas te da un salto de 3 m hacia donde apuntas y deja fuego.',
@@ -147,15 +150,15 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
     'Cono de vapor de 6 m: 10, rompe escudos (Burbuja y Obsidiana sin estallar) y 4 s sin escudos.',
   emberSeed: 'En un aliado a 10 m o en ti, 8 s: al recibir un golpe, explota (40 en 3 m).',
   bonfireSmoke:
-    'Columna de 4 m a 6 m por 8 s: quien está adentro no ve afuera ni lo ven desde afuera.',
+    'Columna de 4 m a 6 m por 8 s: quien está adentro no ve afuera ni lo ven desde afuera, y los hechizos instantáneos rivales no lo cruzan.',
   bonfire: 'Fogata de 3 m por 20 s: tu equipo cerca descansa los elementos el doble de rápido.',
   ashHunger: 'Marca 8 s: si el rival cae o baja de 25%, descansas todo y recuperas 30.',
   burningEcho:
-    'Tu próximo hechizo en 10 s sale dos veces: la segunda 1 s después y desde el mismo lugar.',
+    'Tu próximo hechizo en 10 s sale dos veces: la copia sale 1 s después desde el mismo lugar y pega la mitad.',
   overload: 'Tus próximos 3 hechizos en 5 s salen con el aviso mínimo de 0,17 s.',
   humanRod: '3 s: atraes los proyectiles rivales a 6 m y cada uno te da escudo en vez de daño.',
   shortCircuit:
-    'Armado 2 s: el primer rival a 8 m que teja (o ya esté tejiendo) lo pierde y queda 1 s aturdido.',
+    'Armado 4 s, con un anillo que se ve: el primer rival a 8 m que teja (o ya esté tejiendo) lo pierde y queda 1 s aturdido.',
   thunderclap: 'Los rivales a 6 m quedan 5 s cansados del último elemento que usaron.',
   totemCircle: 'Tres tótems unidos por rayos por 6 s; quien cruza una línea queda 0,8 s aturdido.',
   thousandSteps: 'Intocable 1,5 s; saltas 4 veces golpeando con 14 a los rivales a 8 m.',
@@ -170,7 +173,7 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
   rewind: 'Vuelves a donde estabas hace 3 s, con la vida que tenías entonces.',
   instant: 'El rival queda 1,5 s detenido en el tiempo: no se mueve, no actúa y no recibe daño.',
   linkBolt:
-    'Une a dos rivales 4 s; con uno solo, lo une a ti. Si se separan a más de 6 m, se aturde 1 s.',
+    'Une a dos rivales 4 s; con uno solo, lo une a ti. Si se separan a más de 5 m, se aturde 1 s.',
   siphon:
     'Dardo de 8: roba una Esencia; si el rival no tiene, le cansa un elemento y te descansa uno.',
   deluge: 'Zona de 8 m por 6 s donde nadie puede saltar ni teletransportarse.',

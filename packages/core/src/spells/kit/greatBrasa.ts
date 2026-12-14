@@ -1,7 +1,16 @@
 import { placeInArena } from '../../match/obstacles';
-import { clampToCircle, distance, dot, normalize, sub } from '../../math/vec2';
+import {
+  add,
+  clampToCircle,
+  distance,
+  dot,
+  normalize,
+  scale,
+  sub,
+  type Vec2,
+} from '../../math/vec2';
 import { launch } from './brasa';
-import { type CastContext, nextId, payloadFor, placeStrike } from './context';
+import { type CastContext, nextId, payloadFor, placeStrike, scorch } from './context';
 import { groundPoint } from './shared';
 
 /** Meteoro: tras un aviso largo cae del cielo; pega muy fuerte y el cráter queda ardiendo. */
@@ -39,26 +48,35 @@ export function castBlackFlame(ctx: CastContext): void {
   launch(ctx, spell, { ...payloadFor(ctx, spell.damage), pierce: true }, 'pierce');
 }
 
-/** Paso de ascuas: apareces en el suelo ardiendo más cercano a donde apuntas. */
+/**
+ * Paso de ascuas: vas a cualquier fuego tuyo a 15 m (suelo ardiendo, Hoguera o Chispas errantes),
+ * el más alineado con la puntería. Si no hay ninguno, saltas 6 m y dejas fuego en los dos lados.
+ */
 export function castEmberStride(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
   const spell = rules.spells.emberStride;
-  let best: { pos: { x: number; z: number }; score: number } | null = null;
-  for (const zone of state.spells) {
-    if (zone.kind !== 'zone' || zone.effect !== 'burn') continue;
-    const d = distance(zone.pos, caster.pos);
+  let best: { pos: Vec2; score: number } | null = null;
+  for (const s of state.spells) {
+    const fire =
+      (s.kind === 'zone' && s.effect === 'burn') ||
+      (s.kind === 'field' && s.mode === 'bonfire') ||
+      (s.kind === 'summon' && s.summon === 'wanderingSpark');
+    if (!fire || s.ownerId !== caster.id) continue;
+    const d = distance(s.pos, caster.pos);
     if (d > spell.range || d < 1) continue;
-    // Gana la brasa más alineada con la puntería; a igual dirección, la más lejana.
-    const score = dot(normalize(sub(zone.pos, caster.pos)), ctx.aim) + d / 1000;
-    if (!best || score > best.score) best = { pos: zone.pos, score };
-  }
-  if (!best) {
-    state.events.push({ type: 'fizzle', wizardId: caster.id });
-    return;
+    // Gana el fuego más alineado con la puntería; a igual dirección, el más lejano.
+    const score = dot(normalize(sub(s.pos, caster.pos)), ctx.aim) + d / 1000;
+    if (!best || score > best.score) best = { pos: s.pos, score };
   }
   const from = caster.pos;
-  caster.pos = placeInArena(best.pos, rules.wizard.radius, rules);
+  const to = best ? best.pos : add(from, scale(ctx.aim, spell.fallbackDistance));
+  caster.pos = placeInArena(to, rules.wizard.radius, rules);
   caster.leap = null;
+  if (!best) {
+    const { scorchRadius, scorchTicks } = spell;
+    scorch(state, caster.id, caster.team, from, scorchRadius, scorchTicks, ctx.weave);
+    scorch(state, caster.id, caster.team, caster.pos, scorchRadius, scorchTicks, ctx.weave);
+  }
   state.events.push({
     type: 'blink',
     spell: 'emberStride',

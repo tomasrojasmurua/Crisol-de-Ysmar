@@ -233,6 +233,14 @@ export class WizardView {
       this.marks.push({ mesh, status: mark.status, spin: mark.spin });
       this.group.add(mesh);
     }
+    // Cortocircuito armado: un anillo tenue en el suelo marca hasta dónde alcanza.
+    const reach = statusRing(
+      rules.spells.shortCircuit.range,
+      glow(new THREE.Color('#9fd8ff'), 0.9),
+      0.06,
+    );
+    this.marks.push({ mesh: reach, status: 'primed', spin: 0.3 });
+    this.group.add(reach);
 
     this.group.add(this.halo.group, this.sigil.group);
   }

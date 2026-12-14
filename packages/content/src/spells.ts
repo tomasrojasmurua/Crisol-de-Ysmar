@@ -120,8 +120,9 @@ export const SPELL_RULES: GameRules['spells'] = {
   },
   // Brasa → Umbra → Marea · Llama negra: atraviesa muros, escudos e invocaciones.
   blackFlame: { damage: 28, speed: 16, range: 16, radius: 0.35 },
-  // Brasa → Umbra → Tormenta · Paso de ascuas: a un suelo ardiendo a 15 m.
-  emberStride: { range: 15 },
+  // Brasa → Umbra → Tormenta · Paso de ascuas: a un fuego tuyo a 15 m; si no hay, saltas 6 m y
+  // dejas fuego de 1,2 m por 3 s donde estabas y donde llegas.
+  emberStride: { range: 15, fallbackDistance: 6, scorchRadius: 1.2, scorchTicks: 90 },
   // Brasa → Tormenta → Umbra · Cometa negro: te lleva junto al rival y lo silencia.
   darkComet: { damage: 12, speed: 22, range: 12, radius: 0.3, beside: 1.3 },
   // Tormenta → Tormenta → Brasa · Lanza del cielo: 0,5 s de aviso, línea de 14 m, 45 de daño.
@@ -277,8 +278,8 @@ export const SPELL_RULES: GameRules['spells'] = {
   soulTide: { damage: 0, speed: 10, range: 12, radius: 1.5, heal: 10 },
   // Brasa → Umbra → Brasa · Combustión: el daño lo da el estado `combusting`.
   combustion: { range: 10, coneDot: 0.7 },
-  // Tormenta → Umbra → Umbra · Robo de velocidad: 4 s lento el rival y apurado tú.
-  speedTheft: { range: 9, coneDot: 0.7, durationTicks: 120 },
+  // Tormenta → Umbra → Umbra · Robo de velocidad: 5 s lento el rival y apurado tú.
+  speedTheft: { range: 9, coneDot: 0.7, durationTicks: 150 },
   // Marea → Brasa → Umbra · Ácido: el daño extra lo da el estado `exposed`.
   acid: { damage: 8, speed: 15, range: 12, radius: 0.35 },
   // Marea → Marea → Brasa · Vaho: 3 m por 5 s (lo lento lo da `sluggish`).
@@ -329,7 +330,8 @@ export const SPELL_RULES: GameRules['spells'] = {
 
   // Grandes hechizos, cuarta tanda: terreno, detonadores, tiempo, copias, contrahechizos y más.
 
-  // Brasa → Brasa → Marea · Erupción: volcán de 1,4 m por 6 s a 8 m; cada 0,7 s una roca de 15 que quema, a hasta 5 m.
+  // Brasa → Brasa → Marea · Erupción: volcán de 1,4 m por 6 s a 8 m; cada 0,7 s una roca de 15 que
+  // quema cae sobre el rival más cercano a hasta 5 m (o al azar si no hay).
   eruption: {
     range: 8,
     radius: 1.4,
@@ -358,13 +360,13 @@ export const SPELL_RULES: GameRules['spells'] = {
   bonfire: { range: 0, radius: 3, durationTicks: 600 },
   // Brasa → Umbra → Raíz · Hambre de ceniza: marca a 10 m; si cae o baja de 25%, descansas todo y recuperas 30.
   ashHunger: { range: 10, coneDot: 0.6, heal: 30 },
-  // Brasa → Umbra → Umbra · Eco ardiente: la espera la da el estado `echoing`.
+  // Brasa → Umbra → Umbra · Eco ardiente: la espera y el 50% de la copia los da el estado `echoing`.
   burningEcho: {},
   // Tormenta → Brasa → Brasa · Sobrecarga: las cargas las da el estado `overcharged`.
   overload: {},
   // Tormenta → Brasa → Tormenta · Pararrayos humano: el alcance lo da el estado `attracting`.
   humanRod: {},
-  // Tormenta → Brasa → Raíz · Cortocircuito: armado 2 s; el primer rival a 8 m que teja pierde su hechizo y queda 1 s aturdido.
+  // Tormenta → Brasa → Raíz · Cortocircuito: armado 4 s (estado `primed`); el primer rival a 8 m que teja pierde su hechizo y queda 1 s aturdido.
   shortCircuit: { range: 8, stunTicks: 30 },
   // Tormenta → Brasa → Umbra · Estruendo: a 6 m, el último elemento que usó cada rival queda 5 s cansado.
   thunderclap: { radius: 6, fatigueTicks: 150 },
@@ -388,8 +390,8 @@ export const SPELL_RULES: GameRules['spells'] = {
   rewind: { sampleTicks: 15, samples: 6 },
   // Tormenta → Umbra → Marea · Instante: rival a 9 m; la duración la da el estado `halted`.
   instant: { range: 9, coneDot: 0.7 },
-  // Tormenta → Umbra → Raíz · Rayo de enlace: 4 s; si se separan a más de 6 m, el rival queda 1 s aturdido.
-  linkBolt: { range: 9, coneDot: 0.6, durationTicks: 120, maxGap: 6, stunTicks: 30 },
+  // Tormenta → Umbra → Raíz · Rayo de enlace: 4 s; si se separan a más de 5 m, el rival queda 1 s aturdido.
+  linkBolt: { range: 9, coneDot: 0.6, durationTicks: 120, maxGap: 5, stunTicks: 30 },
   // Marea → Tormenta → Brasa · Sifón: dardo de 8; si acierta, roba una Esencia o un descanso.
   siphon: { damage: 8, speed: 18, range: 12, radius: 0.3 },
   // Marea → Tormenta → Marea · Diluvio: 8 m por 6 s a 6 m; nadie salta ni se teletransporta (estado `grounded`).

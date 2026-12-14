@@ -432,6 +432,8 @@ export function castSpell(
     aim,
     rules: far,
     bonus,
+    // La copia del Eco ardiente pega menos que el original.
+    ...(fromEcho ? { damageScale: rules.statuses.echoing.damageMultiplier } : {}),
     ...(reach === undefined ? {} : { reach }),
   });
   // Choque de tejidos: el área de lo que acabas de lanzar desarma proyectiles rivales opuestos.
