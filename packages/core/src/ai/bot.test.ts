@@ -237,6 +237,31 @@ describe('bots de la Historia', () => {
     }
   });
   describe('estilos y variedad', () => {
+    it('con curiosidad, el que prueba antes de elegir lanza más hechizos distintos', () => {
+      const thinker: BotProfile = { ...DEFAULT_BOT, lookahead: 3, explore: 1, improvise: 0 };
+      const distinct = (profile: BotProfile): number => {
+        const spells = new Set<string>();
+        for (const seed of [11, 12]) {
+          const state = createMatch(duelSetup(seed, TEST_RULES), TEST_RULES);
+          const bots = new Map(
+            state.wizards.map((w) => [
+              w.id,
+              new BotController(seed * 31 + w.id, TEST_RULES, profile),
+            ]),
+          );
+          while (state.winnerTeam === null && state.tick < MAX_TICKS) {
+            const intents = new Map(
+              state.wizards.map((w) => [w.id, bots.get(w.id)?.intentsFor(state, w) ?? []]),
+            );
+            stepMatch(state, intents, TEST_RULES);
+            for (const e of state.events) if (e.type === 'release') spells.add(e.spell);
+          }
+        }
+        return spells.size;
+      };
+      expect(distinct({ ...thinker, curiosity: 40 })).toBeGreaterThan(distinct(thinker));
+    });
+
     const FIRE = { name: 'Fuego', likes: { fireball: 50, spark: 50 } };
     const DARK = { name: 'Sombra', likes: { veil: 50 } };
     const styled: BotProfile = { ...DEFAULT_BOT, styles: [FIRE, DARK] };

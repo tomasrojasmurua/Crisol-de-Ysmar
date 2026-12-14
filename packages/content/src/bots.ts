@@ -73,6 +73,9 @@ export const BOT_PROFILES: Readonly<Record<BotLevel, BotProfile>> = {
     wear: 0.9,
     explore: 1,
     readHabits: 0.08,
+    // Con más de media vida, prueba lo que todavía no usó en la partida: así el Maestro juega
+    // todo su repertorio (y el simulador lo mide entero).
+    curiosity: 20,
   },
 };
 
