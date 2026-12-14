@@ -93,6 +93,13 @@ export interface BotProfile {
    */
   readonly combos?: Readonly<Partial<Record<SpellId, readonly SpellId[]>>>;
   /**
+   * Seguidillas que sabe preparar: después de cada hechizo, qué hechizo (o cualquiera de qué
+   * elemento) lo remata. Al probar sus opciones, la mejor que abre una seguidilla se prueba
+   * también con su remate detrás, en una copia más larga; si la seguidilla deja mejor la cuenta,
+   * lanza el primero y queda decidido a rematar. Así un hechizo vale también por lo que habilita.
+   */
+  readonly chains?: Readonly<Partial<Record<SpellId, readonly (SpellId | ElementId)[]>>>;
+  /**
    * Si está, solo teje estos hechizos (los de un linaje) y nunca improvisa. Sirve para medir
    * el balance de los sets de principiante.
    */
@@ -172,6 +179,8 @@ export class BotController implements Controller {
   private aimMode: AimMode = 'target';
   /** Lo último que lanzó y cuándo, para probar la combinación que le sigue. */
   private lastCast: { readonly spell: SpellId; readonly tick: number } | null = null;
+  /** El remate de la seguidilla que empezó (ver `chains`) y desde cuándo lo tiene pensado. */
+  private chainNext: { readonly plan: Plan; readonly tick: number } | null = null;
   private thinkTicks = 20;
   private strafeSign = 1;
   private strafeTicks = 0;
@@ -212,6 +221,7 @@ export class BotController implements Controller {
     if (!isAlive(self as Wizard)) {
       this.plan = null;
       this.trial = null;
+      this.chainNext = null;
       return [];
     }
     for (const event of state.events) {
@@ -828,7 +838,11 @@ export class BotController implements Controller {
       TASTE_IN_SCORE * Math.log(Math.max(weight, 1e-3) / top);
     // La combinación que sigue a lo último que lanzó entra a la prueba como la mejor de las
     // reglas: si le resulta en la copia, la usa.
-    const follow = this.comboFollowUp(state.tick, available, limit, ranked, options);
+    // Si empezó una seguidilla, su remate entra igual (y no se busca otra combinación).
+    const finisher = this.pendingFinisher(state.tick, available, limit, ranked);
+    const follow = finisher ?? this.comboFollowUp(state.tick, available, limit, ranked, options);
+    // La mejor que abre una seguidilla se prueba también con su remate detrás.
+    const chain = finisher ? null : this.chainFrom(ranked, options, available, limit);
     // Todas se prueban sobre la misma foto del duelo, para compararlas parejo.
     const snapshot = copyOf(state) as MatchState;
     return {
@@ -838,6 +852,7 @@ export class BotController implements Controller {
         null,
         ...ranked.map((o) => ({ elements: [...o.elements], aimMode: o.aimMode })),
         ...(follow ? [follow] : []),
+        ...(chain ? [chain.plan] : []),
       ],
       priors: [
         prior(this.profile.patience ?? 0),
@@ -845,11 +860,85 @@ export class BotController implements Controller {
           o === surprise ? (this.profile.curiosity ?? 0) : prior(this.weightOf(o)),
         ),
         ...(follow ? [0] : []),
+        ...(chain ? [prior(this.weightOf(chain.opener))] : []),
       ],
+      // Con una seguidilla en la prueba, todas se juegan más largo: así se comparan parejo.
+      ticks: chain ? LOOKAHEAD_TICKS + CHAIN_EXTRA_TICKS : LOOKAHEAD_TICKS,
       next: 0,
       best: null,
       bestScore: -Infinity,
     };
+  }
+
+  /** El remate de la seguidilla que empezó, si sigue a tiempo y se puede tejer ahora. */
+  private pendingFinisher(
+    tick: number,
+    available: readonly ElementId[],
+    limit: number,
+    ranked: readonly Plan[],
+  ): Plan | null {
+    const next = this.chainNext;
+    this.chainNext = null;
+    if (!next || tick - next.tick > CHAIN_WINDOW_TICKS) return null;
+    const weave = next.plan.elements;
+    if (weave.length > limit || !weave.every((e) => available.includes(e))) return null;
+    if (ranked.some((o) => o.elements.join('>') === weave.join('>'))) return null;
+    return { elements: [...weave], aimMode: next.plan.aimMode };
+  }
+
+  /**
+   * La seguidilla (`chains`) a probar: la abre la primera de sus opciones que tenga un remate
+   * que se pueda tejer justo después, con los elementos que el primero no gasta. Busca primero
+   * entre las que ya va a probar y después entre todas las que piensa, por su peso: así una
+   * preparación que sola nunca queda arriba también se prueba cuando tiene con qué rematarla.
+   */
+  private chainFrom(
+    ranked: readonly (Plan & { readonly weight: number })[],
+    options: readonly (Plan & { readonly weight: number })[],
+    available: readonly ElementId[],
+    limit: number,
+  ): { readonly plan: ChainPlan; readonly opener: Plan & { readonly weight: number } } | null {
+    const chains = this.profile.chains;
+    if (!chains) return null;
+    const openers = [
+      ...ranked,
+      ...[...options].sort((a, b) => this.weightOf(b) - this.weightOf(a)),
+    ];
+    const seen = new Set<string>();
+    for (const opener of openers) {
+      const key = opener.elements.join('>');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const spell = spellOf(opener.elements);
+      if (spell === null) continue;
+      const free = available.filter((e) => !opener.elements.includes(e));
+      const fits = (weave: readonly ElementId[]): boolean =>
+        weave.length <= limit && weave.every((e) => free.includes(e));
+      for (const step of chains[spell] ?? []) {
+        let then: Plan | null = null;
+        if ((ELEMENT_IDS as readonly string[]).includes(step)) {
+          // Cualquiera de ese elemento: la que más le gusta de las que piensa ahora.
+          const pool = options.filter((o) => o.elements[0] === step && fits(o.elements));
+          const best = pool.sort((a, b) => this.weightOf(b) - this.weightOf(a))[0];
+          if (best) then = { elements: [...best.elements], aimMode: best.aimMode };
+        } else {
+          const weave = SPELL_WEAVES[step as SpellId];
+          if (!fits(weave)) continue;
+          const known = options.find((o) => o.elements.join('>') === weave.join('>'));
+          then = {
+            elements: [...weave],
+            aimMode: known?.aimMode ?? (weave[0] === 'brasa' ? 'lead' : 'target'),
+          };
+        }
+        if (then) {
+          return {
+            plan: { elements: [...opener.elements], aimMode: opener.aimMode, then },
+            opener,
+          };
+        }
+      }
+    }
+    return null;
   }
 
   /** El hechizo que sigue a lo último que lanzó según `combos`, si se puede tejer ahora. */
@@ -885,7 +974,7 @@ export class BotController implements Controller {
     // El plan elegido empieza cuando termine de probar: en la copia también.
     const delay = trial.options.length;
     const score =
-      this.rollout(trial.snapshot, self.id, trial.targetId, option, delay) +
+      this.rollout(trial.snapshot, self.id, trial.targetId, option, delay, trial.ticks) +
       (trial.priors[trial.next] ?? 0);
     // Ante un empate, la primera probada (esperar va primero): no gasta por gastar.
     if (score > trial.bestScore) {
@@ -895,7 +984,12 @@ export class BotController implements Controller {
     trial.next++;
     if (trial.next < trial.options.length) return null;
     this.trial = null;
-    if (trial.best) this.plan = this.remember(trial.best);
+    const best = trial.best as ChainPlan | null;
+    if (best) {
+      this.plan = this.remember({ elements: [...best.elements], aimMode: best.aimMode });
+      // Ganó la seguidilla: queda decidido a rematar apenas pueda.
+      if (best.then) this.chainNext = { plan: best.then, tick: state.tick };
+    }
     return null;
   }
 
@@ -904,8 +998,9 @@ export class BotController implements Controller {
     state: Readonly<MatchState>,
     selfId: EntityId,
     targetId: EntityId,
-    plan: Plan | null,
+    plan: ChainPlan | null,
     delay: number,
+    ticks: number,
   ): number {
     const sim = copyOf(state) as MatchState;
     const me = sim.wizards.find((w) => w.id === selfId);
@@ -920,13 +1015,15 @@ export class BotController implements Controller {
         distance(b.pos, foe.pos) < ROLLOUT_BEAST_REACH,
     );
     const rival = new BotController(sim.tick * 7 + foe.id, this.rules, ROLLOUT_RIVAL);
-    const queue = plan ? [...plan.elements] : [];
-    const speed = plan ? projectileSpeed(this.rules, plan.elements) : 0;
+    let current: Plan | null = plan;
+    let then = plan?.then ?? null;
+    let queue = plan ? [...plan.elements] : [];
+    let speed = plan ? projectileSpeed(this.rules, plan.elements) : 0;
     let pending = plan !== null;
     let wait = delay;
     const myStart = me.hp;
     const foeStart = foe.hp;
-    for (let t = 0; t < LOOKAHEAD_TICKS && sim.winnerTeam === null; t++) {
+    for (let t = 0; t < ticks && sim.winnerTeam === null; t++) {
       const mine: Intent[] = [{ kind: 'move', x: me.moveInput.x, z: me.moveInput.z }];
       if (!me.channel && wait-- <= 0) {
         const next = queue.shift();
@@ -934,9 +1031,18 @@ export class BotController implements Controller {
           mine.push({ kind: 'weave', element: next });
           wait = this.profile.tapTicks;
         } else if (pending && me.weave.length > 0) {
-          const aim = cleanAim(me, foe, plan?.aimMode ?? 'target', speed, this.rules);
+          const aim = cleanAim(me, foe, current?.aimMode ?? 'target', speed, this.rules);
           mine.push({ kind: 'cast', dirX: aim.x, dirZ: aim.z });
           pending = false;
+          // En una seguidilla, después de pensar lo de siempre, teje el remate.
+          if (then) {
+            current = then;
+            queue = [...then.elements];
+            speed = projectileSpeed(this.rules, then.elements);
+            pending = true;
+            wait = this.profile.reactionTicks[0];
+            then = null;
+          }
         }
       }
       stepMatch(
@@ -996,12 +1102,19 @@ function copyOf<T>(value: T): T {
 }
 
 /** Lo que lleva probado antes de decidir. `null` es esperar. */
+/** Un plan que puede traer su remate: se lanza el primero y, al probarlo, también el segundo. */
+interface ChainPlan extends Plan {
+  readonly then?: Plan;
+}
+
 interface Trial {
   readonly snapshot: Readonly<MatchState>;
   readonly targetId: EntityId;
   readonly options: readonly (Plan | null)[];
   /** Lo que suma a la cuenta de cada opción cuánto le gusta (0 a la favorita, menos al resto). */
   readonly priors: readonly number[];
+  /** Cuántos pasos se juega cada opción en su copia. */
+  readonly ticks: number;
   next: number;
   best: Plan | null;
   bestScore: number;
@@ -1022,6 +1135,10 @@ const HABIT_TIMES = 4;
 const HABIT_CAP = 0.95;
 /** Hasta cuánto después de un hechizo se prueba la combinación que le sigue: 3 s. */
 const COMBO_WINDOW_TICKS = 90;
+/** Cuánto más se juega la copia cuando se prueba una seguidilla: 1 s, lo que tarda el remate. */
+const CHAIN_EXTRA_TICKS = 30;
+/** Hasta cuánto después de decidir una seguidilla sigue pensando en rematarla: 3 s. */
+const CHAIN_WINDOW_TICKS = 90;
 const rolloutBudget = new WeakMap<object, { tick: number; used: number }>();
 
 /** Si queda presupuesto de pruebas en este paso de esta partida (y lo gasta). */

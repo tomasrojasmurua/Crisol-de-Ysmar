@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { BOT_CHAINS } from './botChains';
+import { BOT_COMBOS } from './botCombos';
 import { COMBOS } from './combos';
 import { REACTION_TEXT } from './reactions';
 
@@ -32,5 +34,32 @@ describe('catálogo de combos', () => {
 
   it('marca los que faltan por confirmar con la simulación', () => {
     expect(COMBOS.filter((c) => c.unverified)).toHaveLength(0);
+  });
+});
+
+describe('seguidillas de la IA', () => {
+  it('salen de los combos del Grimorio: un hechizo justo o cualquiera de un elemento', () => {
+    expect(BOT_CHAINS.nightmare).toContain('skySpear');
+    expect(BOT_CHAINS.spark).toContain('umbra');
+  });
+
+  it('no incluyen los pasos de equipo ni los combos sin confirmar', () => {
+    for (const combo of COMBOS.filter((c) => c.team || c.unverified)) {
+      const [a, b] = combo.steps;
+      if (!a || !b || !('spell' in a) || !('spell' in b)) continue;
+      const other = COMBOS.some(
+        (c) =>
+          c !== combo &&
+          !c.team &&
+          !c.unverified &&
+          c.steps.some((s, i) => {
+            const n = c.steps[i + 1];
+            return 'spell' in s && s.spell === a.spell && n && 'spell' in n && n.spell === b.spell;
+          }),
+      );
+      if (!other && !BOT_COMBOS[a.spell]?.includes(b.spell)) {
+        expect(BOT_CHAINS[a.spell] ?? []).not.toContain(b.spell);
+      }
+    }
   });
 });

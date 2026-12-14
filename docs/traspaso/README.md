@@ -114,6 +114,11 @@ mejor de 3. Cruces: Maestro le gana a Duelista 76%, Duelista a Aprendiz 76% y Ma
 Hay 476 pruebas. (Cifras del 12 de noviembre; desde entonces se rebalanceó en #146, #152 y #154:
 vuelve a correr `pnpm balance` y `pnpm escuelas` para tener las de hoy.)
 
+Para la IA hay tres simuladores más: `pnpm repertorio` (qué hechizos nunca lanza un Maestro de
+pruebas que prueba todo), `pnpm seguidillas` (cuánto le rinde al Maestro preparar seguidillas,
+contra uno igual que no las conoce) y `pnpm sinergias` (cuánto daño extra da cada seguidilla del
+Grimorio frente a lanzar sus dos hechizos sueltos).
+
 ### Historia de PRs
 
 | PR              | Qué trajo                                                                                                             |

@@ -10,6 +10,8 @@
     "uso": "tsx src/usage.ts",
     "valor": "tsx src/spellValue.ts",
     "repertorio": "tsx src/repertoire.ts",
+    "seguidillas": "tsx src/chains.ts",
+    "sinergias": "tsx src/synergy.ts",
     "parecido": "tsx src/likeness.ts",
     "gusto": "tsx src/taste.ts",
     "combinaciones": "tsx src/combos.ts",

@@ -1,4 +1,5 @@
 import type { BotLevel, BotProfile } from '@crisol/core';
+import { BOT_CHAINS } from './botChains';
 import { BOT_COMBOS } from './botCombos';
 import { BOT_STYLES } from './botStyles';
 
@@ -73,6 +74,8 @@ export const BOT_PROFILES: Readonly<Record<BotLevel, BotProfile>> = {
     wear: 0.9,
     explore: 1,
     readHabits: 0.08,
+    // Sabe preparar las seguidillas del Grimorio: prueba abrir una y rematarla.
+    chains: BOT_CHAINS,
   },
 };
 
