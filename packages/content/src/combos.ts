@@ -411,7 +411,7 @@ export const COMBOS: readonly Combo[] = [
     level: 3,
     needed: 2,
     steps: [s('shortCircuit'), s('nightmare')],
-    detail: 'Si teje cerca, pierde el hechizo, queda aturdido 1 s y lo duermes.',
+    detail: 'Si te ataca mientras estás en guardia, queda aturdido 1 s y lo duermes.',
   },
   {
     id: 'abrazo-del-rio',
@@ -792,7 +792,7 @@ export const COMBOS: readonly Combo[] = [
     level: 2,
     needed: 2,
     steps: [s('thunderclap'), s('healingRain')],
-    detail: 'El Trueno cansa a los que tienes cerca de su último elemento y la lluvia te cura.',
+    detail: 'El Estampido no deja que te fijen los que tienes cerca y la lluvia te cura.',
   },
   {
     id: 'cosecha-en-el-anillo',

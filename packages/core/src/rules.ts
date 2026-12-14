@@ -17,8 +17,8 @@ import type { SpellRules } from './spells/spellRules';
  * `leeching`) y las transformaciones (`magma`, `surfing`, `deepRooted`, `panther`).
  * La cuarta tanda suma el control (`stunned`, `halted`, `muted`, `hexed`, `forgetful`, `robbed`),
  * las defensas (`untouchable`, `thorny`, `emberSeed`, `depth`, `rebirth`, `attracting`,
- * `mirroring`, `wailing`, `oath`, `grafted`, `staticCharge`), el desgaste (`scalded`, `rotting`, `withered`,
- * `grounded`), las marcas (`ashHunger`, `vengeful`), el ritmo (`kindled`, `forged`,
+ * `mirroring`, `wailing`, `oath`, `grafted`, `staticCharge`), el desgaste (`scalded`, `rotting`,
+ * `grounded`), el Zarzal sombrío (`brambled`) y el Estampido (`dazzled`), las marcas (`ashHunger`, `vengeful`), el ritmo (`kindled`, `forged`,
  * `overcharged`, `propelled`, `dewy`, `echoing`, `steering`) la Esencia (`harvesting`) y el
  * Cortocircuito armado (`primed`). `steadfast` es el respiro tras un control duro: no le
  * entra otro aturdir, sueño ni congelado. `streaming` es ir lento mientras sale tu Chorro y
@@ -69,7 +69,8 @@ export type StatusId =
   | 'thorny'
   | 'emberSeed'
   | 'kindled'
-  | 'withered'
+  | 'brambled'
+  | 'dazzled'
   | 'grounded'
   | 'ashHunger'
   | 'vengeful'
@@ -143,7 +144,8 @@ export const STATUS_IDS: readonly StatusId[] = [
   'thorny',
   'emberSeed',
   'kindled',
-  'withered',
+  'brambled',
+  'dazzled',
   'grounded',
   'ashHunger',
   'vengeful',
@@ -393,8 +395,10 @@ export interface GameRules {
     };
     /** Junto a la Hoguera: sus elementos descansan más rápido. */
     readonly kindled: { readonly ticks: number; readonly restMultiplier: number };
-    /** Dentro de Marchitar: sus elementos no descansan. */
-    readonly withered: { readonly ticks: number };
+    /** Dentro del Zarzal sombrío: terminar un Gran hechizo enraíza. */
+    readonly brambled: { readonly ticks: number };
+    /** Deslumbrado por el Estampido: no puede fijar a quien lo lanzó. */
+    readonly dazzled: { readonly ticks: number };
     /** Dentro del Diluvio: no salta ni se teletransporta. */
     readonly grounded: { readonly ticks: number };
     /** Hambre de ceniza: sus quemaduras duran `burnMultiplier` veces más y curan a quien lo marcó. */

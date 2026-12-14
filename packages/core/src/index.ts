@@ -52,6 +52,7 @@ export {
   autoTarget,
   currentTarget,
   isAlive,
+  isDazzledBy,
   isHiddenFrom,
   nearestEnemy,
   wizardById,

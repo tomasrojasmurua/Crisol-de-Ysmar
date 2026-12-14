@@ -24,7 +24,7 @@ import { updateForms } from './forms';
 import { liveRules } from './liveMap';
 import { updateMechanisms } from './mechanisms';
 import { placeInArena } from './obstacles';
-import { isAlive, resolveAim } from './queries';
+import { isAlive, isDazzledBy, resolveAim } from './queries';
 import { decideRoundWinner, processFalls, updateFallen, updateRevives, updateZone } from './round';
 import { updateShrines } from './shrines';
 import type { EntityId, MatchState, Wizard } from './state';
@@ -129,7 +129,10 @@ function applyIntents(
         );
         break;
       case 'lockTarget':
-        wizard.lockTarget = intent.targetId;
+        // Deslumbrado por el Estampido, a quien lo lanzó no se lo puede fijar.
+        if (intent.targetId === null || !isDazzledBy(wizard, intent.targetId)) {
+          wizard.lockTarget = intent.targetId;
+        }
         break;
     }
   }
@@ -188,12 +191,8 @@ function updateWizard(state: MatchState, wizard: Wizard, rules: GameRules): void
   if (wasPhased && !wizard.statuses.phased) {
     wizard.pos = placeInArena(wizard.pos, rules.wizard.radius, rules);
   }
-  // Junto a la Hoguera se descansa más rápido; dentro de Marchitar, nada.
-  const rest = wizard.statuses.withered
-    ? 0
-    : wizard.statuses.kindled
-      ? rules.statuses.kindled.restMultiplier
-      : 1;
+  // Junto a la Hoguera se descansa más rápido.
+  const rest = wizard.statuses.kindled ? rules.statuses.kindled.restMultiplier : 1;
   for (const element of ELEMENT_IDS) {
     if (wizard.fatigue[element] > 0) {
       wizard.fatigue[element] = Math.max(0, wizard.fatigue[element] - rest);

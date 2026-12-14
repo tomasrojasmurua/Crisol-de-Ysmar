@@ -1,9 +1,11 @@
 import { applyHit, applyStatus, healWizard } from '../../combat/hit';
 import { placeInArena } from '../../match/obstacles';
 import { isHiddenFrom } from '../../match/queries';
-import type { Field, FieldMode, SpellPayload, Summon } from '../../match/state';
+import type { Field, FieldMode, MatchState, SpellPayload, Summon, Wizard } from '../../match/state';
 import type { Vec2 } from '../../math/vec2';
 import { add, clampToCircle, distance, dot, length, normalize, scale, sub } from '../../math/vec2';
+import type { GameRules } from '../../rules';
+import type { Weave } from '../../weaving/weave';
 import { type CastContext, nextId, payloadFor, summon } from './context';
 import { detonateOrb } from './greatFieldUpdates';
 import { groundPoint, hitArea, placedAt } from './shared';
@@ -297,10 +299,26 @@ export function castDrought(ctx: CastContext): void {
   healWizard(state, caster, dried * spell.healPerItem);
 }
 
-/** Marchitar: una zona donde los rivales no descansan sus elementos. */
+/**
+ * Zarzal sombrío (el tejido de Marchitar): una zona donde el rival que termina un Gran hechizo
+ * queda enraizado. Castiga a quien pelea a puros Grandes; lo resuelve `snareGreatCast`.
+ */
 export function castWither(ctx: CastContext): void {
   const spell = ctx.rules.spells.wither;
   field(ctx, 'wither', pointAhead(ctx, spell.range), spell.radius, spell.durationTicks);
+}
+
+/** Zarzal sombrío: quien acaba de lanzar un Gran hechizo dentro de uno rival queda enraizado. */
+export function snareGreatCast(
+  state: MatchState,
+  caster: Wizard,
+  weave: Weave,
+  rules: GameRules,
+): void {
+  const bramble = caster.statuses.brambled;
+  if (!bramble || weave.length < 3 || caster.hp <= 0) return;
+  applyStatus(state, caster, 'root', bramble.sourceId, rules, rules.spells.wither.rootTicks);
+  state.events.push({ type: 'burst', spell: 'wither', pos: caster.pos, radius: 1.2 });
 }
 
 // Apoyo.

@@ -28,7 +28,8 @@ export const HARMFUL_STATUSES: readonly StatusId[] = [
   'tracked',
   'stunned',
   'scalded',
-  'withered',
+  'brambled',
+  'dazzled',
   'grounded',
   'ashHunger',
   'hexed',
@@ -38,6 +39,28 @@ export const HARMFUL_STATUSES: readonly StatusId[] = [
   'muted',
   'tapped',
   'creeping',
+];
+
+/**
+ * Lo que el Sifón le roba a un rival sin Esencia, del más valioso al menos: refuerzos que lleva
+ * encima y le sirven igual a quien se los quita. Quedan fuera los que dependen de dónde se está
+ * (Hoguera, Fuente termal), las formas y lo que ataja proyectiles (el dardo ni llegaría).
+ */
+export const STEALABLE_STATUSES: readonly StatusId[] = [
+  'rebirth',
+  'forged',
+  'echoing',
+  'empowered',
+  'thorny',
+  'emberSeed',
+  'depth',
+  'regen',
+  'warded',
+  'staticCharge',
+  'dewy',
+  'propelled',
+  'leeching',
+  'hunting',
 ];
 
 /**

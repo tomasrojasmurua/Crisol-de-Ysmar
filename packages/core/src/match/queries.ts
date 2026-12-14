@@ -73,6 +73,11 @@ export function nearestEnemy(
   return best;
 }
 
+/** Deslumbrado por el Estampido de `targetId`: no lo puede fijar ni apuntarle solo. */
+export function isDazzledBy(viewer: Wizard, targetId: EntityId): boolean {
+  return viewer.statuses.dazzled?.sourceId === targetId;
+}
+
 /** El objetivo fijado si sigue vivo y a la vista; si no, el enemigo visible más cercano. */
 export function currentTarget(
   state: MatchState,
@@ -84,7 +89,8 @@ export function currentTarget(
     locked &&
     isAlive(locked) &&
     locked.team !== wizard.team &&
-    !isHiddenFrom(locked, wizard, rules)
+    !isHiddenFrom(locked, wizard, rules) &&
+    !isDazzledBy(wizard, locked.id)
   ) {
     return locked;
   }
@@ -125,6 +131,7 @@ export function autoTarget(state: MatchState, wizard: Wizard, rules: GameRules):
       isAlive(locked) &&
       locked.team !== wizard.team &&
       !isHiddenFrom(locked, wizard, rules) &&
+      !isDazzledBy(wizard, locked.id) &&
       distance(locked.pos, wizard.pos) <= keepLockRange
     ) {
       return asWizard(locked);
@@ -149,7 +156,7 @@ export function autoTarget(state: MatchState, wizard: Wizard, rules: GameRules):
   let bestWizard: Wizard | undefined;
   let bestScore = Number.POSITIVE_INFINITY;
   for (const enemy of enemiesOf(state, wizard)) {
-    if (isHiddenFrom(enemy, wizard, rules)) continue;
+    if (isHiddenFrom(enemy, wizard, rules) || isDazzledBy(wizard, enemy.id)) continue;
     const s = score(enemy.pos);
     if (s < bestScore) {
       bestWizard = enemy;

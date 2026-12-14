@@ -73,7 +73,7 @@ export interface Wizard {
   shield: number;
   /** Todo el daño recibido en la ronda. */
   damageTaken: number;
-  /** El último tejido que salió: lo leen el Reflejo, el Estruendo y la Bruma del olvido. */
+  /** El último tejido que salió: lo leen el Reflejo y la Bruma del olvido. */
   lastWeave: Weave | null;
   /** Un hechizo ajeno guardado (Reflejo, Hurto): sale en su próximo lanzamiento. */
   held: HeldSpell | null;

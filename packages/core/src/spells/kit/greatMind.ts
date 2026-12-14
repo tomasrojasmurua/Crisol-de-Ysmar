@@ -1,4 +1,4 @@
-import { applyStatus, dealDamage } from '../../combat/hit';
+import { applyHit, applyStatus, dealDamage, parry } from '../../combat/hit';
 import { HARMFUL_STATUSES } from '../../combat/statuses';
 import { lineBlocked, placeInArena } from '../../match/obstacles';
 import { currentTarget, isAlive, wizardById } from '../../match/queries';
@@ -248,6 +248,7 @@ export function castFatalShadow(ctx: CastContext): void {
   }
   state.events.push({ type: 'burst', spell: 'fatalShadow', pos: rival.pos, radius: 1.4 });
   // Atraviesa escudos, pero no la Profundidad ni el Injerto: con ellos, se puede salvar.
+  if (parry(state, rival, caster.id, rules)) return;
   dealDamage(state, rival, caster.id, rival.hp, 'mark', true);
 }
 
@@ -279,38 +280,14 @@ export function castTransfusion(ctx: CastContext): void {
 // Contrahechizos.
 
 /**
- * Cortocircuito: queda armado un rato; el primer rival cercano que esté tejiendo (o empiece a
- * tejer) pierde su hechizo y queda aturdido. Lo descarga `discharge`, al final de cada paso.
+ * Cortocircuito: un contraataque. Quedas en guardia un instante (estado `primed`); si en ese
+ * tiempo te golpea un hechizo rival, no te hace nada y quien lo lanzó queda aturdido (ver
+ * `parry` en el golpe). Si nadie te ataca, se pierde.
  */
 export function castShortCircuit(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
   applyStatus(state, caster, 'primed', caster.id, rules);
   state.events.push({ type: 'burst', spell: 'shortCircuit', pos: caster.pos, radius: 1.2 });
-}
-
-/** El Cortocircuito armado salta con el primer rival que teje a su alcance. */
-export function discharge(state: MatchState, caster: Wizard, rules: GameRules): void {
-  if (!caster.statuses.primed || !isAlive(caster)) return;
-  const spell = rules.spells.shortCircuit;
-  const weaving = (w: Wizard): boolean =>
-    w.team !== caster.team &&
-    isAlive(w) &&
-    (w.weave.length > 0 || w.channel !== null) &&
-    distance(w.pos, caster.pos) <= spell.range;
-  const target = currentTarget(state, caster, rules);
-  const victim =
-    target && weaving(target)
-      ? target
-      : state.wizards
-          .filter(weaving)
-          .sort((a, b) => distance(a.pos, caster.pos) - distance(b.pos, caster.pos))[0];
-  if (!victim) return;
-  delete caster.statuses.primed;
-  victim.weave = [];
-  victim.channel = null;
-  applyStatus(state, victim, 'stunned', caster.id, rules, spell.stunTicks);
-  state.events.push({ type: 'zap', from: caster.pos, to: victim.pos });
-  state.events.push({ type: 'burst', spell: 'shortCircuit', pos: victim.pos, radius: 1 });
 }
 
 /** Bruma del olvido: a los rivales cercanos se les vacía el tejido y no repiten su último hechizo. */
@@ -360,17 +337,25 @@ export function castLament(ctx: CastContext): void {
   state.events.push({ type: 'burst', spell: 'lament', pos, radius: spell.range * 0.5 });
 }
 
-// Fatiga.
+// Contra lo que se fija.
 
-/** Estruendo: los rivales cercanos se cansan del último elemento que usaron. */
+/**
+ * Estampido (el tejido del Estruendo): un estallido a tu alrededor. Los rivales que alcanza
+ * quedan deslumbrados (`dazzled`): por un rato no pueden fijarte ni apuntarte solos, y lo que te
+ * lancen sale hacia donde miran. La respuesta a lo que se fija al rival y no se esquiva.
+ */
 export function castThunderclap(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
   const spell = rules.spells.thunderclap;
+  const payload = payloadFor(ctx, spell.damage, ['dazzled']);
   for (const rival of state.wizards) {
     if (rival.team === caster.team || !isAlive(rival)) continue;
     if (distance(rival.pos, caster.pos) > spell.radius + rules.wizard.radius) continue;
-    const last = rival.lastWeave?.[rival.lastWeave.length - 1];
-    if (last) rival.fatigue[last] = Math.max(rival.fatigue[last], spell.fatigueTicks);
+    applyHit(state, rival, caster.id, payload, rules);
+    // Quien te tenía fijado te pierde.
+    if (rival.statuses.dazzled?.sourceId === caster.id && rival.lockTarget === caster.id) {
+      rival.lockTarget = null;
+    }
   }
   state.events.push({ type: 'burst', spell: 'thunderclap', pos: caster.pos, radius: spell.radius });
 }

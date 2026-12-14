@@ -1,4 +1,4 @@
-import { HARMFUL_STATUSES } from '../combat/statuses';
+import { HARMFUL_STATUSES, STEALABLE_STATUSES } from '../combat/statuses';
 import type { ElementId } from '../elements';
 import type { MatchState, SummonKind, Wizard } from '../match/state';
 import { distance } from '../math/vec2';
@@ -314,13 +314,18 @@ function fourthOptions(
   const tired = Object.values(self.fatigue).filter((f) => f > 0).length;
   const past = self.past[0];
 
-  // Cortar, robar u olvidar el conjuro grande que le preparan.
-  add(['tormenta', 'brasa', 'raiz'], 'target', d <= 8 && !me.primed ? (bigCast ? 4 : 0.6) : 0);
+  // Ponerse en guardia (Cortocircuito) cuando le preparan un conjuro grande; robarlo u olvidarlo.
+  add(['tormenta', 'brasa', 'raiz'], 'target', d <= 12 && !me.primed ? (bigCast ? 3 : 0.3) : 0);
   add(['raiz', 'umbra', 'umbra'], 'target', bigCast && d < 10 ? 2.5 : 0);
   add(['marea', 'umbra', 'umbra'], 'target', bigCast && d < 6 ? 3 : 0);
   add(['tormenta', 'umbra', 'marea'], 'target', bigCast && d < 9 ? 2 : 0);
   add(['umbra', 'marea', 'brasa'], 'target', d < 6 ? (threatened ? 2 : 0.8) : 0);
-  add(['tormenta', 'brasa', 'umbra'], 'target', d < 6 && target.lastWeave ? 0.8 : 0);
+  // Estampido: de cerca, y más si el rival lo tiene fijado.
+  add(
+    ['tormenta', 'brasa', 'umbra'],
+    'target',
+    d < 6 ? (target.lockTarget === self.id ? 1.5 : 0.8) : 0,
+  );
   add(['marea', 'tormenta', 'umbra'], 'target', target.lastWeave?.length === 3 && d < 12 ? 1.2 : 0);
 
   // Rematar o castigar.
@@ -331,7 +336,9 @@ function fourthOptions(
   add(['tormenta', 'raiz', 'brasa'], 'target', d >= 5 && d < 11 ? 0.8 : 0);
   add(['tormenta', 'tormenta', 'umbra'], 'target', d < 8 && health > 0.4 ? 1 : 0);
   add(['brasa', 'marea', 'tormenta'], 'target', d < 6 ? (target.shield > 0 ? 3 : 0.4) : 0);
-  add(['marea', 'tormenta', 'brasa'], 'lead', d >= 4 && d < 12 ? 0.6 : 0);
+  // Sifón: vale más si el rival lleva un refuerzo que robarle.
+  const boosted = STEALABLE_STATUSES.some((id) => t[id] !== undefined);
+  add(['marea', 'tormenta', 'brasa'], 'lead', d >= 4 && d < 12 ? (boosted ? 2.5 : 0.6) : 0);
   add(['umbra', 'raiz', 'brasa'], 'target', d < 10 ? 0.6 : 0);
 
   // Terreno y trampas.

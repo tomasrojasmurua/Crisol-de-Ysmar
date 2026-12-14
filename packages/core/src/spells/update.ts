@@ -197,9 +197,9 @@ function updateProjectile(
       if (caught === 'returned') return true;
       if (projectile.payload.blastRadius > 0) return impact(state, projectile, rules, false);
       if (projectile.trait === 'pull') pullCaster(state, projectile, wizard, rules);
-      applyHit(state, wizard, projectile.ownerId, projectile.payload, rules);
+      const landed = applyHit(state, wizard, projectile.ownerId, projectile.payload, rules);
       if (projectile.trait === 'hook') hookVictim(state, projectile, wizard, rules);
-      if (projectile.payload.spell === 'siphon')
+      if (landed && projectile.payload.spell === 'siphon')
         siphonHit(state, projectile.ownerId, wizard, rules);
       return false;
     }
