@@ -173,13 +173,17 @@ es lo vigente.
     entrada al libro (aunque no haya nada nuevo) y, al caer, un libro junto a las flechas de a
     quién miras. Se cierra solo al empezar la partida o la ronda siguiente.
 - **PvE primero:** hechiceros de la IA con las mismas reglas que un jugador.
-- **Dificultades de la IA:** Aprendiz, Duelista y Maestro (`packages/content/src/bots.ts`). Cambian
+- **Dificultades de la IA:** Iniciado, Aprendiz, Adepto, Duelista y Maestro
+  (`packages/content/src/bots.ts`), en escalera: cada nivel le gana cerca de 3 de cada 4 al de
+  abajo (`pnpm escalera`) y el Maestro es el rival final. Desde el Aprendiz son el cerebro del
+  Maestro con desventajas. Cambian
   qué tan rápido piensan, la puntería, cuánto esquivan proyectiles y avisos en el suelo, si se
   corren al ver un Gran hechizo, cuánto se repiten y cuánto recuerdan dónde estabas si los ciegan
-  (ninguna se queda quieta). Se eligen en el menú y en la sala; el Entrenamiento usa Aprendiz.
+  (ninguna se queda quieta). Se eligen en el menú (Adepto por defecto) y en la sala; el Entrenamiento, el examen y la
+  Historia usan rivales suaves (su Aprendiz es el Iniciado).
   Cada mago de la IA juega cada partida con un **estilo** (`botStyles.ts`: Incendiario, Veloz,
   Mareante, Arraigado, Sombrío, Arcano, Guardián o Cazador) que le da más gusto por ciertos
-  hechizos; se cansa un poco de lo que ya usó en la partida; Duelista y Maestro, de las opciones
+  hechizos; se cansa un poco de lo que ya usó en la partida; desde el Adepto, de las opciones
   que prueban antes de lanzar, sacan una a la suerte de entre las que casi nunca quedan arriba
   (y la usan solo si les resulta); y esquivan mejor el proyectil que el rival ya les repitió
   varias veces. `pnpm --filter @crisol/balance variedad` mide cuántos hechizos distintos usan.

@@ -29,9 +29,9 @@ Unos 15 minutos. Si algo falla, basta con una captura y una línea de qué pasó
 
 **Menú**
 
-- [ ] La fila "IA" (Aprendiz, Duelista, Maestro) se ve completa, se puede tocar y la elegida
+- [ ] La fila "IA" (Iniciado, Aprendiz, Adepto, Duelista, Maestro) se ve completa, se puede tocar y la elegida
   queda marcada al volver al menú.
-- [ ] Jugar una partida contra el Aprendiz y otra contra el Maestro: ¿se nota la diferencia?
+- [ ] Jugar una partida contra el Iniciado y otra contra el Maestro: ¿se nota la diferencia?
 
 **Partida contra la IA**
 

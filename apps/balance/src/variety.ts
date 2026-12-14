@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { BOT_LEVEL_NAMES, BOT_PROFILES, rulesForMode, SPELL_NAMES } from '@crisol/content';
 import {
+  BOT_LEVELS,
   BotController,
   type BotLevel,
   createMatch,
@@ -22,9 +23,7 @@ import {
  * Uso: pnpm --filter @crisol/balance variedad [duelos] [dificultad]
  */
 const matches = Number(process.argv[2] ?? 100);
-const levels: readonly BotLevel[] = process.argv[3]
-  ? [process.argv[3] as BotLevel]
-  : ['apprentice', 'duelist', 'master'];
+const levels: readonly BotLevel[] = process.argv[3] ? [process.argv[3] as BotLevel] : BOT_LEVELS;
 const RULES = rulesForMode({ kind: 'duel' });
 const MAX_TICKS = TICK_RATE * 60 * 6;
 

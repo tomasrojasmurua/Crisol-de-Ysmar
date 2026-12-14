@@ -438,7 +438,7 @@ export class DuelHost {
 
   /**
    * La sala pasa a ser una Partida rápida: pública, con los ajustes fijos de `QUICK_ROOM_SETTINGS`
-   * (todos contra todos de 4, IA Duelista) y sin que nadie los cambie. Solo una sala vacía que
+   * (todos contra todos de 4, IA Adepta) y sin que nadie los cambie. Solo una sala vacía que
    * no ha empezado: una sala de amigos no se vuelve pública porque alguien entre así.
    */
   makeQuick(): void {

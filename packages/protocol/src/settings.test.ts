@@ -28,9 +28,9 @@ describe('ajustes de la sala', () => {
     expect(cleanRoomSettings({ mode: { kind: 'ffa', players: 4 }, lives: true }).lives).toBe(true);
   });
 
-  it('la dificultad de los bots es Duelista salvo que se elija otra válida', () => {
-    expect(DEFAULT_ROOM_SETTINGS.botLevel).toBe('duelist');
-    expect(cleanRoomSettings({ botLevel: 'apprentice' }).botLevel).toBe('apprentice');
-    expect(cleanRoomSettings({ botLevel: 'dios' }).botLevel).toBe('duelist');
+  it('la dificultad de los bots es Adepto salvo que se elija otra válida', () => {
+    expect(DEFAULT_ROOM_SETTINGS.botLevel).toBe('adept');
+    expect(cleanRoomSettings({ botLevel: 'novice' }).botLevel).toBe('novice');
+    expect(cleanRoomSettings({ botLevel: 'dios' }).botLevel).toBe('adept');
   });
 });

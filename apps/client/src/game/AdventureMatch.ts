@@ -2,7 +2,7 @@ import {
   type AdventureFoe,
   type AdventureNpc,
   type AdventureZone,
-  BOT_PROFILES,
+  LEARNING_BOT_PROFILES,
   NO_OMEN,
   type StoryLine,
 } from '@crisol/content';
@@ -145,7 +145,7 @@ export class AdventureMatch implements MatchView {
       const id = PLAYER + 1 + zone.npcs.length + i;
       affinities.set(id, 'umbra');
       const brain = new BotController((seed ^ Math.imul(id, 0x5bd1e995)) >>> 0, this.rules, {
-        ...BOT_PROFILES.apprentice,
+        ...LEARNING_BOT_PROFILES.apprentice,
         focus: PLAYER,
       });
       this.foes.set(id, { id, foe, brain, asleep: foe.sleeps === true, down: false });

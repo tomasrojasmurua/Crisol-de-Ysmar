@@ -24,6 +24,7 @@
     "repertorio": "pnpm --filter @crisol/balance repertorio",
     "seguidillas": "pnpm --filter @crisol/balance seguidillas",
     "sinergias": "pnpm --filter @crisol/balance sinergias",
+    "escalera": "pnpm --filter @crisol/balance escalera",
     "errores": "node scripts/errores.mjs"
   },
   "devDependencies": {

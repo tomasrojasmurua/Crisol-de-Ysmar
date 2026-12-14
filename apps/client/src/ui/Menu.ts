@@ -111,7 +111,7 @@ export class Menu {
   private readonly root: HTMLElement;
   private modeId = 'duel';
   private deathRule: DeathRule = 'out';
-  private botLevel: BotLevel = 'duelist';
+  private botLevel: BotLevel = 'adept';
   private affinity: ElementId | null = null;
   private readonly wizardName: HTMLElement;
   private readonly wizardAffinity: HTMLElement;

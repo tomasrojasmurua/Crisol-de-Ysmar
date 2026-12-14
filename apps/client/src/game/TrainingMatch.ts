@@ -1,4 +1,4 @@
-import { AFFINITY_RULES, BOT_PROFILES, type Glyph, type Omen } from '@crisol/content';
+import { AFFINITY_RULES, type Glyph, LEARNING_BOT_PROFILES, type Omen } from '@crisol/content';
 import {
   affinityPatch,
   BotController,
@@ -246,7 +246,7 @@ export class TrainingMatch implements MatchView {
         ? null
         : mode === 'bot'
           ? new BotController(7, this.rules, {
-              ...BOT_PROFILES.apprentice,
+              ...LEARNING_BOT_PROFILES.apprentice,
               ...(this.examSpellbook ? { spellbook: this.examSpellbook } : {}),
             })
           : new TutorialDummy(mode);
