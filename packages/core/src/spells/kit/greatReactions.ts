@@ -1,14 +1,15 @@
-import { dealDamage, healWizard } from '../../combat/hit';
-import { canAct } from '../../combat/statuses';
+import { applyHit, applyStatus, dealDamage, healWizard } from '../../combat/hit';
+import { canAct, snareOnArrival } from '../../combat/statuses';
 import { ELEMENT_IDS, type ElementId } from '../../elements';
 import { placeInArena } from '../../match/obstacles';
 import { isAlive, wizardById } from '../../match/queries';
 import type { Echo, MatchState, Wizard } from '../../match/state';
-import { distance, scale, type Vec2 } from '../../math/vec2';
+import { add, distance, distanceToSegment, normalize, scale, type Vec2 } from '../../math/vec2';
 import type { GameRules } from '../../rules';
 import { SPELL_FORM_BY_ELEMENT, type SpellForm, type Weave } from '../../weaving/weave';
 import { SPELL_IDS, SPELL_WEAVES, type SpellId, spellOf } from '../catalog';
-import { spellPayload } from '../payload';
+import { empowerPayload, spellPayload } from '../payload';
+import { detonateOrb } from './greatFieldUpdates';
 import { discharge } from './greatMind';
 import { hitArea } from './shared';
 
@@ -47,16 +48,6 @@ export function mayChannel(state: MatchState, wizard: Wizard, weave: Weave): boo
   wizard.weave = [];
   state.events.push({ type: 'fizzle', wizardId: wizard.id });
   return false;
-}
-
-/** Sobrecarga: los próximos tejidos salen con el aviso mínimo. Devuelve los pasos que tarda. */
-export function overchargedTicks(wizard: Wizard, castTicks: number, floor: number): number {
-  const charge = wizard.statuses.overcharged;
-  if (!charge) return castTicks;
-  const left = (charge.power ?? 1) - 1;
-  if (left <= 0) delete wizard.statuses.overcharged;
-  else wizard.statuses.overcharged = { ...charge, power: left };
-  return floor;
 }
 
 /** Después de lanzar: lo recuerda, y lo repiten el Eco ardiente, la Propulsión y el Rocío. */
@@ -162,6 +153,60 @@ export function jumpToShadow(state: MatchState, wizard: Wizard, rules: GameRules
   return true;
 }
 
+/** Granada solar: tocar ✦ sin tejer hace estallar tus esferas. Devuelve true si estalló alguna. */
+export function detonateOwnOrbs(state: MatchState, wizard: Wizard, rules: GameRules): boolean {
+  if (!canAct(wizard)) return false;
+  let any = false;
+  for (const s of state.spells) {
+    if (s.kind !== 'field' || s.mode !== 'solarOrb' || s.ownerId !== wizard.id) continue;
+    if (s.ticksLeft <= 0) continue;
+    detonateOrb(state, s, rules);
+    any = true;
+  }
+  return any;
+}
+
+/**
+ * Rayo cargado: suelta el rayo que viene cargando. El daño crece con la carga; a carga llena
+ * aturde. Sale en línea recta hacia `aim` desde quien lo carga.
+ */
+export function releaseChargedBolt(
+  state: MatchState,
+  wizard: Wizard,
+  aim: Vec2,
+  rules: GameRules,
+): boolean {
+  const charge = wizard.statuses.overcharged;
+  if (!charge || !canAct(wizard)) return false;
+  delete wizard.statuses.overcharged;
+  const spec = rules.spells.overload;
+  const total = Math.max(2, charge.power ?? rules.statuses.overcharged.ticks);
+  const fraction = Math.min(1, Math.max(0, (total - charge.ticks) / (total - 1)));
+  const full = fraction >= 0.95;
+  const dir = normalize(aim, wizard.facing);
+  wizard.facing = dir;
+  const end = add(wizard.pos, scale(dir, spec.length));
+  const damage = spec.minDamage + (spec.maxDamage - spec.minDamage) * fraction;
+  const payload = empowerPayload(
+    spellPayload('overload', SPELL_WEAVES.overload, damage),
+    wizard,
+    rules,
+  );
+  for (const rival of state.wizards) {
+    if (rival.team === wizard.team || !isAlive(rival)) continue;
+    if (distanceToSegment(rival.pos, wizard.pos, end) > spec.halfWidth + rules.wizard.radius) {
+      continue;
+    }
+    applyHit(state, rival, wizard.id, payload, rules);
+    if (full && isAlive(rival)) {
+      applyStatus(state, rival, 'stunned', wizard.id, rules, spec.stunTicks);
+      rival.channel = null;
+    }
+  }
+  state.events.push({ type: 'zap', from: wizard.pos, to: end });
+  return true;
+}
+
 const ELEMENT_BY_FORM: Readonly<Record<SpellForm, ElementId>> = Object.fromEntries(
   ELEMENT_IDS.map((e) => [SPELL_FORM_BY_ELEMENT[e], e]),
 ) as Record<SpellForm, ElementId>;
@@ -188,13 +233,16 @@ export function resolveReactions(state: MatchState, rules: GameRules): void {
     } else if (event.type === 'beastSlain') {
       const beast = state.beasts.find((b) => b.id === event.beastId);
       if (beast) harvestFall(state, beast.pos, event.element, rules);
+    } else if (event.type === 'blink') {
+      // Raíz rastrera: quien se teletransporta con ella queda enraizado al llegar.
+      const traveller = wizardById(state, event.wizardId);
+      if (traveller) snareOnArrival(state, traveller, rules);
     }
   }
   for (const wizard of state.wizards) {
     if (wizard.fallen) continue;
     discharge(state, wizard, rules);
     avenge(state, wizard, rules);
-    feedHunger(state, wizard, rules);
     rise(state, wizard, rules);
   }
 }
@@ -268,18 +316,6 @@ function avenge(state: MatchState, wizard: Wizard, rules: GameRules): void {
   state.events.push({ type: 'zap', from: wizard.pos, to: marked.pos });
   state.events.push({ type: 'burst', spell: 'vengeance', pos: marked.pos, radius: 1.2 });
   dealDamage(state, marked, wizard.id, spec.damage, 'mark', false, true);
-}
-
-/** Hambre de ceniza: si el marcado cae o queda muy herido, quien lo marcó descansa y se cura. */
-function feedHunger(state: MatchState, wizard: Wizard, rules: GameRules): void {
-  const mark = wizard.statuses.ashHunger;
-  if (!mark || wizard.hp > wizard.maxHp * rules.statuses.ashHunger.threshold) return;
-  delete wizard.statuses.ashHunger;
-  const hunter = wizardById(state, mark.sourceId);
-  if (!hunter || !isAlive(hunter)) return;
-  for (const element of ELEMENT_IDS) hunter.fatigue[element] = 0;
-  healWizard(state, hunter, rules.spells.ashHunger.heal);
-  state.events.push({ type: 'burst', spell: 'ashHunger', pos: hunter.pos, radius: 1.5 });
 }
 
 /** Renacer: quien cae con él puesto vuelve ahí mismo con parte de la vida. */

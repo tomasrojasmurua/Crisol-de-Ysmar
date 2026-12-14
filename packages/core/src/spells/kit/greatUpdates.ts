@@ -116,7 +116,6 @@ export function updateSweeper(state: MatchState, sweeper: Sweeper, rules: GameRu
   } else {
     sweep(state, sweeper, rules);
   }
-  if (sweeper.mode === 'wildfire') burnTrees(state, sweeper, rules);
   // El Ave de ceniza da la vuelta a mitad de camino y puede volver a quemar a los mismos.
   if (sweeper.mode === 'bird' && !sweeper.returning && sweeper.travelled >= sweeper.maxRange / 2) {
     sweeper.returning = true;
@@ -127,12 +126,9 @@ export function updateSweeper(state: MatchState, sweeper: Sweeper, rules: GameRu
 }
 
 /** El Incendio forestal quema los árboles que toca: no vuelven en lo que queda de la ronda. */
-function burnTrees(state: MatchState, fire: Sweeper, rules: GameRules): void {
-  const side = scale(perpendicular(normalize(fire.velocity)), fire.halfWidth);
-  const a = add(fire.pos, scale(side, -1));
-  const b = add(fire.pos, side);
+export function burnTreesAt(state: MatchState, pos: Vec2, radius: number, rules: GameRules): void {
   for (const o of rules.map.obstacles) {
-    if (o.kind !== 'tree' || distanceToSegment(o, a, b) > fire.radius + o.radius) continue;
+    if (o.kind !== 'tree' || distance(o, pos) > radius + o.radius) continue;
     const grown = state.spells.find(
       (s): s is GrownTree => s.kind === 'grownTree' && s.pos.x === o.x && s.pos.z === o.z,
     );
@@ -167,18 +163,15 @@ function sweep(state: MatchState, sweeper: Sweeper, rules: GameRules): void {
     sweeper.struck,
   );
   for (const wizard of state.wizards) {
-    if (wizard.hp <= 0 || wizard.id === sweeper.ownerId) continue;
-    // La Marea de almas cruza a todos, aliados también; lo demás solo toca rivales.
-    if (wizard.team === sweeper.team && !soulTide) continue;
+    if (wizard.hp <= 0 || wizard.team === sweeper.team) continue;
     if (sweeper.struck.includes(wizard.id) || !touches(wizard.pos, rules.wizard.radius)) continue;
     sweeper.struck.push(wizard.id);
+    if (wizard.statuses.stasis) continue;
+    // La Marea de almas te cura por cada rival que cruza.
     if (soulTide) {
       const owner = wizardById(state, sweeper.ownerId);
-      if (owner && owner.hp > 0) {
-        healWizard(state, owner, rules.spells.soulTide.heal);
-      }
+      if (owner && owner.hp > 0) healWizard(state, owner, rules.spells.soulTide.heal);
     }
-    if (wizard.statuses.stasis || soulTide) continue;
     applyHit(state, wizard, sweeper.ownerId, sweeper.payload, rules);
     if (sweeper.mode === 'tornado') {
       applyStatus(state, wizard, 'airborne', sweeper.ownerId, rules);

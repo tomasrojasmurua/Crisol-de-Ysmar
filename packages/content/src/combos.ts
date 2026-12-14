@@ -657,12 +657,20 @@ export const COMBOS: readonly Combo[] = [
 
   // ---------- Rematar y sobrevivir ----------
   {
-    id: 'hambre-y-verdugo',
-    name: 'Hambre y verdugo',
-    level: 3,
+    id: 'ojo-ardiente',
+    name: 'Ojo ardiente',
+    level: 2,
     needed: 2,
-    steps: [s('ashHunger'), s('fatalShadow')],
-    detail: 'Al bajarlo de 25% descansas todo y la Sombra fatal lo remata al instante.',
+    steps: [s('evilEye'), s('spark')],
+    detail: 'Con el Mal de ojo encima, la quemadura de la Chispa le dura el doble.',
+  },
+  {
+    id: 'brasa-eterna',
+    name: 'Brasa eterna',
+    level: 2,
+    needed: 2,
+    steps: [s('ashHunger'), s('spark')],
+    detail: 'Con el Hambre encima, la quemadura de la Chispa dura el doble y te cura lo que quema.',
   },
   {
     id: 'venganza-y-regreso',
@@ -732,15 +740,6 @@ export const COMBOS: readonly Combo[] = [
     steps: [s('linkBolt'), { any: true, ally: true }],
     detail:
       'Rayo de enlace sobre dos rivales y un aliado aleja a uno (Huracán, Géiser, Corriente…): ambos quedan aturdidos 1 s.',
-    team: true,
-  },
-  {
-    id: 'sacrificio-y-transfusion',
-    name: 'Sacrificio y transfusión',
-    level: 3,
-    needed: 2,
-    steps: [s('sacrifice'), s('transfusion')],
-    detail: 'Le das vida a tu aliado y luego le cambias el porcentaje al rival.',
     team: true,
   },
   {
@@ -851,8 +850,6 @@ export interface ComboDetect {
  * - `sleepWhileStunned`: el rival se duerme estando aturdido (la Pesadilla no hace daño).
  * - `priorBigHit`: entre el primer paso y el último le hiciste un golpe de 40 o más (los 45 de
  *   la Venganza).
- * - `selfGain`: tu vida sube con el último paso (la Transfusión de verdad te cambió el
- *   porcentaje).
  * - `sharedShield`: te pegan y la burbuja de tu aliado injertado absorbe su parte.
  * - `seedOnAlly`: la Semilla de fuego que explota la llevaba un aliado, no tú.
  * - `ringActive`: tu Anillo de zarzas sigue en pie y encierra a un rival.
@@ -863,7 +860,6 @@ export interface ComboDetect {
 export type ComboCheck =
   | 'sleepWhileStunned'
   | 'priorBigHit'
-  | 'selfGain'
   | 'sharedShield'
   | 'seedOnAlly'
   | 'ringActive'
@@ -909,7 +905,6 @@ export const COMBO_DETECT: Readonly<Record<string, ComboDetect>> = {
   'gemelo-abonado': { finish: 'cast' },
   'guardian-abonado': { finish: 'cast' },
   'separar-a-los-enlazados': { finish: 'cast' },
-  'sacrificio-y-transfusion': { finish: 'cast', check: 'selfGain' },
   // Remata cuando te pegan y la burbuja de tu aliado absorbe su parte.
   'escudo-compartido': { finish: 'hit', check: 'sharedShield' },
   apagon: { finish: 'status', status: 'asleep', check: 'sleepWhileStunned' },

@@ -243,14 +243,7 @@ export interface Strike {
  * Algo que avanza solo por el campo y golpea al pasar: el Huracán levanta por los aires,
  * el Orbe errático da rayos alrededor y el Maremoto empapa todo lo que cruza.
  */
-export type SweeperMode =
-  | 'tornado'
-  | 'orb'
-  | 'wave'
-  | 'bird'
-  | 'stampede'
-  | 'soulTide'
-  | 'wildfire';
+export type SweeperMode = 'tornado' | 'orb' | 'wave' | 'bird' | 'stampede' | 'soulTide';
 
 export interface Sweeper {
   readonly kind: 'sweeper';
@@ -473,8 +466,9 @@ export interface Summon {
   readonly kind: 'summon';
   readonly summon: SummonKind;
   readonly id: EntityId;
-  readonly ownerId: EntityId;
-  readonly team: number;
+  /** Domar cambia de dueño una invocación rival. */
+  ownerId: EntityId;
+  team: number;
   pos: Vec2;
   facing: Vec2;
   hp: number;

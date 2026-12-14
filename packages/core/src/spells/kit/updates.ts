@@ -50,7 +50,15 @@ export function updateZone(state: MatchState, zone: Zone, rules: GameRules): boo
         else applyStatus(state, wizard, 'weak', zone.ownerId, rules);
         break;
       case 'moss':
-        if (ally) applyStatus(state, wizard, 'unseen', zone.ownerId, rules, 6);
+        // La Alfombra de musgo cura a tu equipo y no deja a nadie invisible adentro.
+        if (ally) healWizard(state, wizard, rules.spells.mossCarpet.healPerSecond / TICK_RATE);
+        delete wizard.statuses.veiled;
+        delete wizard.statuses.shrouded;
+        break;
+      case 'mist':
+        // El Vaho frena a los rivales y apaga las quemaduras de tu equipo.
+        if (ally) delete wizard.statuses.burn;
+        else applyStatus(state, wizard, 'sluggish', zone.ownerId, rules);
         break;
       default:
         if (!ally) applyStatus(state, wizard, ZONE_STATUS[zone.effect], zone.ownerId, rules);

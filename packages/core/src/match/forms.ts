@@ -1,6 +1,7 @@
 import { applyStatus, dealDamage, healWizard } from '../combat/hit';
 import { distance, length, normalize, sub } from '../math/vec2';
 import type { GameRules } from '../rules';
+import { TICK_RATE } from '../sim/fixedStep';
 import { SPELL_WEAVES } from '../spells/catalog';
 import { isHiddenFrom } from './queries';
 import type { MatchState, Wizard } from './state';
@@ -29,6 +30,10 @@ export function updateForms(state: MatchState, wizard: Wizard, rules: GameRules)
     });
   }
   if (s.magma) touch(state, wizard, 'burn', rules);
+  // Raíces profundas: una canalización quieta; mientras dura te curas (un aturdir la arranca).
+  if (s.deepRooted) {
+    healWizard(state, wizard, rules.statuses.deepRooted.healPerSecond / TICK_RATE);
+  }
   if (s.surfing) {
     const reach = rules.wizard.radius * 2 + 0.3;
     for (const other of state.wizards) {

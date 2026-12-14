@@ -1,7 +1,7 @@
 import { wizardById } from '../match/queries';
 import type { GameEvent, MatchState, SpellPayload, Wizard } from '../match/state';
 import type { ElementCombo, GameRules, StatusId } from '../rules';
-import { HARD_CONTROL, HARMFUL_STATUSES, immuneTo } from './statuses';
+import { DISARMING, HARD_CONTROL, HARMFUL_STATUSES, immuneTo, MARKS } from './statuses';
 
 type HitForm = Extract<GameEvent, { type: 'hit' }>['form'];
 
@@ -18,6 +18,26 @@ export function applyHit(
   if (target.statuses.stasis || target.statuses.halted) {
     state.events.push({ type: 'attacked', targetId: target.id, sourceId });
     return;
+  }
+  // Espejo de agua: el hechizo rival que te toca vuelve a quien lo lanzó (los proyectiles ya
+  // vuelven al tocarte). Un golpe devuelto no rebota otra vez.
+  const thrower = target.statuses.mirroring ? wizardById(state, sourceId) : undefined;
+  if (thrower && thrower.team !== target.team && thrower.hp > 0) {
+    state.events.push({ type: 'attacked', targetId: target.id, sourceId });
+    state.events.push({ type: 'zap', from: target.pos, to: thrower.pos });
+    if (!thrower.statuses.mirroring) {
+      applyHit(state, thrower, target.id, payload, rules, damageScale);
+    }
+    return;
+  }
+  // Carga estática: el primer rival que te pega queda aturdido.
+  const charge = target.statuses.staticCharge;
+  const striker = charge ? wizardById(state, sourceId) : undefined;
+  if (striker && striker.team !== target.team && striker.hp > 0) {
+    delete target.statuses.staticCharge;
+    applyStatus(state, striker, 'stunned', target.id, rules, rules.statuses.staticCharge.stunTicks);
+    striker.channel = null;
+    state.events.push({ type: 'zap', from: target.pos, to: striker.pos });
   }
   const combo = comboFor(target, payload, rules);
   // El mejor bono gana (regla 9): si el golpe ya trae Velo o Forja y el blanco tiene Ácido, vale
@@ -108,8 +128,13 @@ export function dealDamage(
   }
   // Recibir daño rompe el Velo, aunque lo ataje la coraza, y despierta de la Pesadilla.
   delete target.statuses.veiled;
-  // Despierta en este paso: el sueño se acaba al avanzar los estados y deja el respiro.
-  if (target.statuses.asleep) target.statuses.asleep.ticks = 1;
+  // Despierta en este paso: el sueño se acaba al avanzar los estados y deja el respiro. El golpe
+  // que lo despierta pega más; con Ácido encima, vale solo el mayor de los dos (regla 9).
+  if (s.asleep && s.asleep.ticks > 1) {
+    const exposed = s.exposed?.power ?? 1;
+    amount *= Math.max(exposed, s.asleep.power ?? 1) / exposed;
+  }
+  if (s.asleep) s.asleep.ticks = 1;
   if (target.shield > 0 && !pierce) {
     const absorbed = Math.min(target.shield, amount);
     target.shield -= absorbed;
@@ -157,6 +182,10 @@ export function applyStatus(
   if (immuneTo(target, status)) {
     return;
   }
+  // Tras la Lluvia que borra, no te pueden volver a marcar.
+  if (target.statuses.unseen && MARKS.includes(status) && sourceId !== target.id) {
+    return;
+  }
   // Recién salido de un control duro, no entra otro (regla 5).
   if (target.statuses.steadfast && HARD_CONTROL.includes(status)) {
     return;
@@ -165,7 +194,20 @@ export function applyStatus(
     delete target.statuses.burn;
   }
   const source = wizardById(state, sourceId);
-  const duration = source ? source.mods.statusDuration[status] : 1;
+  // Con el Hambre de ceniza, las quemaduras duran más.
+  const hunger =
+    status === 'burn' && target.statuses.ashHunger ? rules.statuses.ashHunger.burnMultiplier : 1;
+  // Mal de ojo: el próximo estado dañino que le pone quien lo maldijo dura el doble (salvo los
+  // que desarman), y la maldición se gasta.
+  const hex = target.statuses.hexed;
+  const cursed =
+    hex !== undefined &&
+    hex.sourceId === sourceId &&
+    status !== 'hexed' &&
+    HARMFUL_STATUSES.includes(status) &&
+    !DISARMING.includes(status);
+  if (cursed) delete target.statuses.hexed;
+  const duration = (source ? source.mods.statusDuration[status] : 1) * hunger * (cursed ? 2 : 1);
   target.statuses[status] = {
     ticks: Math.max(1, Math.round(ticks * duration)),
     sourceId,
@@ -173,8 +215,9 @@ export function applyStatus(
     ...(status === 'leeching' ? { power: rules.statuses.leeching.lifesteal } : {}),
     ...(status === 'depth' ? { power: rules.statuses.depth.spreadTicks } : {}),
     ...(status === 'grafted' ? { power: rules.statuses.grafted.share } : {}),
-    ...(status === 'overcharged' ? { power: rules.statuses.overcharged.charges } : {}),
     ...(status === 'burn' ? { power: rules.statuses.burn.healMultiplier } : {}),
+    ...(status === 'asleep' ? { power: rules.statuses.asleep.wakeMultiplier } : {}),
+    ...(status === 'linked' ? { power: rules.statuses.linked.selfShare } : {}),
   };
 }
 
@@ -203,13 +246,20 @@ function shareWithLink(state: MatchState, sourceId: number, dealt: number): void
     }
   }
   if (best) healWizard(state, best, dealt);
+  else healWizard(state, source, dealt * (source.statuses.linked.power ?? 0));
 }
 
 /**
  * Cura a un mago hasta su máximo. Con la Podredumbre, la curación le hace daño en su lugar.
  * Toda curación pasa por aquí.
  */
-export function healWizard(state: MatchState, wizard: Wizard, amount: number): void {
+export function healWizard(
+  state: MatchState,
+  wizard: Wizard,
+  amount: number,
+  /** Una cura que ya viene de un Injerto: no se vuelve a pasar. */
+  tapped = false,
+): void {
   if (amount <= 0 || wizard.hp <= 0) return;
   const rot = wizard.statuses.rotting;
   if (rot) {
@@ -218,7 +268,12 @@ export function healWizard(state: MatchState, wizard: Wizard, amount: number): v
   }
   // Quien arde se cura menos (regla 8): la respuesta básica de Brasa a la curación.
   const burning = wizard.statuses.burn?.power;
+  const before = wizard.hp;
   wizard.hp = Math.min(wizard.maxHp, wizard.hp + amount * (burning ?? 1));
+  // Con el Injerto de un rival encima, lo que te curas lo cura también a él.
+  const tap = wizard.statuses.tapped;
+  const tapper = tap && !tapped ? wizardById(state, tap.sourceId) : undefined;
+  if (tapper) healWizard(state, tapper, wizard.hp - before, true);
 }
 
 /** Juramento: quien juró y su marcado no se pueden hacer daño. */

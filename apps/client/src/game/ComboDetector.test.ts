@@ -86,14 +86,12 @@ const NEEDS_RIVAL = new Set([
   'silencio-entre-espinas',
   'quieto-o-quemado',
   'bomba-viviente',
-  'hambre-y-verdugo',
   'corona-de-fuego',
   'apagon',
   'orbe-y-cadena',
   'tormenta-de-vuelta',
   'escudo-y-hoguera',
   'venganza-y-regreso',
-  'sacrificio-y-transfusion',
   'escudo-compartido',
   'jaula-y-respiro',
   'aliado-bomba',
@@ -167,23 +165,6 @@ describe('ComboDetector en la simulación', () => {
       { rival: stepAside },
     );
     expect(found).toContain('quieto-o-quemado');
-  });
-
-  it('Hambre y verdugo: bajo 25%, la Sombra fatal lo remata', () => {
-    const found = play(
-      6,
-      [
-        [0, 'ashHunger'],
-        [60, 'fatalShadow'],
-      ],
-      {
-        setup: (state) => {
-          const rival = state.wizards.find((w) => w.id === 2);
-          if (rival) rival.hp = 30;
-        },
-      },
-    );
-    expect(found).toContain('hambre-y-verdugo');
   });
 
   it('Bomba viviente: si te pega con la Semilla encima, explota', () => {
@@ -373,13 +354,6 @@ describe('ComboDetector: combos que piden algo del rival o de un aliado', () => 
       1: { 0: ['vengeance', 2], 110: ['rewind', 2] },
     });
     expect(found).not.toContain('venganza-y-regreso');
-  });
-
-  it('Sacrificio y transfusión: le das vida a tu aliado y le cambias el porcentaje al rival', () => {
-    const found = scene([me, { team: 1, x: 0, z: 6 }, { team: 0, x: 3, z: 0, hp: 100 }], {
-      1: { 0: ['sacrifice', 3], 110: ['transfusion', 2] },
-    });
-    expect(found).toContain('sacrificio-y-transfusion');
   });
 
   it('Escudo compartido: te pegan y la burbuja de tu aliado injertado absorbe su parte', () => {

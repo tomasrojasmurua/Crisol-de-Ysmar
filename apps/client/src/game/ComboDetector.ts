@@ -269,8 +269,6 @@ export class ComboDetector {
   private castHolds(pending: Pending, state: MatchState): boolean {
     const me = state.wizards.find((w) => w.id === pending.finisher);
     switch (pending.detect.check) {
-      case 'selfGain':
-        return me !== undefined && me.hp > (this.before.get(me.id)?.hp ?? me.hp);
       case 'ringActive': {
         // Tu anillo sigue en pie y tiene a un rival adentro.
         const team = me?.team;

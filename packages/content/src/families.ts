@@ -161,7 +161,7 @@ export const SPELL_FAMILIES: Readonly<Record<SpellId, SpellFamily>> = {
   forge: 'aura',
   emberSeed: 'aura',
   burningEcho: 'aura',
-  overload: 'aura',
+  overload: 'attack',
   humanRod: 'aura',
   shortCircuit: 'aura',
   powerGrid: 'aura',

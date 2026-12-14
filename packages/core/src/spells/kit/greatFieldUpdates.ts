@@ -67,6 +67,11 @@ export function updateField(state: MatchState, field: Field, rules: GameRules): 
         applyStatus(state, wizard, 'grounded', field.ownerId, rules);
         wizard.leap = null;
       }
+      // La lluvia apaga el fuego del suelo.
+      for (const zone of state.spells) {
+        if (zone.kind !== 'zone' || zone.effect !== 'burn') continue;
+        if (distance(zone.pos, field.pos) <= field.radius) zone.ticksLeft = 0;
+      }
       break;
     case 'growth':
       speedUp(state, field, rules);

@@ -1,9 +1,10 @@
 import { applyStatus } from '../../combat/hit';
+import { MARKS } from '../../combat/statuses';
 import { placeInArena } from '../../match/obstacles';
-import type { GrownTree } from '../../match/state';
-import { add, clampToCircle, distance, scale } from '../../math/vec2';
-import { type CastContext, nextId, payloadFor, placeZone, summon } from './context';
-import { sweeper } from './greatTormenta';
+import type { GrownTree, Summon, SummonKind } from '../../match/state';
+import { add, clampToCircle, distance, perpendicular, scale, type Vec2 } from '../../math/vec2';
+import { type CastContext, nextId, payloadFor, placeZone, scorch, summon } from './context';
+import { burnTreesAt } from './greatUpdates';
 import { groundPoint, targetInCone } from './shared';
 
 function fizzle(ctx: CastContext): void {
@@ -20,30 +21,72 @@ function pointAhead(ctx: CastContext, range: number) {
 
 // Mapa vivo.
 
-/** Incendio forestal: un frente de fuego que quema rivales y árboles por el resto de la ronda. */
+/**
+ * Incendio forestal: un muro de fuego cruzado a la línea de tiro. Quema a quien lo cruza y a los
+ * árboles que toca (por el resto de la ronda). Es una hilera de brasas: Marea la apaga.
+ */
 export function castForestFire(ctx: CastContext): void {
-  const spell = ctx.rules.spells.forestFire;
-  sweeper(ctx, 'wildfire', spell, spell.halfWidth, 0, payloadFor(ctx, spell.damage, ['burn']));
+  const { state, caster, rules } = ctx;
+  const spell = rules.spells.forestFire;
+  const center = pointAhead(ctx, spell.range);
+  const side = perpendicular(ctx.aim);
+  const count = Math.max(2, Math.ceil(spell.length / (spell.radius * 1.5)));
+  for (let i = 0; i < count; i++) {
+    const offset = -spell.length / 2 + (spell.length * i) / (count - 1);
+    const pos = clampToCircle(add(center, scale(side, offset)), rules.arenaRadius - 1);
+    scorch(state, caster.id, caster.team, pos, spell.radius, spell.durationTicks, ctx.weave);
+    burnTreesAt(state, pos, spell.radius, rules);
+  }
 }
 
-/** Domar bestia: la bestia apuntada pelea para ti un rato. */
+/**
+ * Las invocaciones chicas y medianas, las que Domar puede quitarle al rival. Las grandes
+ * (Gólem, Glaciar, Árbol ancestral, Hongo), el Muñeco vudú y la Planta carnívora (que puede
+ * tener a alguien tragado) no se doman.
+ */
+const TAMEABLE: ReadonlySet<SummonKind> = new Set([
+  'wisp',
+  'lightningRod',
+  'mossGuardian',
+  'decoy',
+  'wanderingSpark',
+  'swarm',
+  'shadowTwin',
+  'mirage',
+  'sentinel',
+]);
+
+/**
+ * Domar: la invocación rival chica o mediana apuntada pelea para ti un rato y después se
+ * deshace; si no hay, la bestia de la jungla apuntada (el Guardián no se doma).
+ */
 export function castTameBeast(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
   const spell = rules.spells.tameBeast;
-  const target = targetInCone(state, caster, ctx.aim, spell.range, spell.coneDot, rules);
-  // Si hay un rival en el cono, igual se busca la bestia: el hechizo es para ellas.
-  const beast =
-    target?.kind === 'beast'
-      ? target.beast
-      : state.beasts.find(
-          (b) =>
-            !b.guardian &&
-            b.hp > 0 &&
-            distance(b.pos, caster.pos) <= spell.range &&
-            (b.pos.x - caster.pos.x) * ctx.aim.x + (b.pos.z - caster.pos.z) * ctx.aim.z >
-              spell.coneDot * distance(b.pos, caster.pos),
-        );
-  if (!beast || beast.guardian) {
+  const inCone = (pos: Vec2): boolean => {
+    const d = distance(pos, caster.pos);
+    if (d > spell.range) return false;
+    if (d < 1e-6) return true;
+    return (
+      ((pos.x - caster.pos.x) * ctx.aim.x + (pos.z - caster.pos.z) * ctx.aim.z) / d >= spell.coneDot
+    );
+  };
+  let pet: Summon | undefined;
+  for (const s of state.spells) {
+    if (s.kind !== 'summon' || s.team === caster.team || s.hp <= 0) continue;
+    if (!TAMEABLE.has(s.summon) || !inCone(s.pos)) continue;
+    if (!pet || distance(s.pos, caster.pos) < distance(pet.pos, caster.pos)) pet = s;
+  }
+  if (pet) {
+    pet.ownerId = caster.id;
+    pet.team = caster.team;
+    pet.targetId = null;
+    pet.ticksLeft = Math.min(pet.ticksLeft, spell.durationTicks);
+    state.events.push({ type: 'burst', spell: 'tameBeast', pos: pet.pos, radius: 1.2 });
+    return;
+  }
+  const beast = state.beasts.find((b) => !b.guardian && b.hp > 0 && inCone(b.pos));
+  if (!beast) {
     fizzle(ctx);
     return;
   }
@@ -87,9 +130,10 @@ export function updateGrownTree(tree: GrownTree): boolean {
 
 // Información.
 
-/** Barómetro: ves el cansancio de cada elemento del rival. */
+/** Carga estática: el primer rival que te pegue en un rato queda aturdido. */
 export function castBarometer(ctx: CastContext): void {
-  applyStatus(ctx.state, ctx.caster, 'insight', ctx.caster.id, ctx.rules);
+  applyStatus(ctx.state, ctx.caster, 'staticCharge', ctx.caster.id, ctx.rules);
+  ctx.state.events.push({ type: 'burst', spell: 'barometer', pos: ctx.caster.pos, radius: 1 });
 }
 
 /**
@@ -108,7 +152,7 @@ export function castHunter(ctx: CastContext): void {
   }
 }
 
-/** Huella: el rival apuntado queda a la vista de tu equipo aunque se meta en la jungla. */
+/** Raíz rastrera: si el rival marcado salta o se teletransporta, queda enraizado al llegar. */
 export function castTrack(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
   const spell = rules.spells.track;
@@ -117,7 +161,7 @@ export function castTrack(ctx: CastContext): void {
     fizzle(ctx);
     return;
   }
-  applyStatus(state, target.wizard, 'tracked', caster.id, rules);
+  applyStatus(state, target.wizard, 'creeping', caster.id, rules);
   state.events.push({ type: 'burst', spell: 'track', pos: target.wizard.pos, radius: 1 });
 }
 
@@ -142,13 +186,26 @@ export function castCrimsonMist(ctx: CastContext): void {
   applyStatus(state, caster, 'leeching', caster.id, rules, rules.spells.crimsonMist.durationTicks);
 }
 
-/** Lluvia que borra: te quita marcas y rastros, y desapareces del minimapa rival. */
+/**
+ * Lluvia que borra: te quita todas las marcas y rastros, desapareces del minimapa rival y por un
+ * rato no te pueden volver a marcar.
+ */
 export function castErasingRain(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
-  delete caster.statuses.tracked;
-  // Las marcas que otros te pusieron (Pira, Ahogo) se lavan.
+  for (const id of MARKS) delete caster.statuses[id];
+  // La Venganza y el Juramento que otros tienen contra ti se cortan.
+  for (const other of state.wizards) {
+    for (const id of ['vengeful', 'oath'] as const) {
+      if (other.statuses[id]?.targetId === caster.id) delete other.statuses[id];
+    }
+  }
+  // Las marcas que otros te pusieron (Pira, Ahogo, Rayo de enlace) se lavan.
   state.spells = state.spells.filter(
-    (s) => !((s.kind === 'pyre' || s.kind === 'drown') && s.targetId === caster.id),
+    (s) =>
+      !(
+        ((s.kind === 'pyre' || s.kind === 'drown') && s.targetId === caster.id) ||
+        (s.kind === 'bond' && (s.aId === caster.id || s.bId === caster.id))
+      ),
   );
   applyStatus(state, caster, 'unseen', caster.id, rules);
   state.events.push({ type: 'burst', spell: 'erasingRain', pos: caster.pos, radius: 1.5 });
@@ -182,12 +239,12 @@ export function castCursedGrove(ctx: CastContext): void {
   placeZone(ctx, 'grove', spell, pointAhead(ctx, spell.range));
 }
 
-/** Alfombra de musgo: tu equipo dentro no aparece en el minimapa rival. */
+/** Alfombra de musgo: tu equipo dentro se cura, y nadie adentro es invisible. */
 export function castMossCarpet(ctx: CastContext): void {
   placeZone(ctx, 'moss', ctx.rules.spells.mossCarpet, ctx.caster.pos);
 }
 
-/** Ilusión de tejido: el rival ve elementos falsos en tu tejido. */
+/** Tejido mudo: tu próximo hechizo no muestra tejido ni aviso al rival. */
 export function castWeaveIllusion(ctx: CastContext): void {
   applyStatus(ctx.state, ctx.caster, 'disguised', ctx.caster.id, ctx.rules);
 }

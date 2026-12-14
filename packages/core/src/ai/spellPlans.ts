@@ -1,3 +1,4 @@
+import { HARMFUL_STATUSES } from '../combat/statuses';
 import type { ElementId } from '../elements';
 import type { MatchState, SummonKind, Wizard } from '../match/state';
 import { distance } from '../math/vec2';
@@ -221,22 +222,32 @@ function greatOptions(
   // Tercera tanda: la jungla, ver, esconderse y transformarse.
   const me = self.statuses;
   const transformed = Boolean(me.magma || me.surfing || me.deepRooted || me.panther);
-  add(['brasa', 'tormenta', 'raiz'], 'target', d >= 4 && d < 12 ? 0.6 : 0);
+  // Incendio forestal: un muro de fuego entre los dos.
+  add(['brasa', 'tormenta', 'raiz'], 'target', d >= 4 && d < 9 ? 0.6 : 0);
   add(['raiz', 'brasa', 'raiz'], 'target', threatened && d > 6 ? 0.8 : 0);
   const beastNear = state.beasts.some(
     (b) => !b.guardian && b.tamedBy === null && distance(b.pos, self.pos) < 8,
   );
-  add(['raiz', 'brasa', 'brasa'], 'target', beastNear ? 1.5 : 0);
+  // Domar: una bestia libre o una invocación rival cerca.
+  const rivalPetNear = state.spells.some(
+    (e) => e.kind === 'summon' && e.team !== self.team && distance(e.pos, self.pos) < 9,
+  );
+  add(['raiz', 'brasa', 'brasa'], 'target', beastNear || rivalPetNear ? 1.5 : 0);
   add(['tormenta', 'raiz', 'umbra'], 'target', d > 16 ? 0.8 : 0);
-  add(['raiz', 'tormenta', 'umbra'], 'target', !t.tracked && d >= 8 && d < 14 ? 0.5 : 0);
+  // Raíz rastrera: contra quien se mueve a saltos.
+  add(['raiz', 'tormenta', 'umbra'], 'target', !t.creeping && d >= 5 && d < 14 ? 0.6 : 0);
   add(['umbra', 'tormenta', 'raiz'], 'away', d > 14 ? 0.4 : 0);
-  add(['tormenta', 'marea', 'brasa'], 'target', d > 10 ? 0.3 : 0);
+  // Carga estática: cuando lo encimaron o le vienen encima.
+  add(['tormenta', 'marea', 'brasa'], 'target', !me.staticCharge && (near || threatened) ? 1 : 0);
   add(['brasa', 'marea', 'umbra'], 'target', near && health < 0.6 ? 1.5 : 0);
   add(['marea', 'tormenta', 'raiz'], 'target', me.tracked ? 2 : 0);
   add(['marea', 'umbra', 'tormenta'], 'target', threatened ? 1 : 0);
   add(['raiz', 'raiz', 'umbra'], 'target', mid ? 0.6 : 0);
-  add(['raiz', 'umbra', 'marea'], 'target', d > 14 ? 0.3 : 0);
-  add(['umbra', 'tormenta', 'umbra'], 'target', mid ? 0.4 : 0);
+  // Alfombra de musgo: curarse en el lugar, o sacar de la sombra al que se esconde cerca.
+  const rivalHidden = Boolean(t.veiled || t.shrouded);
+  add(['raiz', 'umbra', 'marea'], 'target', health < 0.6 || (rivalHidden && d < 6) ? 1 : 0);
+  // Tejido mudo: justo antes de lo grande.
+  add(['umbra', 'tormenta', 'umbra'], 'target', !me.disguised && mid ? 0.4 : 0);
   add(['umbra', 'raiz', 'umbra'], 'target', d < 12 && health < 0.5 ? 1 : 0);
   add(['brasa', 'marea', 'marea'], 'target', !transformed && near ? 1 : 0);
   add(['marea', 'tormenta', 'tormenta'], 'away', !transformed && near && health < 0.5 ? 1 : 0);
@@ -296,7 +307,8 @@ function fourthOptions(
 
   // Rematar o castigar.
   add(['umbra', 'brasa', 'brasa'], 'target', targetHealth < 0.25 && d < 10 ? 6 : 0);
-  add(['brasa', 'umbra', 'raiz'], 'target', targetHealth < 0.45 && d < 10 ? 2 : 0);
+  // Hambre de ceniza: antes de quemarlo.
+  add(['brasa', 'umbra', 'raiz'], 'target', !t.ashHunger && d < 10 ? 0.6 : 0);
   add(['brasa', 'tormenta', 'marea'], 'target', mid ? (helpless ? 2 : 0.6) : 0);
   add(['tormenta', 'raiz', 'brasa'], 'target', d >= 5 && d < 11 ? 0.8 : 0);
   add(['tormenta', 'tormenta', 'umbra'], 'target', d < 8 && health > 0.4 ? 1 : 0);
@@ -306,7 +318,7 @@ function fourthOptions(
 
   // Terreno y trampas.
   add(['brasa', 'brasa', 'marea'], 'target', mid ? 0.6 : 0);
-  add(['brasa', 'tormenta', 'brasa'], 'target', d < 8 ? 0.3 : 0);
+  add(['brasa', 'tormenta', 'brasa'], 'target', d >= 5 && d < 10 ? 0.6 : 0);
   add(['raiz', 'brasa', 'tormenta'], 'target', mid ? 0.4 : 0);
   add(['tormenta', 'tormenta', 'raiz'], 'target', mid ? 0.5 : 0);
   add(['raiz', 'umbra', 'raiz'], 'target', mid ? 0.5 : 0);
@@ -317,7 +329,8 @@ function fourthOptions(
 
   // Ritmo y carga.
   add(['brasa', 'marea', 'brasa'], 'target', d > 6 && !me.forged ? 0.5 : 0);
-  add(['tormenta', 'brasa', 'brasa'], 'target', mid ? 0.4 : 0);
+  // Rayo cargado: a media distancia, sin otro cargando.
+  add(['tormenta', 'brasa', 'brasa'], 'target', d >= 6 && d < 14 && !me.overcharged ? 0.8 : 0);
   add(['brasa', 'umbra', 'umbra'], 'target', mid ? 0.4 : 0);
   add(['brasa', 'tormenta', 'tormenta'], 'target', d >= 4 && d < 12 && health > 0.5 ? 0.4 : 0);
   add(['raiz', 'marea', 'tormenta'], 'target', health < 0.7 ? 0.6 : 0);
@@ -340,13 +353,11 @@ function fourthOptions(
   add(['umbra', 'umbra', 'raiz'], 'target', health < 0.4 && health > 0.2 && d < 12 ? 1.5 : 0);
 
   // Salvarse en las últimas.
-  const once = (spell: 'rebirth' | 'transfusion'): boolean => !self.spent.includes(spell);
+  const once = (spell: 'rebirth'): boolean => !self.spent.includes(spell);
   add(['marea', 'raiz', 'umbra'], 'target', health < 0.3 && once('rebirth') ? 3 : 0);
-  add(
-    ['umbra', 'marea', 'umbra'],
-    'target',
-    health < targetHealth - 0.3 && once('transfusion') ? 4 : 0,
-  );
+  // Transfusión: devolverle lo que te puso.
+  const afflictions = HARMFUL_STATUSES.filter((id) => self.statuses[id]).length;
+  add(['umbra', 'marea', 'umbra'], 'target', afflictions > 0 && d < 10 ? 1 + afflictions : 0);
   add(
     ['tormenta', 'umbra', 'brasa'],
     'target',

@@ -12,15 +12,17 @@ import type { SpellRules } from './spells/spellRules';
  * tanda suma `quickened` (teje más rápido), `sluggish` (teje más lento), `warded` (no le entran
  * estados dañinos), `exposed` (recibe más daño), `combusting` (tejer le quema), `plague` (daño que
  * contagia) y `linked` (sus golpes curan a un aliado). La tercera suma la información
- * (`insight`, `hunting`, `tracked`), el sigilo (`unseen`, `shrouded`, `disguised`, `shadowed`,
+ * (`hunting`, `tracked`), el sigilo (`unseen`, `shrouded`, `disguised`, `shadowed`,
  * `leeching`) y las transformaciones (`magma`, `surfing`, `deepRooted`, `panther`).
  * La cuarta tanda suma el control (`stunned`, `halted`, `muted`, `hexed`, `forgetful`, `robbed`),
  * las defensas (`untouchable`, `thorny`, `emberSeed`, `depth`, `rebirth`, `attracting`,
- * `mirroring`, `wailing`, `oath`, `grafted`), el desgaste (`scalded`, `rotting`, `withered`,
+ * `mirroring`, `wailing`, `oath`, `grafted`, `staticCharge`), el desgaste (`scalded`, `rotting`, `withered`,
  * `grounded`), las marcas (`ashHunger`, `vengeful`), el ritmo (`kindled`, `forged`,
  * `overcharged`, `propelled`, `dewy`, `echoing`, `steering`) la Esencia (`harvesting`) y el
  * Cortocircuito armado (`primed`). `steadfast` es el respiro tras un control duro: no le
- * entra otro aturdir, sueño ni congelado. `streaming` es ir lento mientras sale tu Chorro.
+ * entra otro aturdir, sueño ni congelado. `streaming` es ir lento mientras sale tu Chorro y
+ * `tapped`, el Injerto puesto en un rival: lo que él se cure, te cura a ti. `creeping`, la Raíz
+ * rastrera: si salta o se teletransporta, queda enraizado al llegar.
  */
 export type StatusId =
   | 'burn'
@@ -47,7 +49,7 @@ export type StatusId =
   | 'combusting'
   | 'plague'
   | 'linked'
-  | 'insight'
+  | 'staticCharge'
   | 'hunting'
   | 'tracked'
   | 'unseen'
@@ -91,7 +93,9 @@ export type StatusId =
   | 'harvesting'
   | 'primed'
   | 'steadfast'
-  | 'streaming';
+  | 'streaming'
+  | 'tapped'
+  | 'creeping';
 
 /** Todos los estados, en un orden fijo. */
 export const STATUS_IDS: readonly StatusId[] = [
@@ -119,7 +123,7 @@ export const STATUS_IDS: readonly StatusId[] = [
   'combusting',
   'plague',
   'linked',
-  'insight',
+  'staticCharge',
   'hunting',
   'tracked',
   'unseen',
@@ -164,6 +168,8 @@ export const STATUS_IDS: readonly StatusId[] = [
   'primed',
   'steadfast',
   'streaming',
+  'tapped',
+  'creeping',
 ];
 
 /**
@@ -300,8 +306,8 @@ export interface GameRules {
     readonly haste: { readonly ticks: number; readonly moveMultiplier: number };
     /** Congelado: no se mueve ni teje, pero el daño le llega. */
     readonly frozen: { readonly ticks: number };
-    /** Dormido: no se mueve ni teje; despierta al recibir daño. */
-    readonly asleep: { readonly ticks: number };
+    /** Dormido: no se mueve ni teje; despierta al recibir daño, y ese golpe pega `wakeMultiplier`. */
+    readonly asleep: { readonly ticks: number; readonly wakeMultiplier: number };
     /** Fantasma: atraviesa magos, muros y árboles caminando. */
     readonly phased: { readonly ticks: number };
     /** Empapado: mucho más lento que el `slow`. */
@@ -323,9 +329,10 @@ export interface GameRules {
       readonly spreadRadius: number;
     };
     /** Cada golpe que da cura lo mismo a su aliado más cercano. */
-    readonly linked: { readonly ticks: number };
-    /** Barómetro: ve cuánto le falta a cada elemento del rival para descansar. */
-    readonly insight: { readonly ticks: number };
+    /** Vínculo vital: sin aliado, te cura `selfShare` de lo que pegas. */
+    readonly linked: { readonly ticks: number; readonly selfShare: number };
+    /** Carga estática: el primer rival que le pegue queda aturdido `stunTicks`. */
+    readonly staticCharge: { readonly ticks: number; readonly stunTicks: number };
     /** Cazador: ve a todos los rivales del mapa y corre más. */
     readonly hunting: { readonly ticks: number; readonly moveMultiplier: number };
     /** Huella: el equipo de quien lo marcó lo ve aunque esté en la jungla. */
@@ -349,7 +356,12 @@ export interface GameRules {
     /** Surf: muy rápido y empapa a los rivales que cruza, pero no teje. */
     readonly surfing: { readonly ticks: number; readonly moveMultiplier: number };
     /** Raíces profundas: no se mueve, no lo controlan y sus hechizos llegan más lejos. */
-    readonly deepRooted: { readonly ticks: number; readonly rangeMultiplier: number };
+    /** Raíces profundas: quieto, alcance por `rangeMultiplier` y curas `healPerSecond`. */
+    readonly deepRooted: {
+      readonly ticks: number;
+      readonly rangeMultiplier: number;
+      readonly healPerSecond: number;
+    };
     /** Pantera de sombra: rápida y con zarpazos que roban vida, pero no teje. */
     readonly panther: {
       readonly ticks: number;
@@ -384,8 +396,8 @@ export interface GameRules {
     readonly withered: { readonly ticks: number };
     /** Dentro del Diluvio: no salta ni se teletransporta. */
     readonly grounded: { readonly ticks: number };
-    /** Hambre de ceniza: si cae o queda muy herido, quien lo marcó descansa y se cura. */
-    readonly ashHunger: { readonly ticks: number; readonly threshold: number };
+    /** Hambre de ceniza: sus quemaduras duran `burnMultiplier` veces más y curan a quien lo marcó. */
+    readonly ashHunger: { readonly ticks: number; readonly burnMultiplier: number };
     /** Venganza: si cae o queda muy herido, el rival marcado recibe daño. */
     readonly vengeful: {
       readonly ticks: number;
@@ -398,6 +410,10 @@ export interface GameRules {
     readonly oath: { readonly ticks: number };
     /** Injerto: el daño que recibe se reparte con su aliado. */
     readonly grafted: { readonly ticks: number; readonly share: number };
+    /** Injerto en un rival: lo que se cure, cura también a quien se lo puso. */
+    readonly tapped: { readonly ticks: number };
+    /** Raíz rastrera: al llegar de un salto o un teletransporte, queda enraizado `rootTicks`. */
+    readonly creeping: { readonly ticks: number; readonly rootTicks: number };
     /** Podredumbre: cada curación le hace daño. */
     readonly rotting: { readonly ticks: number };
     /** Profundidad: el daño no llega de golpe, se reparte en el tiempo. */
@@ -406,8 +422,8 @@ export interface GameRules {
     readonly rebirth: { readonly ticks: number; readonly hpFraction: number };
     /** Forja: su próximo hechizo de daño pega más. */
     readonly forged: { readonly ticks: number; readonly damageMultiplier: number };
-    /** Sobrecarga: sus próximos hechizos salen sin canalizar. */
-    readonly overcharged: { readonly ticks: number; readonly charges: number };
+    /** Rayo cargado: cuánto dura la carga; al terminar, el rayo sale solo. */
+    readonly overcharged: { readonly ticks: number };
     /** Propulsión: cada hechizo que lanza le da un salto corto que deja fuego. */
     readonly propelled: {
       readonly ticks: number;

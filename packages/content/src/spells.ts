@@ -168,8 +168,9 @@ export const SPELL_RULES: GameRules['spells'] = {
   },
   // Raíz → Raíz → Brasa · Anillo de zarzas: 6 m de ancho por 5 s.
   thornRing: { range: 8, radius: 3, durationTicks: 150 },
-  // Raíz → Umbra → Tormenta · Paso entre árboles: de un árbol a 2,5 m a otro a hasta 20 m.
-  treeStride: { entryRange: 2.5, range: 20, coneDot: 0.5 },
+  // Raíz → Umbra → Tormenta · Paso entre árboles: de un árbol o creación de Raíz tuya a 2,5 m a
+  // otra a hasta 20 m; si no hay, avanzas 8 m.
+  treeStride: { entryRange: 2.5, range: 20, coneDot: 0.5, fallbackDistance: 8 },
   // Umbra → Umbra → Brasa · Pira de almas: hasta 3 rivales; a los 2 s, 25 más 10% de lo que les falta.
   soulPyre: { damage: 25, missingFraction: 0.1, range: 12, targets: 3, delayTicks: 60 },
   // Umbra → Brasa → Tormenta · Portal: una boca a tus pies y otra a 12 m, por 8 s.
@@ -230,9 +231,10 @@ export const SPELL_RULES: GameRules['spells'] = {
     reach: 3,
     intervalTicks: 60,
   },
-  // Umbra → Umbra → Tormenta · Gemelo sombrío: 40 de vida por 8 s; un dardo de 6 por segundo.
+  // Umbra → Umbra → Tormenta · Gemelo sombrío: 30 de vida por 8 s (invocación mediana); un dardo
+  // de 6 por segundo.
   shadowTwin: {
-    hp: 40,
+    hp: 30,
     radius: 0.5,
     durationTicks: 240,
     speed: 5,
@@ -258,15 +260,17 @@ export const SPELL_RULES: GameRules['spells'] = {
   tailwind: { radius: 8, hasteTicks: 150 },
   // Marea → Brasa → Marea · Burbuja: absorbe 60 por 4 s.
   bubble: { range: 10, coneDot: 0.6, shield: 60, durationTicks: 120 },
-  // Marea → Brasa → Raíz · Agua de vida: revive a un aliado caído a 8 m con 30% de vida.
-  lifeWater: { range: 8, hpFraction: 0.3 },
+  // Marea → Brasa → Raíz · Agua de vida: revive a un aliado caído a 8 m con 30% de vida; si no
+  // hay, cura 30.
+  lifeWater: { range: 8, hpFraction: 0.3, heal: 30 },
   // Marea → Marea → Raíz · Lluvia de vida: 4 m por 6 s; 6 por segundo y limpia estados.
   healingRain: { range: 6, radius: 4, durationTicks: 180, healPerSecond: 6 },
-  // Marea → Umbra → Raíz · Sacrificio: le pasas 40 de tu vida a un aliado a 10 m.
-  sacrifice: { range: 10, amount: 40 },
+  // Marea → Umbra → Raíz · Sacrificio: le pasas 40 de tu vida a un aliado a 10 m; sin aliado,
+  // pagas 25 y descansas todo.
+  sacrifice: { range: 10, amount: 40, selfCost: 25 },
   // Raíz → Raíz → Marea · Jardín: cinco flores por 15 s; cada una cura 20.
   garden: { count: 5, spread: 2.5, radius: 0.6, durationTicks: 450, heal: 20 },
-  // Umbra → Brasa → Raíz · Vínculo vital: la duración la da el estado `linked`.
+  // Umbra → Brasa → Raíz · Vínculo vital: la duración y la cura sin aliado las da el estado `linked`.
   lifeLink: {},
   // Brasa → Brasa → Umbra · Inmolación: 5 s; 8 por segundo a 2,5 m y te curas con eso.
   immolation: { radius: 2.5, durationTicks: 150, damagePerSecond: 8, intervalTicks: 10 },
@@ -274,8 +278,9 @@ export const SPELL_RULES: GameRules['spells'] = {
   stormEye: { radius: 2, durationTicks: 120 },
   // Marea → Raíz → Marea · Purificación: la inmunidad la da el estado `warded`.
   purify: {},
-  // Umbra → Marea → Tormenta · Marea de almas: 12 m; te cura 10 por cada mago que cruza.
-  soulTide: { damage: 0, speed: 10, range: 12, radius: 1.5, heal: 10 },
+  // Umbra → Marea → Tormenta · Marea de almas: 12 m; pega 12 a cada rival que cruza y te cura 12
+  // por cada uno.
+  soulTide: { damage: 12, speed: 10, range: 12, radius: 1.5, heal: 12 },
   // Brasa → Umbra → Brasa · Combustión: el daño lo da el estado `combusting`.
   combustion: { range: 10, coneDot: 0.7 },
   // Tormenta → Umbra → Umbra · Robo de velocidad: 5 s lento el rival y apurado tú.
@@ -291,17 +296,17 @@ export const SPELL_RULES: GameRules['spells'] = {
 
   // Grandes hechizos, tercera tanda: mapa vivo, información, sigilo y transformaciones.
 
-  // Brasa → Tormenta → Raíz · Incendio forestal: 14 m de frente de 3 m; 10 y quema a los rivales, y los árboles que toca no vuelven en la ronda.
-  forestFire: { damage: 10, speed: 7, range: 14, radius: 1.2, halfWidth: 1.6 },
-  // Raíz → Brasa → Brasa · Domar bestia: la bestia apuntada a 10 m pelea para ti 20 s (el Guardián no se doma).
-  tameBeast: { range: 10, coneDot: 0.6, durationTicks: 600 },
+  // Brasa → Tormenta → Raíz · Incendio forestal: muro de fuego de 8 m cruzado a 6 m, por 4 s; quema a quien lo cruza y a los árboles que toca.
+  forestFire: { range: 6, length: 8, radius: 1, durationTicks: 120 },
+  // Raíz → Brasa → Brasa · Domar: la invocación rival chica o mediana (o la bestia) apuntada a 10 m pelea para ti 8 s.
+  tameBeast: { range: 10, coneDot: 0.6, durationTicks: 240 },
   // Raíz → Brasa → Raíz · Brote de árbol: a 10 m, hasta el fin de la ronda; con un tercero se va el más viejo.
   treeSprout: { range: 10, radius: 0.8, maxPerWizard: 2 },
-  // Tormenta → Marea → Brasa · Barómetro: la duración la da el estado `insight`.
+  // Tormenta → Marea → Brasa · Carga estática: la duración y el aturdir los da el estado `staticCharge`.
   barometer: {},
   // Tormenta → Raíz → Umbra · Cazador: la duración y la velocidad las da el estado `hunting`.
   hunter: {},
-  // Raíz → Tormenta → Umbra · Huella: a 14 m; la duración la da el estado `tracked`.
+  // Raíz → Tormenta → Umbra · Raíz rastrera: a 14 m; la duración y el enraizar los da el estado `creeping`.
   track: { range: 14, coneDot: 0.7 },
   // Umbra → Tormenta → Raíz · Centinela: a 10 m por 60 s; ve todo a 8 m. Se rompe a golpes.
   sentinel: { hp: 30, radius: 0.4, durationTicks: 1800, range: 10, sightRadius: 8 },
@@ -313,9 +318,9 @@ export const SPELL_RULES: GameRules['spells'] = {
   mirage: { hp: 1, radius: 0.5, durationTicks: 120, count: 3, spread: 2 },
   // Raíz → Raíz → Umbra · Bosque maldito: 4 m por 6 s (lo invisible lo da `shrouded`).
   cursedGrove: { range: 8, radius: 4, durationTicks: 180 },
-  // Raíz → Umbra → Marea · Alfombra de musgo: 6 m por 8 s a tus pies.
-  mossCarpet: { range: 0, radius: 6, durationTicks: 240 },
-  // Umbra → Tormenta → Umbra · Ilusión de tejido: la duración la da el estado `disguised`.
+  // Raíz → Umbra → Marea · Alfombra de musgo: 6 m por 6 s a tus pies; tu equipo se cura 4 por segundo y nadie adentro es invisible.
+  mossCarpet: { range: 0, radius: 6, durationTicks: 180, healPerSecond: 4 },
+  // Umbra → Tormenta → Umbra · Tejido mudo: tu próximo hechizo en 6 s (estado `disguised`) no muestra tejido ni aviso.
   weaveIllusion: {},
   // Umbra → Raíz → Umbra · Sombra prestada: a 14 m; la duración la da el estado `shadowed`.
   borrowedShadow: { range: 14, coneDot: 0.7 },
@@ -323,7 +328,8 @@ export const SPELL_RULES: GameRules['spells'] = {
   magmaForm: { trailRadius: 1, trailTicks: 90 },
   // Marea → Tormenta → Tormenta · Surf: la duración y la velocidad las da el estado `surfing`.
   surf: {},
-  // Raíz → Tormenta → Raíz · Raíces profundas: la duración y el alcance los da el estado `deepRooted`.
+  // Raíz → Tormenta → Raíz · Raíces profundas: la duración, el alcance y la cura los da el estado
+  // `deepRooted`.
   deepRoots: {},
   // Umbra → Raíz → Tormenta · Pantera de sombra: la velocidad y los zarpazos los da el estado `panther`.
   shadowPanther: {},
@@ -342,7 +348,7 @@ export const SPELL_RULES: GameRules['spells'] = {
     intervalTicks: 20,
     throwRadius: 5,
   },
-  // Brasa → Tormenta → Brasa · Granada solar: una esfera por 6 s a 8 m; explota con 40 en 3 m si la toca un hechizo tuyo.
+  // Brasa → Tormenta → Brasa · Granada solar: una esfera por 6 s a 8 m; explota con 40 en 3 m al tocar ✦ sin tejer o si la toca un hechizo tuyo.
   solarGrenade: { range: 8, radius: 0.6, durationTicks: 180, damage: 40, blastRadius: 3 },
   // Brasa → Tormenta → Tormenta · Propulsión: la duración y el salto los da el estado `propelled`.
   propulsion: {},
@@ -358,12 +364,12 @@ export const SPELL_RULES: GameRules['spells'] = {
   bonfireSmoke: { range: 6, radius: 4, durationTicks: 240 },
   // Brasa → Raíz → Raíz · Hoguera: fogata de 3 m por 20 s a tus pies (el descanso lo da `kindled`).
   bonfire: { range: 0, radius: 3, durationTicks: 600 },
-  // Brasa → Umbra → Raíz · Hambre de ceniza: marca a 10 m; si cae o baja de 25%, descansas todo y recuperas 30.
-  ashHunger: { range: 10, coneDot: 0.6, heal: 30 },
+  // Brasa → Umbra → Raíz · Hambre de ceniza: marca a 10 m; la duración y el doble de quemadura los da el estado `ashHunger`.
+  ashHunger: { range: 10, coneDot: 0.6 },
   // Brasa → Umbra → Umbra · Eco ardiente: la espera y el 50% de la copia los da el estado `echoing`.
   burningEcho: {},
-  // Tormenta → Brasa → Brasa · Sobrecarga: las cargas las da el estado `overcharged`.
-  overload: {},
+  // Tormenta → Brasa → Brasa · Rayo cargado: cargas hasta 1,5 s (estado `overcharged`) y sueltas un rayo de 15 m: de 15 a 40; a carga llena aturde 0,5 s.
+  overload: { minDamage: 15, maxDamage: 40, length: 15, halfWidth: 1, stunTicks: 15 },
   // Tormenta → Brasa → Tormenta · Pararrayos humano: el alcance lo da el estado `attracting`.
   humanRod: {},
   // Tormenta → Brasa → Raíz · Cortocircuito: armado 4 s (estado `primed`); el primer rival a 8 m que teja pierde su hechizo y queda 1 s aturdido.
@@ -392,8 +398,8 @@ export const SPELL_RULES: GameRules['spells'] = {
   instant: { range: 9, coneDot: 0.7 },
   // Tormenta → Umbra → Raíz · Rayo de enlace: 4 s; si se separan a más de 5 m, el rival queda 1 s aturdido.
   linkBolt: { range: 9, coneDot: 0.6, durationTicks: 120, maxGap: 5, stunTicks: 30 },
-  // Marea → Tormenta → Brasa · Sifón: dardo de 8; si acierta, roba una Esencia o un descanso.
-  siphon: { damage: 8, speed: 18, range: 12, radius: 0.3 },
+  // Marea → Tormenta → Brasa · Sifón: dardo rápido de 8; si acierta, roba una Esencia o un descanso.
+  siphon: { damage: 8, speed: 26, range: 12, radius: 0.3 },
   // Marea → Tormenta → Marea · Diluvio: 8 m por 6 s a 6 m; nadie salta ni se teletransporta (estado `grounded`).
   deluge: { range: 6, radius: 8, durationTicks: 180 },
   // Marea → Tormenta → Umbra · Reflejo: el hechizo copiado espera 8 s tu próximo lanzamiento.
@@ -427,7 +433,8 @@ export const SPELL_RULES: GameRules['spells'] = {
   dew: {},
   // Raíz → Marea → Marea · Sequía: seca todo a 8 m y te cura 8 por cada cosa.
   drought: { radius: 8, healPerItem: 8 },
-  // Raíz → Marea → Raíz · Injerto: un aliado a 10 m; el reparto lo da el estado `grafted`.
+  // Raíz → Marea → Raíz · Injerto: un aliado a 10 m (el reparto lo da `grafted`); sin aliado, un
+  // rival (estado `tapped`).
   graft: { range: 10, coneDot: 0.6 },
   // Raíz → Marea → Umbra · Podredumbre: rival a 9 m; la duración la da el estado `rotting`.
   rot: { range: 9, coneDot: 0.7 },
@@ -437,7 +444,7 @@ export const SPELL_RULES: GameRules['spells'] = {
   pickpocket: { range: 10, coneDot: 0.6, heldTicks: 240 },
   // Umbra → Brasa → Brasa · Sombra fatal: rival a 10 m con menos de 25% de vida.
   fatalShadow: { range: 10, coneDot: 0.7, threshold: 0.25 },
-  // Umbra → Brasa → Marea · Mal de ojo: rival a 10 m; la duración la da el estado `hexed`.
+  // Umbra → Brasa → Marea · Mal de ojo: rival a 10 m; 5 s (estado `hexed`): el próximo estado que le pongas dura el doble, salvo los que desarman.
   evilEye: { range: 10, coneDot: 0.7 },
   // Umbra → Brasa → Umbra · Juramento: rival a 9 m; la duración la da el estado `oath`.
   oath: { range: 9, coneDot: 0.7 },
@@ -447,10 +454,11 @@ export const SPELL_RULES: GameRules['spells'] = {
   lament: { range: 6, coneDot: 0.5 },
   // Umbra → Marea → Marea · Llanto del abismo: la duración y el alcance los da el estado `wailing`.
   abyssWail: {},
-  // Umbra → Marea → Umbra · Transfusión: rival a 10 m; una vez por ronda.
+  // Umbra → Marea → Umbra · Transfusión: rival a 10 m; le pasas tus estados dañinos.
   transfusion: { range: 10, coneDot: 0.6 },
-  // Umbra → Raíz → Brasa · Muñeco vudú: a 3 m por 6 s; el rival marcado a 10 m recibe lo que le pegues.
-  voodooDoll: { hp: 1000, radius: 0.5, durationTicks: 180, range: 10, coneDot: 0.6, distance: 3 },
+  // Umbra → Raíz → Brasa · Muñeco vudú: a 3 m por 8 s; el rival marcado a 10 m recibe lo que le
+  // pegues. Un hilo a la vista lo une al marcado.
+  voodooDoll: { hp: 1000, radius: 0.5, durationTicks: 240, range: 10, coneDot: 0.6, distance: 3 },
   // Umbra → Raíz → Marea · Cosecha de almas: la duración y los golpes los da el estado `harvesting`.
   soulHarvest: {},
   // Umbra → Raíz → Raíz · Mandrágora: escondida a 6 m por 30 s; se arma en 1 s y silencia 2 s.

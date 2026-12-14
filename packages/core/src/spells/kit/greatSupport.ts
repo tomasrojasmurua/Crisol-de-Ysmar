@@ -106,7 +106,7 @@ export function updateBubble(state: MatchState, bubble: Bubble): boolean {
   return false;
 }
 
-/** Agua de vida: levantas al instante al aliado caído más cercano. */
+/** Agua de vida: levantas al instante al aliado caído más cercano; si no hay, curas. */
 export function castLifeWater(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
   const spell = rules.spells.lifeWater;
@@ -121,7 +121,9 @@ export function castLifeWater(ctx: CastContext): void {
     }
   }
   if (!best) {
-    fizzle(ctx);
+    const target = allyInCone(ctx, spell.range, 0.7) ?? caster;
+    healWizard(state, target, spell.heal);
+    state.events.push({ type: 'burst', spell: 'lifeWater', pos: target.pos, radius: 1.2 });
     return;
   }
   standUp(best, best.maxHp * spell.hpFraction);
@@ -136,13 +138,29 @@ export function castHealingRain(ctx: CastContext): void {
   placeZone(ctx, 'healingRain', spell, ally ? ally.pos : ctx.caster.pos);
 }
 
-/** Sacrificio: le pasas vida tuya a un aliado; nunca te deja en cero. */
+/**
+ * Sacrificio: le pasas vida tuya a un aliado; nunca te deja en cero. Sin aliado, pagas vida y
+ * descansas todos tus elementos de golpe.
+ */
 export function castSacrifice(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
   const spell = rules.spells.sacrifice;
   const ally = allyInCone(ctx, spell.range, 0.7) ?? nearestAlly(ctx, spell.range);
-  const amount = ally ? Math.min(spell.amount, caster.hp - 1, ally.maxHp - ally.hp) : 0;
-  if (!ally || amount <= 0) {
+  if (!ally) {
+    const cost = Math.min(spell.selfCost, caster.hp - 1);
+    if (cost <= 0) {
+      fizzle(ctx);
+      return;
+    }
+    caster.hp -= cost;
+    for (const element of Object.keys(caster.fatigue) as (keyof typeof caster.fatigue)[]) {
+      caster.fatigue[element] = 0;
+    }
+    state.events.push({ type: 'burst', spell: 'sacrifice', pos: caster.pos, radius: 1.2 });
+    return;
+  }
+  const amount = Math.min(spell.amount, caster.hp - 1, ally.maxHp - ally.hp);
+  if (amount <= 0) {
     fizzle(ctx);
     return;
   }
@@ -183,7 +201,10 @@ export function castGarden(ctx: CastContext): void {
   }
 }
 
-/** Vínculo vital: por un rato, lo que pegas cura lo mismo a tu aliado más cercano. */
+/**
+ * Vínculo vital: por un rato, lo que pegas cura lo mismo a tu aliado más cercano; sin aliado, te
+ * cura a ti la mitad.
+ */
 export function castLifeLink(ctx: CastContext): void {
   applyStatus(ctx.state, ctx.caster, 'linked', ctx.caster.id, ctx.rules);
 }

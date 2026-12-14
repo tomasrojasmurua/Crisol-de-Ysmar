@@ -83,8 +83,6 @@ export class TouchControls {
   /** Cuándo se tocó el último elemento (ver `FRESH_WEAVE_MS`). */
   private lastWeaveAt = Number.NEGATIVE_INFINITY;
   private lastWeaveKey = '';
-  /** Cuántos lugares rotó el Mal de ojo los botones de elementos (0: en su lugar). */
-  private shift = 0;
   private lastHeld = '';
   /** Mientras está apagado (menú, pantalla final) no acepta teclas. */
   enabled = false;
@@ -164,7 +162,8 @@ export class TouchControls {
         this.pad?.classList.toggle('holding', held !== '');
       }
     }
-    this.applyHex(wizard.statuses.hexed?.power ?? 0);
+    // Mal de ojo: un anillo violeta en los botones mientras dura.
+    this.pad?.classList.toggle('hexed', wizard.statuses.hexed !== undefined);
     for (const [element, button] of this.elementButtons) {
       const left = wizard.fatigue[element];
       const start = this.fatigueStart.get(element) ?? 0;
@@ -437,28 +436,14 @@ export class TouchControls {
   }
 
   /** Mal de ojo: los botones de elementos cambian de lugar mientras dura. */
-  private applyHex(shift: number): void {
-    const next = Math.round(shift) % ELEMENTS.length;
-    if (next === this.shift) return;
-    this.shift = next;
-    this.pad?.classList.toggle('hexed', next !== 0);
-    ELEMENTS.forEach((element, index) => {
-      const button = this.elementButtons.get(element.id);
-      button?.style.setProperty('--index', String((index + next) % ELEMENTS.length));
-    });
-  }
-
   private bindKeyboard(): void {
     window.addEventListener('keydown', (event) => {
       if (event.repeat || !this.enabled) return;
       const key = event.key.toLowerCase();
       this.keys.add(key);
       const slot = KEY_ELEMENTS.indexOf(key as (typeof KEY_ELEMENTS)[number]);
-      // Con el Mal de ojo, cada tecla teje el elemento que quedó en su lugar.
-      const count = ELEMENTS.length;
-      const elementIndex = slot < 0 ? -1 : (slot - this.shift + count) % count;
-      const element = ELEMENTS[elementIndex]?.id;
-      if (elementIndex >= 0 && element && isElementId(element)) {
+      const element = ELEMENTS[slot]?.id;
+      if (slot >= 0 && element && isElementId(element)) {
         if (!this.usable(element)) return;
         this.input.push({ type: 'weave', element });
       } else if (key === ' ') {

@@ -1,4 +1,5 @@
 import { applyHit, applyStatus } from '../combat/hit';
+import { snareOnArrival } from '../combat/statuses';
 import { beastStats, damageBeast } from '../match/beasts';
 import { obstacleAt, placeInArena } from '../match/obstacles';
 import { wizardById } from '../match/queries';
@@ -338,6 +339,7 @@ export function updateLeap(state: MatchState, wizard: Wizard, rules: GameRules):
   wizard.pos = placeInArena(wizard.pos, rules.wizard.radius, rules);
   wizard.leap = null;
   if (leap.landing) land(state, wizard, leap.landing, rules);
+  snareOnArrival(state, wizard, rules);
 }
 
 /** La Catapulta de raíz: al caer, golpea y enraíza alrededor. */

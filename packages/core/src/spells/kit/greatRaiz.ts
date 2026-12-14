@@ -9,7 +9,6 @@ import {
   sub,
   type Vec2,
 } from '../../math/vec2';
-import type { Obstacle } from '../../rules';
 import { type CastContext, nextId, payloadFor } from './context';
 import { groundPoint } from './shared';
 
@@ -87,34 +86,59 @@ export function castThornRing(ctx: CastContext): void {
   });
 }
 
-/** Paso entre árboles: entras en un árbol cercano y sales por otro, hacia donde apuntas. */
+/** Un árbol o una creación de Raíz tuya por donde se puede entrar o salir. */
+interface Gate {
+  readonly x: number;
+  readonly z: number;
+  readonly radius: number;
+}
+
+/** Los árboles del mapa y tus creaciones de Raíz: Muralla, Guardián, Hongo, Árbol, Brote. */
+function gates(ctx: CastContext): Gate[] {
+  const { state, caster, rules } = ctx;
+  const found: Gate[] = rules.map.obstacles.filter((o) => o.kind === 'tree');
+  for (const s of state.spells) {
+    if (s.ownerId !== caster.id) continue;
+    if (s.kind === 'wall' && s.solid) {
+      found.push({ x: s.center.x, z: s.center.z, radius: s.thickness });
+    } else if (s.kind === 'summon' && s.payload.weave[0] === 'raiz') {
+      found.push({ x: s.pos.x, z: s.pos.z, radius: s.radius });
+    } else if (s.kind === 'grownTree') {
+      found.push({ x: s.pos.x, z: s.pos.z, radius: s.radius });
+    }
+  }
+  return found;
+}
+
+/**
+ * Paso entre árboles: entras en un árbol o en una creación de Raíz tuya y sales por otra, la más
+ * alineada con la puntería. Si no hay por dónde, avanzas 8 m bajo tierra.
+ */
 export function castTreeStride(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
   const spell = rules.spells.treeStride;
-  const trees = rules.map.obstacles.filter((o) => o.kind === 'tree');
-  const entry = nearestTree(trees, caster.pos, spell.entryRange);
-  let exit: Obstacle | null = null;
+  const all = gates(ctx);
+  const entry = nearestGate(all, caster.pos, spell.entryRange);
+  let exit: Gate | null = null;
   let bestScore = spell.coneDot;
   if (entry) {
-    for (const tree of trees) {
-      if (tree === entry) continue;
-      const d = distance(tree, caster.pos);
+    for (const gate of all) {
+      if (gate === entry) continue;
+      const d = distance(gate, caster.pos);
       if (d > spell.range || d < entry.radius + 1) continue;
-      // El más alineado con la puntería; a igual dirección, el más lejano.
-      const score = dot(normalize(sub(tree, caster.pos)), ctx.aim) + d / 1000;
+      // La más alineada con la puntería; a igual dirección, la más lejana.
+      const score = dot(normalize(sub(gate, caster.pos)), ctx.aim) + d / 1000;
       if (score > bestScore) {
-        exit = tree;
+        exit = gate;
         bestScore = score;
       }
     }
   }
-  if (!exit) {
-    state.events.push({ type: 'fizzle', wizardId: caster.id });
-    return;
-  }
   const from = caster.pos;
-  // Sales del lado del árbol que da hacia donde ibas.
-  const out = add(exit, scale(ctx.aim, exit.radius + rules.wizard.radius + 0.1));
+  // Sales del lado que da hacia donde ibas.
+  const out = exit
+    ? add(exit, scale(ctx.aim, exit.radius + rules.wizard.radius + 0.1))
+    : add(from, scale(ctx.aim, spell.fallbackDistance));
   caster.pos = placeInArena(out, rules.wizard.radius, rules);
   caster.leap = null;
   state.events.push({
@@ -126,13 +150,13 @@ export function castTreeStride(ctx: CastContext): void {
   });
 }
 
-function nearestTree(trees: readonly Obstacle[], pos: Vec2, reach: number): Obstacle | null {
-  let best: Obstacle | null = null;
+function nearestGate(all: readonly Gate[], pos: Vec2, reach: number): Gate | null {
+  let best: Gate | null = null;
   let bestGap = reach;
-  for (const tree of trees) {
-    const gap = distance(tree, pos) - tree.radius;
+  for (const gate of all) {
+    const gap = distance(gate, pos) - gate.radius;
     if (gap <= bestGap) {
-      best = tree;
+      best = gate;
       bestGap = gap;
     }
   }

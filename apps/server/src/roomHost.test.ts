@@ -5,6 +5,7 @@ import {
   encodeDatagramAck,
   PROTOCOL_VERSION,
   type ServerMessage,
+  StateDecoder,
 } from '@crisol/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type FastLink, type Peer, RoomHost } from './roomHost';
@@ -16,10 +17,16 @@ class FakePeer implements Peer {
   readonly got: (string | Uint8Array)[] = [];
   /** Cuándo llegó cada estado (los binarios). */
   readonly statesAt: number[] = [];
+  /** En qué etapa venía cada estado (jugando, entre rondas…). */
+  readonly stagesAt: string[] = [];
+  private readonly decoder = new StateDecoder();
   closedWith: number | null = null;
   send(data: string | Uint8Array): void {
     this.got.push(data);
-    if (typeof data !== 'string') this.statesAt.push(Date.now());
+    if (typeof data === 'string') return;
+    this.statesAt.push(Date.now());
+    const frame = this.decoder.decode(data) as { stage?: { kind?: string } };
+    this.stagesAt.push(frame.stage?.kind ?? '');
   }
   close(code: number): void {
     this.closedWith = code;
@@ -96,10 +103,20 @@ describe('RoomHost: la Sala sin saber dónde corre', () => {
       host.message(a, encode({ type: 'begin' } as never));
       vi.advanceTimersByTime(20_000);
       // Antes, con un reloj fijo de 33 ms, cada 3 s salía un hueco de 66 ms (y el celular se
-      // quedaba sin estado que mostrar). Jugando sale uno cada 33 o 34 ms; entre rondas, de a ratos.
-      const gaps = a.statesAt.slice(1).map((at, i) => at - (a.statesAt[i] ?? at));
+      // quedaba sin estado que mostrar). Jugando sale uno cada 33 o 34 ms.
+      // Entre rondas los estados van de a ratos y salen apenas cambia la etapa de alguien: solo
+      // se miden los huecos entre dos estados jugando (si la IA gana una ronda en estos 20 s, hay
+      // una pausa en medio).
+      const gaps = a.statesAt
+        .slice(1)
+        .map((at, i) => ({
+          gap: at - (a.statesAt[i] ?? at),
+          playing: a.stagesAt[i] === 'playing' && a.stagesAt[i + 1] === 'playing',
+        }))
+        .filter((g) => g.playing)
+        .map((g) => g.gap);
       expect(gaps.filter((gap) => gap >= 33 && gap <= 34).length).toBeGreaterThan(300);
-      expect(gaps.filter((gap) => gap < 33 || (gap > 34 && gap < 300))).toEqual([]);
+      expect(gaps.filter((gap) => gap < 33 || gap > 34)).toEqual([]);
     } finally {
       vi.useRealTimers();
     }

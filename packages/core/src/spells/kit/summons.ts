@@ -119,13 +119,25 @@ export function updateSummon(state: MatchState, summon: Summon, rules: GameRules
       updateMirage(summon, owner, rules);
       return true;
     case 'sentinel':
+      // El ojo revela a los rivales invisibles que pasan cerca.
+      for (const wizard of state.wizards) {
+        if (wizard.team === summon.team || wizard.hp <= 0) continue;
+        if (distance(wizard.pos, summon.pos) > rules.spells.sentinel.sightRadius) continue;
+        delete wizard.statuses.veiled;
+        delete wizard.statuses.shrouded;
+      }
       return true;
     case 'mushroom':
       updateMushroom(state, summon, rules);
       return true;
     case 'voodooDoll': {
       const victim = wizardById(state, summon.targetId);
-      return victim !== undefined && victim.hp > 0;
+      if (!victim || victim.hp <= 0) return false;
+      // Un hilo de sombra a la vista une el muñeco con el marcado.
+      if (summon.ticksLeft % 15 === 0) {
+        state.events.push({ type: 'zap', from: summon.pos, to: victim.pos });
+      }
+      return true;
     }
   }
 }
