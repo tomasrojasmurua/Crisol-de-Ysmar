@@ -44,6 +44,11 @@ export function applyHit(
     applyStatus(state, target, status, sourceId, rules);
   }
   if (combo && target.hp > 0) react(state, target, sourceId, combo, rules);
+  // Mojar la Forma de magma la enfría y la termina.
+  if (target.statuses.magma && payload.weave[0] === 'marea') {
+    delete target.statuses.magma;
+    state.events.push({ type: 'burst', spell: 'magmaForm', pos: target.pos, radius: 1.2 });
+  }
 }
 
 /**

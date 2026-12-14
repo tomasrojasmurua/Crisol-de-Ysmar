@@ -49,7 +49,8 @@ function withAlly(rivalPos: { x: number; z: number }, allyPos: { x: number; z: n
 
 describe('Grandes hechizos, cuarta tanda: terreno', () => {
   it('la Erupción corta el paso y sus rocas queman alrededor', () => {
-    const state = scene([{ x: 0, z: 9 }]);
+    // Lejos del volcán, para que las rocas no lo maten antes de que se apague.
+    const state = scene([{ x: 0, z: 16 }]);
     run(state, CHANNEL + 1, cast(['brasa', 'brasa', 'marea']));
     const volcano = state.spells.find((s) => s.kind === 'field' && s.mode === 'volcano');
     expect(volcano).toBeDefined();
@@ -194,7 +195,9 @@ describe('Grandes hechizos, cuarta tanda: carga y ritmo', () => {
     run(state, CHANNEL + 1, cast(['brasa', 'umbra', 'umbra']));
     rest(state);
     run(state, statuses.echoing.delayTicks + 20, cast(['brasa']));
-    expectHp(state, 2, 100 - spells.spark.damage * 2, 2);
+    // La copia pega la mitad.
+    const copy = statuses.echoing.damageMultiplier;
+    expectHp(state, 2, 100 - spells.spark.damage * (1 + copy), 2);
   });
 
   it('con la Propulsión cada hechizo te da un salto que deja fuego', () => {

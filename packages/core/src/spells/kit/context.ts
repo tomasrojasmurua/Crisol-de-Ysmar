@@ -25,6 +25,8 @@ export interface CastContext {
   readonly rules: GameRules;
   /** Multiplicador extra de daño, como el de salir del Velo. */
   readonly bonus: number;
+  /** Parte del daño base que lleva (la copia del Eco ardiente pega la mitad); sin esto, todo. */
+  readonly damageScale?: number;
   /** Hasta dónde lo dejaste en el suelo, de 0 a 1 (arrastrando ✦); sin esto, como siempre. */
   readonly reach?: number;
 }
@@ -36,7 +38,8 @@ export function payloadFor(
   statuses: readonly StatusId[] = [],
   blastRadius = 0,
 ): SpellPayload {
-  const base = spellPayload(ctx.spell, ctx.weave, damage, statuses, blastRadius);
+  const scaled = damage * (ctx.damageScale ?? 1);
+  const base = spellPayload(ctx.spell, ctx.weave, scaled, statuses, blastRadius);
   return empowerPayload(base, ctx.caster, ctx.rules, ctx.bonus);
 }
 

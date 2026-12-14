@@ -53,10 +53,12 @@ describe('Grandes hechizos de Brasa', () => {
     expect(rival.shield).toBe(40);
   });
 
-  it('el Paso de ascuas te lleva al suelo que arde y falla si no hay ninguno', () => {
+  it('el Paso de ascuas te lleva a tu fuego; si no hay, salta y deja fuego', () => {
     const state = scene([{ x: 12, z: -12 }]);
     run(state, CHANNEL + 1, cast(['brasa', 'umbra', 'tormenta']));
-    expect(wizard(state, 1).pos).toEqual({ x: 0, z: 0 });
+    expect(wizard(state, 1).pos.z).toBeCloseTo(rules.spells.emberStride.fallbackDistance);
+    state.spells = state.spells.filter((s) => s.kind !== 'zone');
+    wizard(state, 1).pos = { x: 0, z: 0 };
     state.spells.push({
       kind: 'zone',
       id: 999,

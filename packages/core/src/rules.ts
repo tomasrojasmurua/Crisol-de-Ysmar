@@ -417,7 +417,12 @@ export interface GameRules {
     /** Rocío: cada hechizo que lanza cura a su equipo cercano. */
     readonly dewy: { readonly ticks: number; readonly heal: number; readonly radius: number };
     /** Eco ardiente: su próximo hechizo sale dos veces. */
-    readonly echoing: { readonly ticks: number; readonly delayTicks: number };
+    /** Eco ardiente: la copia sale `delayTicks` después y pega `damageMultiplier` del original. */
+    readonly echoing: {
+      readonly ticks: number;
+      readonly delayTicks: number;
+      readonly damageMultiplier: number;
+    };
     /** Hurto: su próximo hechizo se lo queda quien lo marcó. */
     readonly robbed: { readonly ticks: number };
     /** Bruma del olvido: no puede repetir su último hechizo. */

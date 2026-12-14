@@ -2,7 +2,7 @@ import { applyHit, applyStatus, dealDamage } from '../../combat/hit';
 import { breakConcentration, canAct, concentrationBroken } from '../../combat/statuses';
 import { touchMechanisms } from '../../match/mechanisms';
 import { obstacleAt, placeInArena } from '../../match/obstacles';
-import { isAlive, isHiddenFrom, wizardById } from '../../match/queries';
+import { isAlive, isHiddenFrom, isHiddenFromServantsOf, wizardById } from '../../match/queries';
 import { withRng } from '../../match/random';
 import type {
   Bond,
@@ -105,16 +105,31 @@ function inside(state: MatchState, field: Field, rules: GameRules): Wizard[] {
   );
 }
 
-/** Erupción: cada tanto, una roca ardiente cae en un punto al azar alrededor del volcán. */
+/**
+ * Erupción: cada tanto, una roca ardiente cae sobre el rival más cercano al volcán (si hay uno a
+ * tiro) o en un punto al azar alrededor. La marca en el suelo avisa dónde cae: hay que moverse.
+ */
 function throwRocks(state: MatchState, field: Field, rules: GameRules): void {
   if (--field.cooldown > 0) return;
   const spell = rules.spells.eruption;
   field.cooldown = spell.intervalTicks;
-  const at = withRng(state, (rng) => {
-    const angle = rng.next() * Math.PI * 2;
-    const d = field.radius + 0.8 + rng.next() * (spell.throwRadius - field.radius);
-    return add(field.pos, { x: Math.cos(angle) * d, z: Math.sin(angle) * d });
-  });
+  const owner = wizardById(state, field.ownerId);
+  const reach = spell.throwRadius + rules.wizard.radius;
+  let target: Wizard | null = null;
+  for (const wizard of state.wizards) {
+    if (wizard.team === field.team || wizard.hp <= 0) continue;
+    if (owner && isHiddenFromServantsOf(wizard, owner, rules)) continue;
+    const d = distance(wizard.pos, field.pos);
+    if (d > reach) continue;
+    if (!target || d < distance(target.pos, field.pos)) target = wizard;
+  }
+  const at = target
+    ? target.pos
+    : withRng(state, (rng) => {
+        const angle = rng.next() * Math.PI * 2;
+        const d = field.radius + 0.8 + rng.next() * (spell.throwRadius - field.radius);
+        return add(field.pos, { x: Math.cos(angle) * d, z: Math.sin(angle) * d });
+      });
   state.spells.push({
     kind: 'strike',
     id: state.nextEntityId++,

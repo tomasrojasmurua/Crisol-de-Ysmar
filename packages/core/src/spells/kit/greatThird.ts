@@ -92,9 +92,20 @@ export function castBarometer(ctx: CastContext): void {
   applyStatus(ctx.state, ctx.caster, 'insight', ctx.caster.id, ctx.rules);
 }
 
-/** Cazador: ves a todos los rivales del mapa y corres más. */
+/**
+ * Cazador: ves a todos los rivales del mapa y corres más. Además les arranca el Velo: es la
+ * respuesta a quien se esconde.
+ */
 export function castHunter(ctx: CastContext): void {
-  applyStatus(ctx.state, ctx.caster, 'hunting', ctx.caster.id, ctx.rules);
+  const { state, caster, rules } = ctx;
+  applyStatus(state, caster, 'hunting', caster.id, rules);
+  for (const rival of state.wizards) {
+    if (rival.team === caster.team || rival.hp <= 0) continue;
+    if (!rival.statuses.veiled && !rival.statuses.shrouded) continue;
+    delete rival.statuses.veiled;
+    delete rival.statuses.shrouded;
+    state.events.push({ type: 'burst', spell: 'hunter', pos: rival.pos, radius: 1 });
+  }
 }
 
 /** Huella: el rival apuntado queda a la vista de tu equipo aunque se meta en la jungla. */

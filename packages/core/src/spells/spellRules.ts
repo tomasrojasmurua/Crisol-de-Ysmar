@@ -191,7 +191,13 @@ export interface SpellRules {
   /** Brasa → Umbra → Marea: proyectil que atraviesa muros, escudos e invocaciones. */
   readonly blackFlame: ProjectileSpell;
   /** Brasa → Umbra → Tormenta: te teletransportas a un suelo que esté ardiendo. */
-  readonly emberStride: { readonly range: number };
+  readonly emberStride: {
+    readonly range: number;
+    /** Si no hay fuego tuyo a tiro: cuánto saltas y el fuego que dejas en los dos lados. */
+    readonly fallbackDistance: number;
+    readonly scorchRadius: number;
+    readonly scorchTicks: number;
+  };
   /** Brasa → Tormenta → Umbra: si acierta, te lleva junto al rival y lo silencia. */
   readonly darkComet: ProjectileSpell & {
     /** A qué distancia del rival apareces. */

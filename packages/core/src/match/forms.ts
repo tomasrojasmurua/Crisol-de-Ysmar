@@ -6,8 +6,8 @@ import { isHiddenFrom } from './queries';
 import type { MatchState, Wizard } from './state';
 
 /**
- * Lo que hacen las transformaciones cada paso: el magma deja el suelo ardiendo, la ola empapa
- * a los rivales que cruza y la pantera da zarpazos que roban vida.
+ * Lo que hacen las transformaciones cada paso: el magma deja el suelo ardiendo y quema a quien
+ * lo toca, la ola empapa a los rivales que cruza y la pantera da zarpazos que roban vida.
  */
 export function updateForms(state: MatchState, wizard: Wizard, rules: GameRules): void {
   const s = wizard.statuses;
@@ -28,6 +28,7 @@ export function updateForms(state: MatchState, wizard: Wizard, rules: GameRules)
       ticksLeft: ticks,
     });
   }
+  if (s.magma) touch(state, wizard, 'burn', rules);
   if (s.surfing) {
     const reach = rules.wizard.radius * 2 + 0.3;
     for (const other of state.wizards) {
@@ -39,6 +40,16 @@ export function updateForms(state: MatchState, wizard: Wizard, rules: GameRules)
   }
   if (s.panther && state.tick % rules.statuses.panther.intervalTicks === 0)
     claw(state, wizard, rules);
+}
+
+/** Quien toca al mago transformado se lleva su estado (el magma quema). */
+function touch(state: MatchState, wizard: Wizard, status: 'burn', rules: GameRules): void {
+  const reach = rules.wizard.radius * 2 + 0.3;
+  for (const other of state.wizards) {
+    if (other.team === wizard.team || other.hp <= 0 || other.statuses[status]) continue;
+    if (distance(other.pos, wizard.pos) > reach) continue;
+    applyStatus(state, other, status, wizard.id, rules);
+  }
 }
 
 /** Zarpazo de la pantera: al rival más cercano a su alcance, y se cura con lo que hizo. */
