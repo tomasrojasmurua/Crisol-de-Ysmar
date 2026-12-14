@@ -1,8 +1,19 @@
 import { applyHit, applyStatus, dealDamage } from '../../combat/hit';
-import { breakConcentration, canAct, concentrationBroken } from '../../combat/statuses';
+import {
+  breakConcentration,
+  canAct,
+  concentrationBroken,
+  STEALABLE_STATUSES,
+} from '../../combat/statuses';
 import { touchMechanisms } from '../../match/mechanisms';
 import { obstacleAt, placeInArena } from '../../match/obstacles';
-import { isAlive, isHiddenFrom, isHiddenFromServantsOf, wizardById } from '../../match/queries';
+import {
+  isAlive,
+  isDazzledBy,
+  isHiddenFrom,
+  isHiddenFromServantsOf,
+  wizardById,
+} from '../../match/queries';
 import { withRng } from '../../match/random';
 import type {
   Bond,
@@ -59,7 +70,7 @@ export function updateField(state: MatchState, field: Field, rules: GameRules): 
     case 'wither':
       for (const wizard of inside(state, field, rules)) {
         if (wizard.team !== field.team)
-          applyStatus(state, wizard, 'withered', field.ownerId, rules);
+          applyStatus(state, wizard, 'brambled', field.ownerId, rules);
       }
       break;
     case 'deluge':
@@ -412,6 +423,7 @@ export function updateStepper(state: MatchState, stepper: Stepper, rules: GameRu
         isAlive(w) &&
         !stepper.struck.includes(w.id) &&
         !isHiddenFrom(w, owner, rules) &&
+        !isDazzledBy(owner, w.id) &&
         distance(w.pos, owner.pos) <= range,
     )
     .sort((a, b) => distance(a.pos, owner.pos) - distance(b.pos, owner.pos))[0];
@@ -564,7 +576,7 @@ export function catchProjectile(
   return null;
 }
 
-/** Sifón: si el proyectil acierta, roba una Esencia o, si el rival no tiene, descanso. */
+/** Sifón: si el proyectil acierta, roba una Esencia o, si el rival no tiene, un estado bueno. */
 export function siphonHit(
   state: MatchState,
   casterId: EntityId,
@@ -579,10 +591,12 @@ export function siphonHit(
     victim.essence[richest]--;
     caster.essence[richest] = Math.min(rules.beasts.maxEssence, caster.essence[richest] + 1);
   } else {
-    const freshest = elements.reduce((a, b) => (victim.fatigue[b] < victim.fatigue[a] ? b : a));
-    const tiredest = elements.reduce((a, b) => (caster.fatigue[b] > caster.fatigue[a] ? b : a));
-    victim.fatigue[freshest] = Math.max(victim.fatigue[freshest], rules.weave.fatigueTicks);
-    caster.fatigue[tiredest] = 0;
+    // Sin Esencia, le roba su mejor estado bueno, con el tiempo que le quedaba.
+    const stolen = STEALABLE_STATUSES.find((id) => victim.statuses[id] !== undefined);
+    const instance = stolen ? victim.statuses[stolen] : undefined;
+    if (!stolen || !instance) return;
+    delete victim.statuses[stolen];
+    caster.statuses[stolen] = { ...instance, sourceId: caster.id };
   }
   state.events.push({ type: 'zap', from: victim.pos, to: caster.pos });
 }

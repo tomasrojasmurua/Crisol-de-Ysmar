@@ -241,7 +241,7 @@ describe('bots de la Historia', () => {
       const thinker: BotProfile = { ...DEFAULT_BOT, lookahead: 3, explore: 1, improvise: 0 };
       const distinct = (profile: BotProfile): number => {
         const spells = new Set<string>();
-        for (const seed of [11, 12]) {
+        for (const seed of [11, 12, 13]) {
           const state = createMatch(duelSetup(seed, TEST_RULES), TEST_RULES);
           const bots = new Map(
             state.wizards.map((w) => [

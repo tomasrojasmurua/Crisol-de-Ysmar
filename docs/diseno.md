@@ -232,6 +232,25 @@ es lo vigente.
 | Brasa maldita | Umbra    | Quemándose | +20% y el fuego se vuelve maldición      |
 | Lodazal       | Raíz     | Empapado   | Enraíza 1 s; seca el agua                |
 
+### Nada cansa al rival
+
+Con el libro libre, lo que más pesa en un duelo es tener elementos descansados (medido en
+diciembre de 2026: un Maestro con los 155 hechizos le gana a cualquier set de linaje 98% a 100%).
+Por eso **ningún hechizo toca el descanso de los elementos del rival**, ni lo cancela después de
+que lo pagó: lo que le das son respuestas. Los cinco que lo hacían se rehicieron, con el mismo
+tejido:
+
+| Tejido                   | Hechizo        | Qué hace                                                                                    | Responde a                      |
+| ------------------------ | -------------- | ------------------------------------------------------------------------------------------- | ------------------------------- |
+| Raíz → Umbra → Raíz      | Zarzal sombrío | Zona de 6 m por 6 s: el rival que termina un Gran hechizo adentro queda enraizado 1,5 s.    | Pelear a puros Grandes          |
+| Tormenta → Brasa → Umbra | Estampido      | 15 a 6 m; por 3 s esos rivales no pueden fijarte y lo que te lancen sale hacia donde miran. | Lo que se fija y no se esquiva  |
+| Marea → Tormenta → Brasa | Sifón          | Dardo de 8 que roba una Esencia o, si no hay, el mejor refuerzo del rival.                  | Armarse de refuerzos            |
+| Tormenta → Brasa → Raíz  | Cortocircuito  | 1 s en guardia: el hechizo rival que te golpea no hace nada y aturde 1 s a quien lo lanzó.  | Atacar sin leer al rival        |
+| Marea → Umbra → Umbra    | Marea negra    | Las invocaciones rivales a 8 m pelean para ti 5 s y después vuelven a su dueño.             | Llenar el campo de invocaciones |
+
+La regla para el balance del libro libre: una estrategia puede dominar mientras el juego tenga
+con qué ganarle.
+
 ### Choque de tejidos
 
 Lo único que se desarma son **proyectiles** rivales en el aire (Chispa, Bola de fuego, Ceguera,

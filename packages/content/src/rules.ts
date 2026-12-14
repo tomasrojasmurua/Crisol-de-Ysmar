@@ -105,8 +105,10 @@ export const GAME_RULES: GameRules = {
     emberSeed: { ticks: 240, damage: 40, radius: 3 },
     // Hoguera: los elementos descansan el doble de rápido mientras se esté cerca.
     kindled: { ticks: 6, restMultiplier: 2 },
-    // Marchitar: los elementos no descansan mientras se esté dentro.
-    withered: { ticks: 6 },
+    // Zarzal sombrío: mientras se esté dentro, terminar un Gran hechizo enraíza (ver `wither`).
+    brambled: { ticks: 6 },
+    // Estampido: 3 segundos sin poder fijar a quien lo lanzó.
+    dazzled: { ticks: 90 },
     // Diluvio: no se salta ni se teletransporta mientras se esté dentro.
     grounded: { ticks: 6 },
     // Hambre de ceniza: 6 segundos; las quemaduras que le pongas duran el doble y te curan lo que queman.
@@ -140,8 +142,6 @@ export const GAME_RULES: GameRules = {
     echoing: { ticks: 300, delayTicks: 30, damageMultiplier: 0.5 },
     // Hurto: 6 segundos para robarle el próximo hechizo.
     robbed: { ticks: 180 },
-    // Bruma del olvido: 6 segundos sin poder repetir el último hechizo.
-    forgetful: { ticks: 180 },
     // Réquiem: 3 segundos en que sus hechizos no hacen daño.
     muted: { ticks: 90 },
     // Pararrayos humano: 3 segundos atrayendo proyectiles a 6 m.
@@ -153,8 +153,8 @@ export const GAME_RULES: GameRules = {
     // Relámpago guiado: quieto mientras dirige el rayo.
     steering: { ticks: 60 },
     // Cosecha de almas: 15 segundos; golpes de 15 o más dan Esencia (hasta 3), y las caídas a 10 m también.
-    // Cortocircuito armado: 2 segundos esperando que un rival cercano teja.
-    primed: { ticks: 120 },
+    // Cortocircuito: 1 segundo en guardia; el primer hechizo rival que te golpea no te hace nada.
+    primed: { ticks: 30 },
     harvesting: { ticks: 450, radius: 10, minHit: 15, maxStacks: 3 },
   },
   interactions: {

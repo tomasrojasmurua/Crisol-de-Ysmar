@@ -169,8 +169,9 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
     'Cargas hasta 1,5 s y sueltas tocando ✦ sin tejer: rayo de 15 m que pega de 15 a 40. A carga llena sale solo y aturde 0,5 s.',
   humanRod: '3 s: atraes los proyectiles rivales a 6 m y cada uno te da escudo en vez de daño.',
   shortCircuit:
-    'Armado 4 s, con un anillo que se ve: el primer rival a 8 m que teja (o ya esté tejiendo) lo pierde y queda 1 s aturdido.',
-  thunderclap: 'Los rivales a 6 m quedan 5 s cansados del último elemento que usaron.',
+    'Contraataque: 1 s en guardia. Si un hechizo rival te golpea, no te hace nada y quien lo lanzó queda 1 s aturdido.',
+  thunderclap:
+    'Estallido de 6 m a tu alrededor: 15 de daño, y por 3 s esos rivales no pueden fijarte; lo que te lancen sale hacia donde miran.',
   totemCircle: 'Tres tótems unidos por rayos por 6 s; quien cruza una línea queda 0,8 s aturdido.',
   thousandSteps: 'Intocable 1,5 s; saltas 4 veces golpeando con 14 a los rivales a 8 m.',
   iceTrack: 'Camino de 12 m por 6 s: quien entra se desliza recto hasta el final, tú incluido.',
@@ -186,7 +187,7 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
   linkBolt:
     'Une a dos rivales 4 s; con uno solo, lo une a ti. Si se separan a más de 5 m, se aturde 1 s.',
   siphon:
-    'Dardo rápido de 8: roba una Esencia; si el rival no tiene, le cansa un elemento y te descansa uno.',
+    'Dardo rápido de 8: roba una Esencia; si el rival no tiene, le roba un refuerzo que lleve encima (Forja, Renacer, Savia, Ortiga…).',
   deluge:
     'Zona de 8 m por 6 s donde nadie puede saltar ni teletransportarse, y se apaga el fuego del suelo.',
   reflection: 'Copias el último hechizo del rival: sale en tu próximo lanzamiento en 8 s.',
@@ -196,7 +197,7 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
   rebirth: 'Si caes en 6 s, vuelves ahí mismo con 40% de vida. Una vez por ronda.',
   depth: '5 s: el daño que recibes no llega de golpe; se reparte en los 5 s siguientes.',
   oblivionMist:
-    'Los rivales a 6 m pierden su tejido y no pueden repetir su último hechizo por 6 s.',
+    'Las invocaciones rivales a 8 m pelean para ti por 5 s; después vuelven a su dueño. El Muñeco vudú y la Planta carnívora no.',
   pollen:
     'Nube de 5 m a 7 m por 6 s; si la toca un hechizo con Brasa (de quien sea), explota con 50.',
   giantMushroom:
@@ -209,7 +210,8 @@ export const SPELL_DESCRIPTIONS: Readonly<Record<SpellId, string>> = {
   graft:
     'Te unes a un aliado 6 s y el daño se reparte. Sin aliado, se lo pones al rival: lo que él se cure, te cura a ti.',
   rot: '5 s: cada curación que reciba el rival le hace daño.',
-  wither: 'Zona de 6 m por 6 s donde los rivales no descansan sus elementos.',
+  wither:
+    'Zona de 6 m por 6 s: el rival que termina un Gran hechizo adentro queda enraizado 1,5 s.',
   pickpocket:
     'El próximo hechizo del rival en 6 s no sale: te lo quedas para tu próximo lanzamiento.',
   fatalShadow:

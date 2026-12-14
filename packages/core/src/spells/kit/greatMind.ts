@@ -1,12 +1,12 @@
-import { applyStatus, dealDamage } from '../../combat/hit';
+import { applyHit, applyStatus, dealDamage, parry } from '../../combat/hit';
 import { HARMFUL_STATUSES } from '../../combat/statuses';
 import { lineBlocked, placeInArena } from '../../match/obstacles';
 import { currentTarget, isAlive, wizardById } from '../../match/queries';
-import type { MatchState, Summon, Wizard } from '../../match/state';
+import type { MatchState, Summon, SummonKind, Wizard } from '../../match/state';
 import { add, distance, dot, normalize, scale, sub } from '../../math/vec2';
 import type { GameRules, StatusId } from '../../rules';
 import type { Weave } from '../../weaving/weave';
-import { SPELL_IDS, type SpellId, spellOf } from '../catalog';
+import { type SpellId, spellOf } from '../catalog';
 import { launch } from './brasa';
 import { type CastContext, nextId, payloadFor } from './context';
 import { placedAt, targetInCone } from './shared';
@@ -248,6 +248,7 @@ export function castFatalShadow(ctx: CastContext): void {
   }
   state.events.push({ type: 'burst', spell: 'fatalShadow', pos: rival.pos, radius: 1.4 });
   // Atraviesa escudos, pero no la Profundidad ni el Injerto: con ellos, se puede salvar.
+  if (parry(state, rival, caster.id, rules)) return;
   dealDamage(state, rival, caster.id, rival.hp, 'mark', true);
 }
 
@@ -279,8 +280,9 @@ export function castTransfusion(ctx: CastContext): void {
 // Contrahechizos.
 
 /**
- * Cortocircuito: queda armado un rato; el primer rival cercano que esté tejiendo (o empiece a
- * tejer) pierde su hechizo y queda aturdido. Lo descarga `discharge`, al final de cada paso.
+ * Cortocircuito: un contraataque. Quedas en guardia un instante (estado `primed`); si en ese
+ * tiempo te golpea un hechizo rival, no te hace nada y quien lo lanzó queda aturdido (ver
+ * `parry` en el golpe). Si nadie te ataca, se pierde.
  */
 export function castShortCircuit(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
@@ -288,44 +290,47 @@ export function castShortCircuit(ctx: CastContext): void {
   state.events.push({ type: 'burst', spell: 'shortCircuit', pos: caster.pos, radius: 1.2 });
 }
 
-/** El Cortocircuito armado salta con el primer rival que teje a su alcance. */
-export function discharge(state: MatchState, caster: Wizard, rules: GameRules): void {
-  if (!caster.statuses.primed || !isAlive(caster)) return;
-  const spell = rules.spells.shortCircuit;
-  const weaving = (w: Wizard): boolean =>
-    w.team !== caster.team &&
-    isAlive(w) &&
-    (w.weave.length > 0 || w.channel !== null) &&
-    distance(w.pos, caster.pos) <= spell.range;
-  const target = currentTarget(state, caster, rules);
-  const victim =
-    target && weaving(target)
-      ? target
-      : state.wizards
-          .filter(weaving)
-          .sort((a, b) => distance(a.pos, caster.pos) - distance(b.pos, caster.pos))[0];
-  if (!victim) return;
-  delete caster.statuses.primed;
-  victim.weave = [];
-  victim.channel = null;
-  applyStatus(state, victim, 'stunned', caster.id, rules, spell.stunTicks);
-  state.events.push({ type: 'zap', from: caster.pos, to: victim.pos });
-  state.events.push({ type: 'burst', spell: 'shortCircuit', pos: victim.pos, radius: 1 });
-}
+/**
+ * Las invocaciones que la Marea negra puede poner a pelear para otro: las que atacan o estorban
+ * por sí solas. El Muñeco vudú (marca a un rival), la Planta carnívora (puede tener a alguien
+ * tragado), el Hongo y los señuelos no.
+ */
+const LOANABLE: ReadonlySet<SummonKind> = new Set([
+  'wisp',
+  'lightningRod',
+  'mossGuardian',
+  'wanderingSpark',
+  'magmaGolem',
+  'glacier',
+  'swarm',
+  'ancientTree',
+  'shadowTwin',
+  'sentinel',
+]);
 
-/** Bruma del olvido: a los rivales cercanos se les vacía el tejido y no repiten su último hechizo. */
+/**
+ * Marea negra (el tejido de la Bruma del olvido): las invocaciones rivales cercanas pelean para
+ * ti un rato y después vuelven a su dueño. La respuesta a quien llena el campo de invocaciones.
+ */
 export function castOblivionMist(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
   const spell = rules.spells.oblivionMist;
-  for (const rival of state.wizards) {
-    if (rival.team === caster.team || !isAlive(rival)) continue;
-    if (distance(rival.pos, caster.pos) > spell.radius + rules.wizard.radius) continue;
-    rival.weave = [];
-    rival.channel = null;
-    const last = rival.lastWeave ? spellOf(rival.lastWeave) : null;
-    markStatus(state, rival, 'forgetful', caster.id, rules, {
-      power: last ? SPELL_IDS.indexOf(last) : -1,
-    });
+  let turned = 0;
+  for (const s of state.spells) {
+    if (s.kind !== 'summon' || s.team === caster.team || s.hp <= 0) continue;
+    if (!LOANABLE.has(s.summon)) continue;
+    if (distance(s.pos, caster.pos) > spell.radius + s.radius) continue;
+    // Si ya estaba prestada (a un tercero), vuelve igual a su dueño de verdad.
+    s.loan = s.loan ?? { ownerId: s.ownerId, team: s.team, ticksLeft: 0 };
+    s.loan.ticksLeft = spell.durationTicks;
+    s.ownerId = caster.id;
+    s.team = caster.team;
+    s.targetId = null;
+    turned++;
+  }
+  if (turned === 0) {
+    fizzle(ctx);
+    return;
   }
   state.events.push({
     type: 'burst',
@@ -360,17 +365,25 @@ export function castLament(ctx: CastContext): void {
   state.events.push({ type: 'burst', spell: 'lament', pos, radius: spell.range * 0.5 });
 }
 
-// Fatiga.
+// Contra lo que se fija.
 
-/** Estruendo: los rivales cercanos se cansan del último elemento que usaron. */
+/**
+ * Estampido (el tejido del Estruendo): un estallido a tu alrededor. Los rivales que alcanza
+ * quedan deslumbrados (`dazzled`): por un rato no pueden fijarte ni apuntarte solos, y lo que te
+ * lancen sale hacia donde miran. La respuesta a lo que se fija al rival y no se esquiva.
+ */
 export function castThunderclap(ctx: CastContext): void {
   const { state, caster, rules } = ctx;
   const spell = rules.spells.thunderclap;
+  const payload = payloadFor(ctx, spell.damage, ['dazzled']);
   for (const rival of state.wizards) {
     if (rival.team === caster.team || !isAlive(rival)) continue;
     if (distance(rival.pos, caster.pos) > spell.radius + rules.wizard.radius) continue;
-    const last = rival.lastWeave?.[rival.lastWeave.length - 1];
-    if (last) rival.fatigue[last] = Math.max(rival.fatigue[last], spell.fatigueTicks);
+    applyHit(state, rival, caster.id, payload, rules);
+    // Quien te tenía fijado te pierde.
+    if (rival.statuses.dazzled?.sourceId === caster.id && rival.lockTarget === caster.id) {
+      rival.lockTarget = null;
+    }
   }
   state.events.push({ type: 'burst', spell: 'thunderclap', pos: caster.pos, radius: spell.radius });
 }

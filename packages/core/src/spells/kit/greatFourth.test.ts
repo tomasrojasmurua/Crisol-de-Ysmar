@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Intent } from '../../controllers/intent';
 import { createMatch } from '../../match/createMatch';
 import { liveRules } from '../../match/liveMap';
-import { isHiddenFrom } from '../../match/queries';
+import { autoTarget, isHiddenFrom } from '../../match/queries';
 import type { MatchState } from '../../match/state';
 import { stepMatch } from '../../match/step';
 import { TEST_RULES } from '../../testing/rules.fixture';
@@ -80,11 +80,27 @@ describe('Grandes hechizos, cuarta tanda: terreno', () => {
     expect(before - wizard(state, 1).fatigue.brasa).toBe(10 * statuses.kindled.restMultiplier);
   });
 
-  it('en Marchitar los rivales no descansan', () => {
+  it('en el Zarzal sombrío el rival que termina un Gran hechizo queda enraizado', () => {
     const state = scene([{ x: 0, z: 7 }]);
-    wizard(state, 2).fatigue.brasa = 60;
-    run(state, CHANNEL + 30, cast(['raiz', 'umbra', 'raiz']));
-    expect(wizard(state, 2).fatigue.brasa).toBeGreaterThan(60 - CHANNEL - 3);
+    run(state, CHANNEL + 2, cast(['raiz', 'umbra', 'raiz']));
+    expect(wizard(state, 2).statuses.brambled).toBeDefined();
+    run(
+      state,
+      CHANNEL + 2,
+      [],
+      rules,
+      rival(cast(['tormenta', 'tormenta', 'brasa'], { x: 0, z: -1 })),
+    );
+    expect(wizard(state, 2).statuses.root).toBeDefined();
+  });
+
+  it('en el Zarzal sombrío un hechizo de uno o dos elementos no enraíza', () => {
+    const state = scene([{ x: 0, z: 7 }]);
+    run(state, CHANNEL + 2, cast(['raiz', 'umbra', 'raiz']));
+    run(state, 12, [], rules, rival(cast(['brasa', 'brasa'], { x: 1, z: 0 })));
+    expect(wizard(state, 2).statuses.root).toBeUndefined();
+    // Ya no cansa: el rival descansa igual que siempre.
+    expect(wizard(state, 2).fatigue.brasa).toBeLessThan(rules.weave.fatigueTicks * 2);
   });
 
   it('en la Pista de hielo quien entra se desliza hasta el final', () => {
@@ -327,20 +343,24 @@ describe('Grandes hechizos, cuarta tanda: defensas y represalias', () => {
 });
 
 describe('Grandes hechizos, cuarta tanda: control y contrahechizos', () => {
-  it('el Cortocircuito corta el tejido del rival y lo aturde', () => {
-    const state = scene([{ x: 0, z: 6 }]);
-    wizard(state, 2).weave = ['brasa', 'brasa'];
-    run(state, CHANNEL + 1, cast(['tormenta', 'brasa', 'raiz']));
-    expect(wizard(state, 2).weave).toEqual([]);
-    expect(wizard(state, 2).statuses.stunned).toBeDefined();
-  });
-
-  it('el Cortocircuito queda armado y corta al rival que empieza a tejer después', () => {
+  it('el Cortocircuito ataja el primer hechizo rival y aturde a quien lo lanzó', () => {
     const state = scene([{ x: 0, z: 6 }]);
     run(state, CHANNEL + 1, cast(['tormenta', 'brasa', 'raiz']));
     expect(wizard(state, 1).statuses.primed).toBeDefined();
-    run(state, 20, [], rules, rival([{ kind: 'weave', element: 'brasa' }]));
+    run(state, 20, [], rules, rival(cast(['brasa'], { x: 0, z: -1 })));
+    expect(wizard(state, 1).hp).toBe(100);
+    expect(wizard(state, 1).statuses.burn).toBeUndefined();
     expect(wizard(state, 2).statuses.stunned).toBeDefined();
+    expect(wizard(state, 1).statuses.primed).toBeUndefined();
+  });
+
+  it('el Cortocircuito no castiga a quien solo teje, y la guardia se acaba', () => {
+    const state = scene([{ x: 0, z: 6 }]);
+    wizard(state, 2).weave = ['brasa', 'brasa'];
+    run(state, CHANNEL + 1, cast(['tormenta', 'brasa', 'raiz']));
+    expect(wizard(state, 2).weave).toEqual(['brasa', 'brasa']);
+    expect(wizard(state, 2).statuses.stunned).toBeUndefined();
+    run(state, statuses.primed.ticks + 1);
     expect(wizard(state, 1).statuses.primed).toBeUndefined();
   });
 
@@ -387,19 +407,16 @@ describe('Grandes hechizos, cuarta tanda: control y contrahechizos', () => {
     expect(wizard(state, 1).hp).toBe(100);
   });
 
-  it('con la Bruma del olvido el rival no puede repetir su último hechizo', () => {
+  it('el Estampido golpea y el rival no puede fijar a quien lo lanzó', () => {
     const state = scene([{ x: 0, z: 4 }]);
-    wizard(state, 2).lastWeave = ['brasa'];
-    run(state, CHANNEL + 1, cast(['marea', 'umbra', 'umbra']));
-    run(state, 10, [], rules, rival(cast(['brasa'], { x: 0, z: -1 })));
-    expect(wizard(state, 1).hp).toBe(100);
-  });
-
-  it('el Estruendo cansa el último elemento que usó el rival', () => {
-    const state = scene([{ x: 0, z: 4 }]);
-    wizard(state, 2).lastWeave = ['raiz', 'umbra'];
+    wizard(state, 2).lockTarget = 1;
     run(state, CHANNEL + 1, cast(['tormenta', 'brasa', 'umbra']));
-    expect(wizard(state, 2).fatigue.umbra).toBeGreaterThan(spells.thunderclap.fatigueTicks - 4);
+    expect(wizard(state, 2).hp).toBe(100 - spells.thunderclap.damage);
+    expect(wizard(state, 2).statuses.dazzled?.sourceId).toBe(1);
+    expect(wizard(state, 2).lockTarget).toBeNull();
+    expect(autoTarget(state, wizard(state, 2), rules)).toBeNull();
+    run(state, 1, [], rules, rival([{ kind: 'lockTarget', targetId: 1 }]));
+    expect(wizard(state, 2).lockTarget).toBeNull();
   });
 
   it('el Círculo de tótems aturde a quien cruza una línea', () => {
@@ -471,12 +488,21 @@ describe('Grandes hechizos, cuarta tanda: copias, tiempo y economía', () => {
     expect(wizard(state, 1).pos.z).toBeLessThan(8);
   });
 
-  it('el Sifón roba una Esencia o, si no hay, un descanso', () => {
+  it('el Sifón roba una Esencia', () => {
     const state = scene([{ x: 0, z: 6 }]);
     wizard(state, 2).essence.raiz = 2;
     run(state, CHANNEL + 20, cast(['marea', 'tormenta', 'brasa']));
     expect(wizard(state, 1).essence.raiz).toBe(1);
     expect(wizard(state, 2).essence.raiz).toBe(1);
+  });
+
+  it('sin Esencia, el Sifón roba un estado bueno y no cansa', () => {
+    const state = scene([{ x: 0, z: 6 }]);
+    wizard(state, 2).statuses.forged = { ticks: 170, sourceId: 2 };
+    run(state, CHANNEL + 20, cast(['marea', 'tormenta', 'brasa']));
+    expect(wizard(state, 2).statuses.forged).toBeUndefined();
+    expect(wizard(state, 1).statuses.forged?.sourceId).toBe(1);
+    expect(wizard(state, 2).fatigue).toEqual(rested);
   });
 
   it('la Cosecha de almas da Esencia por un golpe fuerte', () => {

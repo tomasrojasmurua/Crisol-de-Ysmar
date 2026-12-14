@@ -75,6 +75,13 @@ function punishDecoyHit(
 
 /** Avanza una invocación; devuelve false cuando desaparece. */
 export function updateSummon(state: MatchState, summon: Summon, rules: GameRules): boolean {
+  // Marea negra: se acaba el préstamo y vuelve a pelear para su dueño.
+  if (summon.loan && --summon.loan.ticksLeft <= 0) {
+    summon.ownerId = summon.loan.ownerId;
+    summon.team = summon.loan.team;
+    summon.targetId = null;
+    delete summon.loan;
+  }
   const owner = wizardById(state, summon.ownerId);
   if (summon.hp <= 0) {
     summonGone(state, summon, rules);

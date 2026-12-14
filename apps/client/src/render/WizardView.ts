@@ -233,14 +233,6 @@ export class WizardView {
       this.marks.push({ mesh, status: mark.status, spin: mark.spin });
       this.group.add(mesh);
     }
-    // Cortocircuito armado: un anillo tenue en el suelo marca hasta dónde alcanza.
-    const reach = statusRing(
-      rules.spells.shortCircuit.range,
-      glow(new THREE.Color('#9fd8ff'), 0.9),
-      0.06,
-    );
-    this.marks.push({ mesh: reach, status: 'primed', spin: 0.3 });
-    this.group.add(reach);
 
     this.group.add(this.halo.group, this.sigil.group);
   }
@@ -543,7 +535,6 @@ const STATUS_MARKS: readonly {
   { status: 'vengeful', color: '#c0203a', height: 2.0, size: 0.6, spin: 1.5 },
   { status: 'ashHunger', color: '#ff6a2a', height: 2.0, size: 0.6, spin: -1.5 },
   { status: 'hexed', color: '#b05aff', height: 2.3, size: 0.4, spin: 4 },
-  { status: 'forgetful', color: '#9aa0b8', height: 2.3, size: 0.5, spin: -1 },
   { status: 'robbed', color: '#3a1f55', height: 1.6, size: 0.8, spin: 2 },
   { status: 'scalded', color: '#ffd0b0', height: 1.0, size: 1.0, spin: 2 },
   { status: 'grafted', color: '#6fe8a0', height: 0.9, size: 0.95, spin: 1 },
@@ -559,7 +550,8 @@ const STATUS_MARKS: readonly {
   { status: 'primed', color: '#9fd8ff', height: 1.5, size: 0.75, spin: -6 },
   { status: 'staticCharge', color: '#c8e8ff', height: 1.0, size: 1.2, spin: 7 },
   { status: 'grounded', color: '#5f8fc8', height: 0.1, size: 0.8, spin: 0 },
-  { status: 'withered', color: '#6b4a2a', height: 0.1, size: 0.85, spin: 0 },
+  { status: 'brambled', color: '#6b4a2a', height: 0.1, size: 0.85, spin: 0 },
+  { status: 'dazzled', color: '#fff3b0', height: 2.1, size: 0.45, spin: 5 },
   { status: 'kindled', color: '#ffb060', height: 0.1, size: 0.75, spin: 0 },
 ];
 

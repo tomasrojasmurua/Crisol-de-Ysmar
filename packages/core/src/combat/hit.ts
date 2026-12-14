@@ -5,7 +5,10 @@ import { DISARMING, HARD_CONTROL, HARMFUL_STATUSES, immuneTo, MARKS } from './st
 
 type HitForm = Extract<GameEvent, { type: 'hit' }>['form'];
 
-/** Aplica un impacto: daño, interacciones entre elementos, robo de vida y estados. */
+/**
+ * Aplica un impacto: daño, interacciones entre elementos, robo de vida y estados. Devuelve si
+ * llegó (no lo atajó el Ataúd, el Instante, el Cortocircuito ni el Espejo de agua).
+ */
 export function applyHit(
   state: MatchState,
   target: Wizard,
@@ -13,12 +16,13 @@ export function applyHit(
   payload: SpellPayload,
   rules: GameRules,
   damageScale = 1,
-): void {
-  if (target.hp <= 0) return;
+): boolean {
+  if (target.hp <= 0) return false;
   if (target.statuses.stasis || target.statuses.halted) {
     state.events.push({ type: 'attacked', targetId: target.id, sourceId });
-    return;
+    return false;
   }
+  if (parry(state, target, sourceId, rules)) return false;
   // Espejo de agua: el hechizo rival que te toca vuelve a quien lo lanzó (los proyectiles ya
   // vuelven al tocarte). Un golpe devuelto no rebota otra vez.
   const thrower = target.statuses.mirroring ? wizardById(state, sourceId) : undefined;
@@ -28,7 +32,7 @@ export function applyHit(
     if (!thrower.statuses.mirroring) {
       applyHit(state, thrower, target.id, payload, rules, damageScale);
     }
-    return;
+    return false;
   }
   // Carga estática: el primer rival que te pega queda aturdido.
   const charge = target.statuses.staticCharge;
@@ -63,6 +67,7 @@ export function applyHit(
     delete target.statuses.magma;
     state.events.push({ type: 'burst', spell: 'magmaForm', pos: target.pos, radius: 1.2 });
   }
+  return true;
 }
 
 /**
@@ -150,6 +155,27 @@ export function dealDamage(
     target.leap = null;
     state.events.push({ type: 'defeated', wizardId: target.id });
   }
+}
+
+/**
+ * Cortocircuito: quien está en guardia ataja el primer hechizo rival que lo golpea (no le hace
+ * daño ni le pone estados) y deja aturdido a quien lo lanzó. Devuelve si lo atajó.
+ */
+export function parry(
+  state: MatchState,
+  target: Wizard,
+  sourceId: number,
+  rules: GameRules,
+): boolean {
+  if (!target.statuses.primed) return false;
+  const striker = wizardById(state, sourceId);
+  if (!striker || striker.team === target.team || striker.hp <= 0) return false;
+  delete target.statuses.primed;
+  applyStatus(state, striker, 'stunned', target.id, rules, rules.spells.shortCircuit.stunTicks);
+  state.events.push({ type: 'attacked', targetId: target.id, sourceId });
+  state.events.push({ type: 'zap', from: target.pos, to: striker.pos });
+  state.events.push({ type: 'burst', spell: 'shortCircuit', pos: striker.pos, radius: 1 });
+  return true;
 }
 
 /**

@@ -45,6 +45,7 @@ import {
   castTotemCircle,
   castWither,
   castZipline,
+  snareGreatCast,
 } from './kit/greatGround';
 import {
   castCauldron,
@@ -439,6 +440,7 @@ export function castSpell(
   // Choque de tejidos: el área de lo que acabas de lanzar desarma proyectiles rivales opuestos.
   if (muted) dismantleWithCast(state, caster, weave, before, rules);
   afterCast(state, caster, spell, weave, aim, rules, fromEcho);
+  if (!fromEcho) snareGreatCast(state, caster, weave, rules);
 }
 
 /** Revisa las explosiones y conos que salieron de este lanzamiento (eventos `burst`). */

@@ -84,10 +84,6 @@ export const STATUS_GUIDE: Readonly<Partial<Record<StatusId, StatusGuide>>> = {
     name: 'Torpe',
     text: 'Teje más lento mientras siga en la nube: sus hechizos tardan más en salir.',
   },
-  forgetful: {
-    name: 'Olvido',
-    text: 'Pierde el tejido que llevaba y no puede repetir su último hechizo por un rato.',
-  },
   grounded: {
     name: 'Sin saltos',
     text: 'Mientras siga en la zona no puede saltar ni teletransportarse.',
@@ -108,9 +104,13 @@ export const STATUS_GUIDE: Readonly<Partial<Record<StatusId, StatusGuide>>> = {
     name: 'Podredumbre',
     text: 'Cada curación que recibe le hace daño en vez de curarlo.',
   },
-  withered: {
-    name: 'Marchito',
-    text: 'Sus elementos no descansan mientras siga en la zona.',
+  brambled: {
+    name: 'Entre zarzas',
+    text: 'Si termina un Gran hechizo mientras siga en la zona, queda enraizado.',
+  },
+  dazzled: {
+    name: 'Deslumbrado',
+    text: 'No puede fijar a quien lo deslumbró: lo que le lance sale hacia donde mira.',
   },
   robbed: {
     name: 'Hurtado',
@@ -175,6 +175,7 @@ export const ELEMENT_GUIDES: Readonly<Record<ElementId, ElementGuide>> = {
     counter: 'Enraízalo o cánsale el movimiento: quieto, es frágil.',
     statuses: [
       { status: 'stunned', spells: ['shortCircuit', 'totemCircle', 'linkBolt'] },
+      { status: 'dazzled', spells: ['thunderclap'] },
       { status: 'silenced', spells: ['shadowStep'] },
       { status: 'slow', spells: ['blizzard', 'speedTheft'] },
       { status: 'airborne', spells: ['hurricane'] },
@@ -196,7 +197,6 @@ export const ELEMENT_GUIDES: Readonly<Record<ElementId, ElementGuide>> = {
       { status: 'exposed', spells: ['acid'] },
       { status: 'sluggish', spells: ['mist'] },
       { status: 'silenced', spells: ['drown'] },
-      { status: 'forgetful', spells: ['oblivionMist'] },
       { status: 'grounded', spells: ['deluge'] },
     ],
   },
@@ -215,7 +215,7 @@ export const ELEMENT_GUIDES: Readonly<Record<ElementId, ElementGuide>> = {
       { status: 'rotting', spells: ['rot'] },
       { status: 'creeping', spells: ['track'] },
       { status: 'tapped', spells: ['graft'] },
-      { status: 'withered', spells: ['wither'] },
+      { status: 'brambled', spells: ['wither'] },
       { status: 'robbed', spells: ['pickpocket'] },
     ],
   },

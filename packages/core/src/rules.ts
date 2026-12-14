@@ -14,10 +14,10 @@ import type { SpellRules } from './spells/spellRules';
  * contagia) y `linked` (sus golpes curan a un aliado). La tercera suma la información
  * (`hunting`, `tracked`), el sigilo (`unseen`, `shrouded`, `disguised`, `shadowed`,
  * `leeching`) y las transformaciones (`magma`, `surfing`, `deepRooted`, `panther`).
- * La cuarta tanda suma el control (`stunned`, `halted`, `muted`, `hexed`, `forgetful`, `robbed`),
+ * La cuarta tanda suma el control (`stunned`, `halted`, `muted`, `hexed`, `robbed`),
  * las defensas (`untouchable`, `thorny`, `emberSeed`, `depth`, `rebirth`, `attracting`,
- * `mirroring`, `wailing`, `oath`, `grafted`, `staticCharge`), el desgaste (`scalded`, `rotting`, `withered`,
- * `grounded`), las marcas (`ashHunger`, `vengeful`), el ritmo (`kindled`, `forged`,
+ * `mirroring`, `wailing`, `oath`, `grafted`, `staticCharge`), el desgaste (`scalded`, `rotting`,
+ * `grounded`), el Zarzal sombrío (`brambled`) y el Estampido (`dazzled`), las marcas (`ashHunger`, `vengeful`), el ritmo (`kindled`, `forged`,
  * `overcharged`, `propelled`, `dewy`, `echoing`, `steering`) la Esencia (`harvesting`) y el
  * Cortocircuito armado (`primed`). `steadfast` es el respiro tras un control duro: no le
  * entra otro aturdir, sueño ni congelado. `streaming` es ir lento mientras sale tu Chorro y
@@ -68,7 +68,8 @@ export type StatusId =
   | 'thorny'
   | 'emberSeed'
   | 'kindled'
-  | 'withered'
+  | 'brambled'
+  | 'dazzled'
   | 'grounded'
   | 'ashHunger'
   | 'vengeful'
@@ -84,7 +85,6 @@ export type StatusId =
   | 'dewy'
   | 'echoing'
   | 'robbed'
-  | 'forgetful'
   | 'muted'
   | 'attracting'
   | 'mirroring'
@@ -142,7 +142,8 @@ export const STATUS_IDS: readonly StatusId[] = [
   'thorny',
   'emberSeed',
   'kindled',
-  'withered',
+  'brambled',
+  'dazzled',
   'grounded',
   'ashHunger',
   'vengeful',
@@ -158,7 +159,6 @@ export const STATUS_IDS: readonly StatusId[] = [
   'dewy',
   'echoing',
   'robbed',
-  'forgetful',
   'muted',
   'attracting',
   'mirroring',
@@ -392,8 +392,10 @@ export interface GameRules {
     };
     /** Junto a la Hoguera: sus elementos descansan más rápido. */
     readonly kindled: { readonly ticks: number; readonly restMultiplier: number };
-    /** Dentro de Marchitar: sus elementos no descansan. */
-    readonly withered: { readonly ticks: number };
+    /** Dentro del Zarzal sombrío: terminar un Gran hechizo enraíza. */
+    readonly brambled: { readonly ticks: number };
+    /** Deslumbrado por el Estampido: no puede fijar a quien lo lanzó. */
+    readonly dazzled: { readonly ticks: number };
     /** Dentro del Diluvio: no salta ni se teletransporta. */
     readonly grounded: { readonly ticks: number };
     /** Hambre de ceniza: sus quemaduras duran `burnMultiplier` veces más y curan a quien lo marcó. */
@@ -441,8 +443,6 @@ export interface GameRules {
     };
     /** Hurto: su próximo hechizo se lo queda quien lo marcó. */
     readonly robbed: { readonly ticks: number };
-    /** Bruma del olvido: no puede repetir su último hechizo. */
-    readonly forgetful: { readonly ticks: number };
     /** Réquiem: sus hechizos no hacen daño. */
     readonly muted: { readonly ticks: number };
     /** Pararrayos humano: atrae los proyectiles rivales y los vuelve escudo. */
