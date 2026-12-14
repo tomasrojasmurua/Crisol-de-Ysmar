@@ -36,6 +36,7 @@ export {
   LEARNING_BOT_PROFILES,
 } from './bots';
 export { BOT_TASTE } from './botTaste';
+export { chainRewardText } from './chainRules';
 export {
   COMBO_DETECT,
   COMBO_TIMING,

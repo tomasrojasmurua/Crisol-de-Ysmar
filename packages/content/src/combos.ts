@@ -195,7 +195,7 @@ export const COMBOS: readonly Combo[] = [
     level: 2,
     needed: 2,
     steps: [s('nightmare'), s('skySpear')],
-    detail: 'Dormido 2 s: la Lanza tarda 1,1 s en caer y pega 45.',
+    detail: 'Dormido 3 s: la Lanza llega a tiempo, pega 45 y, como lo despierta, 50% más.',
   },
   {
     id: 'por-los-aires',
@@ -281,7 +281,7 @@ export const COMBOS: readonly Combo[] = [
     level: 2,
     needed: 2,
     steps: [s('forge'), s('skySpear')],
-    detail: 'Con la Forja, y tras el descanso de Brasa, la Lanza del cielo pega 90.',
+    detail: 'Con la Forja, y tras el descanso de Brasa, la Lanza del cielo pega 50% más.',
   },
   {
     id: 'emboscada',
@@ -443,7 +443,7 @@ export const COMBOS: readonly Combo[] = [
     level: 2,
     needed: 2,
     steps: [s('speedTheft'), s('ashBird')],
-    detail: 'Lento 4 s: el ave lo quema a la ida y a la vuelta.',
+    detail: 'Lento 5 s: el ave lo quema a la ida y a la vuelta.',
   },
   {
     id: 'silencio-entre-espinas',
@@ -467,7 +467,7 @@ export const COMBOS: readonly Combo[] = [
     level: 3,
     needed: 2,
     steps: [s('linkBolt'), s('blink'), s('spark')],
-    detail: 'Te alejas más de 6 m de un salto: queda aturdido 1 s y la Chispa lo alcanza.',
+    detail: 'Te alejas más de 5 m de un salto: queda aturdido 1 s y la Chispa lo alcanza.',
   },
   {
     id: 'lluvia-a-ciegas',

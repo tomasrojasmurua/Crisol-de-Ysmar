@@ -132,6 +132,11 @@ es lo vigente.
     pasos que hiciste**, para repetirlos (y Probar frente al muñeco). Sin pistas: el libro te dice
     lo que hiciste, no te lo esconde. Con el segundo acierto se celebra con su nombre y recién ahí
     se puede llevar en tu tríada.
+  - **El premio de las seguidillas, en el libro:** cada página de seguidilla (y su huella) dice
+    su premio con los números de `CHAIN_RULES` (`chainRewardText`): cuánto más pega el remate a
+    tiempo, el mínimo que suma, cuánto más duran sus estados y cuánto menos descansa un remate que
+    no ataca. La lista de Seguidillas lo resume en una línea. Las reacciones, las de equipo y las
+    sin confirmar no lo muestran porque no tienen ese premio.
   - **La partida te devuelve al libro** (`game/matchLesson.ts`): si el maestro no tiene consejo,
     el resultado trae una sola lección, primera en "Para tu Grimorio" (reemplaza a "Te derribó"). En orden: **lo que más te
     dolió** (un hechizo rival con más de un tercio del daño que recibiste; abre su página con
