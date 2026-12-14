@@ -119,6 +119,13 @@ export interface BotProfile {
    */
   readonly explore?: number;
   /**
+   * Cuántos puntos de vida vale, al comparar sus pruebas, un hechizo que todavía no lanzó en la
+   * partida (0: nada). Con más de media vida, la primera sorpresa que prueba (ver `explore`) sale
+   * de lo que no usó, sacada a la suerte entre todas por igual, y en la cuenta vale esto en vez de
+   * su peso. Así el Maestro juega todo su repertorio, y el simulador mide todos los hechizos.
+   */
+  readonly curiosity?: number;
+  /**
    * Cuánto más esquiva un proyectil que el rival ya le lanzó varias veces en la partida (se suma
    * a `dodgeProjectiles`, entera desde la quinta vez). Así una persona que repite siempre lo
    * mismo ve que deja de entrar, como pasaría con otra persona.
@@ -409,7 +416,7 @@ export class BotController implements Controller {
     const book = this.profile.spellbook;
     if (book) return this.chooseFromBook(book, spells);
     if (spells.length > 0 && (this.profile.lookahead ?? 0) > 0) {
-      this.trial = this.startTrial(state, target, spells, available, limit);
+      this.trial = this.startTrial(state, self, target, spells, available, limit);
       return null;
     }
     if (spells.length > 0 && this.rng.next() >= this.profile.improvise) {
@@ -766,6 +773,7 @@ export class BotController implements Controller {
    */
   private startTrial(
     state: Readonly<MatchState>,
+    self: Readonly<Wizard>,
     target: Wizard,
     options: readonly (Plan & { readonly weight: number })[],
     available: readonly ElementId[],
@@ -787,18 +795,32 @@ export class BotController implements Controller {
     const wild = Math.min(this.profile.explore ?? 0, Math.max(0, slots - 1));
     const ranked = sorted.slice(0, slots - wild);
     const rest = sorted.slice(slots - wild);
+    // Prueba cosas nuevas cuando puede darse el lujo: con más de la mitad de la vida.
+    const curious = (this.profile.curiosity ?? 0) > 0 && self.hp >= self.maxHp * CURIOUS_HEALTH;
+    // La sorpresa que sale de lo que no usó: en la prueba vale `curiosity`, no su peso.
+    let surprise: Plan | null = null;
     for (let i = 0; i < wild && rest.length > 0; i++) {
-      const total = rest.reduce((sum, o) => sum + this.weightOf(o), 0);
+      // Con curiosidad, la primera sorpresa sale de lo que todavía no usó (si queda algo).
+      const fresh =
+        curious && i === 0 ? rest.filter((o) => !this.uses.has(o.elements.join('>'))) : [];
+      const pool = fresh.length > 0 ? fresh : rest;
+      // Entre lo que no usó, todas por igual: si no, lo de poco peso no sale nunca.
+      const weigh = (o: Plan & { readonly weight: number }): number =>
+        fresh.length > 0 ? 1 : this.weightOf(o);
+      const total = pool.reduce((sum, o) => sum + weigh(o), 0);
       let roll = this.rng.next() * total;
-      let at = rest.length - 1;
-      for (const [i, o] of rest.entries()) {
-        roll -= this.weightOf(o);
+      let picked = pool[pool.length - 1];
+      for (const o of pool) {
+        roll -= weigh(o);
         if (roll <= 0) {
-          at = i;
+          picked = o;
           break;
         }
       }
-      ranked.push(...rest.splice(at, 1));
+      if (!picked) break;
+      if (fresh.length > 0) surprise = picked;
+      ranked.push(picked);
+      rest.splice(rest.indexOf(picked), 1);
     }
     // Las reglas a mano solo desempatan: entre dos parecidas, la que ellas prefieren.
     const top = Math.max(...ranked.map((o) => this.weightOf(o)), 1e-6);
@@ -819,7 +841,9 @@ export class BotController implements Controller {
       ],
       priors: [
         prior(this.profile.patience ?? 0),
-        ...ranked.map((o) => prior(this.weightOf(o))),
+        ...ranked.map((o) =>
+          o === surprise ? (this.profile.curiosity ?? 0) : prior(this.weightOf(o)),
+        ),
         ...(follow ? [0] : []),
       ],
       next: 0,
@@ -990,6 +1014,8 @@ interface Trial {
 const ROLLOUTS_PER_TICK = 1;
 /** Cuántos puntos de vida vale lo que prefieren las reglas: por cada vez que pesa e veces más. */
 const TASTE_IN_SCORE = 4;
+/** Con cuánta vida (de 0 a 1) se anima a probar un hechizo que no usó (`curiosity`). */
+const CURIOUS_HEALTH = 0.5;
 /** Desde cuántas veces más que la primera un hábito del rival se lee entero. */
 const HABIT_TIMES = 4;
 /** Nadie esquiva todo: ni leyendo al rival pasa de esto. */

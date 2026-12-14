@@ -76,6 +76,13 @@ export const BOT_PROFILES: Readonly<Record<BotLevel, BotProfile>> = {
   },
 };
 
+/**
+ * Curiosidad del Maestro de pruebas (`pnpm repertorio`): con más de media vida prueba lo que
+ * todavía no usó en la partida. Juega peor, pero recorre todo el repertorio y así muestra qué
+ * hechizos nunca encuentran su momento. El Maestro del juego no la usa.
+ */
+export const EXPLORER_CURIOSITY = 20;
+
 /** Cómo se llama cada dificultad en el menú y en la sala. */
 export const BOT_LEVEL_NAMES: Readonly<Record<BotLevel, string>> = {
   apprentice: 'Aprendiz',
