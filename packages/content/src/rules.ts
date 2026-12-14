@@ -1,4 +1,5 @@
 import type { GameMode, GameRules } from '@crisol/core';
+import { CHAIN_RULES } from './chainRules';
 import { FEATURES } from './features';
 import { MAP, MAP_RADIUS, PLAZA_ARENA_RADIUS, PLAZA_MAP } from './map';
 import { SPELL_RULES } from './spells';
@@ -157,6 +158,7 @@ export const GAME_RULES: GameRules = {
     primed: { ticks: 120 },
     harvesting: { ticks: 450, radius: 10, minHit: 15, maxStacks: 3 },
   },
+  chains: CHAIN_RULES,
   interactions: {
     tideExtinguishesBurn: true,
     // Choque de tejidos: los proyectiles opuestos chocan con medio metro de margen, y un cono o
