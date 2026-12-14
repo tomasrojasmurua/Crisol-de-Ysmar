@@ -25,13 +25,13 @@ export const SPELL_RULES: GameRules['spells'] = {
   // Umbra · Zarpa: golpe instantáneo que devuelve todo el daño como vida.
   claw: { damage: 6, range: 6, coneDot: 0.7, lifesteal: 1 },
   // Brasa → Brasa · Bola ígnea: lenta, grande y explota en 3 m.
-  fireball: { damage: 32, speed: 10, range: 14, radius: 0.55, blastRadius: 3 },
+  fireball: { damage: 30, speed: 10, range: 14, radius: 0.55, blastRadius: 3 },
   // Brasa → Tormenta · Cometa: 10 m envuelto en llamas, el escape más largo; el rastro arde 3 s.
   comet: { distance: 10, durationTicks: 12, trailRadius: 0.9, trailTicks: 90, trailEvery: 2 },
   // Tormenta → Tormenta · Destello: 7 m al instante, también a través de árboles.
   blink: { distance: 7 },
-  // Tormenta → Brasa · Rayo en cadena: 24, 16 y 10 de daño.
-  chainLightning: { damages: [24, 16, 10], range: 9, coneDot: 0.75, bounceRange: 5 },
+  // Tormenta → Brasa · Rayo en cadena: 27, 16 y 10 de daño.
+  chainLightning: { damages: [27, 16, 10], range: 9, coneDot: 0.75, bounceRange: 5 },
   // Marea → Brasa · Géiser: 0,6 s de aviso y por los aires 1 s.
   geyser: { damage: 18, range: 8, radius: 2, delayTicks: 18 },
   // Marea → Umbra · Ataúd helado: la duración la da el estado `stasis`.
@@ -43,8 +43,16 @@ export const SPELL_RULES: GameRules['spells'] = {
   rootWall: { liftTicks: 15, distance: 2.5, halfLength: 4, thickness: 0.4, durationTicks: 150 },
   // Umbra → Umbra · Velo: sus números están en el estado `veiled`.
   veil: {},
-  // Umbra → Brasa · Drenaje: 8,5 por segundo hasta 3 s; se corta a 10 m.
-  drain: { damagePerSecond: 8.5, range: 7, coneDot: 0.7, breakRange: 10, durationTicks: 90 },
+  // Umbra → Brasa · Drenaje: 8,5 por segundo hasta 3 s; se corta a 10 m. Cura 3/4 de lo que quita:
+  // con todo, Umbra le ganaba 65% a los otros linajes (89% a Tormenta).
+  drain: {
+    damagePerSecond: 8.5,
+    range: 7,
+    coneDot: 0.7,
+    breakRange: 10,
+    durationTicks: 90,
+    lifesteal: 0.75,
+  },
   // Brasa → Marea · Obsidiana: absorbe 40 por 4 s y estalla en 2,5 m con 15.
   obsidian: { shield: 40, durationTicks: 120, damage: 15, blastRadius: 2.5 },
   // Brasa → Raíz · Fuego fatuo: persigue 6 s, explota con 16; un golpe lo apaga.

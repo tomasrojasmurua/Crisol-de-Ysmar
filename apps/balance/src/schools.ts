@@ -7,6 +7,7 @@ import {
 } from '@crisol/content';
 import {
   affinityPatch,
+  BOT_LEVELS,
   BotController,
   combineMods,
   createMatch,
@@ -18,12 +19,15 @@ import {
 } from '@crisol/core';
 
 /**
- * Balance de los linajes: duelos de Duelistas que solo tejen su set (más Paso), con la
+ * Balance de los linajes: duelos de Maestros que solo tejen su set (más Paso), con la
  * Afinidad en su elemento. Cada linaje debería ganar entre 45% y 55% contra los otros cuatro.
- * Uso: pnpm --filter @crisol/balance schools [duelos por cruce] [semilla inicial]
+ * El Maestro es la vara: juega cada set lo mejor que sabemos, así un linaje no pierde por un
+ * bot que lo juega mal. Con otra dificultad se ve cómo le va a cada linaje en manos más torpes.
+ * Uso: pnpm escuelas [duelos por cruce] [semilla inicial] [dificultad]
  */
 const perPair = Number(process.argv[2] ?? 200);
 const firstSeed = Number(process.argv[3] ?? 1000);
+const level = BOT_LEVELS.find((l) => l === process.argv[4]) ?? 'master';
 const RULES = rulesForMode({ kind: 'duel' });
 const MAX_TICKS = TICK_RATE * 60 * 6;
 
@@ -51,7 +55,7 @@ function duel(seed: number, a: ElementId, b: ElementId): number | null {
     state.wizards.map((w, i) => [
       w.id,
       new BotController(seed * 31 + w.id, RULES, {
-        ...BOT_PROFILES.duelist,
+        ...BOT_PROFILES[level],
         spellbook: schoolSpellbook(sides[i] ?? 'brasa'),
       }),
     ]),
@@ -68,7 +72,7 @@ function duel(seed: number, a: ElementId, b: ElementId): number | null {
 const elements = SCHOOLS.map((s) => s.element);
 const wins = new Map(elements.map((e) => [e, 0]));
 const played = new Map(elements.map((e) => [e, 0]));
-console.log(`Linajes (${perPair} duelos por cruce, mitad de cada lado):`);
+console.log(`Linajes (${perPair} duelos por cruce, mitad de cada lado; IA ${level}):`);
 elements.forEach((x, i) => {
   for (const y of elements.slice(i + 1)) {
     let xWins = 0;

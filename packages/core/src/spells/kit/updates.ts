@@ -113,7 +113,7 @@ export function updateTether(state: MatchState, tether: Tether, rules: GameRules
   const damage = tether.payload.damage / TICK_RATE;
   const amount = withChainBonus(state, target, caster.id, tether.payload, damage, rules);
   dealDamage(state, target, caster.id, amount, tether.payload.form);
-  healWizard(state, caster, before - target.hp);
+  healWizard(state, caster, (before - target.hp) * rules.spells.drain.lifesteal);
   return --tether.ticksLeft > 0;
 }
 

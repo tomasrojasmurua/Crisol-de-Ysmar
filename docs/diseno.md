@@ -294,11 +294,13 @@ inicial, que después se puede cambiar en el Vestidor; no bloquea nada. El Grimo
 pestaña del elemento del linaje con la sección "Linaje de X" arriba.
 
 Cada set cubre lo que pide un duelo: daño, defensa, control y escape (Paso lo tienen todos), cada
-linaje a su manera. La regla de balance: Duelistas que solo tejen su set, con la Afinidad en su
-elemento, ganan entre 45% y 55% contra los otros cuatro linajes (`pnpm escuelas`). Hoy, con 300
-duelos por cruce: Brasa ≈ 52%, Tormenta ≈ 48%, Marea ≈ 53%, Raíz ≈ 50%, Umbra ≈ 47%. Hay contras
-a propósito (Brasa y Marea ganan ~61% a Umbra). Si se toca un set, la Afinidad o el balance de uno
-de sus hechizos, hay que volver a medir.
+linaje a su manera. La regla de balance: Maestros que solo tejen su set, con la Afinidad en su
+elemento, ganan entre 45% y 55% contra los otros cuatro linajes (`pnpm escuelas`). El Maestro es la
+vara porque juega cada set lo mejor que sabemos. Hoy, con 400 duelos por cruce: Brasa ≈ 54%,
+Tormenta ≈ 45%, Marea ≈ 55%, Raíz ≈ 46%, Umbra ≈ 49%. Quedan contras marcadas (Brasa y Marea le
+ganan ~70% a Umbra, Umbra le gana ~70% a Tormenta). En manos menos hábiles (`pnpm escuelas 400 1000
+adept`) Marea y Brasa rinden más y Tormenta menos: son más fáciles de jugar. Si se toca un set, la
+Afinidad o el balance de uno de sus hechizos, hay que volver a medir.
 
 Para cada hechizo de 2 elementos, `pnpm valor` mide cuánto suma: un Duelista con los cinco básicos
 y ese hechizo contra otro con los básicos y la Bola ígnea (con `ninguno`, contra solo los básicos).

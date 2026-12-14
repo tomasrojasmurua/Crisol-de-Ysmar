@@ -74,6 +74,8 @@ export interface SpellRules {
     readonly coneDot: number;
     readonly breakRange: number;
     readonly durationTicks: number;
+    /** Qué parte del daño que hace vuelve como vida a quien lo lanza (1 = todo). */
+    readonly lifesteal: number;
   };
   /** Brasa → Marea: coraza que absorbe y estalla al romperse o terminar. */
   readonly obsidian: {

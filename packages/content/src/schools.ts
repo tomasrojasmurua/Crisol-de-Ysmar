@@ -5,7 +5,7 @@ import type { ElementId, SpellId } from '@crisol/core';
  * nada (los 155 hechizos siguen ahí); solo destaca 4 en el Grimorio y el tutorial los enseña.
  * Paso (Tormenta) lo aprenden todos para escapar y no cuenta dentro de los 4.
  *
- * Los sets se eligieron con el simulador (`pnpm escuelas`): Duelistas que solo tejen su set, con
+ * Los sets se eligieron con el simulador (`pnpm escuelas`): Maestros que solo tejen su set, con
  * la Afinidad en su elemento, ganan entre 45% y 55% contra los otros cuatro linajes. Si se
  * cambia un set, la Afinidad o el balance de uno de estos hechizos, hay que volver a medir.
  */
@@ -118,7 +118,7 @@ export function schoolOf(element: ElementId): School {
   return school;
 }
 
-/** Lo que teje un Duelista de ese linaje en el simulador: su set más Paso. */
+/** Lo que teje la IA de ese linaje en el simulador: su set más Paso. */
 export function schoolSpellbook(element: ElementId): readonly SpellId[] {
   const { spells } = schoolOf(element);
   return spells.includes('step') ? spells : [...spells, 'step'];
