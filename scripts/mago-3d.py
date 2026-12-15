@@ -119,6 +119,13 @@ def reader(doc, blob):
     return read
 
 
+def hand_span(positions):
+    """Ancho de mano a mano en la A-pose: lo más ancho entre el 25% y el 60% de la altura."""
+    low, high = positions[:, 1].min(), positions[:, 1].max()
+    band = positions[(positions[:, 1] > low + 0.25 * (high - low)) & (positions[:, 1] < low + 0.6 * (high - low))]
+    return band[:, 0].max() - band[:, 0].min()
+
+
 # Cuántos vértices del Errante se mezclan para darle huesos a cada vértice de otra Ropa.
 NEIGHBOURS = 6
 
@@ -263,14 +270,15 @@ def main(src, dst, donor_path=None):
         read_donor = reader(donor, donor_blob)
         donor_prim = donor["meshes"][0]["primitives"][0]["attributes"]
         donor_positions = read_donor(donor_prim["POSITION"]).astype(np.float32)
-        # Meshy entrega las Ropas sin esqueleto de 1 m de alto y centradas: se llevan a la
-        # altura del Errante, con los pies en el suelo y el mismo centro.
+        # Meshy entrega las Ropas sin esqueleto de 1 m de alto y centradas: se llevan al tamaño
+        # del Errante, con los pies en el suelo y el mismo centro. La medida es el ancho de mano a
+        # mano en la A-pose, no la altura: un sombrero o una cresta no deben achicar el cuerpo.
         positions = read(prim["attributes"]["POSITION"]).astype(np.float32)
         low, high = positions.min(0), positions.max(0)
         donor_low, donor_high = donor_positions.min(0), donor_positions.max(0)
-        scale = (donor_high[1] - donor_low[1]) / (high[1] - low[1])
+        scale = hand_span(donor_positions) / hand_span(positions)
         positions = (positions - (low + high) / 2) * scale
-        positions[:, 1] += (donor_high[1] - donor_low[1]) / 2 + donor_low[1]
+        positions[:, 1] += donor_low[1] - positions[:, 1].min()
         positions[:, [0, 2]] += ((donor_low + donor_high) / 2)[[0, 2]]
         arm_joints = np.array(
             [
