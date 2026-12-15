@@ -348,6 +348,9 @@ telemetría con el flujo **Leer errores** funciona desde cualquier cuenta con ac
 
 ## Arte y audio: cómo se hacen
 
+- **Un solo estilo:** el de los modelos de la partida (kit v2, bestias, magos de Meshy). Qué
+  desentona hoy, el plan por fases y la guía para ChatGPT están en
+  [docs/arte/estilo-unico.md](../arte/estilo-unico.md).
 - **Imágenes:** Claude escribe los prompts en inglés; Tomás los pide a ChatGPT y sube los PNG. Guía
   de estilo (pegar al inicio de cada pedido): cel-shaded, formas grandes, tres tonos, fondo negro
   puro, chispas en gris para teñirlas en el juego. Luego `estilizar.py` deja los tres tonos parejos y
