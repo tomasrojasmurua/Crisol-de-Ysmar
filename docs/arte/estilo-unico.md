@@ -118,8 +118,10 @@ Rig). Fija el estilo y el cuerpo de todos los demás. Lo que aprendimos con Mice
 3. Manda la imagen que salga al hilo **antes de ir a Meshy**. La pongo sobre la plantilla
    (`scripts/mago-chequeo.py`, gratis) y digo "a Meshy" o qué corregir.
 4. Meshy: Smart Topology, Tris 4000, Textura 2K, A-Pose, Privado, **sin Rig**. Descarga el GLB.
-5. Lo preparo con `scripts/mago-3d.py --esqueleto` (el Errante nuevo) y lo pruebo con las 9
-   animaciones antes de darlo por bueno.
+5. Lo preparo con `scripts/mago-3d.py --esqueleto` (el Errante nuevo) y `--alto` (el que da el
+   chequeo con la imagen aprobada) y lo pruebo con las 9 animaciones antes de darlo por bueno.
+   Meshy abre los brazos a su propia A-pose y a veces achica el cuerpo: por eso el tamaño sale
+   del alto de la imagen y el script gira los brazos del esqueleto hasta las manos del modelo.
 
 **Bloque base** (igual para todos):
 

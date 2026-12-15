@@ -11,7 +11,9 @@ salió de la misma imagen y la misma pose. Cada vértice copia los huesos de los
 Errante más cercanos. No llevan animaciones: el juego usa las del Errante.
 
     python3 scripts/mago-3d.py <chaman.glb> apps/client/src/assets/modelos/chaman.glb \
-        --esqueleto apps/client/src/assets/modelos/errante.glb
+        --esqueleto apps/client/src/assets/modelos/errante.glb --alto 1.90
+
+`--alto` (metros, sombrero incluido) lo da scripts/mago-chequeo.py con la imagen aprobada.
 
 La salida queda liviana para el celular:
 
@@ -149,15 +151,6 @@ def neck_height(positions):
     return best
 
 
-def hand_height(positions):
-    """Altura media de las manos en la A-pose: lo que queda en el 15% más afuera del ancho de mano a mano."""
-    low, high = positions[:, 1].min(), positions[:, 1].max()
-    band = (positions[:, 1] > low + 0.25 * (high - low)) & (positions[:, 1] < low + 0.6 * (high - low))
-    center = (positions[band, 0].max() + positions[band, 0].min()) / 2
-    outer = band & (np.abs(positions[:, 0] - center) > 0.85 * hand_span(positions) / 2)
-    return float(positions[outer, 1].mean())
-
-
 def node_matrix(node):
     if "matrix" in node:
         return np.array(node["matrix"], np.float64).reshape(4, 4).T
@@ -180,16 +173,49 @@ def column_major(matrices):
     return np.stack([matrix.T.reshape(-1) for matrix in matrices]).astype(np.float32)
 
 
-def fit_skeleton(donor, donor_positions, donor_joints, donor_weights, arm_joints, positions):
-    """Acomoda el esqueleto del Errante al cuerpo de la Ropa.
+def quaternion(matrix):
+    """Cuaternión (x, y, z, w) de una matriz de giro 3×3."""
+    m = matrix
+    w = np.sqrt(max(0.0, 1 + m[0, 0] + m[1, 1] + m[2, 2])) / 2
+    x = np.copysign(np.sqrt(max(0.0, 1 + m[0, 0] - m[1, 1] - m[2, 2])) / 2, m[2, 1] - m[1, 2])
+    y = np.copysign(np.sqrt(max(0.0, 1 - m[0, 0] + m[1, 1] - m[2, 2])) / 2, m[0, 2] - m[2, 0])
+    z = np.copysign(np.sqrt(max(0.0, 1 - m[0, 0] - m[1, 1] + m[2, 2])) / 2, m[1, 0] - m[0, 1])
+    q = np.array([x, y, z, w])
+    return (q / np.linalg.norm(q)).tolist()
 
-    Meshy no respeta las proporciones de la imagen: Micelio salió con los hombros y las manos
-    18 cm más abajo que el Errante. Con el esqueleto del Errante tal cual, el brazo de la Ropa
-    quedaba debajo de los huesos del brazo y al alzarlo se estiraba. Las animaciones son solo
-    giros (más la traslación de la cadera), así que cada Ropa puede llevar sus propios largos de
-    hueso: las piernas y la cadera quedan igual, el pecho se acorta o alarga hasta los hombros y
-    los brazos bajan o suben lo que bajaron o subieron las manos. Las posiciones del Errante se
-    mueven igual, para copiar los pesos del vértice que corresponde.
+
+def turn(a, b):
+    """El giro más corto que lleva la dirección `a` a la dirección `b`."""
+    a, b = a / np.linalg.norm(a), b / np.linalg.norm(b)
+    axis, cos = np.cross(a, b), float(np.dot(a, b))
+    if np.linalg.norm(axis) < 1e-8:
+        return np.eye(3)
+    k = np.array([[0, -axis[2], axis[1]], [axis[2], 0, -axis[0]], [-axis[1], axis[0], 0]])
+    return np.eye(3) + k + k @ k / (1 + cos)
+
+
+def hand_centers(positions):
+    """El centro de cada mano en la A-pose (lo que queda en el 15% más afuera), izquierda y derecha."""
+    low, high = positions[:, 1].min(), positions[:, 1].max()
+    band = (positions[:, 1] > low + 0.25 * (high - low)) & (positions[:, 1] < low + 0.6 * (high - low))
+    center = (positions[band, 0].max() + positions[band, 0].min()) / 2
+    reach = 0.85 * hand_span(positions) / 2
+    return {
+        side: positions[band & (side * (positions[:, 0] - center) > reach)].mean(axis=0)
+        for side in (1, -1)
+    }
+
+
+def fit_skeleton(donor, donor_positions, donor_joints, donor_weights, arm_joints, positions):
+    """Acomoda los brazos del esqueleto del Errante a los de la Ropa.
+
+    Meshy abre los brazos a su propia A-pose, más abierta que la del Errante (el Chamán y
+    Micelio salieron con las manos 10 a 20 cm más afuera y más arriba). Con los huesos del
+    Errante tal cual, el brazo de la Ropa quedaba fuera de los huesos del brazo y al alzarlo se
+    estiraba. Cada brazo del esqueleto se gira en el hombro (y se alarga o acorta) hasta que la
+    mano cae en la mano de la Ropa. Las animaciones reemplazan los giros de los huesos, así que
+    el brazo vuelve a la pose del Errante al animarse. Las posiciones del Errante se mueven igual,
+    para copiar los pesos del vértice que corresponde.
 
     Devuelve los nodos nuevos, las matrices inversas de bind y las posiciones del Errante movidas.
     """
@@ -204,48 +230,41 @@ def fit_skeleton(donor, donor_positions, donor_joints, donor_weights, arm_joints
 
     skin = donor["skins"][0]
     joint_nodes = skin["joints"]
+    slot = {node: k for k, node in enumerate(joint_nodes)}
     names = {i: nodes[i].get("name", "") for i in range(len(nodes))}
-    find = lambda name: next(i for i in joint_nodes if names[i] == name)
-    hips_y = world_of(find("mixamorig:Hips"))[1, 3]
-    shoulder_y = world_of(find("mixamorig:LeftArm"))[1, 3]
-    shift = hand_height(positions) - hand_height(donor_positions)
-    inverse = column_major([np.linalg.inv(world_of(i)) for i in joint_nodes])
-    if abs(shift) < 0.02:
-        return nodes, inverse, donor_positions, 0.0
-
-    def body(y):
-        stretch = (shoulder_y + shift - hips_y) / (shoulder_y - hips_y)
-        return np.where(y <= hips_y, y, np.where(y <= shoulder_y, hips_y + (y - hips_y) * stretch, y + shift))
-
-    arm_nodes = {i for i in joint_nodes if re.search(r"Arm|Hand", names[i])}
-    moved = {}
-    for i in joint_nodes:
-        point = world_of(i)[:3, 3].copy()
-        point[1] = point[1] + shift if i in arm_nodes else body(point[1])
-        moved[i] = point
-    new_world = {}
-
-    def new_world_of(i):
-        if i not in new_world:
-            matrix = world_of(i).copy()
-            if i in moved:
-                matrix[:3, 3] = moved[i]
-            new_world[i] = matrix
-        return new_world[i]
-
-    for i in joint_nodes:
-        local = (np.linalg.inv(new_world_of(parent[i])) if i in parent else np.eye(4)) @ new_world_of(i)
-        node = nodes[i]
-        if "matrix" in node:
-            node["matrix"] = local.T.reshape(-1).tolist()
-        else:
-            node["translation"] = local[:3, 3].tolist()
-    inverse = column_major([np.linalg.inv(new_world_of(i)) for i in joint_nodes])
-
-    arm = (donor_weights * arm_joints[donor_joints]).sum(axis=1)
+    donor_hands, hands = hand_centers(donor_positions), hand_centers(positions)
     fitted = donor_positions.copy()
-    fitted[:, 1] = arm * (donor_positions[:, 1] + shift) + (1 - arm) * body(donor_positions[:, 1])
-    return nodes, inverse, fitted, shift
+    new_world = {i: world_of(i).copy() for i in joint_nodes}
+    moved = []
+    for prefix in ("mixamorig:Left", "mixamorig:Right"):
+        root = next(i for i in joint_nodes if names[i] == prefix + "Arm")
+        shoulder = world_of(root)[:3, 3]
+        side = 1 if shoulder[0] > donor_positions[:, 0].mean() else -1
+        before, after = donor_hands[side] - shoulder, hands[side] - shoulder
+        rotation = turn(before, after)
+        stretch = np.linalg.norm(after) / np.linalg.norm(before)
+        chain = [i for i in joint_nodes if names[i].startswith(prefix) and re.search(r"Arm|Hand", names[i])]
+        for i in chain:
+            matrix = new_world[i]
+            matrix[:3, :3] = rotation @ matrix[:3, :3]
+            matrix[:3, 3] = shoulder + stretch * rotation @ (matrix[:3, 3] - shoulder)
+        weight = sum(
+            (donor_weights * (donor_joints == slot[i])).sum(axis=1) for i in chain
+        )[:, None]
+        swung = shoulder + stretch * (donor_positions - shoulder) @ rotation.T
+        fitted = fitted + weight * (swung - donor_positions)
+        angle = np.degrees(np.arccos(np.clip(np.dot(before, after) / np.linalg.norm(before) / np.linalg.norm(after), -1, 1)))
+        moved.append(f"{angle:.0f}° y ×{stretch:.2f}")
+        for i in chain:
+            local = np.linalg.inv(new_world[parent[i]]) @ new_world[i]
+            node = nodes[i] = dict(nodes[i])
+            node.pop("matrix", None)
+            scale = np.linalg.norm(local[:3, :3], axis=0)
+            node["translation"] = local[:3, 3].tolist()
+            node["rotation"] = quaternion(local[:3, :3] / scale)
+            node["scale"] = scale.tolist()
+    inverse = column_major([np.linalg.inv(new_world[i]) for i in joint_nodes])
+    return nodes, inverse, fitted, " · ".join(moved)
 
 
 # Cuántos vértices del Errante se mezclan para darle huesos a cada vértice de otra Ropa.
@@ -437,7 +456,7 @@ def write_glb(dst, result, out):
     return total
 
 
-def main(src, dst, donor_path=None):
+def main(src, dst, donor_path=None, height=None):
     doc, blob = read_glb(src)
     read = reader(doc, blob)
 
@@ -452,13 +471,17 @@ def main(src, dst, donor_path=None):
         read_donor = reader(donor, donor_blob)
         donor_prim = donor["meshes"][0]["primitives"][0]["attributes"]
         donor_positions = read_donor(donor_prim["POSITION"]).astype(np.float32)
-        # Meshy entrega las Ropas sin esqueleto de 1 m de alto y centradas: se llevan al tamaño
-        # del Errante, con los pies en el suelo y el mismo centro. La medida es el ancho de mano a
-        # mano en la A-pose, no la altura: un sombrero o una cresta no deben achicar el cuerpo.
+        # Meshy entrega las Ropas sin esqueleto de 1 m de alto y centradas: se llevan al alto que
+        # da scripts/mago-chequeo.py con la imagen aprobada (sombrero incluido), con los pies en el
+        # suelo y el mismo centro. No sirve el ancho de mano a mano: Meshy abre los brazos a su
+        # manera. Sin --alto se usa ese ancho, como antes.
         positions = read(prim["attributes"]["POSITION"]).astype(np.float32)
         low, high = positions.min(0), positions.max(0)
         donor_low, donor_high = donor_positions.min(0), donor_positions.max(0)
-        scale = hand_span(donor_positions) / hand_span(positions)
+        if height:
+            scale = height / (high - low)[1]
+        else:
+            scale = hand_span(donor_positions) / hand_span(positions)
         positions = (positions - (low + high) / 2) * scale
         positions[:, 1] += donor_low[1] - positions[:, 1].min()
         positions[:, [0, 2]] += ((donor_low + donor_high) / 2)[[0, 2]]
@@ -471,10 +494,10 @@ def main(src, dst, donor_path=None):
         )
         donor_joints = read_donor(donor_prim["JOINTS_0"]).astype(np.int64)
         donor_weights = read_donor(donor_prim["WEIGHTS_0"]).astype(np.float32)
-        nodes, inverse_bind, donor_positions, shift = fit_skeleton(
+        nodes, inverse_bind, donor_positions, arms = fit_skeleton(
             donor, donor_positions, donor_joints, donor_weights, arm_joints, positions
         )
-        print(f"  hombros y manos {shift * 100:+.0f} cm respecto del Errante")
+        print(f"  brazos girados en el hombro: {arms}")
         joints, weights = transfer_skin(
             positions,
             donor_positions,
@@ -597,4 +620,9 @@ if __name__ == "__main__":
         at = args.index("--esqueleto")
         donor = args[at + 1]
         del args[at : at + 2]
-    main(args[0], args[1], donor)
+    height = None
+    if "--alto" in args:
+        at = args.index("--alto")
+        height = float(args[at + 1])
+        del args[at : at + 2]
+    main(args[0], args[1], donor, height)
