@@ -126,6 +126,29 @@ def hand_span(positions):
     return band[:, 0].max() - band[:, 0].min()
 
 
+def neck_joints(donor, read_donor):
+    """Pecho, cuello y cabeza del Errante: su índice en la piel y la altura de su articulación."""
+    skin = donor["skins"][0]
+    names = [donor["nodes"][j].get("name") for j in skin["joints"]]
+    inverse = read_donor(skin["inverseBindMatrices"]).reshape(-1, 4, 4)
+    found = []
+    for name in ("mixamorig:Spine2", "mixamorig:Neck", "mixamorig:Head"):
+        index = names.index(name)
+        found.append((index, float(np.linalg.inv(inverse[index].T)[1, 3])))
+    return found
+
+
+def neck_height(positions):
+    """La altura del cuello: la franja más angosta del centro entre el 70% y el 90% de la altura."""
+    low, high = positions[:, 1].min(), positions[:, 1].max()
+    best, best_width = high, np.inf
+    for y in np.linspace(low + 0.7 * (high - low), low + 0.9 * (high - low), 41):
+        row = positions[(np.abs(positions[:, 1] - y) < 0.01) & (np.abs(positions[:, 0]) < 0.35)]
+        if len(row) >= 3 and np.ptp(row[:, 0]) < best_width:
+            best, best_width = y, np.ptp(row[:, 0])
+    return best
+
+
 # Cuántos vértices del Errante se mezclan para darle huesos a cada vértice de otra Ropa.
 NEIGHBOURS = 6
 
@@ -158,7 +181,7 @@ def geodesic(positions, triangles, seeds):
     return dist
 
 
-def transfer_skin(positions, donor_positions, donor_joints, donor_weights, arm_joints, triangles, head_joint):
+def transfer_skin(positions, donor_positions, donor_joints, donor_weights, arm_joints, triangles, neck_joints):
     """Huesos y pesos para `positions`, copiados de los vértices del Errante más cercanos.
 
     Las mangas anchas cuelgan junto a la cadera: copiando del vértice más cercano quedaban
@@ -232,11 +255,14 @@ def transfer_skin(positions, donor_positions, donor_joints, donor_weights, arm_j
             best_weight /= best_weight.sum(axis=1, keepdims=True)
             joints[which] = best
             weights[which] = best_weight
-    # Todo lo que está más arriba de la barbilla del Errante (la cara, un sombrero, cuernos) va
-    # solo con la cabeza, rígido: el ala de un sombrero copiaba del cuello y los hombros y se
-    # doblaba con cada movimiento de brazos.
-    head_weight = (donor_weights * (donor_joints == head_joint)).sum(axis=1)
-    brim = positions[:, 1] > donor_positions[head_weight > 0.9, 1].min()
+    # Del cuello para arriba (la cara, un sombrero, cuernos) va rígido con un solo hueso. El
+    # cuello es el de la Ropa, no el del Errante: si la Ropa es más baja, su cabeza queda a la
+    # altura de los hombros del Errante y copiaba de ellos (el sombrero se doblaba con los
+    # brazos). El hueso es el del Errante más cercano a ese cuello (pecho, cuello o cabeza): con
+    # la cabeza del Errante muy arriba, el sombrero giraba en torno a un punto en el aire.
+    neck = neck_height(positions)
+    head_joint = min(neck_joints, key=lambda joint: abs(joint[1] - neck))[0]
+    brim = positions[:, 1] > neck
     joints[brim] = [head_joint, 0, 0, 0]
     weights[brim] = [1, 0, 0, 0]
     print(f"  {int(outside.sum())} vértices de manga atados a los brazos, {int(brim.sum())} de la cabeza para arriba, rígidos")
@@ -311,7 +337,7 @@ def main(src, dst, donor_path=None):
             read_donor(donor_prim["WEIGHTS_0"]).astype(np.float32),
             arm_joints,
             read(prim["indices"]).reshape(-1, 3).astype(np.int64),
-            [donor["nodes"][j].get("name") for j in donor["skins"][0]["joints"]].index("mixamorig:Head"),
+            neck_joints(donor, read_donor),
         )
         attributes["POSITION"] = out.accessor(positions, "VEC3", bounds=True)
         attributes["NORMAL"] = out.accessor(read(prim["attributes"]["NORMAL"]), "VEC3")
