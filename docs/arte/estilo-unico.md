@@ -1,0 +1,175 @@
+# Un solo estilo para todo el juego
+
+Revisión del 15 de diciembre de 2026, a pedido de Tomás: "que todo se sienta un solo juego". Los
+modelos de la partida (el kit v2 de la arena, las bestias y los magos de Meshy) ya fijaron cómo se
+ve Ysmar. Varias piezas hechas antes, sobre todo las ilustraciones de ChatGPT, vienen de otro
+estilo y se notan al pasar del menú a la partida.
+
+Capturas (en los archivos del proyecto, carpeta `estilo/`):
+
+- `referencia-estilo.png`: el estilo al que hay que llegar (plaza, jungla, kit, bestias, mago).
+- `auditoria-desentona.png`: las piezas que hoy desentonan, numeradas como la tabla de abajo.
+
+## El estilo de Ysmar, en seis reglas
+
+1. **3D estilizado pintado a mano.** Formas gruesas y simples, cantos biselados y redondeados,
+   pinceladas suaves. Nada fotográfico, nada de arrugas finas, poros ni ruido de detalle.
+2. **Materiales de siempre:** piedra gris parda gastada, parches de musgo oliva, bronce viejo y
+   oro apagado en los remates, madera oscura, tela mate.
+3. **Luz de noche de luna:** sombras azul violeta frías y charcos de luz ámbar de braseros y
+   faroles. Sombras suaves, nunca negro puro.
+4. **La magia es lo único saturado:** naranja brasa, azul pálido tormenta, azul verdoso marea,
+   verde raíz y violeta umbra. Todo lo demás, apagado.
+5. **Siluetas que se leen de lejos**, vistas de tres cuartos desde arriba, como la cámara.
+6. **Original:** nada que se parezca a otro juego o franquicia.
+
+## Lo que ya calza (no se toca)
+
+- Arena: kit v2, suelos pintados, relieve y luz horneada.
+- Bestias 3D y los 12 magos de Meshy (Vestidor y partida).
+- Estelas, marcas y chispas de los hechizos (pintadas en tres tonos, se ven bien sobre el kit).
+- Botones del HUD con los glifos de los elementos, minimapa y barras.
+- Letras Cinzel y Spectral, y las piezas de metal arcano de los cuadros (`marco`, `boton`,
+  `separador`): el bronce viejo es el mismo de los remates del kit.
+
+## Lo que desentona
+
+| #   | Pieza                                                                              | Dónde                                    | Por qué choca                                                                                                                  | Prioridad |
+| --- | ---------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------- |
+| 1   | Fondos del menú (5 campamentos y sus telas)                                        | Menú, Perfil, Con amigos                 | Ilustración muy detallada, con brillos de neón y otra paleta. El mago 3D queda pegado encima, como recortado de otro juego.    | Alta      |
+| 2   | Pantallas de carga (`plaza`, `jungla`, `arranque`)                                 | Antes de cada partida y al abrir         | Óleo oscuro y ruinoso: la plaza pintada no se parece a la plaza real que aparece dos segundos después.                         | Alta      |
+| 3   | Historia: ~47 escenas, 12 retratos, 5 maestros, 5 caras, 4 objetos y 3 videos      | Historia, consejos del maestro           | Óleo en claroscuro casi realista: caras viejas con arrugas y poros, manos detalladas. Es otro juego.                           | Alta      |
+| 4   | Grimorio: libro, cintas de las pestañas y cintas de uso                            | Grimorio                                 | Pergamino y tela casi fotográficos. Los sellos de los elementos están más cerca, pero con relieve fino.                        | Media     |
+| 5   | Títulos (Perfil, Vestidor, Grimorio, Pausa, Victoria…) y el logo                   | Arriba de cada pantalla                  | Oro brillante y biselado tipo letrero; el logo es otro dibujo. Ninguno usa el bronce apagado del kit.                          | Media     |
+| 6   | Ícono de la app                                                                    | Pantalla de inicio del celular, WhatsApp | Esferas de vidrio brillantes y rayos de neón: no se parece a nada de lo que se ve al entrar.                                   | Media     |
+| 7   | Invocaciones y Grandes invocaciones (árbol, gólem, glaciar, hongo, planta, tótem…) | Partida                                  | Hechas con figuras geométricas simples por código (cubos y conos de un color). Al lado del kit de Meshy se ven como de prueba. | Media     |
+| 8   | Muñeco del entrenamiento, santuarios y llamas de los braseros de elementos         | Entrenamiento y partida                  | Mismo caso: figuras simples. Menos visibles que las invocaciones.                                                              | Baja      |
+
+## Plan
+
+El orden sigue lo que el jugador ve primero. Todo es arte: no cambia reglas, red ni Sala, así que
+no sube `PROTOCOL_VERSION` y respeta el congelamiento de contenido de "Listo para los 5".
+
+**Fase 1 · La entrada (menú, carga y arranque).** 5 campamentos, sus telas recortadas, 2 cargas y
+el arranque. Es lo primero que ven los amigos y lo que más choca con el mago 3D. Al cambiar cada
+campamento hay que volver a medir las luces de `ui/camp/scenes.ts` y recortar las telas.
+Mejor aún para la carga: en vez de pintarla, **sacar la imagen del juego mismo** con la vitrina
+de la arena (`prueba-arena.html`, vista `alto`) y retocarla. Así es la plaza real, a costo cero.
+
+**Fase 2 · Marca e interfaz.** Ícono, logo y los 10 títulos (un solo prompt de letras en bronce
+viejo, para que todos salgan iguales), y el Grimorio (libro, 7 cintas de pestaña, 5 cintas de uso,
+5 sellos).
+
+**Fase 3 · Historia.** La más grande. Primero los personajes (retratos, maestros y caras), porque
+fijan cómo se ven las escenas. Recomendado: **los maestros salen de sus modelos 3D**
+(`ARCHETYPES` en `content/appearance.ts` ya los arma): se posan en el Vestidor, se fotografían y
+ChatGPT solo pinta encima la luz y el fondo. Así el maestro de la Historia es el mismo que se ve en
+la partida. Después las escenas, por acto (preludio, acto 1, acto 2, prólogo de Umbra), y al final
+los 3 videos.
+
+**Fase 4 · Partida.** Las invocaciones a Meshy, como las bestias (2.000 triángulos, sin
+esqueleto, partes separadas para moverlas por código). Antes de cada una, medir llamadas de dibujo
+en la vitrina: la fluidez en Android de gama media manda. Luego muñeco, santuarios y llamas.
+
+## Cómo generar con ChatGPT
+
+1. Abre un chat nuevo por pieza. **Adjunta `estilo/referencia-estilo.png`** (de los archivos del
+   proyecto) en cada pedido: es lo que más ayuda a que ChatGPT copie el estilo.
+2. Pega la **guía de estilo** y después el prompt de la pieza, en el mismo mensaje.
+3. Genera 2 o 3 versiones y elige la que más se parezca a la referencia, no la más espectacular.
+   Si sale con mucho detalle, pide: `Simpler: bigger shapes, fewer details, softer brush strokes.`
+4. Tráela con el nombre que dice el prompt.
+
+### Guía de estilo (va antes de cada prompt)
+
+```text
+Use the attached image only as the art style reference: match its hand-painted stylized 3D look, its chunky simplified shapes with soft beveled edges, its broad soft brush strokes, its muted palette (weathered grey-brown stone, olive-green moss patches, old bronze and dull gold trim, dark wood, matte cloth) and its level of detail. Lighting: night under a cool blue-violet moon, with warm amber pools of light from braziers and lanterns, soft shadows, never pure black. The only saturated colors are the five elemental magics: ember orange, pale storm blue, tide teal-blue, root green and shadow violet. No photorealism, no fine wrinkles or pores, no noisy detail, no neon glow. Original world, not based on any existing game or franchise. No text, no logos, no UI, no frames.
+```
+
+### Fase 1 · Campamentos del menú
+
+Formato horizontal 16:9. Tráelos como `brasa.png`, `tormenta.png`, `marea.png`, `raiz.png`,
+`umbra.png`. Pega antes este bloque común y luego el del Linaje:
+
+```text
+Wide landscape background for the main menu of a mobile game, seen from slightly above like a game camera, in the same stylized 3D world as the reference. In the far distance on the horizon, the Crucible: a colossal round arena of chunky grey-brown stone with bronze trim, with five thin threads of elemental light rising from it. The camp sits in the foreground on the left and right edges. The center of the image must be calm, simple and darker, because a logo and menu buttons go on top; leave the lower-left quarter open ground, because a 3D character stands there. No characters.
+```
+
+- **Brasa · Cenizal:** `A war camp of a volcanic people on a black basalt plateau: chunky iron braziers with glowing embers, a big anvil, tents of soot-stained red leather with rounded shapes, banners with a simple flame sigil, a faraway river of lava. Warm orange light against charcoal stone.`
+- **Tormenta · Velgar:** `A camp of a mountain people on a windswept granite ledge: light tents tied with thick ropes, long cloth ribbons, wind chimes, wooden poles with copper lightning rods, a storm with soft pale-blue lightning in the clouds. Cold white and pale blue light.`
+- **Marea · Hondamar:** `A camp of a sea people on a frozen shore: a chunky wooden pier with ice, small boats stuck in the ice, candles in glass jars, rounded stone stelae with carved marks, a calm dark sea with low mist. Teal and deep blue light.`
+- **Raíz · Anvel:** `A camp of a forest people among huge trees with chunky roots like the reference trees: tents woven from branches and moss, lanterns made of glowing seeds, big ferns and mushrooms, a communal fire. Soft green and warm amber light.`
+- **Umbra · Ossel:** `A hidden camp at the edge of a ravine: dark hooded tents with rounded shapes, torn black cloth veils on poles, chunky stone stairs going down into violet mist, a few small violet lights in the dark. Mostly cool violet shadow, a few warm lantern pools.`
+
+Telas recortadas (Tormenta y Umbra), fondo transparente:
+
+```text
+Only the cloth, isolated on a transparent background: [two long torn ribbons, one dark blue and one off-white / a torn violet-black veil], in the same hand-painted stylized look, simple folds, soft broad brush strokes, no fine fabric texture.
+```
+
+### Fase 1 · Pantallas de carga y arranque
+
+Primero probamos sacarlas del juego (vitrina de la arena). Si no convencen, con ChatGPT, formato
+horizontal, adjuntando también una captura de la vitrina (`plaza` o `jungla`, vista `alto`):
+
+```text
+Wide landscape loading-screen background, painted over the second attached image (a screenshot of the real arena) and keeping its layout, in the style of the first attached image. Make it more atmospheric: soft moonlight, low mist, warm brazier light, a slightly blurred foreground. The center must stay calm and darker for a title and names on top; keep the bottom fifth dark. No characters.
+```
+
+`arranque.png` (tiene que pesar menos de 50 KB, así que muy simple):
+
+```text
+Almost empty dark background: far away on a low horizon, the chunky round silhouette of the Crucible in grey-brown stone with tiny bronze highlights, five thin threads of elemental light rising and fading into a deep blue-violet night sky. Huge empty area in the center and top for a logo. Very low detail.
+```
+
+### Fase 2 · Ícono, logo y títulos
+
+Ícono (`icono.png`, cuadrado 1024):
+
+```text
+Square app icon. In the center, a chunky round stone medallion in weathered grey-brown stone with an old bronze rim, carved with a five-pointed knot; five small rounded gems around it in ember orange, pale storm blue, tide teal-blue, root green and shadow violet, glowing softly. Simple, bold, readable at small size, deep blue-violet background with a soft vignette. Same hand-painted stylized 3D look as the reference.
+```
+
+Títulos (uno por pantalla, mismo chat para que salgan iguales; fondo transparente):
+
+```text
+A game screen title that reads exactly "[PALABRA]", in elegant Roman capital letters like the Cinzel typeface, made of old bronze with a dull gold top edge, chunky and slightly beveled, hand-painted stylized like the bronze trims in the reference. Soft, not shiny; no glow, no sparkles, no chrome. Wide image, transparent background.
+```
+
+Palabras: CRISOL DE YSMAR (logo, en dos líneas), PERFIL, VESTIDOR, GRIMORIO, HISTORIA,
+ENTRENAMIENTO, PAUSA, PARTIDA RÁPIDA, CON AMIGOS, VICTORIA, DERROTA. Revisa letra por letra: si
+una sale mal escrita, pide solo esa otra vez.
+
+### Fase 2 · Grimorio
+
+```text
+An open old book seen from straight above, flat and front-facing, filling the image: thick soft pages in warm parchment, a dark leather cover with old bronze corner caps. Hand-painted stylized like the reference: big simple shapes, soft brush strokes, no fine paper fibers, no realistic stains. Blank pages, no writing. Wide image.
+```
+
+Cintas (una por color: brasa, tormenta, marea, raíz, umbra, dorado para combos, rojo para plan),
+fondo transparente:
+
+```text
+A single vertical cloth bookmark ribbon hanging down with a forked end, [color] cloth with a thin old bronze clasp at the top, hand-painted stylized, simple folds, no fine fabric texture. Tall narrow image, transparent background.
+```
+
+### Fase 3 · Historia
+
+Maestros: en vez de pintarlos de cero, saco una foto de cada uno con su modelo 3D y tú la adjuntas
+junto a la referencia:
+
+```text
+Paint over the second attached image (a 3D render of this character) to make a portrait for a story scene, keeping the character's face, clothes and colors exactly. Add a warm candle-lit background in the same hand-painted stylized 3D look as the first attached image: soft brush strokes, chunky shapes, no realistic wrinkles. Upper body, three-quarter view. Portrait format.
+```
+
+Escenas: mismo bloque de guía de estilo, con la descripción de cada escena que ya está en
+`docs/lore.md` y en el guion de cada acto. Para que los personajes no cambien de una escena a
+otra, adjunta también el retrato nuevo del personaje que aparece.
+
+### Fase 4 · Invocaciones para Meshy
+
+Mismo proceso que las bestias (`graficos/bestias-3d/prompts-bestias.md` en los archivos del
+proyecto): diseño en ChatGPT con la referencia, luego el bloque "Para Meshy" (pose neutra, fondo
+blanco) y Meshy con Smart Topology, 2.000 triángulos, textura 2K, sin esqueleto. Orden según cuánto
+se ven: Guardián de musgo, Árbol ancestral, Gólem de magma, Glaciar vivo, Planta carnívora, Hongo
+gigante, Pararrayos, Muñeco vudú, Centinela; después muñeco del entrenamiento y santuario.
