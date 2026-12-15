@@ -11,6 +11,7 @@ import { CastSigil } from './CastSigil';
 import { disposeTree, shared } from './dispose';
 import { freezeFor, impact } from './impact';
 import { elementColor, glow } from './palette';
+import { StatusSigns } from './StatusSigns';
 import { turnToward } from './turn';
 import { WeaveHalo } from './WeaveHalo';
 import { createOccludedSilhouette } from './wizard/occluded';
@@ -67,6 +68,8 @@ export class WizardView {
    * de frente. Lo fija el bucle de dibujo una vez por cuadro.
    */
   static viewYaw = 0;
+  /** Cuántos magos se han armado: desfasa sus señales para que no se muevan iguales. */
+  private static created = 0;
   /** Dónde está la cámara: los magos lejanos se animan con menos detalle. */
   static readonly viewFrom = new THREE.Vector3();
   readonly group = new THREE.Group();
@@ -75,8 +78,8 @@ export class WizardView {
   private readonly halo = new WeaveHalo();
   private readonly sigil = new CastSigil();
   private readonly rootRing: THREE.Mesh;
-  private readonly curseRing: THREE.Mesh;
-  private readonly frost: THREE.Mesh;
+  /** Señales que se entienden sin leer: estrellas del aturdido, "Z" del dormido, gotas… */
+  private readonly signs = new StatusSigns(WizardView.created++);
   /** Ataúd helado: un bloque de hielo alrededor del mago. */
   private readonly iceBlock: THREE.Mesh;
   /** Un anillo por cada estado de la cuarta tanda. */
@@ -190,21 +193,7 @@ export class WizardView {
     this.group.add(this.grave);
 
     this.rootRing = statusRing(radius + 0.45, glow(elementColor('raiz'), 1.6), 0.08);
-    this.curseRing = statusRing(radius * 0.7, glow(elementColor('umbra'), 1.8), 2.55);
-    this.frost = new THREE.Mesh(
-      new THREE.SphereGeometry(0.75, 16, 12),
-      new THREE.MeshBasicMaterial({
-        color: elementColor('marea'),
-        transparent: true,
-        opacity: 0.18,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-      }),
-    );
-    this.frost.scale.set(1, 1.6, 1);
-    this.frost.position.y = 1.05;
-    this.frost.visible = false;
-    this.group.add(this.rootRing, this.curseRing, this.frost);
+    this.group.add(this.rootRing, this.signs.group);
 
     this.iceBlock = new THREE.Mesh(
       new THREE.CylinderGeometry(0.75, 0.85, 2.3, 6),
@@ -354,11 +343,9 @@ export class WizardView {
     }
     if (skinned) this.tint(skinned.material.emissive, wizard, timeSeconds);
 
-    this.frost.visible = (st.slow !== undefined || st.soaked !== undefined) && alive;
     this.rootRing.visible = (st.root !== undefined || st.deepRooted !== undefined) && alive;
     this.rootRing.rotation.z = -timeSeconds;
-    this.curseRing.visible = st.curse !== undefined && alive;
-    this.curseRing.rotation.z = timeSeconds * 2;
+    this.signs.update(wizard, alive, timeSeconds, WizardView.viewYaw);
     // El Ataúd helado y la Era de hielo dejan al mago dentro de un bloque.
     // Dentro de la Planta carnívora (una quietud que le puso otro) no se ve.
     const stasis = st.stasis;
@@ -519,14 +506,12 @@ const STATUS_MARKS: readonly {
   readonly size: number;
   readonly spin: number;
 }[] = [
-  { status: 'stunned', color: '#ffe066', height: 2.45, size: 0.45, spin: 6 },
   { status: 'halted', color: '#f2f6ff', height: 1.1, size: 1.25, spin: 0 },
   { status: 'untouchable', color: '#d8c8ff', height: 1.0, size: 1.15, spin: 3 },
   { status: 'thorny', color: '#7fd65a', height: 0.5, size: 1.1, spin: -1.5 },
   { status: 'emberSeed', color: '#ff8a3a', height: 1.5, size: 0.35, spin: 2 },
   { status: 'oath', color: '#f0d9a0', height: 1.9, size: 0.7, spin: 0.5 },
   { status: 'rotting', color: '#8a9a3a', height: 0.3, size: 0.9, spin: 1 },
-  { status: 'muted', color: '#5a3a7a', height: 2.2, size: 0.5, spin: -2 },
   { status: 'attracting', color: '#e9f6ff', height: 1.2, size: 1.4, spin: 5 },
   { status: 'mirroring', color: '#5fe0ff', height: 1.2, size: 1.3, spin: -3 },
   { status: 'wailing', color: '#4a2a6a', height: 1.2, size: 1.6, spin: 1 },
@@ -551,7 +536,6 @@ const STATUS_MARKS: readonly {
   { status: 'staticCharge', color: '#c8e8ff', height: 1.0, size: 1.2, spin: 7 },
   { status: 'grounded', color: '#5f8fc8', height: 0.1, size: 0.8, spin: 0 },
   { status: 'brambled', color: '#6b4a2a', height: 0.1, size: 0.85, spin: 0 },
-  { status: 'dazzled', color: '#fff3b0', height: 2.1, size: 0.45, spin: 5 },
   { status: 'kindled', color: '#ffb060', height: 0.1, size: 0.75, spin: 0 },
 ];
 

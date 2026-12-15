@@ -4009,6 +4009,48 @@ html.app-tall .title-entrance {
 
 /* ---------- Esencia y Presagio en el HUD ---------- */
 
+/* Tus estados bajo tu vida: el dibujo de la señal y un arco que se vacía con lo que queda. */
+.hud-statuses {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+  pointer-events: none;
+}
+
+.hud-statuses:empty {
+  display: none;
+}
+
+.hud-status {
+  --ring: #e0405a;
+  position: relative;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background:
+    var(--icon) center / 18px 18px no-repeat,
+    rgba(10, 9, 14, 0.72);
+  animation: chip-in 0.3s ease both;
+}
+
+.hud-status.good {
+  --ring: #5fe0c8;
+}
+
+/* El arco: un anillo de 2 px recortado de un degradado cónico. */
+.hud-status::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--ring) calc(var(--left, 1) * 360deg),
+    rgba(255, 255, 255, 0.12) 0
+  );
+  -webkit-mask: radial-gradient(circle, transparent 10px, #000 10.5px);
+  mask: radial-gradient(circle, transparent 10px, #000 10.5px);
+}
+
 .hud-essence {
   display: flex;
   flex-wrap: wrap;
