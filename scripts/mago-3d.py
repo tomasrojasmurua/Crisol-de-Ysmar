@@ -126,11 +126,11 @@ def hand_span(positions):
     return band[:, 0].max() - band[:, 0].min()
 
 
-def neck_joints(donor, read_donor):
+def neck_joints(donor, inverse):
     """Pecho, cuello y cabeza del Errante: su índice en la piel y la altura de su articulación."""
     skin = donor["skins"][0]
     names = [donor["nodes"][j].get("name") for j in skin["joints"]]
-    inverse = read_donor(skin["inverseBindMatrices"]).reshape(-1, 4, 4)
+    inverse = inverse.reshape(-1, 4, 4)
     found = []
     for name in ("mixamorig:Spine2", "mixamorig:Neck", "mixamorig:Head"):
         index = names.index(name)
@@ -147,6 +147,105 @@ def neck_height(positions):
         if len(row) >= 3 and np.ptp(row[:, 0]) < best_width:
             best, best_width = y, np.ptp(row[:, 0])
     return best
+
+
+def hand_height(positions):
+    """Altura media de las manos en la A-pose: lo que queda en el 15% más afuera del ancho de mano a mano."""
+    low, high = positions[:, 1].min(), positions[:, 1].max()
+    band = (positions[:, 1] > low + 0.25 * (high - low)) & (positions[:, 1] < low + 0.6 * (high - low))
+    center = (positions[band, 0].max() + positions[band, 0].min()) / 2
+    outer = band & (np.abs(positions[:, 0] - center) > 0.85 * hand_span(positions) / 2)
+    return float(positions[outer, 1].mean())
+
+
+def node_matrix(node):
+    if "matrix" in node:
+        return np.array(node["matrix"], np.float64).reshape(4, 4).T
+    x, y, z, w = node.get("rotation", [0, 0, 0, 1])
+    rotation = np.array(
+        [
+            [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+            [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+            [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+        ]
+    )
+    matrix = np.eye(4)
+    matrix[:3, :3] = rotation * np.array(node.get("scale", [1, 1, 1]))
+    matrix[:3, 3] = node.get("translation", [0, 0, 0])
+    return matrix
+
+
+def column_major(matrices):
+    """Matrices 4×4 como las guarda glTF: por columnas, 16 números cada una."""
+    return np.stack([matrix.T.reshape(-1) for matrix in matrices]).astype(np.float32)
+
+
+def fit_skeleton(donor, donor_positions, donor_joints, donor_weights, arm_joints, positions):
+    """Acomoda el esqueleto del Errante al cuerpo de la Ropa.
+
+    Meshy no respeta las proporciones de la imagen: Micelio salió con los hombros y las manos
+    18 cm más abajo que el Errante. Con el esqueleto del Errante tal cual, el brazo de la Ropa
+    quedaba debajo de los huesos del brazo y al alzarlo se estiraba. Las animaciones son solo
+    giros (más la traslación de la cadera), así que cada Ropa puede llevar sus propios largos de
+    hueso: las piernas y la cadera quedan igual, el pecho se acorta o alarga hasta los hombros y
+    los brazos bajan o suben lo que bajaron o subieron las manos. Las posiciones del Errante se
+    mueven igual, para copiar los pesos del vértice que corresponde.
+
+    Devuelve los nodos nuevos, las matrices inversas de bind y las posiciones del Errante movidas.
+    """
+    nodes = [dict(node) for node in donor["nodes"]]
+    parent = {child: i for i, node in enumerate(nodes) for child in node.get("children", [])}
+    world = {}
+
+    def world_of(i):
+        if i not in world:
+            world[i] = (world_of(parent[i]) if i in parent else np.eye(4)) @ node_matrix(nodes[i])
+        return world[i]
+
+    skin = donor["skins"][0]
+    joint_nodes = skin["joints"]
+    names = {i: nodes[i].get("name", "") for i in range(len(nodes))}
+    find = lambda name: next(i for i in joint_nodes if names[i] == name)
+    hips_y = world_of(find("mixamorig:Hips"))[1, 3]
+    shoulder_y = world_of(find("mixamorig:LeftArm"))[1, 3]
+    shift = hand_height(positions) - hand_height(donor_positions)
+    inverse = column_major([np.linalg.inv(world_of(i)) for i in joint_nodes])
+    if abs(shift) < 0.02:
+        return nodes, inverse, donor_positions, 0.0
+
+    def body(y):
+        stretch = (shoulder_y + shift - hips_y) / (shoulder_y - hips_y)
+        return np.where(y <= hips_y, y, np.where(y <= shoulder_y, hips_y + (y - hips_y) * stretch, y + shift))
+
+    arm_nodes = {i for i in joint_nodes if re.search(r"Arm|Hand", names[i])}
+    moved = {}
+    for i in joint_nodes:
+        point = world_of(i)[:3, 3].copy()
+        point[1] = point[1] + shift if i in arm_nodes else body(point[1])
+        moved[i] = point
+    new_world = {}
+
+    def new_world_of(i):
+        if i not in new_world:
+            matrix = world_of(i).copy()
+            if i in moved:
+                matrix[:3, 3] = moved[i]
+            new_world[i] = matrix
+        return new_world[i]
+
+    for i in joint_nodes:
+        local = (np.linalg.inv(new_world_of(parent[i])) if i in parent else np.eye(4)) @ new_world_of(i)
+        node = nodes[i]
+        if "matrix" in node:
+            node["matrix"] = local.T.reshape(-1).tolist()
+        else:
+            node["translation"] = local[:3, 3].tolist()
+    inverse = column_major([np.linalg.inv(new_world_of(i)) for i in joint_nodes])
+
+    arm = (donor_weights * arm_joints[donor_joints]).sum(axis=1)
+    fitted = donor_positions.copy()
+    fitted[:, 1] = arm * (donor_positions[:, 1] + shift) + (1 - arm) * body(donor_positions[:, 1])
+    return nodes, inverse, fitted, shift
 
 
 # Cuántos vértices del Errante se mezclan para darle huesos a cada vértice de otra Ropa.
@@ -330,14 +429,20 @@ def main(src, dst, donor_path=None):
             ],
             np.float32,
         )
+        donor_joints = read_donor(donor_prim["JOINTS_0"]).astype(np.int64)
+        donor_weights = read_donor(donor_prim["WEIGHTS_0"]).astype(np.float32)
+        nodes, inverse_bind, donor_positions, shift = fit_skeleton(
+            donor, donor_positions, donor_joints, donor_weights, arm_joints, positions
+        )
+        print(f"  hombros y manos {shift * 100:+.0f} cm respecto del Errante")
         joints, weights = transfer_skin(
             positions,
             donor_positions,
-            read_donor(donor_prim["JOINTS_0"]).astype(np.int64),
-            read_donor(donor_prim["WEIGHTS_0"]).astype(np.float32),
+            donor_joints,
+            donor_weights,
             arm_joints,
             read(prim["indices"]).reshape(-1, 3).astype(np.int64),
-            neck_joints(donor, read_donor),
+            neck_joints(donor, inverse_bind),
         )
         attributes["POSITION"] = out.accessor(positions, "VEC3", bounds=True)
         attributes["NORMAL"] = out.accessor(read(prim["attributes"]["NORMAL"]), "VEC3")
@@ -345,8 +450,8 @@ def main(src, dst, donor_path=None):
         attributes["JOINTS_0"] = out.accessor(joints, "VEC4")
         attributes["WEIGHTS_0"] = out.accessor(weights, "VEC4")
         skin = donor["skins"][0]
-        inverse = out.accessor(read_donor(skin["inverseBindMatrices"]), "MAT4")
-        nodes, scenes = donor["nodes"], donor["scenes"]
+        inverse = out.accessor(inverse_bind, "MAT4")
+        scenes = donor["scenes"]
     else:
         for key in ("POSITION", "NORMAL", "TEXCOORD_0", "JOINTS_0", "WEIGHTS_0"):
             acc = doc["accessors"][prim["attributes"][key]]
