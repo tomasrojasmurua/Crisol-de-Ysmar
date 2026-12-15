@@ -232,6 +232,16 @@ es lo vigente.
 - **Para qué sirve cada hechizo**, en un ícono y una palabra junto al nombre: Daño (espada),
   Control (cadena), Cura (cruz), Apoyo (escudo) y Movimiento (doble flecha). Sale al descubrirlo,
   en el Grimorio y en la ficha del entrenamiento. Viven en `packages/content/src/intents.ts`.
+- **Señales de estado sobre el mago**, que se entienden sin leer (`render/statusIcons.ts` y
+  `render/StatusSigns.ts`): estrellas que giran si está aturdido, "Z" que suben si duerme, raíces
+  en los pies, un sello cruzado si está silenciado, una nube oscura si está ciego, espirales si
+  va lento, gotas si está empapado, llamas en los hombros, una calavera si está maldito, flechas
+  hacia abajo si está débil y una mira roja si está expuesto. Los refuerzos también se ven, para
+  saber qué robarle: burbuja si está protegido, flechas que suben si está fortalecido, rayas de
+  velocidad y cruces verdes si se regenera. Congelado ya se ve en su bloque de hielo. Cada señal
+  es un dibujo hecho con código (se puede cambiar por arte) y pocos sprites que comparten material.
+- **Tus estados bajo tu vida:** los mismos dibujos, hasta 5, del más grave al que ayuda, con un
+  arco que se vacía según lo que queda (carmesí si te perjudica, verde agua si te ayuda).
 - **Anillo de bando en el suelo** bajo todo conjuro que queda en el campo (zonas, avisos redondos,
   tornados, campos e invocaciones): verde agua si es tuyo o de tu equipo, carmesí y latiendo si
   es de un rival (en todos contra todos, todo lo ajeno es rival). El Señuelo, el Gemelo y el

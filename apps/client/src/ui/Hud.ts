@@ -7,6 +7,7 @@ import {
   type SeriesState,
   type Wizard,
 } from '@crisol/core';
+import { activeSigns, drawSign, type SignId } from '../render/statusIcons';
 import { barWidth, el, query, setStyle, setText } from './dom';
 import { type HighlightView, highlightCard } from './HighlightCard';
 import { CAST_ICON, elementIcon } from './icons';
@@ -54,6 +55,46 @@ export interface WizardBadge {
  * La capa de interfaz durante la partida: tu vida y tus vidas, tus aliados, la ronda y su fase,
  * el marcador, avisos grandes en el centro y la pantalla final.
  */
+/** Cuántos estados tuyos caben bajo tu vida, y en cuántos pasos se vacía su arco. */
+const MAX_STATUS_ICONS = 5;
+const STATUS_STEPS = 8;
+
+/** El nombre de cada señal, para lectores de pantalla (en partida no se escribe). */
+const SIGN_LABELS: Readonly<Record<SignId, string>> = {
+  stunned: 'Aturdido',
+  frozen: 'Congelado',
+  asleep: 'Dormido',
+  rooted: 'Enraizado',
+  silenced: 'Silenciado',
+  blind: 'Ciego',
+  slow: 'Lento',
+  soaked: 'Empapado',
+  burning: 'Quemándose',
+  cursed: 'Maldito',
+  weak: 'Débil',
+  exposed: 'Expuesto',
+  warded: 'Protegido',
+  empowered: 'Fortalecido',
+  haste: 'Rápido',
+  regen: 'Regenerando',
+};
+
+/** Cada dibujo se pasa a imagen una sola vez. */
+const SIGN_IMAGES = new Map<SignId, string>();
+
+function signImage(id: SignId): string {
+  let url = SIGN_IMAGES.get(id);
+  if (url !== undefined) return url;
+  const canvas = document.createElement('canvas');
+  canvas.width = 48;
+  canvas.height = 48;
+  const ctx = canvas.getContext('2d');
+  if (ctx) drawSign(ctx, id, 48);
+  url = canvas.toDataURL();
+  SIGN_IMAGES.set(id, url);
+  return url;
+}
+
 export class Hud {
   private readonly root: HTMLElement;
   private readonly playerFill: HTMLElement;
@@ -64,6 +105,11 @@ export class Hud {
   private readonly essence: HTMLElement;
   private readonly omen: HTMLElement;
   private lastEssenceKey = '';
+  /** Tus estados en íconos, bajo tu vida (ver `render/statusIcons.ts`). */
+  private readonly statuses: HTMLElement;
+  private lastStatusKey = '';
+  /** Lo más largo que llegó a durar cada señal desde que se encendió: de ahí sale cuánto queda. */
+  private readonly statusLongest = new Map<SignId, number>();
   private readonly allies: HTMLElement;
   private readonly roundLabel: HTMLElement;
   private readonly phase: HTMLElement;
@@ -99,6 +145,7 @@ export class Hud {
             <div class="hud-bar"><div class="hud-fill"></div><span class="hud-hp"></span></div>
           </div>
         </div>
+        <div class="hud-statuses"></div>
         <div class="hud-omen" hidden></div>
         <div class="hud-essence"></div>
         <div class="hud-allies"></div>
@@ -128,6 +175,7 @@ export class Hud {
     this.playerHp = query(this.root, '.hud-hp');
     this.portrait = query(this.root, '.hud-portrait');
     this.essence = query(this.root, '.hud-essence');
+    this.statuses = query(this.root, '.hud-statuses');
     this.omen = query(this.root, '.hud-omen');
     this.allies = query(this.root, '.hud-allies');
     this.discovery = query(this.root, '.hud-discovery');
@@ -295,6 +343,8 @@ export class Hud {
     else head.style.removeProperty('--watched');
     // Otro mago, otra vida: se repinta todo aunque los números coincidan.
     this.lastHp = -1;
+    this.lastStatusKey = '';
+    this.statusLongest.clear();
     this.lastEssenceKey = '';
     this.lastPortrait = undefined;
   }
@@ -322,6 +372,8 @@ export class Hud {
         : '',
     );
 
+    this.updateStatuses(player);
+
     const essenceKey = ELEMENTS.map((e) => player.essence[e.id]).join(',');
     if (essenceKey !== this.lastEssenceKey) {
       this.lastEssenceKey = essenceKey;
@@ -334,6 +386,58 @@ export class Hud {
         this.essence.append(chip);
       }
     }
+  }
+
+  /**
+   * Tus estados bajo tu vida: el mismo dibujo que flota sobre tu mago, con un arco que se vacía
+   * según lo que queda. Se repinta solo cuando cambia algo que se ve (el arco va en 8 pasos),
+   * no en cada cuadro: repintar la interfaz entera era lo que más pesaba en los Galaxy A.
+   */
+  private updateStatuses(player: Wizard): void {
+    const shown: { sign: SignId; harmful: boolean; left: number }[] = [];
+    const alive = player.hp > 0;
+    for (const sign of alive ? activeSigns(player.statuses) : []) {
+      let ticks = 0;
+      for (const status of sign.statuses)
+        ticks = Math.max(ticks, player.statuses[status]?.ticks ?? 0);
+      const longest = Math.max(ticks, this.statusLongest.get(sign.id) ?? 0);
+      this.statusLongest.set(sign.id, longest);
+      shown.push({
+        sign: sign.id,
+        harmful: sign.harmful,
+        left: longest > 0 ? Math.ceil((ticks / longest) * STATUS_STEPS) : STATUS_STEPS,
+      });
+      if (shown.length >= MAX_STATUS_ICONS) break;
+    }
+    for (const id of [...this.statusLongest.keys()]) {
+      if (!shown.some((s) => s.sign === id)) this.statusLongest.delete(id);
+    }
+    const key = shown.map((s) => `${s.sign}:${s.left}`).join(',');
+    if (key === this.lastStatusKey) return;
+    const before = this.lastStatusKey;
+    this.lastStatusKey = key;
+    // Si solo bajó un arco, se cambia ese número y nada más.
+    const sameSet =
+      before
+        .split(',')
+        .map((p) => p.split(':')[0])
+        .join(',') === shown.map((s) => s.sign).join(',');
+    if (sameSet && this.statuses.children.length === shown.length) {
+      shown.forEach((s, i) => {
+        const chip = this.statuses.children[i] as HTMLElement | undefined;
+        chip?.style.setProperty('--left', String(s.left / STATUS_STEPS));
+      });
+      return;
+    }
+    this.statuses.replaceChildren(
+      ...shown.map((s) => {
+        const chip = el('span', `hud-status${s.harmful ? ' bad' : ' good'}`);
+        chip.style.setProperty('--icon', `url(${signImage(s.sign)})`);
+        chip.style.setProperty('--left', String(s.left / STATUS_STEPS));
+        chip.setAttribute('aria-label', SIGN_LABELS[s.sign]);
+        return chip;
+      }),
+    );
   }
 
   /** Aviso grande en el centro que se va solo. */

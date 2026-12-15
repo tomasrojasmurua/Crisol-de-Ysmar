@@ -16,6 +16,7 @@ import { Particles } from './Particles';
 import { PostProcessing } from './postprocessing';
 import { compileFor, ShaderWarmup } from './ShaderWarmup';
 import { SpellViews, type SpellWorld } from './SpellViews';
+import { prepareStatusSigns } from './StatusSigns';
 import { TargetMarker } from './TargetMarker';
 import { preloadVfxTextures } from './vfxTextures';
 import { PORTRAIT_LIGHTING, type WizardLook, WizardView } from './WizardView';
@@ -164,6 +165,8 @@ export class GameScene {
     // Las imágenes de los efectos se suben a la tarjeta apenas bajan, no en plena pelea.
     setEarlyUploader(this.renderer);
     preloadVfxTextures();
+    // Las señales de estado (estrellas, gotas…) también: las arma la muestra de hechizos.
+    prepareStatusSigns();
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(() => {
         const { clientWidth, clientHeight } = canvas;
