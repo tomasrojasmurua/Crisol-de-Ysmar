@@ -280,6 +280,45 @@ def geodesic(positions, triangles, seeds):
     return dist
 
 
+# Pasadas de suavizado de pesos por la superficie de la tela.
+SMOOTHING = 4
+
+
+def smooth_weights(positions, triangles, joints, weights, fixed):
+    """Promedia los pesos de cada vértice con los de sus vecinos por la superficie.
+
+    Los jirones y flecos que hace Meshy son láminas finas: con el vértice más cercano del
+    Errante, la base de un jirón quedaba atada al muslo y la punta a la cadera, y al moverse se
+    estiraba en punta. Las costuras de la textura parten la malla en pedazos: los vecinos se
+    buscan por posición, no por índice. `fixed` (lo rígido de la cabeza) no cambia.
+    """
+    _, welded = np.unique(np.round(positions / 0.001).astype(np.int64), axis=0, return_inverse=True)
+    welded = welded.reshape(-1)
+    edges = np.concatenate([triangles[:, [0, 1]], triangles[:, [1, 2]], triangles[:, [2, 0]]])
+    edges = welded[np.concatenate([edges, edges[:, ::-1]])]
+    count = int(joints.max()) + 1
+    dense = np.zeros((welded.max() + 1, count), np.float32)
+    seen = np.zeros(welded.max() + 1, np.float32)
+    for slot in range(4):
+        np.add.at(dense, (welded, joints[:, slot]), weights[:, slot])
+    np.add.at(seen, welded, 1)
+    dense /= seen[:, None]
+    hold = np.zeros(len(dense), bool)
+    hold[welded[fixed]] = True
+    degree = np.bincount(edges[:, 0], minlength=len(dense)).astype(np.float32)[:, None]
+    for _ in range(SMOOTHING):
+        total = np.zeros_like(dense)
+        np.add.at(total, edges[:, 0], dense[edges[:, 1]])
+        mixed = 0.5 * dense + 0.5 * total / np.maximum(degree, 1)
+        dense = np.where(hold[:, None], dense, mixed)
+    per_vertex = dense[welded]
+    best = np.argsort(-per_vertex, axis=1)[:, :4]
+    best_weight = np.take_along_axis(per_vertex, best, axis=1)
+    best_weight /= best_weight.sum(axis=1, keepdims=True)
+    keep = fixed
+    return np.where(keep[:, None], joints, best).astype(np.uint16), np.where(keep[:, None], weights, best_weight).astype(np.float32)
+
+
 def transfer_skin(positions, donor_positions, donor_joints, donor_weights, arm_joints, triangles, neck_joints):
     """Huesos y pesos para `positions`, copiados de los vértices del Errante más cercanos.
 
@@ -364,6 +403,7 @@ def transfer_skin(positions, donor_positions, donor_joints, donor_weights, arm_j
     brim = positions[:, 1] > neck
     joints[brim] = [head_joint, 0, 0, 0]
     weights[brim] = [1, 0, 0, 0]
+    joints, weights = smooth_weights(positions, triangles, joints, weights, brim)
     print(f"  {int(outside.sum())} vértices de manga atados a los brazos, {int(brim.sum())} de la cabeza para arriba, rígidos")
     return joints, weights
 

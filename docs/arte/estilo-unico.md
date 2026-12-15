@@ -128,7 +128,7 @@ I'm attaching four images. Image 1: art style reference. Image 2: a grey body te
 
 Redesign the character of image 4 in the style of images 1 and 3, dressed over the exact body of image 2: same height from the feet to the shoulders, same shoulder width, same arm length, same hand size, same A-pose angle and the feet in the same place. Only the head may be bigger or taller; hats, crests and antennae go above the head. Keep his identity: the details listed below.
 
-Rules: sleeves no longer and no wider than those of image 3, nothing hanging from the arms; hands open, empty and separated from the body; nothing below the knees except the robe and the boots; belt items small and tight to the body; no tail, no wings, no cape. Robe in light desaturated ash grey; skin, leather, fur and accessories in their own colors. Smooth hand-painted shading, not faceted, not low-poly. Front view with the same framing as image 2, plain white background, no text.
+Rules: sleeves no longer and no wider than those of image 3, nothing hanging from the arms; hands open, empty and separated from the body; robe hem and sleeve ends clean and solid, not torn, frayed or ragged, no loose strips or tatters; nothing below the knees except the robe and the boots; belt items small and tight to the body; no tail, no wings, no cape. Robe in light desaturated ash grey; skin, leather, fur and accessories in their own colors. Smooth hand-painted shading, not faceted, not low-poly. Front view with the same framing as image 2, plain white background, no text.
 ```
 
 **Identidad** (pegar debajo del bloque base):
