@@ -53,8 +53,8 @@ El orden sigue lo que el jugador ve primero. Todo es arte: no cambia reglas, red
 no sube `PROTOCOL_VERSION` y respeta el congelamiento de contenido de "Listo para los 5".
 
 **Fase 0 · Los magos.** Van primero porque todo lo demás sale de ellos: el menú, el Vestidor y
-los maestros de la Historia. Se hace un Errante nuevo en el estilo del kit y, recién cuando en el
-juego se vea bien al lado de la arena, las otras 11 Ropas desde el mismo chat. Proporciones de
+los maestros de la Historia. Primero el Errante nuevo (hecho) y después las otras 11 Ropas sobre
+su cuerpo. Se publican los 12 juntos: comparten esqueleto y animaciones. Proporciones de
 unas 5,5 cabezas (cabeza, manos y pies más grandes), cara simple pintada, ropa de pliegues gruesos
 en gris ceniza claro (el juego la tiñe). Mantener la A-pose para que `scripts/mago-3d.py` siga
 funcionando igual (rig de Meshy en el Errante y las demás toman su esqueleto). Las bestias ya
@@ -97,20 +97,57 @@ en la vitrina: la fluidez en Android de gama media manda. Luego muñeco, santuar
 Use the attached image only as the art style reference: match its hand-painted stylized 3D look, its chunky simplified shapes with soft beveled edges, its broad soft brush strokes, its muted palette (weathered grey-brown stone, olive-green moss patches, old bronze and dull gold trim, dark wood, matte cloth) and its level of detail. Lighting: night under a cool blue-violet moon, with warm amber pools of light from braziers and lanterns, soft shadows, never pure black. The only saturated colors are the five elemental magics: ember orange, pale storm blue, tide teal-blue, root green and shadow violet. No photorealism, no fine wrinkles or pores, no noisy detail, no neon glow. Original world, not based on any existing game or franchise. No text, no logos, no UI, no frames.
 ```
 
-### Fase 0 · El Errante nuevo
+### Fase 0 · Los magos
 
-En un chat nuevo, adjunta `estilo/referencia-estilo.png` y una captura del Errante de hoy
-(`graficos/hechicero-3d/referencia-frente.png`), y pega:
+**El Errante ya está hecho** (`estilo/magos-nuevos/01-errante-frente.png` y su modelo de Meshy con
+Rig). Fija el estilo y el cuerpo de todos los demás. Lo que aprendimos con Micelio:
+
+- ChatGPT cambia el cuerpo sin avisar (al acortar las mangas, Micelio quedó 25 cm más bajo). Por
+  eso cada pedido lleva la **plantilla del cuerpo** (`estilo/plantilla-cuerpo.png`: el Errante en
+  gris, de frente) y se revisa **antes** de gastar créditos en Meshy.
+- Las mangas anchas o en punta se estiran como velas al alzar los brazos: **mangas como las del
+  Errante o más cortas, y nada que cuelgue de los brazos**.
+- La cabeza puede ser más grande o alta (sombrero, cresta, antenas): el script la deja rígida.
+
+**Paso a paso, un chat nuevo por personaje:**
+
+1. Adjunta, en este orden: `estilo/referencia-personajes.jpg`, `estilo/plantilla-cuerpo.png`,
+   `estilo/magos-nuevos/01-errante-frente.png` y la foto de hoy del personaje
+   (`estilo/magos-hoy/NN-nombre-frente.jpg`).
+2. Pega el **bloque base** y, en el mismo mensaje, la línea de **identidad** del personaje.
+3. Manda la imagen que salga al hilo **antes de ir a Meshy**. La pongo sobre la plantilla
+   (`scripts/mago-chequeo.py`, gratis) y digo "a Meshy" o qué corregir.
+4. Meshy: Smart Topology, Tris 4000, Textura 2K, A-Pose, Privado, **sin Rig**. Descarga el GLB.
+5. Lo preparo con `scripts/mago-3d.py --esqueleto` (el Errante nuevo) y lo pruebo con las 9
+   animaciones antes de darlo por bueno.
+
+**Bloque base** (igual para todos):
 
 ```text
-Redesign the character in the second attached image in the art style of the first attached image: a stylized hand-painted 3D game character, like the props in the reference. Same idea and outfit (a young wandering apprentice mage in a hooded knee-length robe, rope belt, small leather pouch, wrapped boots), but with stylized proportions: about 5.5 heads tall, a slightly bigger head, bigger hands and feet, sturdy limbs. Simple painted face with big readable features, no realistic skin detail or pores. Chunky cloth with a few big soft folds and two or three large clean cuts at the hem, no tiny tears. Clothes in light desaturated ash grey, leather and rope in warm browns. Full body, symmetrical front view, A-pose with arms 45 degrees down and away from the body, hands open and empty, feet apart. Soft even studio lighting, plain white background, no text.
+I'm attaching four images. Image 1: art style reference. Image 2: a grey body template, the exact body, height, proportions and A-pose that every character must have. Image 3: a finished character in the final style and level of stylization. Image 4: the character to redesign.
+
+Redesign the character of image 4 in the style of images 1 and 3, dressed over the exact body of image 2: same height from the feet to the shoulders, same shoulder width, same arm length, same hand size, same A-pose angle and the feet in the same place. Only the head may be bigger or taller; hats, crests and antennae go above the head. Keep his identity: the details listed below.
+
+Rules: sleeves no longer and no wider than those of image 3, nothing hanging from the arms; hands open, empty and separated from the body; nothing below the knees except the robe and the boots; belt items small and tight to the body; no tail, no wings, no cape. Robe in light desaturated ash grey; skin, leather, fur and accessories in their own colors. Smooth hand-painted shading, not faceted, not low-poly. Front view with the same framing as image 2, plain white background, no text.
 ```
 
-Si sale bien, en el mismo chat: `Now show the same character from the back, same pose.` y lleva
-las dos a Meshy (Smart Topology, Tris 4000, Textura 2K, A-Pose, Personaje rigged con esqueleto
-Mixamo). Para las otras 11 Ropas sirven los prompts de `graficos/hechicero-3d/prompts-personajes.md`,
-cambiando en el bloque base "young wanderer above" por este Errante nuevo y agregando al final:
-`Same stylized proportions and hand-painted look as the new wanderer.`
+**Identidad** (pegar debajo del bloque base):
+
+- **02 · Pieles de chamán:** `Keep: young man with messy brown hair and a stern face, a thick fur mantle over both shoulders (short, not below the chest), cloth wraps on the forearms, a knotted rope belt with a small bone charm.`
+- **03 · Lagarto de las ciénagas:** `Keep: lizard head with a short blunt snout, olive-green mottled scales, a low crest of small spines, a belt of knotted reeds with a small clay gourd, wrapped shins and bare clawed feet.`
+- **04 · Polilla de la vela:** `Keep: moth head with soft pale pink fuzz, two feathery antennae and big dark eyes, pink-tipped clawed hands, a leather bandolier with small glass jars, faint reddish stains on the robe.`
+- **05 · Elfa del ocaso:** `Keep: elf woman with long straight pale hair, pointed ears and pale skin, a front panel embroidered with a climbing vine, a crescent moon belt buckle, dark wraps on the wrists.`
+- **06 · El que sueña bajo el agua:** `Keep: head of a deep-sea creature with a smooth dark teal dome and short tentacles over the mouth, dark clawed hands, a robe stained dark green like seaweed with a pale shell trim at the hem, a small glass lantern tight on the belt.`
+- **07 · Profeta del signo pálido:** `Keep: a deep hood over a pale smooth mask with a spiral symbol, a short layered ochre scarf over the shoulders (not below the chest), scroll cases tight on the belt, long thin pale fingers.`
+- **08 · Hijo de la estrella caída:** `Keep: smooth grey-violet skin, large dark almond eyes, a small glowing violet star mark on the forehead, a robe embroidered with thin constellation lines and a star on the chest, a small violet crystal on the belt.`
+- **09 · Micelio:** `Keep: a big red mushroom cap with pale spots, pale gills under the cap, small black bead eyes on a pale stem face, moss on the shoulders, little spotted cloth sacks and a leather pouch on the belt, a mushroom emblem on the front panel.`
+- **10 · Sapo alquimista:** `Keep: wide toad head with heavy-lidded eyes and brass goggles pushed up on top, a short scarf, a leather bandolier with small colored potion vials, a round glass flask tight on the belt, a leather pouch.`
+- **11 · Aprendiz de las brasas:** `Keep: a deep hood with the face lost in darkness and two small glowing ember eyes, two crossed leather straps on the chest, a leather pouch, dark leather gloves.`
+- **12 · Vidente del farol:** `Keep: pale moth-like head with two short feathery antennae and big dark eyes, a cream ruff around the neck, a small lantern tight on the hip, wrapped shins.`
+
+Si una imagen sale con el cuerpo distinto, en el mismo chat:
+`Keep everything, but match the body of image 2 exactly: feet, shoulders and hands at the same height.`
+Si sale facetada o muy realista: `Match the level of stylization of image 3 exactly.`
 
 ### Fase 1 · Campamentos del menú
 
