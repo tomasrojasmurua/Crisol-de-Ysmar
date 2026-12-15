@@ -9,6 +9,7 @@ Capturas (en los archivos del proyecto, carpeta `estilo/`):
 
 - `referencia-estilo.png`: el estilo al que hay que llegar (plaza, jungla, kit, bestias, mago).
 - `auditoria-desentona.png`: las piezas que hoy desentonan, numeradas como la tabla de abajo.
+- `magos-vs-arena.png`: los magos de hoy al lado del kit de la arena.
 
 ## El estilo de Ysmar, en seis reglas
 
@@ -26,7 +27,7 @@ Capturas (en los archivos del proyecto, carpeta `estilo/`):
 ## Lo que ya calza (no se toca)
 
 - Arena: kit v2, suelos pintados, relieve y luz horneada.
-- Bestias 3D y los 12 magos de Meshy (Vestidor y partida).
+- Bestias 3D.
 - Estelas, marcas y chispas de los hechizos (pintadas en tres tonos, se ven bien sobre el kit).
 - Botones del HUD con los glifos de los elementos, minimapa y barras.
 - Letras Cinzel y Spectral, y las piezas de metal arcano de los cuadros (`marco`, `boton`,
@@ -34,21 +35,31 @@ Capturas (en los archivos del proyecto, carpeta `estilo/`):
 
 ## Lo que desentona
 
-| #   | Pieza                                                                              | Dónde                                    | Por qué choca                                                                                                                  | Prioridad |
-| --- | ---------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------- |
-| 1   | Fondos del menú (5 campamentos y sus telas)                                        | Menú, Perfil, Con amigos                 | Ilustración muy detallada, con brillos de neón y otra paleta. El mago 3D queda pegado encima, como recortado de otro juego.    | Alta      |
-| 2   | Pantallas de carga (`plaza`, `jungla`, `arranque`)                                 | Antes de cada partida y al abrir         | Óleo oscuro y ruinoso: la plaza pintada no se parece a la plaza real que aparece dos segundos después.                         | Alta      |
-| 3   | Historia: ~47 escenas, 12 retratos, 5 maestros, 5 caras, 4 objetos y 3 videos      | Historia, consejos del maestro           | Óleo en claroscuro casi realista: caras viejas con arrugas y poros, manos detalladas. Es otro juego.                           | Alta      |
-| 4   | Grimorio: libro, cintas de las pestañas y cintas de uso                            | Grimorio                                 | Pergamino y tela casi fotográficos. Los sellos de los elementos están más cerca, pero con relieve fino.                        | Media     |
-| 5   | Títulos (Perfil, Vestidor, Grimorio, Pausa, Victoria…) y el logo                   | Arriba de cada pantalla                  | Oro brillante y biselado tipo letrero; el logo es otro dibujo. Ninguno usa el bronce apagado del kit.                          | Media     |
-| 6   | Ícono de la app                                                                    | Pantalla de inicio del celular, WhatsApp | Esferas de vidrio brillantes y rayos de neón: no se parece a nada de lo que se ve al entrar.                                   | Media     |
-| 7   | Invocaciones y Grandes invocaciones (árbol, gólem, glaciar, hongo, planta, tótem…) | Partida                                  | Hechas con figuras geométricas simples por código (cubos y conos de un color). Al lado del kit de Meshy se ven como de prueba. | Media     |
-| 8   | Muñeco del entrenamiento, santuarios y llamas de los braseros de elementos         | Entrenamiento y partida                  | Mismo caso: figuras simples. Menos visibles que las invocaciones.                                                              | Baja      |
+| #   | Pieza                                                                              | Dónde                                    | Por qué choca                                                                                                                                                                                                               | Prioridad |
+| --- | ---------------------------------------------------------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| 0   | Los 12 magos de Meshy (Errante y las demás Ropas)                                  | Menú, Vestidor, Perfil, partida          | Cuerpo de proporción real, caras humanas detalladas, manos finas y ropa casi negra con desgarros finos. El kit es grueso y redondeado: se ven como de otro juego, sobre todo en el menú y el Vestidor, donde salen grandes. | Alta      |
+| 1   | Fondos del menú (5 campamentos y sus telas)                                        | Menú, Perfil, Con amigos                 | Ilustración muy detallada, con brillos de neón y otra paleta. El mago 3D queda pegado encima, como recortado de otro juego.                                                                                                 | Alta      |
+| 2   | Pantallas de carga (`plaza`, `jungla`, `arranque`)                                 | Antes de cada partida y al abrir         | Óleo oscuro y ruinoso: la plaza pintada no se parece a la plaza real que aparece dos segundos después.                                                                                                                      | Alta      |
+| 3   | Historia: ~47 escenas, 12 retratos, 5 maestros, 5 caras, 4 objetos y 3 videos      | Historia, consejos del maestro           | Óleo en claroscuro casi realista: caras viejas con arrugas y poros, manos detalladas. Es otro juego.                                                                                                                        | Alta      |
+| 4   | Grimorio: libro, cintas de las pestañas y cintas de uso                            | Grimorio                                 | Pergamino y tela casi fotográficos. Los sellos de los elementos están más cerca, pero con relieve fino.                                                                                                                     | Media     |
+| 5   | Títulos (Perfil, Vestidor, Grimorio, Pausa, Victoria…) y el logo                   | Arriba de cada pantalla                  | Oro brillante y biselado tipo letrero; el logo es otro dibujo. Ninguno usa el bronce apagado del kit.                                                                                                                       | Media     |
+| 6   | Ícono de la app                                                                    | Pantalla de inicio del celular, WhatsApp | Esferas de vidrio brillantes y rayos de neón: no se parece a nada de lo que se ve al entrar.                                                                                                                                | Media     |
+| 7   | Invocaciones y Grandes invocaciones (árbol, gólem, glaciar, hongo, planta, tótem…) | Partida                                  | Hechas con figuras geométricas simples por código (cubos y conos de un color). Al lado del kit de Meshy se ven como de prueba.                                                                                              | Media     |
+| 8   | Muñeco del entrenamiento, santuarios y llamas de los braseros de elementos         | Entrenamiento y partida                  | Mismo caso: figuras simples. Menos visibles que las invocaciones.                                                                                                                                                           | Baja      |
 
 ## Plan
 
 El orden sigue lo que el jugador ve primero. Todo es arte: no cambia reglas, red ni Sala, así que
 no sube `PROTOCOL_VERSION` y respeta el congelamiento de contenido de "Listo para los 5".
+
+**Fase 0 · Los magos.** Van primero porque todo lo demás sale de ellos: el menú, el Vestidor y
+los maestros de la Historia. Se hace un Errante nuevo en el estilo del kit y, recién cuando en el
+juego se vea bien al lado de la arena, las otras 11 Ropas desde el mismo chat. Proporciones de
+unas 5,5 cabezas (cabeza, manos y pies más grandes), cara simple pintada, ropa de pliegues gruesos
+en gris ceniza claro (el juego la tiñe). Mantener la A-pose para que `scripts/mago-3d.py` siga
+funcionando igual (rig de Meshy en el Errante y las demás toman su esqueleto). Las bestias ya
+calzan y no se tocan. Al cambiar el tamaño de la cabeza, revisar el encuadre del menú y del
+Vestidor y que la silueta de los magos tapados (#269) siga bien.
 
 **Fase 1 · La entrada (menú, carga y arranque).** 5 campamentos, sus telas recortadas, 2 cargas y
 el arranque. Es lo primero que ven los amigos y lo que más choca con el mago 3D. Al cambiar cada
@@ -85,6 +96,21 @@ en la vitrina: la fluidez en Android de gama media manda. Luego muñeco, santuar
 ```text
 Use the attached image only as the art style reference: match its hand-painted stylized 3D look, its chunky simplified shapes with soft beveled edges, its broad soft brush strokes, its muted palette (weathered grey-brown stone, olive-green moss patches, old bronze and dull gold trim, dark wood, matte cloth) and its level of detail. Lighting: night under a cool blue-violet moon, with warm amber pools of light from braziers and lanterns, soft shadows, never pure black. The only saturated colors are the five elemental magics: ember orange, pale storm blue, tide teal-blue, root green and shadow violet. No photorealism, no fine wrinkles or pores, no noisy detail, no neon glow. Original world, not based on any existing game or franchise. No text, no logos, no UI, no frames.
 ```
+
+### Fase 0 · El Errante nuevo
+
+En un chat nuevo, adjunta `estilo/referencia-estilo.png` y una captura del Errante de hoy
+(`graficos/hechicero-3d/referencia-frente.png`), y pega:
+
+```text
+Redesign the character in the second attached image in the art style of the first attached image: a stylized hand-painted 3D game character, like the props in the reference. Same idea and outfit (a young wandering apprentice mage in a hooded knee-length robe, rope belt, small leather pouch, wrapped boots), but with stylized proportions: about 5.5 heads tall, a slightly bigger head, bigger hands and feet, sturdy limbs. Simple painted face with big readable features, no realistic skin detail or pores. Chunky cloth with a few big soft folds and two or three large clean cuts at the hem, no tiny tears. Clothes in light desaturated ash grey, leather and rope in warm browns. Full body, symmetrical front view, A-pose with arms 45 degrees down and away from the body, hands open and empty, feet apart. Soft even studio lighting, plain white background, no text.
+```
+
+Si sale bien, en el mismo chat: `Now show the same character from the back, same pose.` y lleva
+las dos a Meshy (Smart Topology, Tris 4000, Textura 2K, A-Pose, Personaje rigged con esqueleto
+Mixamo). Para las otras 11 Ropas sirven los prompts de `graficos/hechicero-3d/prompts-personajes.md`,
+cambiando en el bloque base "young wanderer above" por este Errante nuevo y agregando al final:
+`Same stylized proportions and hand-painted look as the new wanderer.`
 
 ### Fase 1 · Campamentos del menú
 
