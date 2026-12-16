@@ -157,7 +157,7 @@ Formato horizontal 16:9. Tráelos como `brasa.png`, `tormenta.png`, `marea.png`,
 `umbra.png`. Pega antes este bloque común y luego el del Linaje:
 
 ```text
-Wide landscape background for the main menu of a mobile game, seen from slightly above like a game camera, in the same stylized 3D world as the reference. In the far distance on the horizon, the Crucible: a colossal round arena of chunky grey-brown stone with bronze trim, with five thin threads of elemental light rising from it. The camp sits in the foreground on the left and right edges. The center of the image must be calm, simple and darker, because a logo and menu buttons go on top; leave the lower-left quarter open ground, because a 3D character stands there. No characters.
+Wide landscape background for the main menu of a mobile game, seen from slightly above like a game camera, in the same stylized 3D world as the reference. In the far distance on the horizon, the Crucible: a colossal round arena of chunky grey-brown stone with bronze trim, with five thin threads of elemental light rising from it. The camp sits in the foreground on the left and right edges. The center of the image must be calm, simple and darker, because a logo and menu buttons go on top; leave the lower-left quarter open ground, because a 3D character stands there. Keep everything important away from the top and bottom edges: the image will be cropped to 16:9. No characters.
 ```
 
 - **Brasa · Cenizal:** `A war camp of a volcanic people on a black basalt plateau: chunky iron braziers with glowing embers, a big anvil, tents of soot-stained red leather with rounded shapes, banners with a simple flame sigil, a faraway river of lava. Warm orange light against charcoal stone.`
