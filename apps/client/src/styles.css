@@ -670,13 +670,17 @@ html.app-tall .title-entrance {
     linear-gradient(180deg, rgba(7, 7, 12, 0.5), transparent 24%);
 }
 
-/* ----- Tu mago ----- */
+/*
+ * ----- Tu mago -----
+ * El nombre va arriba, en el cielo, y el mago abajo con los pies en el suelo de adelante de la
+ * pintura: así queda parado en el campamento, a la escala de lo que tiene alrededor.
+ */
 
 .menu-wizard {
   position: absolute;
   left: var(--safe-left);
   top: calc(var(--safe-top) + 6px);
-  bottom: calc(var(--safe-bottom) + 6px);
+  bottom: 0;
   width: clamp(150px, 28vw, 260px);
   display: flex;
   flex-direction: column;
@@ -693,6 +697,7 @@ html.app-tall .title-entrance {
 }
 
 .menu-nameplate {
+  order: -1;
   display: flex;
   flex-direction: column;
   align-items: center;
