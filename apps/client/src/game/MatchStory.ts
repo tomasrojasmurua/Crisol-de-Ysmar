@@ -1,4 +1,4 @@
-import { type ElementId, type EntityId, TICK_RATE } from '@crisol/core';
+import { type ElementId, type EntityId, type StatusId, TICK_RATE } from '@crisol/core';
 import type { ReadingStep } from './MatchReading';
 
 /**
@@ -13,6 +13,26 @@ import type { ReadingStep } from './MatchReading';
 export const STORY_SAMPLE_SECONDS = 5;
 /** Una bestia que otro bando golpeó hace menos que esto y remataste tú, se la robaste. */
 export const STEAL_SECONDS = 5;
+
+/** Lo que corta un tejido a medio canalizar (ver `canAct` en el núcleo). */
+const INTERRUPTING: readonly StatusId[] = [
+  'stunned',
+  'frozen',
+  'asleep',
+  'silenced',
+  'airborne',
+  'halted',
+];
+
+/** Los estados que atan a un rival: cuentan como control puesto por quien los lanzó. */
+const CONTROL: readonly StatusId[] = [
+  ...INTERRUPTING,
+  'root',
+  'deepRooted',
+  'slow',
+  'sluggish',
+  'blind',
+];
 
 export interface StoryBeast {
   /** Segundo de la partida en que cayó. */
@@ -37,6 +57,10 @@ export interface WizardStory {
   readonly knockouts: readonly number[];
   /** Segundos en que cayó. */
   readonly falls: readonly number[];
+  /** Tejidos rivales que cortó con un control suyo. */
+  readonly interrupts: number;
+  /** Segundos que tuvo atado a algún rival (cada rival cuenta aparte). */
+  readonly control: number;
 }
 
 export interface StoryData {
@@ -56,6 +80,9 @@ interface Tally {
   beasts: StoryBeast[];
   knockouts: number[];
   falls: number[];
+  interrupts: number;
+  /** En pasos: se pasa a segundos al entregar. */
+  control: number;
 }
 
 const fresh = (): Tally => ({
@@ -67,6 +94,8 @@ const fresh = (): Tally => ({
   beasts: [],
   knockouts: [],
   falls: [],
+  interrupts: 0,
+  control: 0,
 });
 
 export class MatchStory {
@@ -81,6 +110,8 @@ export class MatchStory {
   private readonly beastHits = new Map<EntityId, Map<number, number>>();
   /** El último aviso de quién golpeó a cada mago: para saber quién lo derribó. */
   private readonly lastHitBy = new Map<EntityId, EntityId>();
+  /** Quiénes estaban tejiendo en el paso anterior. */
+  private channeling = new Set<EntityId>();
 
   private tally(id: EntityId): Tally {
     let t = this.tallies.get(id);
@@ -106,6 +137,7 @@ export class MatchStory {
       this.lastTick = state.tick;
       this.hp.clear();
       this.lastHitBy.clear();
+      this.channeling.clear();
     }
     this.lastTick = Math.max(this.lastTick, state.tick);
     const now = this.now;
@@ -161,11 +193,42 @@ export class MatchStory {
         }
       }
     }
+    this.countControl(events, state);
     // Un punto del gráfico cada tanto: el daño acumulado de cada uno hasta ese momento.
     const sample = STORY_SAMPLE_SECONDS * TICK_RATE;
     for (const t of this.tallies.values()) {
       while (t.damage.length * sample <= now) t.damage.push(t.dealt);
     }
+  }
+
+  /**
+   * El control de cada uno: cuánto tuvo atado a cada rival y cuántas veces le cortó un tejido
+   * (tejía en el paso anterior, ya no teje, no soltó nada y tiene encima un control tuyo).
+   */
+  private countControl(events: ReadingStep['events'], state: ReadingStep['state']): void {
+    const released = new Set<EntityId>();
+    for (const event of events) if (event.type === 'release') released.add(event.wizardId);
+    const teamOf = new Map(state.wizards.map((w) => [w.id, w.team]));
+    const rivalSource = (target: { id: EntityId; team: number }, source: EntityId): boolean => {
+      const team = teamOf.get(source);
+      return source !== target.id && team !== undefined && team !== target.team;
+    };
+    for (const w of state.wizards) {
+      if (w.hp <= 0) continue;
+      const sources = new Set<EntityId>();
+      for (const status of CONTROL) {
+        const source = w.statuses[status]?.sourceId;
+        if (source !== undefined && rivalSource(w, source)) sources.add(source);
+      }
+      for (const source of sources) this.tally(source).control++;
+      if (this.channeling.has(w.id) && w.channel === null && !released.has(w.id)) {
+        const by = INTERRUPTING.map((s) => w.statuses[s]?.sourceId).find(
+          (source) => source !== undefined && rivalSource(w, source),
+        );
+        if (by !== undefined) this.tally(by).interrupts++;
+      }
+    }
+    this.channeling = new Set(state.wizards.filter((w) => w.channel !== null).map((w) => w.id));
   }
 
   get data(): StoryData {
@@ -178,6 +241,7 @@ export class MatchStory {
         dealt: Math.round(t.dealt),
         taken: Math.round(t.taken),
         healed: Math.round(t.healed),
+        control: Math.round(t.control / TICK_RATE),
       });
     }
     return { duration: Math.round(this.now / TICK_RATE), rounds: [...this.roundStarts], wizards };

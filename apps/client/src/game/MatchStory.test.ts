@@ -90,4 +90,28 @@ describe('MatchStory', () => {
     expect(story.data.wizards.get(1)?.knockouts).toEqual([3]);
     expect(story.data.wizards.get(2)?.falls).toEqual([3]);
   });
+
+  it('cuenta los tejidos rivales que cortaste y el tiempo que los tuviste atados', () => {
+    const state = duel();
+    const story = new MatchStory();
+    const rival = state.wizards[1];
+    if (!rival) throw new Error('sin rival');
+    rival.channel = {
+      weave: ['brasa', 'umbra', 'brasa'],
+      ticksLeft: 10,
+      aim: { x: 0, z: -1 },
+    } as never;
+    story.onStep({ events: [], state, round: 1 });
+    rival.channel = null;
+    rival.statuses.stunned = { ticks: 30, sourceId: 1 };
+    for (let i = 0; i < TICK_RATE; i++) {
+      state.tick++;
+      story.onStep({ events: [], state, round: 1 });
+    }
+    const mine = story.data.wizards.get(1);
+    expect(mine?.interrupts).toBe(1);
+    expect(mine?.control).toBe(1);
+    // Lo que te pones tú mismo no cuenta.
+    expect(story.data.wizards.get(2)?.control ?? 0).toBe(0);
+  });
 });

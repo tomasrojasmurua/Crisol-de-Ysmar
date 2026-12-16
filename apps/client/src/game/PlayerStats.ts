@@ -39,6 +39,9 @@ export interface PlayerRecord {
   /** Récords de una sola partida. */
   readonly bestDamage: number;
   readonly bestKnockouts: number;
+  /** Más hechizos distintos y más reacciones en una partida. */
+  readonly bestVariety: number;
+  readonly bestReactions: number;
   readonly spells: Readonly<Partial<Record<SpellId, number>>>;
   readonly recent: readonly string[];
 }
@@ -62,6 +65,8 @@ export const EMPTY_RECORD: PlayerRecord = {
   beasts: 0,
   bestDamage: 0,
   bestKnockouts: 0,
+  bestVariety: 0,
+  bestReactions: 0,
   spells: {},
   recent: [],
 };
@@ -124,11 +129,35 @@ export function parseRecord(text: string | null): PlayerRecord {
     beasts: count(raw.beasts),
     bestDamage: count(raw.bestDamage),
     bestKnockouts: count(raw.bestKnockouts),
+    bestVariety: count(raw.bestVariety),
+    bestReactions: count(raw.bestReactions),
     spells,
     recent: Array.isArray(raw.recent)
       ? raw.recent.filter((id): id is string => typeof id === 'string').slice(-RECENT_MAX)
       : [],
   };
+}
+
+/** Cuántos hechizos distintos lanzó en la partida. */
+export const variety = (own: WizardMatchStats): number =>
+  Object.values(own.spells).filter((n) => count(n) > 0).length;
+
+/**
+ * Las marcas de esta partida que superan tus mejores de antes, en palabras cortas ("Daño",
+ * "Variedad"). En tu primera partida no hay con qué comparar: ninguna.
+ */
+export function newRecords(record: PlayerRecord, own: WizardMatchStats): string[] {
+  if (record.played === 0) return [];
+  const records: string[] = [];
+  if (count(own.damage) > record.bestDamage) records.push('Daño');
+  if (count(own.knockouts) > record.bestKnockouts && record.bestKnockouts > 0) {
+    records.push('Derribos');
+  }
+  if (variety(own) > record.bestVariety && record.bestVariety > 0) records.push('Variedad');
+  if (count(own.reactions) > record.bestReactions && record.bestReactions > 0) {
+    records.push('Reacciones');
+  }
+  return records;
 }
 
 const addWin = (record: WinRecord, won: boolean): WinRecord => ({
@@ -164,6 +193,8 @@ export function addMatch(record: PlayerRecord, match: FinishedMatch): PlayerReco
     beasts: record.beasts + count(own.beasts),
     bestDamage: Math.max(record.bestDamage, damage),
     bestKnockouts: Math.max(record.bestKnockouts, count(own.knockouts)),
+    bestVariety: Math.max(record.bestVariety, variety(own)),
+    bestReactions: Math.max(record.bestReactions, count(own.reactions)),
     spells,
     recent: [...record.recent, match.id].slice(-RECENT_MAX),
   };

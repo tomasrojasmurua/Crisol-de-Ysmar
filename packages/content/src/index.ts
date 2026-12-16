@@ -93,6 +93,7 @@ export type {
   ElementData,
 } from './schema';
 export { SCHOOLS, type School, schoolOf, schoolSpellbook } from './schools';
+export { SEALS, type SealData, type SealId } from './seals';
 export {
   blindedFrom,
   OCCLUDED_SIGHT,

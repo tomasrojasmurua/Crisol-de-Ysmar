@@ -60,8 +60,9 @@ import type { MatchView } from './MatchView';
 import type { MentorMemory } from './MentorMemory';
 import { masterQuote } from './masterLine';
 import { chooseLesson, statusElement } from './matchLesson';
+import { matchSeals } from './matchSeals';
 import { type Counsel, counsel, TEACH_CHANCE } from './mentorAdvice';
-import type { ModeGroup, PlayerStats } from './PlayerStats';
+import { type ModeGroup, newRecords, type PlayerStats, variety } from './PlayerStats';
 import type { ReplayClip } from './ReplayRecorder';
 import { RoundFinale } from './RoundFinale';
 import { TrainingMatch } from './TrainingMatch';
@@ -738,7 +739,17 @@ export class MatchFlow {
     const rows = [...summary.stats].sort((a, b) => rank(a.id) - rank(b.id) || a.id - b.id);
     const topDamage = Math.max(0, ...rows.map((r) => r.damage));
     const story = this.story?.data;
-    return rows.map((row) => {
+    const record = this.deps.stats.record;
+    const seals = matchSeals(
+      rows.map((row) => ({
+        interrupts: story?.wizards.get(row.id)?.interrupts ?? 0,
+        reactions: row.reactions,
+        variety: variety(row),
+        control: story?.wizards.get(row.id)?.control ?? 0,
+        beasts: row.beasts,
+      })),
+    );
+    return rows.map((row, i) => {
       const favorite = favoriteSpell(row);
       const weave = favorite ? SPELL_WEAVES[favorite] : null;
       return {
@@ -763,6 +774,9 @@ export class MatchFlow {
             count,
           })),
         story: story?.wizards.get(row.id),
+        variety: variety(row),
+        seals: seals[i] ?? [],
+        records: row.id === me ? newRecords(record, row) : [],
         rounds: solo(current)
           ? {
               wins: current.series.wins[teamOf(row.id)] ?? 0,
