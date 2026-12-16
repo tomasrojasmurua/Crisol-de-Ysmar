@@ -40,6 +40,11 @@ export const OUTFITS: readonly LookOption[] = [
   { id: 'sapo', name: 'Sapo alquimista' },
   { id: 'brasas', name: 'Aprendiz de las brasas' },
   { id: 'farolero', name: 'Vidente del farol' },
+  { id: 'herrero', name: 'Herrero de la forja honda' },
+  { id: 'cuervo', name: 'Peregrino cuervo' },
+  { id: 'sombrero', name: 'Caminante del sombrero vino' },
+  { id: 'archivista', name: 'Archivista de los mil ojos' },
+  { id: 'anciano', name: 'Anciano del musgo' },
 ];
 
 /** Lo que elige el jugador: el hechicero y el color de su ropa. */

@@ -2,17 +2,22 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import abisalUrl from '../../assets/modelos/abisal.glb?url';
+import ancianoUrl from '../../assets/modelos/anciano.glb?url';
+import archivistaUrl from '../../assets/modelos/archivista.glb?url';
 import brasasUrl from '../../assets/modelos/brasas.glb?url';
 import chamanUrl from '../../assets/modelos/chaman.glb?url';
+import cuervoUrl from '../../assets/modelos/cuervo.glb?url';
 import elfaUrl from '../../assets/modelos/elfa.glb?url';
 import erranteUrl from '../../assets/modelos/errante.glb?url';
 import estelarUrl from '../../assets/modelos/estelar.glb?url';
 import faroleroUrl from '../../assets/modelos/farolero.glb?url';
+import herreroUrl from '../../assets/modelos/herrero.glb?url';
 import lagartoUrl from '../../assets/modelos/lagarto.glb?url';
 import micelioUrl from '../../assets/modelos/micelio.glb?url';
 import polillaUrl from '../../assets/modelos/polilla.glb?url';
 import profetaUrl from '../../assets/modelos/profeta.glb?url';
 import sapoUrl from '../../assets/modelos/sapo.glb?url';
+import sombreroUrl from '../../assets/modelos/sombrero.glb?url';
 import { shared } from '../dispose';
 import { addRimLight, type WizardLighting } from './rim';
 
@@ -38,6 +43,11 @@ const MODELS: Readonly<Record<string, string>> = {
   sapo: sapoUrl,
   brasas: brasasUrl,
   farolero: faroleroUrl,
+  herrero: herreroUrl,
+  cuervo: cuervoUrl,
+  sombrero: sombreroUrl,
+  archivista: archivistaUrl,
+  anciano: ancianoUrl,
 };
 
 /** El modelo que se usa si una Ropa no tiene el suyo (por ejemplo, uno nuevo que este celular no conoce). */
