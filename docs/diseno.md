@@ -329,6 +329,32 @@ y a pantalla completa:
 3. **Lo que sigue:** el consejo de tu maestro al frente, en grande ("Tu maestro te aconseja", con su retrato y su nombre debajo, el
    consejo, qué hacer con la receta en signos y "Ver en el Grimorio"); sin consejo, la lección.
    Al lado, lo nuevo para tu Grimorio, Revancha, Menú y "Ver la partida" (vuelve al paso 2).
+   Sobre lo del Grimorio, **lo que avanzó**: hasta 3 logros que subieron con la partida, primero
+   los que cambiaron de nivel ("¡Subió a Bronce!") y después los más cerca del siguiente ("34 de
+   75 para Plata").
+
+## Logros con niveles (16 de diciembre)
+
+Cada logro sube por siete niveles: **Madera, Hierro, Bronce, Plata, Oro, Platino y Diamante**
+(Tomás eligió Hierro y no Acero, que sonaba más valioso que el bronce). Son 19, en cinco grupos:
+Explorar (Grimorio, Grandes hechizos, Combos: Diamante al completar el libro), Dominar
+(Alquimista, Encadenador, Lector, Ancla), Estilo y maestría (Muchos caminos y una maestría por
+elemento: victorias con ese elemento como el más tejido), Ganar (Victorias, Racha, Escalera de la
+IA) y Compañía (En red, Sostén, Cazador). Las cifras están en
+`packages/content/src/achievements.ts`.
+
+- No se guardan aparte: se calculan siempre con tu historial y tu Grimorio
+  (`apps/client/src/game/Achievements.ts`), así que lo ya jugado cuenta desde el primer día y un
+  respaldo los trae solos. Lo nuevo (combos acertados, choques ganados, tejidos cortados, control,
+  aliados levantados, victorias por elemento, nivel de IA vencido) parte de cero.
+- Las victorias contra la IA Iniciado o Aprendiz suben "Victorias" solo hasta Bronce.
+- Oro, Platino y Diamante son los niveles que abrirán aspectos del Vestidor
+  (`ACHIEVEMENT_ASPECTS`, vacío hasta que estén hechos). Los hechiceros siguen con sus metas.
+- Se ven en el Perfil, con el enlace **Logros** (abajo a la izquierda): cada logro con su
+  insignia (un escudo del metal del nivel), su barra y lo que falta.
+- El Perfil suma **Tu estilo** (qué parte de lo que lanzas va a Daño, Control, Cura, Apoyo y
+  Movimiento, con una frase como la de la tríada: "Atar y castigar") y **Últimas partidas** (las
+  10 últimas: resultado, modo, tu hechizo más lanzado y tu sello).
 
 En red, si otro pide revancha mientras miras los pasos 1 o 2, arriba aparece un aviso discreto; la
 pregunta "¿Cómo se jugó?" espera al paso 3.

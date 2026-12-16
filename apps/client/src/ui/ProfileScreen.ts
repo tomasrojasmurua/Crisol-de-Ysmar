@@ -1,11 +1,27 @@
-import { ELEMENTS, spellName } from '@crisol/content';
-import { type ElementId, SPELL_WEAVES, type SpellId } from '@crisol/core';
-import { MODE_GROUPS, type ModeGroup, type PlayerRecord, topSpells } from '../game/PlayerStats';
+import { ACHIEVEMENT_GROUPS, ELEMENTS, INTENT_NAMES, SEALS, spellName } from '@crisol/content';
+import { SPELL_WEAVES } from '@crisol/core';
+import {
+  type AchievementCounts,
+  type AchievementState,
+  achievementStates,
+  nextLine,
+} from '../game/Achievements';
+import {
+  type HistoryEntry,
+  MODE_GROUPS,
+  type ModeGroup,
+  type PlayerRecord,
+  topElement,
+  topSpells,
+} from '../game/PlayerStats';
 import type { Profile } from '../game/Profile';
+import { playStyle, STYLE_INTENTS } from '../game/playStyle';
+import { tierMedal, tierName } from './achievementView';
 import { el, query } from './dom';
 import { replayEntrance } from './entrance';
 import { weaveOrbs } from './GrimoireBook';
 import { elementIcon } from './icons';
+import { intentIcon } from './intentTag';
 import { applyTitleArt } from './titleArt';
 
 const MODE_NAMES: Record<ModeGroup, string> = {
@@ -14,30 +30,14 @@ const MODE_NAMES: Record<ModeGroup, string> = {
   ffa: 'Todos contra todos',
 };
 
+/** Más cortos, para la lista de últimas partidas. */
+const MODE_SHORT: Record<ModeGroup, string> = { duel: 'Duelo', teams: 'Equipos', ffa: 'Todos' };
+
 const formatNumber = (value: number): string => Math.round(value).toLocaleString('es-CL');
 
 /** "3 de 5" o "—" si no hay partidas. */
 const winsOf = (wins: number, played: number): string =>
   played === 0 ? '—' : `${wins} de ${played}`;
-
-/** El elemento que más tejes, contando cada elemento de cada hechizo lanzado. */
-function favoriteElement(spells: Partial<Record<SpellId, number>>): ElementId | null {
-  const totals = new Map<ElementId, number>();
-  for (const [spell, count] of Object.entries(spells) as [SpellId, number][]) {
-    for (const element of SPELL_WEAVES[spell] ?? []) {
-      totals.set(element, (totals.get(element) ?? 0) + count);
-    }
-  }
-  let best: ElementId | null = null;
-  let bestCount = 0;
-  for (const [element, count] of totals) {
-    if (count > bestCount) {
-      best = element;
-      bestCount = count;
-    }
-  }
-  return best;
-}
 
 /**
  * Tu perfil: lo que llevas jugado desde que creaste a tu hechicero. Se abre desde tu mago en el
@@ -53,6 +53,11 @@ export class ProfileScreen {
   private readonly combat: HTMLElement;
   private readonly favorites: HTMLElement;
   private readonly modes: HTMLElement;
+  private readonly style: HTMLElement;
+  private readonly history: HTMLElement;
+  private readonly main: HTMLElement;
+  private readonly achievements: HTMLElement;
+  private readonly toggle: HTMLButtonElement;
 
   constructor(
     parent: HTMLElement,
@@ -81,8 +86,24 @@ export class ProfileScreen {
             <dl class="profile-list profile-modes"></dl>
           </section>
         </div>
+        <div class="profile-columns">
+          <section class="profile-block">
+            <h3>Tu estilo</h3>
+            <div class="profile-style"></div>
+          </section>
+          <section class="profile-block">
+            <h3>Últimas partidas</h3>
+            <ol class="profile-history"></ol>
+          </section>
+        </div>
+      </div>
+      <div class="profile-main profile-achievements" hidden>
+        <h2 class="profile-heading">Logros</h2>
+        <p class="profile-lineage profile-achievements-note"></p>
+        <div class="profile-achievement-groups"></div>
       </div>
       <nav class="profile-links" aria-label="Perfil">
+        <button type="button" class="menu-link profile-toggle">Logros</button>
         <button type="button" class="menu-link profile-close">Volver</button>
       </nav>`;
     applyTitleArt(this.root);
@@ -93,14 +114,26 @@ export class ProfileScreen {
     this.combat = query(this.root, '.profile-combat');
     this.favorites = query(this.root, '.profile-favorites');
     this.modes = query(this.root, '.profile-modes');
-    query(this.root, '.profile-close').addEventListener('click', () => this.close());
+    this.style = query(this.root, '.profile-style');
+    this.history = query(this.root, '.profile-history');
+    this.main = query(this.root, '.profile-main');
+    this.achievements = query(this.root, '.profile-achievements');
+    this.toggle = query(this.root, '.profile-toggle');
+    this.toggle.addEventListener('click', () =>
+      this.showAchievements(this.achievements.hidden === true),
+    );
+    query(this.root, '.profile-close').addEventListener('click', () => {
+      // Desde los logros, Volver regresa al perfil.
+      if (this.achievements.hidden !== true) this.showAchievements(false);
+      else this.close();
+    });
   }
 
   get isOpen(): boolean {
     return !this.root.hidden;
   }
 
-  open(profile: Profile, record: PlayerRecord): void {
+  open(profile: Profile, record: PlayerRecord, counts: AchievementCounts): void {
     const school = ELEMENTS.find((e) => e.id === profile.school);
     this.lineage.textContent = school ? `Linaje de ${school.name}` : '';
     this.lineage.hidden = !school;
@@ -143,7 +176,7 @@ export class ProfileScreen {
           return item;
         }),
       );
-      const element = favoriteElement(record.spells);
+      const element = topElement(record.spells);
       const data = ELEMENTS.find((e) => e.id === element);
       if (element && data) {
         const item = el('li', 'profile-favorite profile-favorite-element');
@@ -162,9 +195,98 @@ export class ProfileScreen {
       ]),
       ['En red', winsOf(record.online.wins, record.online.played)],
     ]);
+    this.renderStyle(record);
+    this.renderHistory(record.history);
+    this.renderAchievements(counts);
+    this.showAchievements(false);
     this.root.hidden = false;
     replayEntrance(this.root);
     this.onToggle(true);
+  }
+
+  private showAchievements(on: boolean): void {
+    this.main.hidden = on;
+    this.achievements.hidden = !on;
+    this.toggle.textContent = on ? 'Perfil' : 'Logros';
+    replayEntrance(this.root);
+  }
+
+  /** Qué parte de tus lanzamientos va a cada uso, con la frase de tu estilo. */
+  private renderStyle(record: PlayerRecord): void {
+    const style = playStyle(record.spells);
+    if (!style) {
+      this.style.replaceChildren(el('p', 'profile-favorite-none', 'Aún no lanzas hechizos'));
+      return;
+    }
+    const bars = el('ul', 'profile-style-bars');
+    for (const intent of STYLE_INTENTS) {
+      const share = style.shares[intent];
+      const row = el('li', `profile-style-bar intent-${intent}`);
+      const icon = el('span', 'profile-style-icon');
+      icon.innerHTML = intentIcon(intent);
+      const track = el('span', 'profile-style-track');
+      const fill = el('span', 'profile-style-fill');
+      fill.style.width = `${Math.round(share * 100)}%`;
+      track.append(fill);
+      row.append(
+        icon,
+        el('span', 'profile-style-name', INTENT_NAMES[intent]),
+        track,
+        el('span', 'profile-style-share', `${Math.round(share * 100)}%`),
+      );
+      bars.append(row);
+    }
+    this.style.replaceChildren(el('p', 'profile-style-phrase', style.phrase), bars);
+  }
+
+  /** Tus últimas partidas, la más nueva primero: resultado, modo, tu sello y tu hechizo. */
+  private renderHistory(history: readonly HistoryEntry[]): void {
+    if (history.length === 0) {
+      this.history.replaceChildren(el('li', 'profile-favorite-none', 'Aún no hay partidas'));
+      return;
+    }
+    this.history.replaceChildren(
+      ...[...history].reverse().map((entry) => {
+        const item = el('li', `profile-match ${entry.outcome}`);
+        const mark = entry.outcome === 'win' ? 'V' : entry.outcome === 'loss' ? 'D' : 'E';
+        const weave = entry.spell ? SPELL_WEAVES[entry.spell] : null;
+        const seal = SEALS.find((s) => s.id === entry.seal);
+        item.append(
+          el('span', 'profile-match-mark', mark),
+          el(
+            'span',
+            'profile-match-mode',
+            `${MODE_SHORT[entry.mode]}${entry.online ? ' · red' : ''}`,
+          ),
+          weave ? weaveOrbs(weave) : el('span', 'weave-orbs'),
+          el('span', 'profile-match-spell', weave ? spellName(weave) : '—'),
+        );
+        if (seal) item.append(el('span', 'hud-result-seal', seal.name));
+        item.title = { win: 'Victoria', loss: 'Derrota', draw: 'Empate' }[entry.outcome];
+        return item;
+      }),
+    );
+  }
+
+  /** La página de logros: cada grupo con sus insignias, el nivel y lo que falta para el próximo. */
+  private renderAchievements(counts: AchievementCounts): void {
+    const states = achievementStates(counts);
+    const ranked = states.filter((s) => s.tier >= 0).length;
+    const high = states.filter((s) => s.tier >= 4).length;
+    query(this.achievements, '.profile-achievements-note').textContent =
+      `${ranked} de ${states.length} con nivel · ${high} en Oro o más`;
+    query(this.achievements, '.profile-achievement-groups').replaceChildren(
+      ...ACHIEVEMENT_GROUPS.map((group) => {
+        const block = el('section', 'profile-achievement-group');
+        block.append(el('h3', '', group.name));
+        const grid = el('ul', 'profile-achievement-grid');
+        grid.append(
+          ...states.filter((s) => s.achievement.group === group.id).map((s) => achievementCard(s)),
+        );
+        block.append(grid);
+        return block;
+      }),
+    );
   }
 
   close(): void {
@@ -172,6 +294,34 @@ export class ProfileScreen {
     this.root.hidden = true;
     this.onToggle(false);
   }
+}
+
+function achievementCard(state: AchievementState): HTMLElement {
+  const card = el('li', 'profile-achievement');
+  card.classList.toggle('locked', state.tier < 0);
+  card.title = state.achievement.hint;
+  const counter = state.achievement.counter;
+  const element = counter.startsWith('mastery.')
+    ? ELEMENTS.find((e) => `mastery.${e.id}` === counter)
+    : undefined;
+  if (element) card.style.setProperty('--element', element.color);
+  const text = el('div', 'profile-achievement-text');
+  const head = el('div', 'profile-achievement-head');
+  head.append(
+    el('strong', '', state.achievement.name),
+    el('span', 'profile-achievement-tier', tierName(state.tier)),
+  );
+  const next = state.next;
+  const floor = state.achievement.steps[state.tier] ?? 0;
+  const part = next ? (state.value - floor) / Math.max(1, next.need - floor) : 1;
+  const track = el('span', 'profile-achievement-track');
+  const fill = el('span', 'profile-achievement-fill');
+  fill.style.width = `${Math.round(Math.max(0, Math.min(1, part)) * 100)}%`;
+  if (next) track.style.setProperty('--next', next.tier.color);
+  track.append(fill);
+  text.append(head, track, el('span', 'profile-achievement-next', nextLine(state)));
+  card.append(tierMedal(state.tier), text);
+  return card;
 }
 
 function tile(label: string, value: string, note = ''): HTMLElement {

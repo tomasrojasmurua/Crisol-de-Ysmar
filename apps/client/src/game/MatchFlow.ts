@@ -4,6 +4,7 @@ import {
   ELEMENTS,
   masterTutorial,
   NO_OMEN,
+  type SealId,
   spellName,
 } from '@crisol/content';
 import {
@@ -44,6 +45,7 @@ import type {
   ResultTimeline,
 } from '../ui/ResultScreen';
 import { spellNumbers } from '../ui/spellFacts';
+import { type AchievementCounts, type AchievementStep, progressMade } from './Achievements';
 import type { BattlePlans } from './BattlePlan';
 import { ComboDetector } from './ComboDetector';
 import { ComboLog } from './ComboLog';
@@ -62,7 +64,13 @@ import { masterQuote } from './masterLine';
 import { chooseLesson, statusElement } from './matchLesson';
 import { matchSeals } from './matchSeals';
 import { type Counsel, counsel, TEACH_CHANCE } from './mentorAdvice';
-import { type ModeGroup, newRecords, type PlayerStats, variety } from './PlayerStats';
+import {
+  type MatchPlays,
+  type ModeGroup,
+  newRecords,
+  type PlayerStats,
+  variety,
+} from './PlayerStats';
 import type { ReplayClip } from './ReplayRecorder';
 import { RoundFinale } from './RoundFinale';
 import { TrainingMatch } from './TrainingMatch';
@@ -99,6 +107,10 @@ export interface MatchFlowDeps {
    * nuevos, para el resultado).
    */
   readonly unlocks: (match: { readonly beatMaster: boolean }) => readonly string[];
+  /** Cuánto llevas de cada logro, con tu historial y tu Grimorio de este momento. */
+  readonly achievements: () => AchievementCounts;
+  /** Los choques de tejidos que ganaste en la partida (los cuenta el lector de jugadas). */
+  readonly disarmed: () => number;
 }
 
 /**
@@ -145,6 +157,11 @@ export class MatchFlow {
   private readonly finale = new RoundFinale();
   /** La mejor jugada de la ronda, que espera a que termine el cierre para salir. */
   private pendingHighlight: HighlightView | null = null;
+
+  /** Los logros al empezar la partida, para mostrar lo que avanzó. */
+  private achievementsBefore: AchievementCounts | null = null;
+  /** Aliados que levantaste en la partida. */
+  private revives = 0;
 
   /** Cuándo guardó la caja negra por última vez (ver `keepBlackBox`). */
   private boxSavedAt = 0;
@@ -193,6 +210,8 @@ export class MatchFlow {
     this.story = null;
     this.finale.reset();
     this.pendingHighlight = null;
+    this.revives = 0;
+    this.achievementsBefore = this.deps.achievements();
     this.boxSavedAt = performance.now();
   }
 
@@ -242,6 +261,7 @@ export class MatchFlow {
       this.story ??= new MatchStory();
       this.story.onStep({ events, state: current.state, round: current.roundNumber });
       for (const event of events) {
+        if (event.type === 'revived' && event.byId === me && event.wizardId !== me) this.revives++;
         if (event.type !== 'cast' || event.wizardId !== me) continue;
         const key = weaveKey(event.weave);
         this.casts.set(key, (this.casts.get(key) ?? 0) + 1);
@@ -462,7 +482,7 @@ export class MatchFlow {
       const clip = current.replayClip?.() ?? null;
       // La Historia y el historial se guardan antes de mostrar: un logro puede venir de ahí.
       const path = story ? this.deps.story(winner === playerTeam) : undefined;
-      this.addToProfile(current, outcome);
+      this.addToProfile(current, outcome, players.find((p) => p.own)?.seals?.[0]?.id ?? null);
       const online = current.rematchStatus !== undefined;
       const unlocked = this.deps.unlocks({
         beatMaster:
@@ -488,6 +508,7 @@ export class MatchFlow {
         grimoire: this.forGrimoire(counsel),
         timeline: players.length > 0 && this.story ? timeline(this.story.data) : undefined,
         unlocked,
+        progress: this.progress(players.length > 0),
       });
       this.deps.hud.showPerf(this.deps.diagnostics.report());
       this.reportPerformance(current);
@@ -787,21 +808,46 @@ export class MatchFlow {
     });
   }
 
+  /** Los logros que avanzaron en la partida (sin resumen, como en el entrenamiento, ninguno). */
+  private progress(counted: boolean): AchievementStep[] {
+    const before = this.achievementsBefore;
+    if (!counted || !before) return [];
+    return progressMade(before, this.deps.achievements());
+  }
+
   /** Suma la partida a tu perfil (contra la IA o en red; el entrenamiento no tiene resumen). */
-  private addToProfile(current: MatchView, outcome: Outcome): void {
+  private addToProfile(current: MatchView, outcome: Outcome, seal: SealId | null): void {
     const summary = current.matchSummary();
     if (!summary) return;
     const log = current.matchLog?.(__APP_VERSION__);
     if (log) sendMatchLog(summary.id, log);
+    const online = current.rematchStatus !== undefined;
     const kind = current.options.mode.kind;
     const mode: ModeGroup = kind === 'duel' ? 'duel' : kind === 'teams' ? 'teams' : 'ffa';
     this.deps.stats.add({
       id: summary.id,
       outcome,
       mode,
-      online: current.rematchStatus !== undefined,
+      online,
       own: summary.stats.find((row) => row.id === current.playerId),
+      plays: this.plays(current.playerId),
+      bot:
+        online || current.options.exam || current.options.story ? null : current.options.botLevel,
+      seal,
     });
+  }
+
+  /** Lo que la partida suma a los logros de juego: combos, lecturas, control y levantadas. */
+  private plays(me: number): MatchPlays {
+    const story = this.story?.data.wizards.get(me);
+    let chains = 0;
+    for (const n of this.comboHits.values()) chains += n;
+    return {
+      chains,
+      reads: this.deps.disarmed() + (story?.interrupts ?? 0),
+      control: story?.control ?? 0,
+      revives: this.revives,
+    };
   }
 
   /** El marcador final: tu bando primero y después los demás, con su color y su nombre. */

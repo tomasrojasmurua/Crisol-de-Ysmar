@@ -39,6 +39,7 @@ import {
   randomRoomCode,
 } from '@crisol/protocol';
 import { GameAudio } from './audio/GameAudio';
+import { type AchievementCounts, achievementCounts } from './game/Achievements';
 import { AdventureJournal } from './game/AdventureJournal';
 import { AdventureMatch } from './game/AdventureMatch';
 import { BattlePlans } from './game/BattlePlan';
@@ -322,7 +323,7 @@ const menu = new Menu(
   () => trainingChooser.show(!comboLog.tutorialDone && tutorialProgress.count === 0),
   () => void quickMatch(),
   audio.engine,
-  () => profileScreen.open(profile, playerStats.record),
+  () => profileScreen.open(profile, playerStats.record, currentAchievements()),
 );
 menu.setLight(quality === 'liviana');
 menu.onCampSound(
@@ -495,6 +496,8 @@ const flow = new MatchFlow({
   replay: (clip, card) => playReplay(clip, card),
   story: (won) => storyResult(won),
   unlocks: (match) => outfitUnlocks.afterMatch(match).map(outfitName),
+  achievements: () => currentAchievements(),
+  disarmed: () => playReader.counts.get('disarmed') ?? 0,
 });
 
 // ---------- Repetición ----------
@@ -1032,6 +1035,16 @@ function refreshWardrobeBadge(): void {
 }
 
 /** Lo que cuenta para los logros del Vestidor, con lo que el juego ya guarda. */
+/** Cuánto llevas de cada logro con niveles, con tu historial y tu Grimorio de ahora. */
+function currentAchievements(): AchievementCounts {
+  return achievementCounts(playerStats.record, {
+    spells: grimoire.count,
+    greatSpells: ALL_WEAVES.filter((weave) => weave.length === 3 && grimoire.has(weave)).length,
+    combos: comboLog.unlockedCount,
+    masterWins: outfitUnlocks.masterWins,
+  });
+}
+
 function unlockCounts(): UnlockCounts {
   const record = playerStats.record;
   return {

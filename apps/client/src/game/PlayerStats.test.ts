@@ -6,6 +6,7 @@ import {
   type FinishedMatch,
   newRecords,
   parseRecord,
+  topElement,
   topSpells,
 } from './PlayerStats';
 
@@ -70,5 +71,41 @@ describe('historial del jugador', () => {
     expect(newRecords(before, own())).toEqual(['Daño', 'Variedad']);
     // En la primera partida no hay con qué comparar.
     expect(newRecords(EMPTY_RECORD, own())).toEqual([]);
+  });
+
+  it('guarda lo que cuentan los logros y las últimas partidas', () => {
+    const plays = { chains: 3, reads: 2, control: 41.6, revives: 1 };
+    let record = addMatch(EMPTY_RECORD, {
+      ...match('a', 'win'),
+      plays,
+      bot: 'novice',
+      seal: 'reader',
+    });
+    record = addMatch(record, { ...match('b', 'win'), bot: 'master' });
+    record = addMatch(record, { ...match('c', 'loss'), bot: 'master' });
+    expect(record).toMatchObject({
+      chains: 3,
+      reads: 2,
+      control: 42,
+      revives: 1,
+      easyWins: 1,
+      ladder: 5,
+      masterWins: 1,
+      masterStreak: 0,
+      bestMasterStreak: 1,
+      elementWins: { brasa: 2 },
+    });
+    expect([...record.wonSpells].sort()).toEqual(['spark', 'step']);
+    expect(record.history.map((h) => [h.outcome, h.spell, h.seal])).toEqual([
+      ['win', 'spark', 'reader'],
+      ['win', 'spark', null],
+      ['loss', 'spark', null],
+    ]);
+    expect(parseRecord(JSON.stringify(record))).toEqual(record);
+  });
+
+  it('el elemento más tejido cuenta cada elemento del hechizo', () => {
+    expect(topElement({})).toBeNull();
+    expect(topElement({ spark: 1, splash: 3 })).toBe('marea');
   });
 });

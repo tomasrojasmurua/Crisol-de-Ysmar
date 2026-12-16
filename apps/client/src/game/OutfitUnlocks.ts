@@ -191,6 +191,11 @@ export class OutfitUnlocks {
     return OUTFITS.map((o) => o.id).filter((id) => this.owns(id));
   }
 
+  /** Las victorias contra la IA Maestro que anotó el Vestidor. */
+  get masterWins(): number {
+    return this.current.masterWins;
+  }
+
   /** Cuántos ganaste y no viste aún en el Vestidor. */
   get freshCount(): number {
     return this.current.fresh.length;
