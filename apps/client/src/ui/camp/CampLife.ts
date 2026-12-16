@@ -162,7 +162,8 @@ function glows(scene: CampScene): HTMLElement[] {
 /** Los cinco hilos del Crisol: cada uno vibra a su ritmo. */
 function threads(scene: CampScene): HTMLElement[] {
   return scene.threads.map((x, index) => {
-    const node = placed('camp-thread', x - 0.9, 0, 1.8, scene.threadsBottom);
+    const top = scene.threadsTop ?? 0;
+    const node = placed('camp-thread', x - 0.6, top, 1.2, scene.threadsBottom - top);
     node.style.setProperty('--thread', THREAD_COLORS[index] ?? '#fff');
     node.style.animationDelay = `-${index * 0.7}s`;
     node.style.animationDuration = `${2.6 + index * 0.35}s`;

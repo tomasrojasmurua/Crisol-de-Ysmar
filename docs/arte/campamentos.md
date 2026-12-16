@@ -4,6 +4,10 @@ Un fondo ilustrado por Linaje para el menú: el campamento de tu Linaje a las pu
 (ver [lore.md](../lore.md)). Se generan con ChatGPT y el juego los usa apenas existe el archivo;
 mientras no exista, el menú muestra el Crisol 3D de siempre.
 
+> Desde diciembre de 2026 los cinco campamentos van con el estilo único del juego (el del kit 3D
+> de la partida). El prompt vigente está en [estilo-unico.md](estilo-unico.md); la guía y los
+> prompts de abajo son los de la primera versión y quedan como historia.
+
 ## Cómo generarlos
 
 1. En ChatGPT, pide la imagen **en formato horizontal (apaisado)**. Copia primero la guía de
@@ -71,10 +75,9 @@ La pintura no queda quieta: `ui/camp/CampLife.ts` le da vida sin imágenes nueva
   la pintura (16:9). Si se cambia una pintura, hay que volver a medir esos puntos.
 - **Telas**: banderas y velas cortadas en franjas de la misma pintura; cada franja se mece con un
   poco de retraso, así la onda corre desde el amarre hasta la punta.
-  Esto solo sirve para banderas rectas, que llenan su rectángulo. Las telas rasgadas o en
-  diagonal (el velo de Umbra, las cintas de Tormenta) van **recortadas aparte** con fondo
-  transparente (`umbra-velo.webp`, `tormenta-cinta-*.webp`) sobre una pintura limpia sin ellas;
-  se piden a ChatGPT con los prompts de `identidad/telas/prompts-telas.md`.
+  Esto solo sirve para banderas rectas, que llenan su rectángulo. Una tela rasgada o en diagonal
+  tendría que ir **recortada aparte** con fondo transparente (`CampCloth.image`) sobre una
+  pintura limpia sin ella; las pinturas actuales no tienen ninguna, solo banderas rectas.
 - **Los cinco hilos del Crisol** vibran, pasa niebla, y en Tormenta caen relámpagos.
 - **Partículas** en un lienzo 2D chico (media resolución, 30 cuadros por segundo): brasas en
   Brasa, lluvia en Tormenta, nieve en Marea, luciérnagas en Raíz y motas en Umbra.
