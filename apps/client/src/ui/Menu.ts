@@ -171,7 +171,7 @@ export class Menu {
         </div>
       </aside>
       <header class="menu-title">
-        <h1><img class="menu-logo" src="/logo.webp" alt="Crisol de Ysmar" width="658" height="333" decoding="async" /></h1>
+        <h1><img class="menu-logo" src="/logo.webp" alt="Crisol de Ysmar" width="658" height="431" decoding="async" /></h1>
       </header>
       <div class="menu-tools"></div>
       <nav class="menu-nav" aria-label="Menú">
