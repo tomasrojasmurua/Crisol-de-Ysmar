@@ -123,7 +123,7 @@ describe('las jugadas que piden leer al rival', () => {
     expect(calls[0]?.text).toBe('Robado · Esencia de Brasa');
   });
 
-  it('no avisa dos jugadas seguidas, pero las cuenta', () => {
+  it('cuenta cada jugada', () => {
     const state = duel();
     const reader = new PlayReader();
     for (let i = 0; i < 2; i++) {
@@ -131,7 +131,7 @@ describe('las jugadas que piden leer al rival', () => {
       step(reader, state);
       delete me(state).statuses.primed;
       const calls = step(reader, state, [{ type: 'attacked', targetId: 1, sourceId: 2 }]);
-      expect(calls.length).toBe(i === 0 ? 1 : 0);
+      expect(calls.length).toBe(1);
     }
     expect(reader.counts.get('parried')).toBe(2);
     state.tick += 2 * TICK_RATE;
