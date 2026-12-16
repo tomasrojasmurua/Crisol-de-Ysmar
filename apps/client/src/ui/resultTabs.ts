@@ -9,10 +9,11 @@ import type { ResultPlayer, ResultTimeline } from './ResultScreen';
  * llevó las bestias, con qué jugó cada uno). Cada una es un dibujo armado con el DOM; los colores
  * son los de cada mago, y el texto va siempre en tinta, al lado de la marca de color.
  */
-export type MatchTab = 'summary' | 'damage' | 'life' | 'beasts' | 'spells';
+export type MatchTab = 'summary' | 'wits' | 'damage' | 'life' | 'beasts' | 'spells';
 
 export const MATCH_TABS: readonly { readonly id: MatchTab; readonly label: string }[] = [
   { id: 'summary', label: 'Resumen' },
+  { id: 'wits', label: 'Ingenio' },
   { id: 'damage', label: 'Daño' },
   { id: 'life', label: 'Vida' },
   { id: 'beasts', label: 'Bestias' },
@@ -229,6 +230,51 @@ export function lifeTab(players: readonly ResultPlayer[]): HTMLElement {
   }
   box.append(
     head('Vida', 'Recuperado: curas y robo de vida · Atajados: golpes que paró un escudo'),
+    table,
+  );
+  return box;
+}
+
+/**
+ * Ingenio: lo que pide leer la pelea, no apretar más botones. Tejidos rivales cortados con un
+ * control, segundos atando rivales, reacciones provocadas y hechizos distintos. La mejor cifra
+ * de cada columna brilla en oro, como en el Resumen.
+ */
+export function witsTab(players: readonly ResultPlayer[]): HTMLElement {
+  const box = el('div', 'result-tab result-tab-life result-tab-wits');
+  const columns: { label: string; value: (p: ResultPlayer) => number; unit?: string }[] = [
+    { label: 'Cortes', value: (p) => p.story?.interrupts ?? 0 },
+    { label: 'Control', value: (p) => p.story?.control ?? 0, unit: ' s' },
+    { label: 'Reacciones', value: (p) => p.reactions ?? 0 },
+    { label: 'Variedad', value: (p) => p.variety ?? 0 },
+  ];
+  const table = el('div', 'result-bars');
+  table.style.setProperty('--columns', String(columns.length));
+  table.append(el('span', ''));
+  for (const column of columns) table.append(el('span', 'result-bars-head', column.label));
+  const tops = columns.map((c) => Math.max(1, ...players.map(c.value)));
+  for (const player of players) {
+    table.append(who(player));
+    columns.forEach((column, i) => {
+      const value = column.value(player);
+      const top = tops[i] ?? 1;
+      const best = value > 0 && value === top && players.length > 1;
+      const cell = el('span', `result-bars-cell${best ? ' best' : ''}`);
+      const bar = el('span', 'result-bars-bar');
+      bar.style.setProperty('--team', player.color);
+      bar.style.width = `${(value / top) * 100}%`;
+      cell.append(
+        bar,
+        el('span', 'result-bars-value', `${formatNumber(value)}${column.unit ?? ''}`),
+      );
+      table.append(cell);
+    });
+  }
+  box.append(
+    head(
+      'Ingenio',
+      'Cortes: tejidos rivales que cortaste · Control: segundos atando rivales · Variedad: hechizos distintos',
+    ),
     table,
   );
   return box;

@@ -318,7 +318,13 @@ y a pantalla completa:
    vida, y golpes que atajó un escudo), **Bestias** (una línea de tiempo por mago con el signo de
    cada bestia que remató; el Guardián más grande; con anillo, las robadas: otro bando la golpeó
    en los últimos 5 s) y **Hechizos** (los 4 más usados de cada uno, con cuántas veces, y sus
-   reacciones). Lo cuenta `game/MatchStory.ts` mirando a todos los magos, sin tocar la partida
+   reacciones). **Ingenio** (va segunda): tejidos rivales que cortó con un control ("Cortes"),
+   segundos atando rivales, reacciones y hechizos distintos ("Variedad"). Bajo el nombre de cada
+   mago, sus **sellos de partida** en bronce, que ven todos: Lector (más cortes), Alquimista (más
+   reacciones), Tejedor (más variedad), Ancla (más control) y Cazador (más bestias); cada uno a
+   quien tuvo la cifra más alta, si llegó al mínimo (`packages/content/src/seals.ts`). Al pie de
+   tu cuadro, tu **récord personal** si superaste tu mejor marca de daño, derribos, variedad o
+   reacciones. Lo cuenta `game/MatchStory.ts` mirando a todos los magos, sin tocar la partida
    ni la red. "Seguir" lleva al último paso. En Entrenamiento no hay este paso.
 3. **Lo que sigue:** el consejo de tu maestro al frente, en grande ("Tu maestro te aconseja", con su retrato y su nombre debajo, el
    consejo, qué hacer con la receta en signos y "Ver en el Grimorio"); sin consejo, la lección.

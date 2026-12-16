@@ -1,4 +1,4 @@
-import { masterOf, masterPortrait } from '@crisol/content';
+import { masterOf, masterPortrait, type SealData } from '@crisol/content';
 import type { Weave } from '@crisol/core';
 import type { WizardStory } from '../game/MatchStory';
 import type { LessonPage, MatchLesson } from '../game/matchLesson';
@@ -17,6 +17,7 @@ import {
   MATCH_TABS,
   type MatchTab,
   spellsTab,
+  witsTab,
 } from './resultTabs';
 import { setTitle } from './titleArt';
 
@@ -62,6 +63,12 @@ export interface ResultPlayer {
   }[];
   /** Cómo fue su partida en el tiempo (ver `MatchStory`). */
   readonly story?: WizardStory | undefined;
+  /** Hechizos distintos que lanzó. */
+  readonly variety?: number;
+  /** Sus sellos de la partida (ver `game/matchSeals.ts`): los ven todos. */
+  readonly seals?: readonly SealData[];
+  /** Solo en tu cuadro: lo que superó tus mejores marcas ("Daño", "Variedad"). */
+  readonly records?: readonly string[];
 }
 
 /** El eje del tiempo de la partida: cuánto duró y dónde empezó cada ronda (en segundos). */
@@ -586,9 +593,11 @@ export class ResultScreen {
         ? damageTab(players, timeline)
         : id === 'life'
           ? lifeTab(players)
-          : id === 'beasts'
-            ? beastsTab(players, timeline)
-            : spellsTab(players);
+          : id === 'wits'
+            ? witsTab(players)
+            : id === 'beasts'
+              ? beastsTab(players, timeline)
+              : spellsTab(players);
     this.detailTab.replaceChildren(view);
   }
 
@@ -835,6 +844,13 @@ function playerCard(
   head.append(el('span', 'hud-result-player-name', player.own ? 'Tú' : player.name));
   if (mvp) head.append(el('span', 'hud-result-player-mvp', 'Figura'));
   if (player.rounds) head.append(roundPips(player.rounds.wins, roundsToWin));
+  // Los sellos van bajo el nombre, en bronce: los ve todo el mundo.
+  const seals = el('p', 'hud-result-player-seals');
+  for (const seal of player.seals ?? []) {
+    const chip = el('span', 'hud-result-seal', seal.name);
+    chip.title = seal.hint;
+    seals.append(chip);
+  }
   const list = el('dl', 'hud-result-player-stats');
   // Cada cifra que es la mejor de la partida brilla en oro (empates incluidos).
   const rows: [string, string, boolean][] = [
@@ -859,7 +875,14 @@ function playerCard(
   } else {
     favorite.append(el('span', '', 'Sin hechizos'));
   }
-  card.append(head, list, favorite);
+  card.append(head);
+  if (seals.childElementCount > 0) card.append(seals);
+  card.append(list, favorite);
+  // Tu récord personal, si lo hubo: una línea en oro al pie de tu cuadro.
+  const records = player.records ?? [];
+  if (records.length > 0) {
+    card.append(el('p', 'hud-result-player-record', `Récord: ${listNames(records).toLowerCase()}`));
+  }
   return card;
 }
 

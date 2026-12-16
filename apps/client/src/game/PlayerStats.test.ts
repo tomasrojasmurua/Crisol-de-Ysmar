@@ -1,6 +1,13 @@
 import type { WizardMatchStats } from '@crisol/core';
 import { describe, expect, it } from 'vitest';
-import { addMatch, EMPTY_RECORD, type FinishedMatch, parseRecord, topSpells } from './PlayerStats';
+import {
+  addMatch,
+  EMPTY_RECORD,
+  type FinishedMatch,
+  newRecords,
+  parseRecord,
+  topSpells,
+} from './PlayerStats';
 
 function own(patch: Partial<WizardMatchStats> = {}): WizardMatchStats {
   return {
@@ -50,5 +57,18 @@ describe('historial del jugador', () => {
     expect(parseRecord(JSON.stringify(record))).toEqual(record);
     expect(parseRecord('no es json')).toEqual(EMPTY_RECORD);
     expect(parseRecord('{"played":-3,"wins":9,"spells":{"inventado":4}}')).toEqual(EMPTY_RECORD);
+  });
+
+  it('dice qué marcas de la partida superan tus mejores', () => {
+    const before = {
+      ...EMPTY_RECORD,
+      played: 3,
+      bestDamage: 100,
+      bestKnockouts: 3,
+      bestVariety: 1,
+    };
+    expect(newRecords(before, own())).toEqual(['Daño', 'Variedad']);
+    // En la primera partida no hay con qué comparar.
+    expect(newRecords(EMPTY_RECORD, own())).toEqual([]);
   });
 });
