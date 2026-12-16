@@ -284,7 +284,18 @@ def unglue(indices, joints, weights, arm_joints):
 
 
 def geodesic(positions, triangles, seeds):
-    """Distancia por la superficie (siguiendo las aristas) desde los vértices `seeds`."""
+    """Distancia por la superficie (siguiendo las aristas) desde los vértices `seeds`. Las costuras
+    de la textura parten la malla: los vértices en el mismo lugar cuentan como uno."""
+    _, welded = np.unique(np.round(positions / 0.001).astype(np.int64), axis=0, return_inverse=True)
+    welded = welded.reshape(-1)
+    merged = np.zeros(welded.max() + 1, bool)
+    np.logical_or.at(merged, welded, seeds)
+    points = np.zeros((welded.max() + 1, 3), positions.dtype)
+    points[welded] = positions
+    return surface_distance(points, welded[triangles], merged)[welded]
+
+
+def surface_distance(positions, triangles, seeds):
     edges = np.concatenate([triangles[:, [0, 1]], triangles[:, [1, 2]], triangles[:, [2, 0]]])
     edges = np.concatenate([edges, edges[:, ::-1]])
     length = np.linalg.norm(positions[edges[:, 0]] - positions[edges[:, 1]], axis=1)
@@ -371,6 +382,28 @@ def transfer_skin(positions, donor_positions, donor_joints, donor_weights, arm_j
     to_sleeve = geodesic(positions, triangles, outside)
     outside = outside | ((to_sleeve < geodesic(positions, triangles, central)) & (to_sleeve < 0.3))
     outside &= (positions[:, 1] > arm_low - 0.25) & (positions[:, 1] < arm_high)
+    # Una bolsa, un libro o una correa colgando junto a la cadera también queda "por fuera" del
+    # cuerpo, pero no es manga: no está unida al brazo. Es manga solo lo que por la superficie está
+    # más cerca del brazo (la piel que cae sobre los huesos del brazo del Errante) que del centro.
+    nearest = np.empty(len(positions), np.int64)
+    nearest_dist = np.empty(len(positions), np.float32)
+    for start in range(0, len(positions), 512):
+        dist = np.linalg.norm(positions[start : start + 512, None, :] - donor_positions[None, :, :], axis=2)
+        nearest[start : start + 512] = dist.argmin(axis=1)
+        nearest_dist[start : start + 512] = dist.min(axis=1)
+    # Solo antebrazo y mano (la mitad baja del brazo en la A-pose): la correa de una bolsa cruza
+    # el hombro y por ahí la bolsa quedaba "cerca" del brazo.
+    skin = on_arm[nearest] & (nearest_dist < 0.04) & (positions[:, 1] < (arm_low + arm_high) / 2)
+    to_arm = geodesic(positions, triangles, skin)
+    # Y se compara con la distancia al cuerpo (lo que cae sobre el torso o la cadera del
+    # Errante), no al centro de la túnica: una bolsa pegada al costado está más cerca del costado.
+    trunk = body[nearest] & (nearest_dist < 0.04)
+    apart = ~(to_arm < geodesic(positions, triangles, trunk))
+    loose = outside & apart
+    outside &= ~loose
+    # Lo mismo para lo que no quedó "por fuera" pero cuelga a la altura del antebrazo y la mano:
+    # si no está unido a ellos, copia solo del cuerpo (si no, la mano más cercana se lo llevaba).
+    loose |= apart & ~outside & (positions[:, 1] < (arm_low + arm_high) / 2)
     # Sobre los hombros (sombreros, crestas, cuernos) solo se copia de la cabeza y el cuello:
     # el ala ancha de un sombrero quedaba más cerca de los hombros que de la cabeza y se iba
     # con los brazos al alzarlos.
@@ -378,7 +411,8 @@ def transfer_skin(positions, donor_positions, donor_joints, donor_weights, arm_j
     head_pool = np.flatnonzero(body & (donor_positions[:, 1] > arm_high - 0.05))
     outside &= ~above
     groups = [
-        (~outside & ~above, np.arange(len(donor_positions))),
+        (~outside & ~above & ~loose, np.arange(len(donor_positions))),
+        (loose & ~above, np.flatnonzero(body)),
         (above, head_pool),
         (outside & (positions[:, 0] > 0), np.flatnonzero(on_arm & (donor_positions[:, 0] > 0))),
         (outside & (positions[:, 0] <= 0), np.flatnonzero(on_arm & (donor_positions[:, 0] <= 0))),
@@ -423,6 +457,7 @@ def transfer_skin(positions, donor_positions, donor_joints, donor_weights, arm_j
     joints[brim] = [head_joint, 0, 0, 0]
     weights[brim] = [1, 0, 0, 0]
     joints, weights = smooth_weights(positions, triangles, joints, weights, brim)
+    print(f"  {int(loose.sum())} sueltos junto a la cadera (bolsas, libros) quedan con el cuerpo")
     print(f"  {int(outside.sum())} vértices de manga atados a los brazos, {int(brim.sum())} de la cabeza para arriba, rígidos")
     return joints, weights
 
