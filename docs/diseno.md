@@ -238,10 +238,14 @@ es lo vigente.
   va lento, gotas si está empapado, llamas en los hombros, una calavera si está maldito, flechas
   hacia abajo si está débil y una mira roja si está expuesto. Los refuerzos también se ven, para
   saber qué robarle: burbuja si está protegido, flechas que suben si está fortalecido, rayas de
-  velocidad y cruces verdes si se regenera. Congelado ya se ve en su bloque de hielo. Cada señal
-  es un dibujo hecho con código (se puede cambiar por arte) y pocos sprites que comparten material.
+  velocidad y cruces verdes si se regenera. Congelado ya se ve en su bloque de hielo. Las señales
+  son glifos del mismo lenguaje que los de los elementos en los botones (trazo de 2,5 en un
+  cuadro de 32, puntas redondas, un color) y llevan el color de la magia que las causa, que es lo
+  único saturado del juego; sobre el mago brillan con un halo, como la magia en la arena. Pocos
+  sprites que comparten material.
 - **Tus estados bajo tu vida:** los mismos dibujos, hasta 5, del más grave al que ayuda, con un
-  arco que se vacía según lo que queda (carmesí si te perjudica, verde agua si te ayuda).
+  arco que se vacía según lo que queda (carmesí si te perjudica, verde agua si te ayuda), en
+  casillas de vidrio ahumado con borde de bronce, como el medallón de tu ficha.
 - **Anillo de bando en el suelo** bajo todo conjuro que queda en el campo (zonas, avisos redondos,
   tornados, campos e invocaciones): verde agua si es tuyo o de tu equipo, carmesí y latiendo si
   es de un rival (en todos contra todos, todo lo ajeno es rival). El Señuelo, el Gemelo y el
