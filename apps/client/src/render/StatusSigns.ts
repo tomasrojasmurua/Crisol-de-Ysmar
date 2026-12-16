@@ -4,8 +4,8 @@ import { shared } from './dispose';
 import { uploadEarly } from './earlyUpload';
 import { drawSign, type SignDef, type SignId, STATUS_SIGNS } from './statusIcons';
 
-/** Lado de cada dibujo, en píxeles: chico, se ve a pocos metros. */
-const TEXTURE_SIZE = 64;
+/** Lado de cada dibujo, en píxeles: el trazo fino necesita algo más que los dibujos rellenos. */
+const TEXTURE_SIZE = 96;
 
 /**
  * Un material por señal, compartido por todos los magos: armarlos al aparecer cada mago era
@@ -21,7 +21,7 @@ function materialFor(sign: SignDef): THREE.SpriteMaterial {
   canvas.width = TEXTURE_SIZE;
   canvas.height = TEXTURE_SIZE;
   const ctx = canvas.getContext('2d');
-  if (ctx) drawSign(ctx, sign.id, TEXTURE_SIZE);
+  if (ctx) drawSign(ctx, sign.id, TEXTURE_SIZE, 'world');
   const texture = shared(new THREE.CanvasTexture(canvas));
   texture.colorSpace = THREE.SRGBColorSpace;
   uploadEarly(texture);

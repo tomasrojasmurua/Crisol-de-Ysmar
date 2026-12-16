@@ -4,7 +4,9 @@ import type { StatusId } from '@crisol/core';
  * Las señales de estado: un dibujo que se entiende sin leer (estrellas si está aturdido, "Z" si
  * duerme, gotas si está empapado). El mismo dibujo va sobre el mago, en el mundo
  * (`render/StatusSigns.ts`), y en la fila de tus estados bajo tu vida (`ui/Hud.ts`). Se dibujan
- * con código; si después llega arte de ChatGPT, basta cambiar `drawSign`.
+ * con el mismo lenguaje que los glifos de los elementos de los botones (`ui/icons.ts`): trazo de
+ * 2,5 en un cuadro de 32, puntas redondas, un solo color. El color es el de la magia que lo causa
+ * (la única cosa saturada del juego, ver `docs/estilo` en los archivos del proyecto).
  */
 export type SignId =
   | 'stunned'
@@ -263,297 +265,130 @@ export function activeSigns(statuses: Readonly<Partial<Record<StatusId, unknown>
   return STATUS_SIGNS.filter((sign) => sign.statuses.some((s) => statuses[s] !== undefined));
 }
 
-/** El color principal de cada señal. */
+/**
+ * El color de cada señal: el de la magia que la causa, aclarado para que el trazo fino se lea de
+ * lejos. El aturdido va en oro viejo (el de los remates), como las estrellas de un golpe.
+ */
 export const SIGN_COLORS: Readonly<Record<SignId, string>> = {
-  stunned: '#ffd84a',
+  stunned: '#f3dfb0',
   frozen: '#bfe6ff',
-  asleep: '#cbd6ff',
-  rooted: '#8fd25a',
-  silenced: '#c9b2ff',
-  blind: '#3a3148',
-  slow: '#7fb8ff',
-  soaked: '#5fb4ff',
-  burning: '#ff8a3a',
-  cursed: '#b48cff',
-  weak: '#c9a0a0',
-  exposed: '#ff4a5a',
-  warded: '#9fe8ff',
-  empowered: '#ffb347',
-  haste: '#e9f6ff',
-  regen: '#7dffb0',
+  asleep: '#c9a6ff',
+  rooted: '#7fe08a',
+  silenced: '#c9a6ff',
+  blind: '#c9a6ff',
+  slow: '#8fc4ff',
+  soaked: '#8fc4ff',
+  burning: '#ff8a4a',
+  cursed: '#c9a6ff',
+  weak: '#c9a6ff',
+  exposed: '#ff8a4a',
+  warded: '#8fd3ff',
+  empowered: '#ff9a5a',
+  haste: '#8fd3ff',
+  regen: '#7fe08a',
 };
 
-const OUTLINE = 'rgba(8, 6, 12, 0.85)';
-
-/** Un camino cerrado con borde oscuro, para que se lea sobre cualquier fondo. */
-function fillWithOutline(ctx: CanvasRenderingContext2D, color: string, line: number): void {
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = line;
-  ctx.strokeStyle = OUTLINE;
-  ctx.stroke();
-  ctx.fillStyle = color;
-  ctx.fill();
-}
-
-function star(ctx: CanvasRenderingContext2D, c: number, outer: number, inner: number): void {
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 === 0 ? outer : inner;
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    ctx.lineTo(c + Math.cos(a) * r, c + Math.sin(a) * r);
+/** Una espiral de trazo, como un caracol. */
+function spiral(): string {
+  const points: string[] = [];
+  for (let i = 0; i <= 40; i++) {
+    const t = i / 40;
+    const a = t * Math.PI * 4;
+    const r = 1.5 + 10.5 * t;
+    points.push(`${(16 + Math.cos(a) * r).toFixed(1)} ${(16 + Math.sin(a) * r).toFixed(1)}`);
   }
-  ctx.closePath();
+  return `M${points.join('L')}`;
 }
 
-function chevron(ctx: CanvasRenderingContext2D, s: number, y: number, up: boolean): void {
-  const d = up ? -1 : 1;
-  ctx.beginPath();
-  ctx.moveTo(s * 0.18, y - d * s * 0.12);
-  ctx.lineTo(s * 0.5, y + d * s * 0.2);
-  ctx.lineTo(s * 0.82, y - d * s * 0.12);
-  ctx.lineTo(s * 0.82, y - d * s * 0.32);
-  ctx.lineTo(s * 0.5, y);
-  ctx.lineTo(s * 0.18, y - d * s * 0.32);
-  ctx.closePath();
-}
+/**
+ * Los glifos, en el cuadro de 32 de los glifos de los elementos. Cada uno se traza con 2,5 de
+ * ancho y puntas redondas.
+ */
+export const SIGN_GLYPHS: Readonly<Record<SignId, string>> = {
+  stunned:
+    'M16 4L18.6 13.4L28 16L18.6 18.6L16 28L13.4 18.6L4 16L13.4 13.4Z M25 4.5L25.8 6.2L27.5 7L25.8 7.8L25 9.5L24.2 7.8L22.5 7L24.2 6.2Z',
+  frozen:
+    'M16 4V28 M5.6 10L26.4 22 M5.6 22L26.4 10 M12.5 6L16 9L19.5 6 M12.5 26L16 23L19.5 26 M5 14.5L9 12.5L8 8.5 M27 17.5L23 19.5L24 23.5',
+  asleep: 'M7 11H19L7 25H19 M21 4H28L21 12H28',
+  rooted:
+    'M16 4V18 M16 18C15.5 22.5 11.5 24.5 8 28 M16 18V28 M16 18C16.5 22.5 20.5 24.5 24 28 M16 11C12 11 9.5 8.5 9 5 M16 14C20 14 22.5 11.5 23 8',
+  silenced: 'M16 4.5A11.5 11.5 0 1 1 15.99 4.5Z M7.9 24.1L24.1 7.9 M11.5 17.5H15',
+  blind:
+    'M4 16C8 10.5 12 8.5 16 8.5C20 8.5 24 10.5 28 16C24 21.5 20 23.5 16 23.5C12 23.5 8 21.5 4 16Z M6 27L26 5',
+  slow: spiral(),
+  soaked: 'M16 4C20 11 24 15 24 20A8 8 0 0 1 8 20C8 15 12 11 16 4Z M12 20A4 4 0 0 0 16 24',
+  burning:
+    'M18 3.5C20 8 17 11 18 15C20 18 22 16 23 13C28 19 27 25 22 28C19 29 13 29 10 27C4 23 5 17 9 13C9 17 12 19 14 20C12 14 17 11 18 3.5Z M15 24.5C13.2 22.8 14.6 20.8 17 19.5C17 22 19.8 23 18.5 24.5',
+  cursed:
+    'M16 4.5C10 4.5 6.5 8.5 6.5 13.5C6.5 17.5 8.5 19.5 11 20.5V26.5H21V20.5C23.5 19.5 25.5 17.5 25.5 13.5C25.5 8.5 22 4.5 16 4.5Z M11.5 13.5H13 M19 13.5H20.5 M14.5 26.5V23 M17.5 26.5V23',
+  weak: 'M16 4V12 M16 16V27 M9 20L16 27L23 20 M12 13L20 15',
+  exposed: 'M16 7A9 9 0 1 1 15.99 7Z M16 3V11 M16 21V29 M3 16H11 M21 16H29',
+  warded: 'M16 4L26 8V15C26 21 21.5 25.5 16 28C10.5 25.5 6 21 6 15V8Z M16 9V22',
+  empowered: 'M8 16L16 8L24 16 M8 25L16 17L24 25',
+  haste: 'M4 10H16 M8 16H20 M4 22H16 M20 7L28 16L20 25',
+  regen: 'M16 6V26 M6 16H26 M21 6C21 9 23 11 26 11',
+};
 
-function drop(ctx: CanvasRenderingContext2D, s: number): void {
-  ctx.beginPath();
-  ctx.moveTo(s * 0.5, s * 0.1);
-  ctx.bezierCurveTo(s * 0.62, s * 0.36, s * 0.8, s * 0.5, s * 0.8, s * 0.64);
-  ctx.arc(s * 0.5, s * 0.64, s * 0.3, 0, Math.PI);
-  ctx.bezierCurveTo(s * 0.2, s * 0.5, s * 0.38, s * 0.36, s * 0.5, s * 0.1);
-  ctx.closePath();
-}
-
-function flame(ctx: CanvasRenderingContext2D, s: number, scale: number): void {
-  const w = s * 0.32 * scale;
-  const top = s * (0.5 - 0.42 * scale);
-  const base = s * 0.9;
-  ctx.beginPath();
-  ctx.moveTo(s * 0.5, top);
-  ctx.bezierCurveTo(s * 0.5 + w, base - s * 0.35, s * 0.5 + w * 1.1, base, s * 0.5, base);
-  ctx.bezierCurveTo(s * 0.5 - w * 1.1, base, s * 0.5 - w, base - s * 0.35, s * 0.5, top);
-  ctx.closePath();
-}
-
-/** Dibuja la señal en un cuadrado de `s` píxeles (fondo transparente). */
-export function drawSign(ctx: CanvasRenderingContext2D, id: SignId, s: number): void {
-  const c = s / 2;
-  const line = Math.max(2, s * 0.07);
-  const color = SIGN_COLORS[id];
+/**
+ * Dibuja la señal en un cuadrado de `s` píxeles (fondo transparente).
+ * - `world`: sobre el mago, con un halo de su color, como brilla la magia en la arena. El trazo
+ *   es más grueso, porque se ve chico y de lejos. El escudo, además, es una burbuja.
+ * - `hud`: en tu fila, trazo limpio sobre el vidrio ahumado de la casilla (el CSS pone el borde
+ *   de bronce).
+ */
+export function drawSign(
+  ctx: CanvasRenderingContext2D,
+  id: SignId,
+  s: number,
+  mode: 'world' | 'hud' = 'hud',
+): void {
   ctx.clearRect(0, 0, s, s);
-  switch (id) {
-    case 'stunned':
-      star(ctx, c, s * 0.44, s * 0.19);
-      fillWithOutline(ctx, color, line);
-      break;
-    case 'frozen':
-      // Un copo: tres barras cruzadas.
-      ctx.lineCap = 'round';
-      for (const pass of [OUTLINE, color]) {
-        ctx.strokeStyle = pass;
-        ctx.lineWidth = pass === OUTLINE ? line * 2.6 : line * 1.3;
-        for (let i = 0; i < 3; i++) {
-          const a = (i * Math.PI) / 3;
-          ctx.beginPath();
-          ctx.moveTo(c - Math.cos(a) * s * 0.38, c - Math.sin(a) * s * 0.38);
-          ctx.lineTo(c + Math.cos(a) * s * 0.38, c + Math.sin(a) * s * 0.38);
-          ctx.stroke();
-        }
-      }
-      break;
-    case 'asleep':
-      ctx.beginPath();
-      ctx.moveTo(s * 0.2, s * 0.18);
-      ctx.lineTo(s * 0.8, s * 0.18);
-      ctx.lineTo(s * 0.8, s * 0.32);
-      ctx.lineTo(s * 0.42, s * 0.68);
-      ctx.lineTo(s * 0.8, s * 0.68);
-      ctx.lineTo(s * 0.8, s * 0.82);
-      ctx.lineTo(s * 0.2, s * 0.82);
-      ctx.lineTo(s * 0.2, s * 0.68);
-      ctx.lineTo(s * 0.58, s * 0.32);
-      ctx.lineTo(s * 0.2, s * 0.32);
-      ctx.closePath();
-      fillWithOutline(ctx, color, line);
-      break;
-    case 'rooted':
-      // Una raíz que sale del suelo, curva, con una espina.
-      ctx.beginPath();
-      ctx.moveTo(s * 0.3, s * 0.95);
-      ctx.bezierCurveTo(s * 0.3, s * 0.55, s * 0.62, s * 0.5, s * 0.55, s * 0.08);
-      ctx.bezierCurveTo(s * 0.82, s * 0.45, s * 0.6, s * 0.62, s * 0.66, s * 0.95);
-      ctx.closePath();
-      fillWithOutline(ctx, '#6b4a2a', line);
-      ctx.beginPath();
-      ctx.moveTo(s * 0.5, s * 0.6);
-      ctx.quadraticCurveTo(s * 0.3, s * 0.45, s * 0.18, s * 0.5);
-      ctx.quadraticCurveTo(s * 0.32, s * 0.58, s * 0.5, s * 0.7);
-      ctx.closePath();
-      fillWithOutline(ctx, color, line * 0.7);
-      break;
-    case 'silenced':
-      // Un sello redondo con una barra que lo cruza.
-      ctx.beginPath();
-      ctx.arc(c, c, s * 0.38, 0, Math.PI * 2);
-      fillWithOutline(ctx, '#2a1f3a', line);
-      ctx.lineWidth = line * 1.3;
-      ctx.strokeStyle = color;
-      ctx.stroke();
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(c - s * 0.26, c + s * 0.26);
-      ctx.lineTo(c + s * 0.26, c - s * 0.26);
-      ctx.stroke();
-      // La boca callada: una raya corta.
-      ctx.beginPath();
-      ctx.moveTo(c - s * 0.12, c + s * 0.02);
-      ctx.lineTo(c + s * 0.12, c + s * 0.02);
-      ctx.lineWidth = line;
-      ctx.stroke();
-      break;
-    case 'blind': {
-      // Una nube oscura de tres bolas, con un ojo cerrado claro.
-      ctx.beginPath();
-      ctx.arc(s * 0.32, s * 0.56, s * 0.2, 0, Math.PI * 2);
-      ctx.arc(s * 0.52, s * 0.42, s * 0.24, 0, Math.PI * 2);
-      ctx.arc(s * 0.7, s * 0.58, s * 0.19, 0, Math.PI * 2);
-      ctx.lineWidth = line * 1.6;
-      ctx.strokeStyle = 'rgba(200, 180, 255, 0.5)';
-      ctx.stroke();
-      ctx.fillStyle = color;
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(s * 0.52, s * 0.5, s * 0.13, 0.15 * Math.PI, 0.85 * Math.PI);
-      ctx.lineWidth = line * 0.8;
-      ctx.strokeStyle = '#e6dcff';
-      ctx.stroke();
-      break;
-    }
-    case 'slow':
-      // Un espiral, como un caracol.
-      ctx.beginPath();
-      for (let i = 0; i <= 60; i++) {
-        const t = i / 60;
-        const a = t * Math.PI * 4.2;
-        const r = s * (0.05 + 0.33 * t);
-        ctx.lineTo(c + Math.cos(a) * r, c + Math.sin(a) * r);
-      }
-      ctx.lineCap = 'round';
-      ctx.lineWidth = line * 2.4;
-      ctx.strokeStyle = OUTLINE;
-      ctx.stroke();
-      ctx.lineWidth = line * 1.1;
-      ctx.strokeStyle = color;
-      ctx.stroke();
-      break;
-    case 'soaked':
-      drop(ctx, s);
-      fillWithOutline(ctx, color, line);
-      break;
-    case 'burning':
-      flame(ctx, s, 1);
-      fillWithOutline(ctx, color, line);
-      flame(ctx, s, 0.55);
-      ctx.fillStyle = '#ffe08a';
-      ctx.fill();
-      break;
-    case 'cursed':
-      // Una calavera chica.
-      ctx.beginPath();
-      ctx.arc(c, s * 0.42, s * 0.3, Math.PI * 0.85, Math.PI * 0.15);
-      ctx.lineTo(s * 0.66, s * 0.82);
-      ctx.lineTo(s * 0.34, s * 0.82);
-      ctx.closePath();
-      fillWithOutline(ctx, color, line);
-      ctx.fillStyle = '#1a1024';
-      ctx.beginPath();
-      ctx.arc(s * 0.38, s * 0.46, s * 0.08, 0, Math.PI * 2);
-      ctx.arc(s * 0.62, s * 0.46, s * 0.08, 0, Math.PI * 2);
-      ctx.fill();
-      break;
-    case 'weak':
-      chevron(ctx, s, s * 0.55, false);
-      fillWithOutline(ctx, color, line);
-      break;
-    case 'exposed':
-      // Una mira: anillo con cuatro marcas.
-      ctx.lineCap = 'round';
-      for (const pass of [OUTLINE, color]) {
-        ctx.strokeStyle = pass;
-        ctx.lineWidth = pass === OUTLINE ? line * 2.2 : line;
-        ctx.beginPath();
-        ctx.arc(c, c, s * 0.3, 0, Math.PI * 2);
-        ctx.stroke();
-        for (let i = 0; i < 4; i++) {
-          const a = (i * Math.PI) / 2;
-          ctx.beginPath();
-          ctx.moveTo(c + Math.cos(a) * s * 0.18, c + Math.sin(a) * s * 0.18);
-          ctx.lineTo(c + Math.cos(a) * s * 0.44, c + Math.sin(a) * s * 0.44);
-          ctx.stroke();
-        }
-      }
-      break;
-    case 'warded': {
-      // Una burbuja: borde claro y un brillo arriba.
-      const gradient = ctx.createRadialGradient(c, c, s * 0.3, c, c, s * 0.48);
-      gradient.addColorStop(0, 'rgba(159, 232, 255, 0)');
-      gradient.addColorStop(0.8, 'rgba(159, 232, 255, 0.35)');
-      gradient.addColorStop(1, 'rgba(159, 232, 255, 0)');
-      ctx.fillStyle = gradient;
-      ctx.fillRect(0, 0, s, s);
-      ctx.beginPath();
-      ctx.arc(c, c, s * 0.42, Math.PI * 1.15, Math.PI * 1.45);
-      ctx.lineWidth = line;
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
-      ctx.stroke();
-      break;
-    }
-    case 'empowered':
-      chevron(ctx, s, s * 0.48, true);
-      fillWithOutline(ctx, color, line);
-      break;
-    case 'haste':
-      // Tres rayas de velocidad.
-      ctx.lineCap = 'round';
-      for (const pass of [OUTLINE, color]) {
-        ctx.strokeStyle = pass;
-        ctx.lineWidth = pass === OUTLINE ? line * 2.4 : line * 1.1;
-        for (const [y, from] of [
-          [0.3, 0.3],
-          [0.5, 0.15],
-          [0.7, 0.35],
-        ] as const) {
-          ctx.beginPath();
-          ctx.moveTo(s * from, s * y);
-          ctx.lineTo(s * 0.85, s * y);
-          ctx.stroke();
-        }
-      }
-      break;
-    case 'regen':
-      // Una cruz de un solo trazo, para que el borde no la corte por dentro.
-      ctx.beginPath();
-      for (const [x, y] of [
-        [0.38, 0.14],
-        [0.62, 0.14],
-        [0.62, 0.38],
-        [0.86, 0.38],
-        [0.86, 0.62],
-        [0.62, 0.62],
-        [0.62, 0.86],
-        [0.38, 0.86],
-        [0.38, 0.62],
-        [0.14, 0.62],
-        [0.14, 0.38],
-        [0.38, 0.38],
-      ] as const) {
-        ctx.lineTo(s * x, s * y);
-      }
-      ctx.closePath();
-      fillWithOutline(ctx, color, line);
-      break;
+  const color = SIGN_COLORS[id];
+  const world = mode === 'world';
+  if (world && id === 'warded') {
+    // Una burbuja que envuelve al mago: borde de luz y un brillo arriba.
+    const c = s / 2;
+    const gradient = ctx.createRadialGradient(c, c, s * 0.3, c, c, s * 0.48);
+    gradient.addColorStop(0, 'rgba(143, 211, 255, 0)');
+    gradient.addColorStop(0.8, 'rgba(143, 211, 255, 0.35)');
+    gradient.addColorStop(1, 'rgba(143, 211, 255, 0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, s, s);
+    ctx.beginPath();
+    ctx.arc(c, c, s * 0.42, Math.PI * 1.15, Math.PI * 1.45);
+    ctx.lineWidth = s * 0.03;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.stroke();
+    return;
   }
+  // El glifo se dibuja en 32 y se escala, dejando margen para el halo.
+  const pad = world ? s * 0.12 : s * 0.04;
+  const scale = (s - pad * 2) / 32;
+  const path = new Path2D(SIGN_GLYPHS[id]);
+  ctx.save();
+  ctx.translate(pad, pad);
+  ctx.scale(scale, scale);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (world) {
+    // Primero una sombra suave (que se lea sobre la piedra clara), después el halo y el trazo.
+    ctx.strokeStyle = 'rgba(10, 9, 14, 0.55)';
+    ctx.lineWidth = 6;
+    ctx.stroke(path);
+    ctx.shadowColor = color;
+    ctx.shadowBlur = s * 0.12;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3.4;
+    ctx.stroke(path);
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke(path);
+  } else {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.5;
+    ctx.stroke(path);
+  }
+  ctx.restore();
 }
