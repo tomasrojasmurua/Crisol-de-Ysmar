@@ -108,6 +108,22 @@ export class ComboCallouts {
     this.callouts.push({ root, targetId: null, at, height: 1.6, age: 0, lift: 0 });
   }
 
+  /**
+   * Una jugada que pide leer al rival ("¡Desarmado!", "¡Interrumpido!", "¡Libre!"…): grande y
+   * en oro viejo, como las seguidillas, porque es una decisión tuya. Va sobre el blanco o, si
+   * fue en el aire, donde pasó.
+   */
+  showPlay(text: string, targetId: number | null, at?: Vec2): void {
+    const root = el('div', 'combo-callout big play', text);
+    root.style.setProperty('--combo', '#f3dfb0');
+    this.layer.append(root);
+    this.callouts.push(
+      targetId === null && at
+        ? { root, targetId: null, at, height: 1.9, age: 0, lift: 0, life: 1.6 }
+        : { root, targetId, height: 2.9, age: 0, lift: 0, life: 1.6 },
+    );
+  }
+
   /** Un número rojo, chico y efímero, sobre quien recibió tu daño. */
   showDamage(amount: number, targetId: number): void {
     // Impacto nuevo: cada golpe con su número, que pesa según el golpe (mediano, algo más

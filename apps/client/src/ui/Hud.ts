@@ -7,7 +7,7 @@ import {
   type SeriesState,
   type Wizard,
 } from '@crisol/core';
-import { activeSigns, drawSign, type SignId } from '../render/statusIcons';
+import { activeSigns, drawSign, SIGN_NAMES, type SignId } from '../render/statusIcons';
 import { barWidth, el, query, setStyle, setText } from './dom';
 import { type HighlightView, highlightCard } from './HighlightCard';
 import { CAST_ICON, elementIcon } from './icons';
@@ -58,26 +58,6 @@ export interface WizardBadge {
 /** Cuántos estados tuyos caben bajo tu vida, y en cuántos pasos se vacía su arco. */
 const MAX_STATUS_ICONS = 5;
 const STATUS_STEPS = 8;
-
-/** El nombre de cada señal, para lectores de pantalla (en partida no se escribe). */
-const SIGN_LABELS: Readonly<Record<SignId, string>> = {
-  stunned: 'Aturdido',
-  frozen: 'Congelado',
-  asleep: 'Dormido',
-  rooted: 'Enraizado',
-  silenced: 'Silenciado',
-  blind: 'Ciego',
-  slow: 'Lento',
-  soaked: 'Empapado',
-  burning: 'Quemándose',
-  cursed: 'Maldito',
-  weak: 'Débil',
-  exposed: 'Expuesto',
-  warded: 'Protegido',
-  empowered: 'Fortalecido',
-  haste: 'Rápido',
-  regen: 'Regenerando',
-};
 
 /** Cada dibujo se pasa a imagen una sola vez. */
 const SIGN_IMAGES = new Map<SignId, string>();
@@ -434,7 +414,7 @@ export class Hud {
         const chip = el('span', `hud-status${s.harmful ? ' bad' : ' good'}`);
         chip.style.setProperty('--icon', `url(${signImage(s.sign)})`);
         chip.style.setProperty('--left', String(s.left / STATUS_STEPS));
-        chip.setAttribute('aria-label', SIGN_LABELS[s.sign]);
+        chip.setAttribute('aria-label', SIGN_NAMES[s.sign]);
         return chip;
       }),
     );

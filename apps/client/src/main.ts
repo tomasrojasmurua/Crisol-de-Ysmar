@@ -60,6 +60,7 @@ import type { MatchView } from './game/MatchView';
 import { MentorMemory } from './game/MentorMemory';
 import { OutfitUnlocks, outfitName, type UnlockCounts } from './game/OutfitUnlocks';
 import { PlayerStats } from './game/PlayerStats';
+import { PlayReader } from './game/PlayReader';
 import { loadProfile, randomAppearance, saveProfile } from './game/Profile';
 import type { ReplayClip } from './game/ReplayRecorder';
 import { ReplayView } from './game/ReplayView';
@@ -280,6 +281,7 @@ const diagnostics = new Diagnostics(uiRoot, audio.engine, renderer);
 const blindVeil = new BlindVeil(uiRoot);
 const hurtEdge = new HurtEdge(uiRoot);
 const comboCallouts = new ComboCallouts(uiRoot, obstacles);
+const playReader = new PlayReader();
 const hitFeedback = new HitFeedback({
   damage: (amount, targetId) => comboCallouts.showDamage(amount, targetId),
   status: (word, targetId) => comboCallouts.showStatus(word, targetId),
@@ -1407,6 +1409,7 @@ function beginMatch(current: MatchView, other: OtherWizard): void {
   view.clearSpells();
   labels.reset(badges, current.playerId);
   hitFeedback.reset();
+  playReader.reset();
   flow.begin();
   // Una sala sin Presagio no muestra ninguno.
   if (current.omen.id === NO_OMEN.id) hud.setOmen(null);
@@ -1610,9 +1613,16 @@ function stepMatch(current: MatchView): void {
   if (damageNumbers || current instanceof TrainingMatch) {
     hitFeedback.onStep(events, current.state, current.playerId);
   }
+  // Las jugadas que piden leer al rival: desarmar, interrumpir, salir a tiempo, atajar, robar.
+  const plays = playReader.onStep(events, current.state, current.playerId);
+  for (const play of plays) comboCallouts.showPlay(play.text, play.targetId, play.at);
+  const disarmed = plays.some((p) => p.kind === 'disarmed');
   for (const event of events) {
     if (event.type === 'combo') comboCallouts.show(event.combo, event.targetId);
-    if (event.type === 'clash') comboCallouts.showClash(event.pos, event.survivorId !== null);
+    // Si el choque fue tuyo, ya lo dice "¡Desarmado!".
+    if (event.type === 'clash' && !disarmed) {
+      comboCallouts.showClash(event.pos, event.survivorId !== null);
+    }
   }
   if (current instanceof TrainingMatch && tutorial && !tutorial.done) {
     // Al empezar a jugar, la guía se recoge a una línea para dejar ver la partida.
