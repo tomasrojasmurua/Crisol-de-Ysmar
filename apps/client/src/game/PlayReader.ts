@@ -11,8 +11,9 @@ import {
 import { SIGN_NAMES, SIGN_OF_STATUS } from '../render/statusIcons';
 
 /**
- * Las jugadas que piden leer al rival, para avisarlas sobre el blanco: no se premia apretar más
- * botones, sino responder bien. Todo sale de los eventos y del estado que ya llegan a cada
+ * Las jugadas que piden leer al rival, para el resultado y los logros: no se premia apretar más
+ * botones, sino responder bien. No se avisan en partida (Tomás descartó los avisos: eran
+ * demasiados). Todo sale de los eventos y del estado que ya llegan a cada
  * celular (sin cambios en la red).
  */
 export type PlayKind = 'disarmed' | 'interrupted' | 'freed' | 'parried' | 'stolen';
@@ -33,8 +34,6 @@ export interface PlayCall {
   readonly at?: Vec2;
 }
 
-/** Entre dos avisos, al menos esto: que no se vuelva ruido. Las jugadas se cuentan igual. */
-const GAP_TICKS = 2 * TICK_RATE;
 /** Cuánto después de soltar un hechizo una jugada todavía es tuya. */
 const RELEASE_WINDOW = Math.round(0.5 * TICK_RATE);
 /** El Sifón vuela un rato antes de robar. */
@@ -108,15 +107,13 @@ function loot(before: Snapshot, me: Wizard): string {
 }
 
 /**
- * Lee cada paso y dice qué jugada inteligente hiciste: desarmar un proyectil, interrumpir un
+ * Lee cada paso y cuenta qué jugada inteligente hiciste: desarmar un proyectil, interrumpir un
  * tejido, salir de un control a tiempo, atajar con el Cortocircuito o robar con el Sifón.
- * También las cuenta, para el resultado y los logros.
  */
 export class PlayReader {
   private before: Snapshot | null = null;
   private lastRelease = Number.NEGATIVE_INFINITY;
   private lastSiphon = Number.NEGATIVE_INFINITY;
-  private lastCall = Number.NEGATIVE_INFINITY;
   private readonly tally = new Map<PlayKind, number>();
 
   /** Cuántas veces hiciste cada jugada en esta partida. */
@@ -128,7 +125,6 @@ export class PlayReader {
     this.before = null;
     this.lastRelease = Number.NEGATIVE_INFINITY;
     this.lastSiphon = Number.NEGATIVE_INFINITY;
-    this.lastCall = Number.NEGATIVE_INFINITY;
     this.tally.clear();
   }
 
@@ -205,10 +201,6 @@ export class PlayReader {
     }
 
     for (const call of found) this.tally.set(call.kind, (this.tally.get(call.kind) ?? 0) + 1);
-    // Se muestra la primera; las demás del mismo momento se cuentan sin aviso.
-    const first = found[0];
-    if (!first || tick - this.lastCall < GAP_TICKS) return [];
-    this.lastCall = tick;
-    return [first];
+    return found;
   }
 }

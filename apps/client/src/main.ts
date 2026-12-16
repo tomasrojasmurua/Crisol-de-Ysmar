@@ -1613,16 +1613,11 @@ function stepMatch(current: MatchView): void {
   if (damageNumbers || current instanceof TrainingMatch) {
     hitFeedback.onStep(events, current.state, current.playerId);
   }
-  // Las jugadas que piden leer al rival: desarmar, interrumpir, salir a tiempo, atajar, robar.
-  const plays = playReader.onStep(events, current.state, current.playerId);
-  for (const play of plays) comboCallouts.showPlay(play.text, play.targetId, play.at);
-  const disarmed = plays.some((p) => p.kind === 'disarmed');
+  // Las jugadas que piden leer al rival solo se cuentan (para el resultado): no se avisan.
+  playReader.onStep(events, current.state, current.playerId);
   for (const event of events) {
     if (event.type === 'combo') comboCallouts.show(event.combo, event.targetId);
-    // Si el choque fue tuyo, ya lo dice "¡Desarmado!".
-    if (event.type === 'clash' && !disarmed) {
-      comboCallouts.showClash(event.pos, event.survivorId !== null);
-    }
+    if (event.type === 'clash') comboCallouts.showClash(event.pos, event.survivorId !== null);
   }
   if (current instanceof TrainingMatch && tutorial && !tutorial.done) {
     // Al empezar a jugar, la guía se recoge a una línea para dejar ver la partida.
