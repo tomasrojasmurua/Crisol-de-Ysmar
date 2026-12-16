@@ -3553,6 +3553,273 @@ html.app-tall .title-entrance {
   }
 }
 
+/* Logros y estilo: la página de logros reemplaza al perfil en el mismo lugar. */
+.profile-main[hidden] {
+  display: none;
+}
+
+.profile-columns + .profile-columns {
+  margin-top: 10px;
+}
+
+.profile-style-phrase {
+  margin: 0 0 3px;
+  font-family: var(--display);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: var(--gold-bright);
+}
+
+.profile-style-bars {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-style-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.profile-style-icon {
+  --icon-size: 13px;
+  display: inline-flex;
+  flex: none;
+  color: var(--intent);
+}
+
+.profile-style-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.profile-style-name {
+  flex: none;
+  width: 74px;
+  font-style: italic;
+  color: var(--ink-quiet);
+}
+
+.profile-style-track,
+.profile-achievement-track {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  min-width: 30px;
+  border-radius: 2px;
+  background: rgba(216, 191, 138, 0.14);
+  overflow: hidden;
+}
+
+.profile-style-fill,
+.profile-achievement-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2px;
+  background: var(--intent);
+}
+
+.profile-style-share {
+  flex: none;
+  width: 32px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.profile-history {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-match {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.profile-match-mark {
+  flex: none;
+  width: 16px;
+  font-family: var(--display);
+  font-weight: 700;
+  text-align: center;
+  color: var(--ink-quiet);
+}
+
+.profile-match.win .profile-match-mark {
+  color: var(--gold-bright);
+}
+
+.profile-match.loss .profile-match-mark {
+  color: #e0405a;
+}
+
+.profile-match-mode {
+  flex: none;
+  width: 76px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-style: italic;
+  color: var(--ink-quiet);
+}
+
+.profile-match .weave-orbs {
+  flex: none;
+  min-width: 40px;
+}
+
+.profile-match-spell {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-match .hud-result-seal {
+  flex: none;
+  line-height: 1.5;
+}
+
+/* La insignia de un nivel: escudo de seis lados con su gema, del metal del nivel. */
+.tier-medal {
+  display: inline-flex;
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
+.tier-medal svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.tier-rim {
+  fill: rgba(12, 10, 16, 0.55);
+  stroke: var(--tier, rgba(216, 191, 138, 0.35));
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.tier-gem {
+  fill: var(--tier);
+  stroke: none;
+}
+
+.tier-medal:not(.locked) svg {
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--tier) 55%, transparent));
+}
+
+.tier-medal.locked .tier-rim {
+  stroke-dasharray: 3 3;
+}
+
+.profile-achievements-note {
+  margin-bottom: 2px;
+}
+
+.profile-achievement-group h3 {
+  margin: 6px 0 3px;
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--gold);
+}
+
+.profile-achievement-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-achievement {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 2px 0;
+}
+
+.profile-achievement-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.profile-achievement-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.profile-achievement-head strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.profile-achievement-head strong {
+  color: var(--element, inherit);
+}
+
+.profile-achievement-tier {
+  flex: none;
+  font-family: var(--display);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+}
+
+.profile-achievement.locked .profile-achievement-tier {
+  color: var(--ink-quiet);
+}
+
+.profile-achievement-track {
+  flex: none;
+  width: 100%;
+  height: 3px;
+}
+
+.profile-achievement-fill {
+  background: var(--next, var(--gold-bright));
+}
+
+.profile-achievement-next {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-style: italic;
+  color: var(--ink-quiet);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .profile-sheet.enter .profile-main > * {
     animation: none;
@@ -11132,6 +11399,64 @@ html.app-tall .title-entrance {
 .hud-result-end .hud-result-grimoire,
 .hud-result-end .hud-result-rematch {
   margin: 0;
+}
+
+/* Lo que avanzó en tus logros, sobre lo del Grimorio. */
+.hud-result-progress {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  animation: fade-in 0.6s ease 0.5s both;
+}
+
+.hud-result-progress[hidden] {
+  display: none;
+}
+
+.result-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.result-progress .tier-medal {
+  width: 22px;
+  height: 22px;
+}
+
+.result-progress-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.result-progress-text strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.result-progress-text span {
+  font-size: 11px;
+  font-style: italic;
+  color: var(--ink-quiet);
+}
+
+.result-progress.rose .result-progress-text span {
+  font-style: normal;
+  color: var(--gold-bright);
+}
+
+.result-progress.rose .tier-medal {
+  animation: unlock-glow 1.6s ease-out 0.6s both;
 }
 
 .hud-result-end .hud-result-actions {

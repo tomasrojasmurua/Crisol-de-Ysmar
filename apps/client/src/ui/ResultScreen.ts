@@ -1,8 +1,10 @@
 import { masterOf, masterPortrait, type SealData } from '@crisol/content';
 import type { Weave } from '@crisol/core';
+import type { AchievementStep } from '../game/Achievements';
 import type { WizardStory } from '../game/MatchStory';
 import type { LessonPage, MatchLesson } from '../game/matchLesson';
 import type { Counsel } from '../game/mentorAdvice';
+import { progressItem } from './achievementView';
 import { comboStepsView } from './comboSteps';
 import { el, query } from './dom';
 import { colorOf, weaveOrbs, withRecipes } from './GrimoireBook';
@@ -135,6 +137,8 @@ export interface ResultSummary {
   readonly timeline?: ResultTimeline | undefined;
   /** Los hechiceros que te ganaste con esta partida (sus nombres). */
   readonly unlocked?: readonly string[] | undefined;
+  /** Los logros que avanzaron con esta partida (los que subieron de nivel primero). */
+  readonly progress?: readonly AchievementStep[] | undefined;
 }
 
 /** Cómo salió el combate de la Historia, bajo el título. */
@@ -300,6 +304,7 @@ export class ResultScreen {
         <div class="hud-result-counsel" hidden></div>
         <div class="hud-result-end">
           <span class="hud-result-mini"></span>
+          <ul class="hud-result-progress" aria-label="Lo que avanzó" hidden></ul>
           <nav class="hud-result-grimoire" aria-label="Para tu Grimorio" hidden></nav>
           <p class="hud-result-rematch" hidden></p>
           <div class="hud-result-actions">
@@ -514,6 +519,10 @@ export class ResultScreen {
         : `Hechiceros nuevos: ${listNames(unlocked)}`;
     query(unlock, 'span').textContent =
       unlocked.length === 1 ? 'Póntelo en el Vestidor' : 'Están en el Vestidor';
+    const progress = summary.progress ?? [];
+    const progressList = query(this.root, '.hud-result-progress');
+    progressList.hidden = progress.length === 0;
+    progressList.replaceChildren(...progress.map((step) => progressItem(step.state, step.rose)));
     const path = summary.path;
     this.path.hidden = !path;
     if (path) {

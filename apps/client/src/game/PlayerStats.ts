@@ -1,4 +1,14 @@
-import { SPELL_IDS, type SpellId, type WizardMatchStats } from '@crisol/core';
+import type { SealId } from '@crisol/content';
+import {
+  BOT_LEVELS,
+  type BotLevel,
+  ELEMENT_IDS,
+  type ElementId,
+  SPELL_IDS,
+  SPELL_WEAVES,
+  type SpellId,
+  type WizardMatchStats,
+} from '@crisol/core';
 
 /**
  * Tu historial de partidas: se suma al terminar cada serie (contra la IA o en red, nunca el
@@ -10,6 +20,8 @@ import { SPELL_IDS, type SpellId, type WizardMatchStats } from '@crisol/core';
 const STORAGE_KEY = 'crisol.estadisticas';
 /** Las últimas partidas sumadas, para no contar dos veces la misma si vuelves tras un corte. */
 const RECENT_MAX = 12;
+/** Las últimas partidas que se ven en el perfil. */
+export const HISTORY_MAX = 10;
 
 export type ModeGroup = 'duel' | 'teams' | 'ffa';
 export const MODE_GROUPS: readonly ModeGroup[] = ['duel', 'teams', 'ffa'];
@@ -17,6 +29,17 @@ export const MODE_GROUPS: readonly ModeGroup[] = ['duel', 'teams', 'ffa'];
 export interface WinRecord {
   readonly played: number;
   readonly wins: number;
+}
+
+/** Una de tus últimas partidas, para ver cómo cambia tu juego. */
+export interface HistoryEntry {
+  readonly outcome: 'win' | 'loss' | 'draw';
+  readonly mode: ModeGroup;
+  readonly online: boolean;
+  /** Tu hechizo más lanzado. */
+  readonly spell: SpellId | null;
+  /** Tu primer sello de la partida, si te llevaste uno. */
+  readonly seal: SealId | null;
 }
 
 export interface PlayerRecord {
@@ -43,6 +66,27 @@ export interface PlayerRecord {
   readonly bestVariety: number;
   readonly bestReactions: number;
   readonly spells: Readonly<Partial<Record<SpellId, number>>>;
+  /** Combos acertados en partida (cada vez que uno salió). */
+  readonly chains: number;
+  /** Choques de tejidos ganados y tejidos rivales cortados. */
+  readonly reads: number;
+  /** Segundos que tuviste atados a tus rivales. */
+  readonly control: number;
+  /** Aliados que levantaste. */
+  readonly revives: number;
+  /** Los hechizos distintos que lanzaste en partidas ganadas. */
+  readonly wonSpells: readonly SpellId[];
+  /** Victorias por el elemento que más tejiste en cada una. */
+  readonly elementWins: Readonly<Partial<Record<ElementId, number>>>;
+  /** Victorias contra la IA Iniciado o Aprendiz (suben "Victorias" solo hasta Bronce). */
+  readonly easyWins: number;
+  /** El nivel de IA más alto al que le ganaste: 1 Iniciado … 5 Maestro (0: ninguno). */
+  readonly ladder: number;
+  readonly masterWins: number;
+  readonly masterStreak: number;
+  readonly bestMasterStreak: number;
+  /** Tus últimas partidas, la más nueva al final. */
+  readonly history: readonly HistoryEntry[];
   readonly recent: readonly string[];
 }
 
@@ -68,8 +112,29 @@ export const EMPTY_RECORD: PlayerRecord = {
   bestVariety: 0,
   bestReactions: 0,
   spells: {},
+  chains: 0,
+  reads: 0,
+  control: 0,
+  revives: 0,
+  wonSpells: [],
+  elementWins: {},
+  easyWins: 0,
+  ladder: 0,
+  masterWins: 0,
+  masterStreak: 0,
+  bestMasterStreak: 0,
+  history: [],
   recent: [],
 };
+
+/** Lo que el juego cuenta de tu partida fuera del resumen (cada celular lo mira solo). */
+export interface MatchPlays {
+  readonly chains: number;
+  readonly reads: number;
+  /** Segundos. */
+  readonly control: number;
+  readonly revives: number;
+}
 
 /** Una partida terminada, vista por este jugador. */
 export interface FinishedMatch {
@@ -80,6 +145,10 @@ export interface FinishedMatch {
   readonly online: boolean;
   /** Tu fila del resumen; sin ella (no estabas en la partida) no se suma nada. */
   readonly own: WizardMatchStats | undefined;
+  readonly plays?: MatchPlays | undefined;
+  /** El nivel de la IA, si jugaste contra ella fuera de red (sin examen ni Historia). */
+  readonly bot?: BotLevel | null | undefined;
+  readonly seal?: SealId | null | undefined;
 }
 
 const count = (value: unknown): number =>
@@ -132,10 +201,89 @@ export function parseRecord(text: string | null): PlayerRecord {
     bestVariety: count(raw.bestVariety),
     bestReactions: count(raw.bestReactions),
     spells,
+    chains: count(raw.chains),
+    reads: count(raw.reads),
+    control: count(raw.control),
+    revives: count(raw.revives),
+    wonSpells: Array.isArray(raw.wonSpells)
+      ? [
+          ...new Set(
+            raw.wonSpells.filter((id): id is SpellId =>
+              (SPELL_IDS as readonly unknown[]).includes(id),
+            ),
+          ),
+        ]
+      : [],
+    elementWins: (() => {
+      const rawWins = (raw.elementWins ?? {}) as Record<string, unknown>;
+      const wins: Partial<Record<ElementId, number>> = {};
+      for (const id of ELEMENT_IDS) {
+        const n = count(rawWins[id]);
+        if (n > 0) wins[id] = n;
+      }
+      return wins;
+    })(),
+    easyWins: count(raw.easyWins),
+    ladder: Math.min(BOT_LEVELS.length, count(raw.ladder)),
+    masterWins: count(raw.masterWins),
+    masterStreak: count(raw.masterStreak),
+    bestMasterStreak: count(raw.bestMasterStreak),
+    history: Array.isArray(raw.history)
+      ? raw.history.flatMap((e) => historyEntry(e)).slice(-HISTORY_MAX)
+      : [],
     recent: Array.isArray(raw.recent)
       ? raw.recent.filter((id): id is string => typeof id === 'string').slice(-RECENT_MAX)
       : [],
   };
+}
+
+const OUTCOMES = ['win', 'loss', 'draw'] as const;
+
+function historyEntry(raw: unknown): HistoryEntry[] {
+  if (!raw || typeof raw !== 'object') return [];
+  const e = raw as Record<string, unknown>;
+  const outcome = OUTCOMES.find((o) => o === e.outcome);
+  const mode = MODE_GROUPS.find((m) => m === e.mode);
+  if (!outcome || !mode) return [];
+  const spell = SPELL_IDS.find((id) => id === e.spell) ?? null;
+  const seal = typeof e.seal === 'string' ? (e.seal as SealId) : null;
+  return [{ outcome, mode, online: e.online === true, spell, seal }];
+}
+
+/**
+ * El elemento que más tejiste, contando cada elemento de cada hechizo lanzado (null si no
+ * lanzaste nada). Empatados, gana el primero en el orden de los elementos.
+ */
+export function topElement(spells: Readonly<Partial<Record<SpellId, number>>>): ElementId | null {
+  const totals = new Map<ElementId, number>();
+  for (const [spell, n] of Object.entries(spells) as [SpellId, number][]) {
+    for (const element of SPELL_WEAVES[spell] ?? []) {
+      totals.set(element, (totals.get(element) ?? 0) + count(n));
+    }
+  }
+  let best: ElementId | null = null;
+  let bestCount = 0;
+  for (const element of ELEMENT_IDS) {
+    const n = totals.get(element) ?? 0;
+    if (n > bestCount) {
+      best = element;
+      bestCount = n;
+    }
+  }
+  return best;
+}
+
+/** El hechizo que más lanzaste en la partida. */
+function topSpell(own: WizardMatchStats): SpellId | null {
+  let best: SpellId | null = null;
+  let bestCount = 0;
+  for (const [id, n] of Object.entries(own.spells) as [SpellId, number][]) {
+    if (count(n) > bestCount) {
+      best = id;
+      bestCount = count(n);
+    }
+  }
+  return best;
 }
 
 /** Cuántos hechizos distintos lanzó en la partida. */
@@ -176,6 +324,22 @@ export function addMatch(record: PlayerRecord, match: FinishedMatch): PlayerReco
   }
   const streak = won ? record.streak + 1 : 0;
   const damage = count(own.damage);
+  const plays = match.plays;
+  const level = match.bot ? BOT_LEVELS.indexOf(match.bot) + 1 : 0;
+  const easy = won && (match.bot === 'novice' || match.bot === 'apprentice');
+  const master = match.bot === 'master';
+  const masterStreak = master ? (won ? record.masterStreak + 1 : 0) : record.masterStreak;
+  const used = (Object.entries(own.spells) as [SpellId, number][])
+    .filter(([, n]) => count(n) > 0)
+    .map(([id]) => id);
+  const element = won ? topElement(own.spells) : null;
+  const entry: HistoryEntry = {
+    outcome: match.outcome,
+    mode: match.mode,
+    online: match.online,
+    spell: topSpell(own),
+    seal: match.seal ?? null,
+  };
   return {
     played: record.played + 1,
     wins: record.wins + (won ? 1 : 0),
@@ -196,6 +360,20 @@ export function addMatch(record: PlayerRecord, match: FinishedMatch): PlayerReco
     bestVariety: Math.max(record.bestVariety, variety(own)),
     bestReactions: Math.max(record.bestReactions, count(own.reactions)),
     spells,
+    chains: record.chains + count(plays?.chains),
+    reads: record.reads + count(plays?.reads),
+    control: record.control + count(plays?.control),
+    revives: record.revives + count(plays?.revives),
+    wonSpells: won ? [...new Set([...record.wonSpells, ...used])] : record.wonSpells,
+    elementWins: element
+      ? { ...record.elementWins, [element]: (record.elementWins[element] ?? 0) + 1 }
+      : record.elementWins,
+    easyWins: record.easyWins + (easy ? 1 : 0),
+    ladder: won ? Math.max(record.ladder, level) : record.ladder,
+    masterWins: record.masterWins + (master && won ? 1 : 0),
+    masterStreak,
+    bestMasterStreak: Math.max(record.bestMasterStreak, masterStreak),
+    history: [...record.history, entry].slice(-HISTORY_MAX),
     recent: [...record.recent, match.id].slice(-RECENT_MAX),
   };
 }

@@ -1,4 +1,17 @@
 export {
+  ACHIEVEMENT_ASPECTS,
+  ACHIEVEMENT_GROUPS,
+  ACHIEVEMENTS,
+  type Achievement,
+  type AchievementCounter,
+  type AchievementGroup,
+  ASPECT_TIERS,
+  EASY_WINS_TIER,
+  TIERS,
+  type TierData,
+  type TierId,
+} from './achievements';
+export {
   type AdventureAnswer,
   type AdventureBeat,
   type AdventureChasm,
