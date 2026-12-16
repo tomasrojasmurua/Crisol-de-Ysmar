@@ -513,16 +513,19 @@ siete modos), así ningún menú obliga a deslizar en un celular horizontal.
   (`mago-3d.py --esqueleto errante.glb` le pasa la piel si Meshy no la trae). Del Vestidor solo
   toman el color de la ropa. Probamos pegar accesorios aparte (sombrero y báculo) y se veían mal:
   se descartó.
-- **Galería en prueba (12):** Errante, Pieles de chamán, Lagarto de las ciénagas, Polilla de la
+- **Galería en prueba (17):** Errante, Pieles de chamán, Lagarto de las ciénagas, Polilla de la
   vela, Elfa del ocaso, El que sueña bajo el agua, Profeta del signo pálido, Hijo de la estrella
-  caída, Micelio, Sapo alquimista, Aprendiz de las brasas y Vidente del farol. Se elige una terna
+  caída, Micelio, Sapo alquimista, Aprendiz de las brasas, Vidente del farol y, desde el 16 de
+  diciembre, Herrero de la forja honda, Peregrino cuervo, Caminante del sombrero vino, Archivista
+  de los mil ojos y Anciano del musgo (al Caminante se le sacó la pipa y se le tiñó el sombrero
+  para que no recordara a un mago conocido). Se elige una terna
   inicial y el resto se quita. Al abrir el juego solo bajan el Errante y el tuyo; los demás
   (~420 kB cada uno) cuando se eligen en el Vestidor o aparecen en partida.
-- **Hechiceros que se ganan (9 de diciembre):** se parte con el Errante y cada uno de los otros 11
+- **Hechiceros que se ganan (9 de diciembre):** se parte con el Errante y cada uno de los otros 16
   se abre con un logro (`packages/content/src/unlocks.ts`, contado en
   `apps/client/src/game/OutfitUnlocks.ts`): terminar el tutorial, ganar la primera partida,
-  descubrir hechizos, combos o Grandes hechizos, derrotar bestias, jugar en red, terminar el acto 1
-  de la Historia, ganar 3 seguidas, provocar reacciones y ganarle a la IA Maestro. No todos piden
+  descubrir hechizos, combos o Grandes hechizos, derrotar bestias, jugar en red, terminar los actos 1
+  y 2 de la Historia, ganar 3 seguidas, provocar reacciones y ganarle a la IA Maestro. No todos piden
   ganar, para que quien pierde más también se lleve algo. En el Vestidor se ven todos: los que
   faltan, con candado y su meta con lo que llevas ("Descubre 25 hechizos · 18/25"), y al mirarlos
   el mago aparece en silueta. El aviso sale bajo el título del resultado y como sello en el enlace
