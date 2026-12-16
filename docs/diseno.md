@@ -243,6 +243,14 @@ es lo vigente.
   cuadro de 32, puntas redondas, un color) y llevan el color de la magia que las causa, que es lo
   único saturado del juego; sobre el mago brillan con un halo, como la magia en la arena. Pocos
   sprites que comparten material.
+- **Jugadas que piden leer al rival** (`game/PlayReader.ts`): en oro viejo y en letras grandes
+  sobre el blanco, solo en tu pantalla. **¡Desarmado!** (tu hechizo deshizo un proyectil rival
+  en el aire; reemplaza al "¡Choque!" cuando el choque fue tuyo), **¡Interrumpido!** (tu control
+  cortó el tejido de un rival), **¡Libre!** (saliste con un hechizo de raíces, lentitud o
+  silencio con más de 0,4 s por delante), **¡Atajado!** (tu Cortocircuito anuló un hechizo) y
+  **Robado · Esencia de Brasa** (o el refuerzo que se llevó el Sifón). A lo más un aviso cada
+  2 s; las jugadas se cuentan todas para el resultado y los logros. Sale de los eventos que ya
+  llegan a cada celular: sin cambios en la red.
 - **Tus estados bajo tu vida:** los mismos dibujos, hasta 5, del más grave al que ayuda, con un
   arco que se vacía según lo que queda (carmesí si te perjudica, verde agua si te ayuda), en
   casillas de vidrio ahumado con borde de bronce, como el medallón de tu ficha.

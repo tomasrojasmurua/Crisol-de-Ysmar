@@ -255,6 +255,26 @@ export const STATUS_SIGNS: readonly SignDef[] = [
   },
 ];
 
+/** El nombre de cada señal (para lectores de pantalla y para decir qué robó el Sifón). */
+export const SIGN_NAMES: Readonly<Record<SignId, string>> = {
+  stunned: 'Aturdido',
+  frozen: 'Congelado',
+  asleep: 'Dormido',
+  rooted: 'Enraizado',
+  silenced: 'Silenciado',
+  blind: 'Ciego',
+  slow: 'Lento',
+  soaked: 'Empapado',
+  burning: 'Quemándose',
+  cursed: 'Maldito',
+  weak: 'Débil',
+  exposed: 'Expuesto',
+  warded: 'Protegido',
+  empowered: 'Fortalecido',
+  haste: 'Rápido',
+  regen: 'Regenerando',
+};
+
 /** Qué señal enciende cada estado (los que no están en la lista no tienen). */
 export const SIGN_OF_STATUS: ReadonlyMap<StatusId, SignDef> = new Map(
   STATUS_SIGNS.flatMap((sign) => sign.statuses.map((status) => [status, sign] as const)),
