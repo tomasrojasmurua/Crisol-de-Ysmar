@@ -400,6 +400,7 @@ export class GameScene {
     wizard.facing = { x: Math.sin(angle), z: Math.cos(angle) };
     view.update(wizard, 0, 0, time, delta, rules);
     placeStudioCamera(this.camera, stageWidth);
+    this.arena.fitStudioBackdrop(this.camera.aspect);
   }
 
   /**
