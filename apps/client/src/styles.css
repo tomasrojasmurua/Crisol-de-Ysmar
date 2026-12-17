@@ -1178,6 +1178,19 @@ html.app-tall .title-entrance {
   white-space: nowrap;
 }
 
+/* "Entrar al Crisol" en letras de bronce dibujadas, como los títulos. */
+.menu-play-art {
+  position: relative;
+  display: block;
+  height: clamp(19px, 3.1vw, 24px);
+  width: auto;
+  max-width: 100%;
+  margin: 0 auto;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6));
+  pointer-events: none;
+  user-select: none;
+}
+
 /*
  * El brillo se mueve con la posición del fondo, sin recortar el botón ni crear una capa aparte:
  * con `overflow: hidden` y una capa animada adentro, Safari en iPhone dejaba de pintar la placa
