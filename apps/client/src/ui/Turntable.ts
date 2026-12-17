@@ -1,6 +1,6 @@
 /**
  * Girar al mago del Vestidor con el dedo: se arrastra a los lados y, al soltar, sigue girando
- * y se frena de a poco. Mientras nadie lo toca, el Vestidor lo mece solo.
+ * y se frena de a poco. Mientras nadie lo toca, el mago queda quieto.
  */
 export class Turntable {
   /** Radianes por píxel arrastrado. */
@@ -10,7 +10,7 @@ export class Turntable {
   /** Un tirón muy fuerte no lo deja dando vueltas como trompo. */
   private static readonly MAX_SPEED = 14;
 
-  /** Ya lo tocaron desde que se abrió el Vestidor: deja de mecerse solo. */
+  /** Ya lo tocaron desde que se abrió el Vestidor: manda el dedo. */
   touched = false;
   private dragging: number | null = null;
   private lastX = 0;
@@ -51,7 +51,7 @@ export class Turntable {
     area.addEventListener('pointercancel', release);
   }
 
-  /** Vuelve a mecerse solo (al abrir el Vestidor). */
+  /** Vuelve a la pose quieta (al abrir el Vestidor). */
   reset(): void {
     this.touched = false;
     this.dragging = null;
