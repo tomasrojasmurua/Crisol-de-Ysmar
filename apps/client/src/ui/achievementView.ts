@@ -3,9 +3,8 @@ import { type AchievementState, nextLine } from '../game/Achievements';
 import { el } from './dom';
 
 /**
- * La insignia de un nivel: un escudo de seis lados con una gema al centro, del metal del nivel.
- * Mismo trazo que los íconos del HUD (caja de 32, trazo 2.5, puntas redondas). Sin nivel, el
- * contorno apagado.
+ * La insignia de un nivel: un escudo de seis lados con una gema al centro, del material del nivel
+ * (`public/ui/sello-<nivel>.webp`, hechos con ChatGPT). Sin nivel, el de madera en gris.
  */
 export function tierMedal(tier: number, className = 'tier-medal'): HTMLElement {
   const medal = el('span', className);
@@ -16,9 +15,11 @@ export function tierMedal(tier: number, className = 'tier-medal'): HTMLElement {
     medal.title = data.name;
   }
   medal.setAttribute('aria-hidden', 'true');
-  medal.innerHTML = `<svg viewBox="0 0 32 32"><path class="tier-rim" d="M16 3 27 9.5v13L16 29 5 22.5v-13Z"/>${
-    data ? '<path class="tier-gem" d="M16 10l5 6-5 6-5-6Z"/>' : ''
-  }</svg>`;
+  const image = document.createElement('img');
+  image.src = `/ui/sello-${(data ?? TIERS[0])?.id ?? 'wood'}.webp`;
+  image.alt = '';
+  image.decoding = 'async';
+  medal.append(image);
   return medal;
 }
 
