@@ -10,6 +10,9 @@ import { skinnedWizardsLoaded } from './wizard/SkinnedWizard';
  * campamento (la fogata, los faroles, el contraluz de la magia de la aldea, los relámpagos) y
  * proyecta una sombra suave en el suelo, así parece parado en la pintura y no pegado encima.
  */
+/** Giro fijo del mago en el retrato (radianes): de tres cuartos, hacia el centro de la pantalla. */
+const PORTRAIT_TURN = 0.45;
+
 export class MenuPortrait {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(30, 0.7, 0.1, 30);
@@ -95,8 +98,8 @@ export class MenuPortrait {
     view.update(wizard, 0, 0, timeSeconds, deltaSeconds, this.rules);
     const camp = backdrop ? CAMP_LIGHTS[backdrop.school] : STUDIO_LIGHT;
     this.light(camp, timeSeconds, backdrop?.flash ?? 0);
-    // Gira despacio para lucir la ropa por todos lados.
-    view.group.rotation.y = Math.sin(timeSeconds * 0.35) * 0.9;
+    // Quieto y de tres cuartos, mirando hacia el centro: parte del cuadro, no un maniquí que gira.
+    view.group.rotation.y = PORTRAIT_TURN;
     this.camera.aspect = rect.width / rect.height;
     this.camera.updateProjectionMatrix();
 
