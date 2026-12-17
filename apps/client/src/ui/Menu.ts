@@ -188,7 +188,7 @@ export class Menu {
           <div class="menu-option menu-rules"><span class="menu-option-label">Al caer</span></div>
           <div class="menu-option menu-level"><span class="menu-option-label">contra la IA</span></div>
         </div>
-        <button type="button" class="primary menu-play"><span>Entrar al Crisol</span></button>
+        <button type="button" class="primary menu-play"><span class="title-art-text">Entrar al Crisol</span><img class="menu-play-art" src="/titulos/entrar-al-crisol.webp" alt="" width="838" height="96" decoding="async" /></button>
       </section>`;
     parent.append(this.root);
     query(this.root, '.menu-version').textContent =

@@ -118,7 +118,7 @@ export class Wardrobe {
         </div>
         <div class="wardrobe-actions">
           <button type="button" class="secondary wardrobe-random">✦ Al azar</button>
-          <button type="button" class="primary wardrobe-done"><span>Listo</span></button>
+          <button type="button" class="primary wardrobe-done"><span class="title-art-text">Listo</span><img class="menu-play-art" src="/titulos/listo.webp" alt="" width="319" height="96" decoding="async" /></button>
         </div>
       </section>`;
     applyTitleArt(this.root);
