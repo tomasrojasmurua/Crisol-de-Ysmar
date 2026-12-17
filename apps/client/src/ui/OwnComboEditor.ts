@@ -40,7 +40,7 @@ export class OwnComboEditor {
           <textarea class="combo-editor-note" maxlength="160" rows="2" placeholder="Nota: cuándo te sirvió"></textarea>
           <div class="combo-editor-actions">
             <button type="button" class="secondary combo-editor-remove">Borrar</button>
-            <button type="button" class="primary combo-editor-save">Guardar</button>
+            <button type="button" class="primary combo-editor-save"><span>Guardar</span></button>
           </div>
         </div>
         <div class="combo-editor-spells"></div>

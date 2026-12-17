@@ -90,7 +90,7 @@ export class CampTour {
           <h3 class="camp-tour-title"></h3>
           <p class="camp-tour-text"></p>
         </div>
-        <button type="button" class="primary camp-tour-next">Siguiente</button>
+        <button type="button" class="primary camp-tour-next"><span>Siguiente</span></button>
       </section>`;
     parent.append(this.root);
     this.spot = query(this.root, '.camp-tour-spot');
@@ -155,7 +155,7 @@ export class CampTour {
     this.text.textContent = stop.text;
     this.count.textContent =
       this.index > 0 && !last ? `${this.index} de ${this.stops.length - 2}` : '';
-    this.next.textContent = last ? 'Entendido' : 'Siguiente';
+    this.next.replaceChildren(el('span', '', last ? 'Entendido' : 'Siguiente'));
     this.strip.classList.remove('in');
     void this.strip.offsetWidth;
     this.strip.classList.add('in');

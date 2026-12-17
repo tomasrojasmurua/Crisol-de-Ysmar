@@ -49,7 +49,7 @@ export class TrainingChooser {
           </button>
         </div>
         <div class="training-chapters" hidden>
-          <button type="button" class="primary training-chapters-all">Todo desde el principio</button>
+          <button type="button" class="primary training-chapters-all"><span>Todo desde el principio</span></button>
           <div class="training-chapter-list"></div>
         </div>
       </div>`;
