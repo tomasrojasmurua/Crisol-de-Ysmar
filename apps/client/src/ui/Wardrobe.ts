@@ -118,7 +118,7 @@ export class Wardrobe {
         </div>
         <div class="wardrobe-actions">
           <button type="button" class="secondary wardrobe-random">✦ Al azar</button>
-          <button type="button" class="primary wardrobe-done">Listo</button>
+          <button type="button" class="primary wardrobe-done"><span>Listo</span></button>
         </div>
       </section>`;
     applyTitleArt(this.root);

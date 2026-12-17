@@ -60,14 +60,14 @@ export class BackupSheet {
           <div class="backup-code-row">
             <input type="text" class="backup-input" maxlength="16" autocomplete="off"
               autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" />
-            <button type="button" class="primary backup-search">Buscar</button>
+            <button type="button" class="primary backup-search"><span>Buscar</span></button>
           </div>
           <p class="backup-message" role="status"></p>
           <div class="backup-confirm" hidden>
             <p class="backup-confirm-text"></p>
             <div class="home-invite-actions">
               <button type="button" class="secondary backup-cancel">Cancelar</button>
-              <button type="button" class="primary backup-adopt">Traerlo</button>
+              <button type="button" class="primary backup-adopt"><span>Traerlo</span></button>
             </div>
           </div>
         </section>

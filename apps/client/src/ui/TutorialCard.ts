@@ -102,7 +102,7 @@ export class TutorialCard {
         <p class="tutorial-hint" hidden></p>
         <p class="tutorial-text"></p>
         <div class="tutorial-actions">
-          <button type="button" class="primary tutorial-next">Siguiente</button>
+          <button type="button" class="primary tutorial-next"><span>Siguiente</span></button>
         </div>
         <div class="tutorial-finish" hidden>
           <button type="button" class="secondary tutorial-free">Práctica libre</button>
@@ -275,11 +275,13 @@ export class TutorialCard {
     this.actions.hidden = false;
     this.next.hidden = !reading;
     this.finish.hidden = true;
-    this.next.textContent = step.exam
-      ? 'Al Crisol'
-      : step.scene && this.isLastScene()
-        ? 'Empezar'
-        : 'Siguiente';
+    this.next.replaceChildren(
+      el(
+        'span',
+        '',
+        step.exam ? 'Al Crisol' : step.scene && this.isLastScene() ? 'Empezar' : 'Siguiente',
+      ),
+    );
     this.handShown = false;
     this.showHand(true);
     this.root.classList.toggle('reading', reading);

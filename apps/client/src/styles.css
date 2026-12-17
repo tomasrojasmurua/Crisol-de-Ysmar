@@ -11716,3 +11716,29 @@ html.app-tall .title-entrance {
   filter: brightness(0.62) contrast(1.25) drop-shadow(0 0 1px rgba(40, 24, 8, 0.85))
     drop-shadow(0 1px 1px rgba(255, 240, 210, 0.35));
 }
+
+/*
+ * ----- Letras de bronce -----
+ * Los textos grandes de la letra de los títulos (opciones del menú, botones, pestañas y
+ * enlaces) van en el mismo bronce viejo que el logo: un degradado de bronce
+ * claro arriba a bronce oscuro abajo, con una sombra corta que les da relieve. El texto de
+ * lectura (Spectral) sigue claro para que se lea.
+ */
+#ui .menu-entry > span,
+#ui .menu-tab,
+#ui .menu-link,
+#ui .primary > span,
+.bronze-letters {
+  background-image: linear-gradient(180deg, #f6e2b8 8%, #d4ad74 48%, #9c7241 92%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 1px 0 rgba(30, 18, 6, 0.9)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+}
+
+/* Lo que no está elegido queda en bronce apagado. */
+#ui .menu-tab:not([aria-selected="true"]),
+#ui .menu-link {
+  background-image: linear-gradient(180deg, #b9a07c 8%, #8f7552 92%);
+}

@@ -324,7 +324,7 @@ export class ResultScreen {
           <form class="hud-result-opinion-more" hidden>
             <input maxlength="280" enterkeyhint="send" autocomplete="off"
               placeholder="¿Qué fue lo mejor? ¿Qué mejorarías?" aria-label="Qué fue lo mejor y qué mejorarías" />
-            <button type="submit" class="primary">Enviar</button>
+            <button type="submit" class="primary"><span>Enviar</span></button>
           </form>
           <p class="hud-result-opinion-thanks" hidden>¡Gracias! Lo vemos para la próxima versión.</p>
           <div class="hud-result-opinion-foot">

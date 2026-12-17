@@ -58,7 +58,7 @@ export class HomeScreenInvite {
         </ol>
         <div class="home-invite-actions">
           <button type="button" class="secondary home-invite-later">Ahora no</button>
-          <button type="button" class="primary home-invite-done">Ya lo agregué</button>
+          <button type="button" class="primary home-invite-done"><span>Ya lo agregué</span></button>
         </div>
       </div>`;
     overlayParent.append(this.sheet);

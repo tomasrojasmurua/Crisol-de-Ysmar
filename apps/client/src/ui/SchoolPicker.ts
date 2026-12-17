@@ -50,7 +50,7 @@ export class SchoolPicker {
             <span class="school-picker-hint">Toca un linaje</span>
             <span class="school-picker-master" hidden></span>
           </div>
-          <button type="button" class="primary school-confirm" disabled>Elegir</button>
+          <button type="button" class="primary school-confirm" disabled><span>Elegir</span></button>
         </footer>
       </div>`;
     parent.append(this.root);
