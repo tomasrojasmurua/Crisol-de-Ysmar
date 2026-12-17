@@ -31,14 +31,14 @@
   --bg: #07070c;
   --ink: #ece6da;
   --ink-quiet: #9a9386;
-  --gold: #d8bf8a;
-  --gold-bright: #f3dfb0;
+  --gold: #c8a677;
+  --gold-bright: #e4c897;
   --player: #e8d7a8;
   --danger: #d04a52;
   --trama: #b49cff;
   --panel: rgba(14, 12, 20, 0.72);
-  --panel-edge: rgba(216, 191, 138, 0.22);
-  --bronze: rgba(216, 191, 138, 0.35);
+  --panel-edge: rgba(200, 166, 119, 0.22);
+  --bronze: rgba(200, 166, 119, 0.4);
   --display: "Cinzel", "Trajan Pro", "Times New Roman", serif;
   --text: "Spectral", Georgia, "Times New Roman", serif;
   --safe-left: max(16px, env(safe-area-inset-left));
@@ -181,16 +181,16 @@ html.app-tall .title-entrance {
 #ui .primary {
   border-style: solid;
   border-color: transparent;
-  border-width: 8px 26px;
+  border-width: 7px 24px;
   border-radius: 0;
-  border-image: url("/ui/boton.webp") 26 92 fill / 8px 26px / 0 stretch;
+  border-image: url("/ui/boton.webp") 18 68 fill / 7px 24px / 0 stretch;
   background: none;
   padding: 4px 6px;
   color: var(--gold-bright);
 }
 
 #ui .secondary {
-  border: 1px solid rgba(216, 191, 138, 0.42);
+  border: 1px solid rgba(200, 166, 119, 0.42);
   background: rgba(16, 15, 22, 0.9);
   color: var(--ink);
   --icon-color: var(--gold);
@@ -670,13 +670,17 @@ html.app-tall .title-entrance {
     linear-gradient(180deg, rgba(7, 7, 12, 0.5), transparent 24%);
 }
 
-/* ----- Tu mago ----- */
+/*
+ * ----- Tu mago -----
+ * El nombre va arriba, en el cielo, y el mago abajo con los pies en el suelo de adelante de la
+ * pintura: así queda parado en el campamento, a la escala de lo que tiene alrededor.
+ */
 
 .menu-wizard {
   position: absolute;
   left: var(--safe-left);
   top: calc(var(--safe-top) + 6px);
-  bottom: calc(var(--safe-bottom) + 6px);
+  bottom: 0;
   width: clamp(150px, 28vw, 260px);
   display: flex;
   flex-direction: column;
@@ -693,6 +697,7 @@ html.app-tall .title-entrance {
 }
 
 .menu-nameplate {
+  order: -1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1019,7 +1024,7 @@ html.app-tall .title-entrance {
   padding: 0 3px;
   border-radius: 999px;
   background: var(--gold-bright);
-  box-shadow: 0 0 8px rgba(243, 223, 176, 0.6);
+  box-shadow: 0 0 8px rgba(228, 200, 151, 0.6);
   font-family: var(--text);
   font-style: normal;
   font-size: 9.5px;
@@ -1291,7 +1296,7 @@ html.app-tall .title-entrance {
   font-family: var(--display);
   font-size: 20px;
   letter-spacing: 0.06em;
-  color: #f3dfb0;
+  color: #e4c897;
 }
 
 .spell-card-weave {
@@ -1341,7 +1346,7 @@ html.app-tall .title-entrance {
 .spell-card-facts span {
   padding: 3px 9px;
   border-radius: 999px;
-  border: 1px solid rgba(216, 191, 138, 0.35);
+  border: 1px solid rgba(200, 166, 119, 0.35);
   font-size: 12px;
   color: #e8d7a8;
 }
@@ -1459,7 +1464,7 @@ html.app-tall .title-entrance {
 }
 
 #ui .training-spell.open .training-spell-summary {
-  border-color: rgba(243, 223, 176, 0.55);
+  border-color: rgba(228, 200, 151, 0.55);
 }
 
 #ui .training-spell.pulse .training-spell-summary {
@@ -1468,10 +1473,10 @@ html.app-tall .title-entrance {
 
 @keyframes training-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(243, 223, 176, 0.6);
+    box-shadow: 0 0 0 0 rgba(228, 200, 151, 0.6);
   }
   100% {
-    box-shadow: 0 0 0 12px rgba(243, 223, 176, 0);
+    box-shadow: 0 0 0 12px rgba(228, 200, 151, 0);
   }
 }
 
@@ -1919,7 +1924,7 @@ html.app-tall .title-entrance {
   gap: 10px;
   min-height: 30px;
   background:
-    linear-gradient(90deg, transparent, rgba(216, 191, 138, 0.2), transparent) center bottom / 100%
+    linear-gradient(90deg, transparent, rgba(200, 166, 119, 0.2), transparent) center bottom / 100%
     1px no-repeat;
 }
 
@@ -2302,7 +2307,7 @@ html.app-tall .title-entrance {
 }
 
 .watch-arrow:active {
-  background: rgba(216, 191, 138, 0.3);
+  background: rgba(200, 166, 119, 0.3);
 }
 
 .watch-badge.single .watch-arrow {
@@ -2353,7 +2358,7 @@ html.app-tall .title-entrance {
   width: 42px;
   height: 42px;
   border-radius: 50%;
-  border: 1.5px solid rgba(216, 191, 138, 0.7);
+  border: 1.5px solid rgba(200, 166, 119, 0.7);
   background: radial-gradient(circle, rgba(30, 27, 38, 0.9), rgba(10, 9, 14, 0.92) 72%);
   box-shadow:
     inset 0 0 0 3px rgba(10, 9, 14, 0.9),
@@ -2497,7 +2502,7 @@ html.app-tall .title-entrance {
   padding: 4px 18px;
   border-radius: 4px;
   background: linear-gradient(180deg, rgba(14, 12, 20, 0.88), rgba(10, 9, 14, 0.7));
-  border: 1px solid rgba(216, 191, 138, 0.45);
+  border: 1px solid rgba(200, 166, 119, 0.45);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
   white-space: nowrap;
 }
@@ -2510,7 +2515,7 @@ html.app-tall .title-entrance {
   top: 50%;
   width: 7px;
   height: 7px;
-  border: 1px solid rgba(216, 191, 138, 0.7);
+  border: 1px solid rgba(200, 166, 119, 0.7);
   background: var(--bg);
   rotate: 45deg;
   translate: 0 -50%;
@@ -2675,7 +2680,7 @@ html.app-tall .title-entrance {
   letter-spacing: 0.12em;
   color: var(--gold-bright);
   text-shadow:
-    0 0 20px rgba(243, 223, 176, 0.5),
+    0 0 20px rgba(228, 200, 151, 0.5),
     0 2px 6px #000;
 }
 
@@ -2695,7 +2700,7 @@ html.app-tall .title-entrance {
 .hud-banner.verdict {
   top: 22%;
   --verdict: var(--gold-bright);
-  --verdict-glow: rgba(243, 223, 176, 0.55);
+  --verdict-glow: rgba(228, 200, 151, 0.55);
   padding: 8px 72px 10px;
   background: linear-gradient(
     90deg,
@@ -2761,7 +2766,7 @@ html.app-tall .title-entrance {
   display: grid;
   place-items: center;
   --outcome: var(--gold-bright);
-  --outcome-glow: rgba(243, 223, 176, 0.5);
+  --outcome-glow: rgba(228, 200, 151, 0.5);
   background:
     radial-gradient(
       ellipse at 50% 40%,
@@ -2846,7 +2851,7 @@ html.app-tall .title-entrance {
   gap: 6px;
   min-width: 84px;
   padding: 8px 12px 6px;
-  border: 1px solid rgba(216, 191, 138, 0.22);
+  border: 1px solid rgba(200, 166, 119, 0.22);
   border-radius: 8px;
   background: rgba(14, 12, 20, 0.72);
   box-shadow: inset 0 0 0 2px rgba(7, 7, 12, 0.6);
@@ -2964,12 +2969,12 @@ html.app-tall .title-entrance {
   max-height: 100%;
   overflow: auto;
   padding: 16px 20px 12px;
-  border: 1px solid rgba(243, 223, 176, 0.55);
+  border: 1px solid rgba(228, 200, 151, 0.55);
   border-radius: 12px;
   background: linear-gradient(180deg, rgba(34, 28, 40, 0.97), rgba(14, 12, 20, 0.97));
   box-shadow:
     0 0 0 1px rgba(0, 0, 0, 0.6),
-    0 0 32px rgba(243, 223, 176, 0.22);
+    0 0 32px rgba(228, 200, 151, 0.22);
   text-align: center;
 }
 
@@ -3011,7 +3016,7 @@ html.app-tall .title-entrance {
   padding: 8px 10px;
   border-radius: 8px;
   font-size: 15px;
-  border: 1px solid rgba(216, 191, 138, 0.4);
+  border: 1px solid rgba(200, 166, 119, 0.4);
   background: rgba(14, 12, 20, 0.9);
   color: var(--ink);
   touch-action: manipulation;
@@ -3019,7 +3024,7 @@ html.app-tall .title-entrance {
 
 #ui .hud-result-opinion-chip.selected {
   border-color: var(--gold);
-  background: linear-gradient(180deg, rgba(216, 191, 138, 0.28), rgba(216, 191, 138, 0.08));
+  background: linear-gradient(180deg, rgba(200, 166, 119, 0.28), rgba(200, 166, 119, 0.08));
   color: var(--gold-bright);
 }
 
@@ -3029,7 +3034,7 @@ html.app-tall .title-entrance {
   min-height: 44px;
   padding: 6px 10px;
   border-radius: 8px;
-  border: 1px solid rgba(216, 191, 138, 0.4);
+  border: 1px solid rgba(200, 166, 119, 0.4);
   background: rgba(7, 7, 12, 0.85);
   color: var(--ink);
   /* 16px: así iOS no agranda la página al escribir. */
@@ -3255,7 +3260,7 @@ html.app-tall .title-entrance {
   margin: 0 -5px;
   padding: 0 5px;
   border-radius: 4px;
-  background: linear-gradient(90deg, rgba(216, 191, 138, 0.04), rgba(216, 191, 138, 0.2));
+  background: linear-gradient(90deg, rgba(200, 166, 119, 0.04), rgba(200, 166, 119, 0.2));
 }
 
 .hud-result-player-stats .best dt {
@@ -3265,7 +3270,7 @@ html.app-tall .title-entrance {
 .hud-result-player-stats .best dd {
   font-weight: 700;
   color: var(--gold-bright);
-  text-shadow: 0 0 8px rgba(243, 223, 176, 0.55);
+  text-shadow: 0 0 8px rgba(228, 200, 151, 0.55);
 }
 
 .hud-result-player-stats .best dd::before {
@@ -3275,15 +3280,15 @@ html.app-tall .title-entrance {
 
 /* La figura de la partida (más daño y derribos): marco dorado y su sello junto al nombre. */
 .hud-result-player.mvp {
-  border-color: rgba(243, 223, 176, 0.75);
-  box-shadow: 0 0 16px rgba(243, 223, 176, 0.3);
+  border-color: rgba(228, 200, 151, 0.75);
+  box-shadow: 0 0 16px rgba(228, 200, 151, 0.3);
 }
 
 .hud-result-player-mvp {
   flex: none;
   padding: 0 6px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #f3dfb0, #b8955a);
+  background: linear-gradient(180deg, #e4c897, #b8955a);
   font-family: var(--display);
   font-size: 9px;
   font-weight: 700;
@@ -3311,7 +3316,7 @@ html.app-tall .title-entrance {
   text-transform: uppercase;
   color: var(--gold-bright);
   background: linear-gradient(180deg, rgba(120, 96, 52, 0.55), rgba(60, 46, 24, 0.6));
-  border: 1px solid rgba(216, 191, 138, 0.5);
+  border: 1px solid rgba(200, 166, 119, 0.5);
 }
 
 /* Tu récord personal, al pie de tu cuadro. */
@@ -3329,7 +3334,7 @@ html.app-tall .title-entrance {
   min-width: 0;
   margin: 3px 0 0;
   padding-top: 3px;
-  border-top: 1px solid rgba(216, 191, 138, 0.14);
+  border-top: 1px solid rgba(200, 166, 119, 0.14);
   font-size: 11px;
   font-style: italic;
   color: var(--ink);
@@ -3385,7 +3390,7 @@ html.app-tall .title-entrance {
 
 .profile-tile + .profile-tile {
   background:
-    linear-gradient(180deg, transparent, rgba(216, 191, 138, 0.3), transparent) left / 1px 100%
+    linear-gradient(180deg, transparent, rgba(200, 166, 119, 0.3), transparent) left / 1px 100%
     no-repeat;
 }
 
@@ -3456,7 +3461,7 @@ html.app-tall .title-entrance {
   font-size: 13px;
   line-height: 1.65;
   background:
-    linear-gradient(90deg, transparent, rgba(216, 191, 138, 0.18), transparent) center bottom / 100%
+    linear-gradient(90deg, transparent, rgba(200, 166, 119, 0.18), transparent) center bottom / 100%
     1px no-repeat;
 }
 
@@ -3612,7 +3617,7 @@ html.app-tall .title-entrance {
   height: 4px;
   min-width: 30px;
   border-radius: 2px;
-  background: rgba(216, 191, 138, 0.14);
+  background: rgba(200, 166, 119, 0.14);
   overflow: hidden;
 }
 
@@ -3703,30 +3708,20 @@ html.app-tall .title-entrance {
   height: 26px;
 }
 
-.tier-medal svg {
+.tier-medal img {
   width: 100%;
   height: 100%;
-  overflow: visible;
+  object-fit: contain;
 }
 
-.tier-rim {
-  fill: rgba(12, 10, 16, 0.55);
-  stroke: var(--tier, rgba(216, 191, 138, 0.35));
-  stroke-width: 2.5;
-  stroke-linejoin: round;
+.tier-medal:not(.locked) img {
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--tier) 45%, transparent));
 }
 
-.tier-gem {
-  fill: var(--tier);
-  stroke: none;
-}
-
-.tier-medal:not(.locked) svg {
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--tier) 55%, transparent));
-}
-
-.tier-medal.locked .tier-rim {
-  stroke-dasharray: 3 3;
+/* Sin nivel: el sello de madera, gris y apagado. */
+.tier-medal.locked img {
+  filter: grayscale(1) brightness(0.75);
+  opacity: 0.7;
 }
 
 .profile-achievements-note {
@@ -3934,8 +3929,8 @@ html.app-tall .title-entrance {
   height: var(--stick);
   margin: calc(var(--stick) / -2) 0 0 calc(var(--stick) / -2);
   border-radius: 50%;
-  border: 1px solid rgba(216, 191, 138, 0.3);
-  background: radial-gradient(circle, rgba(216, 191, 138, 0.08), rgba(0, 0, 0, 0.25));
+  border: 1px solid rgba(200, 166, 119, 0.3);
+  background: radial-gradient(circle, rgba(200, 166, 119, 0.08), rgba(0, 0, 0, 0.25));
   opacity: 0.45;
   transition: opacity 0.15s ease;
 }
@@ -3955,10 +3950,10 @@ html.app-tall .title-entrance {
   border-radius: 50%;
   background: radial-gradient(
     circle at 35% 35%,
-    rgba(243, 223, 176, 0.6),
-    rgba(216, 191, 138, 0.25)
+    rgba(228, 200, 151, 0.6),
+    rgba(200, 166, 119, 0.25)
   );
-  box-shadow: 0 0 14px rgba(216, 191, 138, 0.35);
+  box-shadow: 0 0 14px rgba(200, 166, 119, 0.35);
   will-change: transform;
 }
 
@@ -4100,7 +4095,7 @@ html.app-tall .title-entrance {
   height: var(--cast-size);
   margin: calc(var(--cast-size) / -2) 0 0 calc(var(--cast-size) / -2);
   /* Doble anillo de bronce: no se confunde con un sexto elemento. */
-  border: 2px solid rgba(216, 191, 138, 0.55);
+  border: 2px solid rgba(200, 166, 119, 0.55);
   box-shadow:
     inset 0 0 0 4px rgba(10, 9, 14, 0.9),
     inset 0 0 0 5px var(--bronze);
@@ -4115,7 +4110,7 @@ html.app-tall .title-entrance {
 }
 
 .cast-button.ready .icon {
-  filter: drop-shadow(0 0 4px rgba(243, 223, 176, 0.6));
+  filter: drop-shadow(0 0 4px rgba(228, 200, 151, 0.6));
 }
 
 /* Arrastrando para apuntar: el único momento en que Lanzar brilla. */
@@ -4123,7 +4118,7 @@ html.app-tall .title-entrance {
   box-shadow:
     inset 0 0 0 4px rgba(10, 9, 14, 0.9),
     inset 0 0 0 5px var(--gold),
-    0 0 24px rgba(243, 223, 176, 0.45);
+    0 0 24px rgba(228, 200, 151, 0.45);
 }
 
 /* Filete de bronce que une el arco de elementos alrededor de Lanzar. */
@@ -4135,7 +4130,7 @@ html.app-tall .title-entrance {
   height: calc(var(--arc) * 2);
   margin: calc(var(--arc) * -1) 0 0 calc(var(--arc) * -1);
   border-radius: 50%;
-  border: 1px solid rgba(216, 191, 138, 0.3);
+  border: 1px solid rgba(200, 166, 119, 0.3);
   /* Solo el tramo entre Brasa (izquierda) y Umbra (arriba a la derecha). */
   mask: conic-gradient(from 270deg, #000 0 120deg, transparent 120deg);
   pointer-events: none;
@@ -4157,12 +4152,12 @@ html.app-tall .title-entrance {
 
 .duel-button.active {
   border-color: var(--gold-bright);
-  box-shadow: 0 0 12px rgba(243, 223, 176, 0.4);
+  box-shadow: 0 0 12px rgba(228, 200, 151, 0.4);
   --icon-color: var(--gold-bright);
 }
 
 .duel-button.active .icon {
-  filter: drop-shadow(0 0 3px rgba(243, 223, 176, 0.6));
+  filter: drop-shadow(0 0 3px rgba(228, 200, 151, 0.6));
 }
 
 /* Deshacer abajo a la izquierda de Lanzar, lejos de Brasa y del borde. */
@@ -4249,12 +4244,12 @@ html.app-tall .title-entrance {
 
 @keyframes channel-pulse {
   from {
-    box-shadow: 0 0 0 1px rgba(243, 223, 176, 0.3);
+    box-shadow: 0 0 0 1px rgba(228, 200, 151, 0.3);
   }
   to {
     box-shadow:
-      0 0 0 2px rgba(243, 223, 176, 0.8),
-      0 0 10px rgba(243, 223, 176, 0.5);
+      0 0 0 2px rgba(228, 200, 151, 0.8),
+      0 0 10px rgba(228, 200, 151, 0.5);
   }
 }
 
@@ -4265,8 +4260,8 @@ html.app-tall .title-entrance {
   box-shadow:
     inset 0 0 0 4px rgba(10, 9, 14, 0.9),
     inset 0 0 0 5px var(--gold),
-    0 0 0 3px rgba(243, 223, 176, 0.3),
-    0 0 22px rgba(243, 223, 176, 0.45);
+    0 0 0 3px rgba(228, 200, 151, 0.3),
+    0 0 22px rgba(228, 200, 151, 0.45);
 }
 
 /* Su nombre ocupa el lugar del tejido, que no se usa mientras haya uno guardado. */
@@ -4299,7 +4294,7 @@ html.app-tall .title-entrance {
   }
 
   .weave-slot.channeling {
-    box-shadow: 0 0 0 2px rgba(243, 223, 176, 0.8);
+    box-shadow: 0 0 0 2px rgba(228, 200, 151, 0.8);
   }
 }
 
@@ -4459,7 +4454,7 @@ html.app-tall .title-entrance {
   font-size: clamp(22px, 7vh, 32px);
   letter-spacing: 0.14em;
   color: var(--gold-bright);
-  text-shadow: 0 0 24px rgba(243, 223, 176, 0.45);
+  text-shadow: 0 0 24px rgba(228, 200, 151, 0.45);
 }
 
 .glyph-subtitle {
@@ -4501,10 +4496,10 @@ html.app-tall .title-entrance {
       transparent 62%
     ),
     linear-gradient(180deg, rgba(26, 22, 34, 0.96), rgba(11, 10, 16, 0.96));
-  border: 1px solid rgba(216, 191, 138, 0.45);
+  border: 1px solid rgba(200, 166, 119, 0.45);
   box-shadow:
     inset 0 0 0 3px rgba(7, 7, 12, 0.7),
-    inset 0 0 0 4px rgba(216, 191, 138, 0.14),
+    inset 0 0 0 4px rgba(200, 166, 119, 0.14),
     0 10px 26px rgba(0, 0, 0, 0.55);
   pointer-events: none;
   animation: card-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
@@ -4536,7 +4531,7 @@ html.app-tall .title-entrance {
   border-color: var(--gold-bright);
   box-shadow:
     inset 0 0 0 3px rgba(7, 7, 12, 0.7),
-    inset 0 0 0 4px rgba(243, 223, 176, 0.3),
+    inset 0 0 0 4px rgba(228, 200, 151, 0.3),
     0 0 28px color-mix(in srgb, var(--glyph) 50%, transparent);
 }
 
@@ -4613,7 +4608,7 @@ html.app-tall .title-entrance {
 #ui .glyph-plan {
   min-width: 36px;
   min-height: 36px;
-  border: 1px solid rgba(243, 223, 176, 0.3);
+  border: 1px solid rgba(228, 200, 151, 0.3);
   border-radius: 999px;
   background: rgba(7, 7, 12, 0.5);
   color: var(--ink-quiet);
@@ -4644,7 +4639,7 @@ html.app-tall .title-entrance {
   align-items: center;
   gap: 5px;
   padding: 3px 9px 3px 5px;
-  border: 1px solid rgba(216, 191, 138, 0.3);
+  border: 1px solid rgba(200, 166, 119, 0.3);
   border-radius: 999px;
   background: rgba(14, 12, 20, 0.8);
   font-size: 11px;
@@ -4666,7 +4661,7 @@ html.app-tall .title-entrance {
   width: 90px;
   height: 4px;
   border-radius: 2px;
-  background: rgba(216, 191, 138, 0.15);
+  background: rgba(200, 166, 119, 0.15);
   overflow: hidden;
 }
 
@@ -4803,7 +4798,7 @@ html.app-tall .title-entrance {
   gap: 4px;
   padding-bottom: 4px;
   background:
-    linear-gradient(90deg, transparent, rgba(216, 191, 138, 0.2), transparent) center bottom / 100%
+    linear-gradient(90deg, transparent, rgba(200, 166, 119, 0.2), transparent) center bottom / 100%
     1px no-repeat;
 }
 
@@ -4885,7 +4880,7 @@ html.app-tall .title-entrance {
   border: none;
   border-radius: 0;
   background:
-    linear-gradient(90deg, transparent, rgba(216, 191, 138, 0.22), transparent) center bottom / 100%
+    linear-gradient(90deg, transparent, rgba(200, 166, 119, 0.22), transparent) center bottom / 100%
     1px no-repeat;
   text-shadow: var(--menu-shadow);
 }
@@ -5061,7 +5056,7 @@ html.app-tall .title-entrance {
 #ui .dropdown-value:active:not(:disabled),
 #ui .dropdown-arrow:active:not(:disabled) {
   border-color: var(--gold);
-  background: rgba(216, 191, 138, 0.14);
+  background: rgba(200, 166, 119, 0.14);
 }
 
 .dropdown-label {
@@ -5178,7 +5173,7 @@ html.app-tall .title-entrance {
 
 #ui .dropdown-item.selected {
   border-color: var(--gold);
-  background: linear-gradient(180deg, rgba(216, 191, 138, 0.22), rgba(216, 191, 138, 0.06));
+  background: linear-gradient(180deg, rgba(200, 166, 119, 0.22), rgba(200, 166, 119, 0.06));
 }
 
 #ui .dropdown-item.unavailable {
@@ -5203,7 +5198,7 @@ html.app-tall .title-entrance {
   border-color: var(--gold-bright);
   box-shadow:
     0 0 0 2px rgba(0, 0, 0, 0.6),
-    0 0 14px rgba(243, 223, 176, 0.5);
+    0 0 14px rgba(228, 200, 151, 0.5);
 }
 
 /* Hechiceros que todavía no tienes: apagados, con candado y la meta debajo. */
@@ -5310,7 +5305,7 @@ html.app-tall .title-entrance {
   line-height: 1.1;
   letter-spacing: 0.12em;
   color: var(--gold-bright);
-  text-shadow: 0 0 20px rgba(243, 223, 176, 0.35);
+  text-shadow: 0 0 20px rgba(228, 200, 151, 0.35);
 }
 
 .grimoire-progress {
@@ -5327,7 +5322,7 @@ html.app-tall .title-entrance {
   width: 64px;
   height: 4px;
   border-radius: 2px;
-  background: rgba(216, 191, 138, 0.15);
+  background: rgba(200, 166, 119, 0.15);
   overflow: hidden;
 }
 
@@ -5358,7 +5353,7 @@ html.app-tall .title-entrance {
   min-height: 48px;
   padding: 4px 6px;
   border-radius: 8px;
-  border: 1px solid rgba(216, 191, 138, 0.22);
+  border: 1px solid rgba(200, 166, 119, 0.22);
   background: rgba(14, 12, 20, 0.85);
   color: var(--element);
   --icon-size: 22px;
@@ -5407,7 +5402,7 @@ html.app-tall .title-entrance {
   overscroll-behavior: contain;
   touch-action: pan-y;
   padding: 10px 12px 12px;
-  border: 1px solid rgba(216, 191, 138, 0.3);
+  border: 1px solid rgba(200, 166, 119, 0.3);
   border-radius: 8px;
   background: rgba(10, 9, 15, 0.82);
   box-shadow: inset 0 0 0 3px rgba(7, 7, 12, 0.6);
@@ -5422,7 +5417,7 @@ html.app-tall .title-entrance {
   align-items: center;
   gap: 10px;
   padding-bottom: 8px;
-  border-bottom: 1px solid rgba(216, 191, 138, 0.16);
+  border-bottom: 1px solid rgba(200, 166, 119, 0.16);
 }
 
 .grimoire-section-sigil {
@@ -5500,7 +5495,7 @@ html.app-tall .title-entrance {
   min-height: 40px;
   padding: 6px 10px;
   border-radius: 7px;
-  border: 1px solid rgba(216, 191, 138, 0.2);
+  border: 1px solid rgba(200, 166, 119, 0.2);
   background: linear-gradient(
     90deg,
     color-mix(in srgb, var(--element) 10%, rgba(20, 17, 28, 0.9)),
@@ -5522,7 +5517,7 @@ html.app-tall .title-entrance {
 #ui .grimoire-spell.missing {
   justify-content: center;
   border-style: dashed;
-  border-color: rgba(216, 191, 138, 0.18);
+  border-color: rgba(200, 166, 119, 0.18);
   background: transparent;
   font-size: 12px;
   color: var(--ink-quiet);
@@ -5648,9 +5643,9 @@ html.app-tall .title-entrance {
   place-items: center;
   width: 21px;
   height: 21px;
-  border: 1.5px dashed color-mix(in srgb, var(--element, #d8bf8a) 75%, transparent);
+  border: 1.5px dashed color-mix(in srgb, var(--element, #c8a677) 75%, transparent);
   border-radius: 50%;
-  color: var(--element, #d8bf8a);
+  color: var(--element, #c8a677);
   --icon-size: 12px;
 }
 
@@ -5683,11 +5678,11 @@ html.app-tall .title-entrance {
   height: min(100%, 360px);
   padding: 12px;
   border-radius: 10px;
-  border: 1px solid rgba(216, 191, 138, 0.45);
+  border: 1px solid rgba(200, 166, 119, 0.45);
   background: linear-gradient(180deg, rgba(26, 22, 34, 0.98), rgba(11, 10, 16, 0.98));
   box-shadow:
     inset 0 0 0 3px rgba(7, 7, 12, 0.7),
-    inset 0 0 0 4px rgba(216, 191, 138, 0.14),
+    inset 0 0 0 4px rgba(200, 166, 119, 0.14),
     0 16px 50px rgba(0, 0, 0, 0.6);
 }
 
@@ -5718,7 +5713,7 @@ html.app-tall .title-entrance {
   width: 100%;
   padding: 8px 10px;
   border-radius: 7px;
-  border: 1px solid rgba(216, 191, 138, 0.3);
+  border: 1px solid rgba(200, 166, 119, 0.3);
   background: rgba(7, 7, 12, 0.7);
   font: inherit;
   font-size: 16px;
@@ -5739,7 +5734,7 @@ html.app-tall .title-entrance {
   gap: 4px;
   min-height: 44px;
   padding: 4px;
-  border: 1px dashed rgba(216, 191, 138, 0.25);
+  border: 1px dashed rgba(200, 166, 119, 0.25);
   border-radius: 7px;
 }
 
@@ -5750,7 +5745,7 @@ html.app-tall .title-entrance {
   min-height: 34px;
   padding: 3px 8px;
   border-radius: 6px;
-  border: 1px solid rgba(216, 191, 138, 0.3);
+  border: 1px solid rgba(200, 166, 119, 0.3);
   background: rgba(20, 17, 28, 0.9);
   font: inherit;
   font-size: 12px;
@@ -5811,7 +5806,7 @@ html.app-tall .title-entrance {
   max-height: 100%;
   overflow-y: auto;
   border-radius: 10px;
-  border: 1px solid rgba(216, 191, 138, 0.45);
+  border: 1px solid rgba(200, 166, 119, 0.45);
   background:
     radial-gradient(
       ellipse at 15% 0%,
@@ -5821,7 +5816,7 @@ html.app-tall .title-entrance {
     linear-gradient(180deg, rgba(26, 22, 34, 0.98), rgba(11, 10, 16, 0.98));
   box-shadow:
     inset 0 0 0 3px rgba(7, 7, 12, 0.7),
-    inset 0 0 0 4px rgba(216, 191, 138, 0.14),
+    inset 0 0 0 4px rgba(200, 166, 119, 0.14),
     0 16px 50px rgba(0, 0, 0, 0.6);
   animation: card-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
@@ -5921,12 +5916,12 @@ html.app-tall .title-entrance {
   gap: 4px;
   min-width: 0;
   padding: 7px 14px 8px;
-  border: 1px solid rgba(216, 191, 138, 0.28);
+  border: 1px solid rgba(200, 166, 119, 0.28);
   border-top: 2px solid var(--team);
   border-radius: 8px;
   background: rgba(14, 12, 20, 0.82);
   box-shadow:
-    0 0 18px rgba(243, 223, 176, 0.12),
+    0 0 18px rgba(228, 200, 151, 0.12),
     0 6px 18px rgba(0, 0, 0, 0.5);
   text-align: center;
 }
@@ -5955,12 +5950,12 @@ html.app-tall .title-entrance {
 
 .highlight.own .highlight-name {
   color: var(--gold-bright);
-  text-shadow: 0 0 12px rgba(243, 223, 176, 0.5);
+  text-shadow: 0 0 12px rgba(228, 200, 151, 0.5);
 }
 
 .highlight-tag {
   padding: 1px 7px;
-  border: 1px solid rgba(243, 223, 176, 0.4);
+  border: 1px solid rgba(228, 200, 151, 0.4);
   border-radius: 999px;
   font-size: 10px;
   letter-spacing: 0.08em;
@@ -6131,7 +6126,7 @@ html.app-tall .title-entrance {
   height: 3px;
   overflow: hidden;
   border-radius: 2px;
-  background: rgba(216, 191, 138, 0.25);
+  background: rgba(200, 166, 119, 0.25);
 }
 
 .replay-bar {
@@ -6187,9 +6182,9 @@ html.app-tall .title-entrance {
   width: 34px;
   height: 34px;
   padding: 0;
-  border: 1px solid rgba(243, 223, 176, 0.5);
+  border: 1px solid rgba(228, 200, 151, 0.5);
   border-radius: 50%;
-  background: rgba(243, 223, 176, 0.1);
+  background: rgba(228, 200, 151, 0.1);
   color: var(--gold-bright);
   transform: translateY(-50%);
   cursor: pointer;
@@ -6233,7 +6228,7 @@ html.app-tall .title-entrance {
 }
 
 .hud-feed-line.own {
-  color: #f3dfb0;
+  color: #e4c897;
 }
 
 .hud-feed-line.foe {
@@ -6287,9 +6282,9 @@ html.app-tall .title-entrance {
   gap: 8px;
   padding: 5px 14px 5px 10px;
   border-radius: 999px;
-  border: 1px solid rgba(243, 223, 176, 0.35);
+  border: 1px solid rgba(228, 200, 151, 0.35);
   background: rgba(14, 12, 18, 0.72);
-  box-shadow: 0 0 16px rgba(243, 223, 176, 0.18);
+  box-shadow: 0 0 16px rgba(228, 200, 151, 0.18);
   white-space: nowrap;
 }
 
@@ -6329,7 +6324,7 @@ html.app-tall .title-entrance {
   font-family: var(--display);
   font-size: 14px;
   color: var(--gold-bright);
-  text-shadow: 0 0 14px rgba(243, 223, 176, 0.6);
+  text-shadow: 0 0 14px rgba(228, 200, 151, 0.6);
 }
 
 .hud-discovery-intent:empty {
@@ -6485,7 +6480,7 @@ html.app-tall .title-entrance {
   height: 40px;
   padding: 0;
   border-radius: 50%;
-  border: 1px solid rgba(216, 191, 138, 0.45);
+  border: 1px solid rgba(200, 166, 119, 0.45);
   background: rgba(10, 9, 14, 0.78);
   box-shadow: inset 0 0 0 3px rgba(7, 7, 12, 0.7);
   display: grid;
@@ -6779,7 +6774,7 @@ html.app-tall .title-entrance {
   flex-direction: column;
   align-items: stretch;
   border-radius: 10px;
-  border: 1px solid rgba(216, 191, 138, 0.45);
+  border: 1px solid rgba(200, 166, 119, 0.45);
   background: linear-gradient(180deg, rgba(26, 22, 34, 0.9), rgba(11, 10, 16, 0.9));
   box-shadow:
     inset 0 0 0 3px rgba(7, 7, 12, 0.7),
@@ -6879,7 +6874,7 @@ html.app-tall .title-entrance {
   margin: 0;
   padding: 4px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(216, 191, 138, 0.35);
+  border: 1px solid rgba(200, 166, 119, 0.35);
   border-left: 3px solid var(--master, var(--gold));
   background: rgba(11, 10, 16, 0.82);
   transform: translateX(-50%);
@@ -7040,14 +7035,14 @@ html.app-tall .title-entrance {
 @keyframes tutorial-focus {
   0%,
   100% {
-    box-shadow: 0 0 0 1.5px rgba(216, 191, 138, 0.5);
-    background: rgba(216, 191, 138, 0.06);
+    box-shadow: 0 0 0 1.5px rgba(200, 166, 119, 0.5);
+    background: rgba(200, 166, 119, 0.06);
   }
   50% {
     box-shadow:
       0 0 0 1.5px rgba(244, 228, 190, 0.95),
       0 0 16px rgba(244, 228, 190, 0.5);
-    background: rgba(216, 191, 138, 0.14);
+    background: rgba(200, 166, 119, 0.14);
   }
 }
 
@@ -7083,7 +7078,7 @@ html.app-tall .title-entrance {
   flex: none;
   padding: 1px 7px;
   border-radius: 999px;
-  background: rgba(216, 191, 138, 0.16);
+  background: rgba(200, 166, 119, 0.16);
   font-family: var(--display);
   font-size: 12px;
   letter-spacing: 0.06em;
@@ -7199,7 +7194,7 @@ html.app-tall .title-entrance {
   padding: 1px 8px;
   border-radius: 999px;
   border: 1px solid var(--gold);
-  background: rgba(216, 191, 138, 0.14);
+  background: rgba(200, 166, 119, 0.14);
   font-size: 11px;
   color: var(--gold-bright);
 }
@@ -7364,7 +7359,7 @@ html.app-tall .title-entrance {
 
 /* El rastro: por dónde va a pasar el dedo, en punteado dorado. */
 .tutorial-hand-trail {
-  border: 0 dashed rgba(216, 191, 138, 0.7);
+  border: 0 dashed rgba(200, 166, 119, 0.7);
 }
 
 .tutorial-hand[data-gesture="move"] .tutorial-hand-trail {
@@ -7517,7 +7512,7 @@ html.app-tall .title-entrance {
   min-height: 40px;
   padding: 4px 8px;
   border-radius: 8px;
-  border: 1px solid rgba(216, 191, 138, 0.3);
+  border: 1px solid rgba(200, 166, 119, 0.3);
   background: rgba(14, 12, 20, 0.9);
   font: inherit;
   font-size: 12px;
@@ -7567,11 +7562,11 @@ html.app-tall .title-entrance {
   width: min(520px, 100%);
   padding: 12px 14px 16px;
   border-radius: 10px;
-  border: 1px solid rgba(216, 191, 138, 0.45);
+  border: 1px solid rgba(200, 166, 119, 0.45);
   background: linear-gradient(180deg, rgba(26, 22, 34, 0.98), rgba(11, 10, 16, 0.98));
   box-shadow:
     inset 0 0 0 3px rgba(7, 7, 12, 0.7),
-    inset 0 0 0 4px rgba(216, 191, 138, 0.14),
+    inset 0 0 0 4px rgba(200, 166, 119, 0.14),
     0 16px 50px rgba(0, 0, 0, 0.6);
 }
 
@@ -7613,7 +7608,7 @@ html.app-tall .title-entrance {
   min-height: 120px;
   padding: 14px 10px;
   border-radius: 9px;
-  border: 1px solid rgba(216, 191, 138, 0.35);
+  border: 1px solid rgba(200, 166, 119, 0.35);
   background: rgba(14, 12, 20, 0.9);
   font: inherit;
   color: var(--ink);
@@ -7667,11 +7662,11 @@ html.app-tall .title-entrance {
   width: min(560px, 100%);
   padding: 10px 16px 14px;
   border-radius: 10px;
-  border: 1px solid rgba(216, 191, 138, 0.45);
+  border: 1px solid rgba(200, 166, 119, 0.45);
   background: linear-gradient(180deg, rgba(26, 22, 34, 0.98), rgba(11, 10, 16, 0.98));
   box-shadow:
     inset 0 0 0 3px rgba(7, 7, 12, 0.7),
-    inset 0 0 0 4px rgba(216, 191, 138, 0.14),
+    inset 0 0 0 4px rgba(200, 166, 119, 0.14),
     0 16px 50px rgba(0, 0, 0, 0.6);
   font-size: 13px;
   line-height: 1.4;
@@ -7794,7 +7789,7 @@ html.app-tall .title-entrance {
 .backup-restore {
   margin-top: 10px;
   padding-top: 10px;
-  border-top: 1px solid rgba(216, 191, 138, 0.18);
+  border-top: 1px solid rgba(200, 166, 119, 0.18);
 }
 
 .backup-own[hidden] + .backup-restore {
@@ -7814,7 +7809,7 @@ html.app-tall .title-entrance {
   min-height: 36px;
   padding: 6px 10px;
   border-radius: 6px;
-  border: 1px solid rgba(216, 191, 138, 0.4);
+  border: 1px solid rgba(200, 166, 119, 0.4);
   background: rgba(7, 7, 12, 0.8);
   color: var(--ink);
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
@@ -7902,11 +7897,11 @@ html.app-tall .title-entrance {
   width: min(860px, 100%);
   padding: 10px 12px 12px;
   border-radius: 10px;
-  border: 1px solid rgba(216, 191, 138, 0.45);
+  border: 1px solid rgba(200, 166, 119, 0.45);
   background: linear-gradient(180deg, rgba(26, 22, 34, 0.98), rgba(11, 10, 16, 0.98));
   box-shadow:
     inset 0 0 0 3px rgba(7, 7, 12, 0.7),
-    inset 0 0 0 4px rgba(216, 191, 138, 0.14),
+    inset 0 0 0 4px rgba(200, 166, 119, 0.14),
     0 16px 50px rgba(0, 0, 0, 0.6);
 }
 
@@ -7945,7 +7940,7 @@ html.app-tall .title-entrance {
   min-width: 0;
   padding: 8px 6px;
   border-radius: 9px;
-  border: 1px solid rgba(216, 191, 138, 0.25);
+  border: 1px solid rgba(200, 166, 119, 0.25);
   background: rgba(14, 12, 20, 0.9);
   font: inherit;
   color: var(--ink);
@@ -8113,12 +8108,12 @@ html.app-tall .title-entrance {
   vertical-align: -0.35em;
   border-radius: 50%;
   border: 1px solid var(--gold);
-  background: radial-gradient(circle, rgba(243, 223, 176, 0.18), rgba(10, 9, 14, 0.85) 70%);
-  box-shadow: 0 0 6px rgba(243, 223, 176, 0.35);
+  background: radial-gradient(circle, rgba(228, 200, 151, 0.18), rgba(10, 9, 14, 0.85) 70%);
+  box-shadow: 0 0 6px rgba(228, 200, 151, 0.35);
 }
 
 .rich-cast .icon {
-  filter: drop-shadow(0 0 3px rgba(243, 223, 176, 0.6));
+  filter: drop-shadow(0 0 3px rgba(228, 200, 151, 0.6));
 }
 
 .training-chapter-group {
@@ -8252,7 +8247,7 @@ html.app-tall .title-entrance {
 /* Por descubrir: se ve la receta y qué hace, no el nombre. */
 #ui .grimoire-recipe-spell.unknown {
   border-style: dashed;
-  border-color: rgba(216, 191, 138, 0.18);
+  border-color: rgba(200, 166, 119, 0.18);
   background: transparent;
 }
 
@@ -8301,9 +8296,9 @@ html.app-tall .title-entrance {
   min-width: 0;
   padding: 5px 14px 5px 10px;
   border-radius: 999px;
-  border: 1px solid rgba(243, 223, 176, 0.35);
+  border: 1px solid rgba(228, 200, 151, 0.35);
   background: rgba(14, 12, 18, 0.78);
-  box-shadow: 0 0 16px rgba(243, 223, 176, 0.18);
+  box-shadow: 0 0 16px rgba(228, 200, 151, 0.18);
   white-space: nowrap;
 }
 
@@ -8318,7 +8313,7 @@ html.app-tall .title-entrance {
   font-family: var(--display);
   font-size: 14px;
   color: var(--gold-bright);
-  text-shadow: 0 0 14px rgba(243, 223, 176, 0.6);
+  text-shadow: 0 0 14px rgba(228, 200, 151, 0.6);
 }
 
 .weave-name-pill .intent-tag {
@@ -8390,7 +8385,7 @@ html.app-tall .title-entrance {
 #ui button.pocket-strip-head.switch {
   min-height: 32px;
   padding: 0 10px 0 6px;
-  border: 1px solid rgba(243, 223, 176, 0.45);
+  border: 1px solid rgba(228, 200, 151, 0.45);
   border-radius: 999px;
   background: rgba(7, 7, 12, 0.6);
   color: var(--gold-bright);
@@ -8417,7 +8412,7 @@ html.app-tall .title-entrance {
   height: 24px;
   padding: 0 10px 0 7px;
   border-radius: 999px;
-  border: 1px solid rgba(243, 223, 176, 0.22);
+  border: 1px solid rgba(228, 200, 151, 0.22);
   background: rgba(14, 12, 18, 0.7);
   font-size: 11.5px;
   font-weight: 600;
@@ -8461,7 +8456,7 @@ html.app-tall .title-entrance {
   padding: 7px 14px;
   border-radius: 999px;
   border: 1px solid var(--gold);
-  background: rgba(216, 191, 138, 0.12);
+  background: rgba(200, 166, 119, 0.12);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -8471,7 +8466,7 @@ html.app-tall .title-entrance {
 }
 
 #ui .grimoire-pocket-button:disabled {
-  border-color: rgba(216, 191, 138, 0.3);
+  border-color: rgba(200, 166, 119, 0.3);
   background: transparent;
   color: var(--ink-quiet);
   font-weight: 500;
@@ -8521,7 +8516,7 @@ html.app-tall .title-entrance {
   --frame: 40px;
   border-radius: 0;
   border-style: solid;
-  border-image: url("/ui/marco.webp") 145 / var(--frame) / calc(var(--frame) * 0.31) stretch;
+  border-image: url("/ui/marco.webp") 48 / var(--frame) / calc(var(--frame) * 0.19) stretch;
 }
 
 /* El marco ya dibuja el filete: se quitan los dobles bordes interiores de antes. */
@@ -8600,7 +8595,7 @@ html.app-tall .title-entrance {
   padding: 4px 14px;
   border-radius: 10px;
   text-align: center;
-  background: radial-gradient(ellipse at center, rgba(216, 191, 138, 0.16), transparent 72%);
+  background: radial-gradient(ellipse at center, rgba(200, 166, 119, 0.16), transparent 72%);
   animation: unlock-glow 1.6s ease-out both;
 }
 
@@ -8894,7 +8889,7 @@ html.app-tall .title-entrance {
   height: 46px;
   margin: 1px 12px 0 0;
   border-radius: 50%;
-  border: 1px solid rgba(216, 191, 138, 0.55);
+  border: 1px solid rgba(200, 166, 119, 0.55);
   object-fit: cover;
   object-position: 50% 18%;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
@@ -9086,7 +9081,7 @@ html.app-tall .title-entrance {
   overflow-y: auto;
   padding: 16px 20px 18px;
   border-radius: 10px;
-  border: 1px solid rgba(216, 191, 138, 0.45);
+  border: 1px solid rgba(200, 166, 119, 0.45);
   background: linear-gradient(180deg, rgba(26, 22, 34, 0.98), rgba(11, 10, 16, 0.98));
   box-shadow:
     inset 0 0 0 3px rgba(7, 7, 12, 0.7),
@@ -9451,7 +9446,7 @@ html.app-tall .title-entrance {
   min-height: 34px;
   padding: 4px 11px;
   border-radius: 999px;
-  border: 1px solid rgba(216, 191, 138, 0.28);
+  border: 1px solid rgba(200, 166, 119, 0.28);
   background: rgba(14, 12, 20, 0.7);
   font: inherit;
   font-size: 12.5px;
@@ -9503,7 +9498,7 @@ html.app-tall .title-entrance {
 }
 
 #ui .combo-step.tappable:active {
-  background: rgba(216, 191, 138, 0.18);
+  background: rgba(200, 166, 119, 0.18);
 }
 
 /* La ficha de un paso que no descubres: solo la receta. */
@@ -9727,8 +9722,8 @@ html.app-tall .title-entrance {
   border-image: linear-gradient(
       180deg,
       transparent,
-      rgba(216, 191, 138, 0.38) 25%,
-      rgba(216, 191, 138, 0.38) 75%,
+      rgba(200, 166, 119, 0.38) 25%,
+      rgba(200, 166, 119, 0.38) 75%,
       transparent
     )
     1;
@@ -9798,7 +9793,7 @@ html.app-tall .title-entrance {
 }
 
 #ui .training-option:active {
-  background: radial-gradient(ellipse at 50% 50%, rgba(216, 191, 138, 0.14), transparent 70%);
+  background: radial-gradient(ellipse at 50% 50%, rgba(200, 166, 119, 0.14), transparent 70%);
 }
 
 #ui .training-option strong {
@@ -9830,14 +9825,14 @@ html.app-tall .title-entrance {
   min-height: 38px;
   border: 0;
   border-bottom: 1px solid transparent;
-  border-image: linear-gradient(90deg, rgba(216, 191, 138, 0.35), transparent) 1;
+  border-image: linear-gradient(90deg, rgba(200, 166, 119, 0.35), transparent) 1;
   border-radius: 0;
   background: none;
   font-size: 13px;
 }
 
 #ui .training-chapter:active {
-  background: rgba(216, 191, 138, 0.1);
+  background: rgba(200, 166, 119, 0.1);
 }
 
 /* ----- Tu respaldo y Agregar a inicio ----- */
@@ -9845,7 +9840,7 @@ html.app-tall .title-entrance {
 #ui .backup-code {
   text-shadow:
     var(--menu-shadow),
-    0 0 14px rgba(243, 223, 176, 0.35);
+    0 0 14px rgba(228, 200, 151, 0.35);
 }
 
 #ui .backup-input {
@@ -9861,7 +9856,7 @@ html.app-tall .title-entrance {
   box-shadow: none;
   color: var(--gold-bright);
   text-decoration: underline;
-  text-decoration-color: rgba(216, 191, 138, 0.4);
+  text-decoration-color: rgba(200, 166, 119, 0.4);
   text-underline-offset: 4px;
 }
 
@@ -10107,7 +10102,7 @@ html.app-tall .title-entrance {
   position: relative;
   width: min(100%, 420px);
   height: 2px;
-  background: rgba(216, 191, 138, 0.16);
+  background: rgba(200, 166, 119, 0.16);
 }
 
 .ml-bar::before,
@@ -10137,7 +10132,7 @@ html.app-tall .title-entrance {
   transform: scaleX(0);
   transform-origin: left center;
   background: linear-gradient(90deg, #8a6f3e, var(--gold) 70%, var(--gold-bright));
-  box-shadow: 0 0 10px rgba(243, 223, 176, 0.55);
+  box-shadow: 0 0 10px rgba(228, 200, 151, 0.55);
   transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
@@ -10205,7 +10200,7 @@ html.app-tall .title-entrance {
   min-width: 220px;
   padding: 5px 14px 5px 6px;
   border-radius: 999px;
-  border: 1px solid rgba(216, 191, 138, 0.45);
+  border: 1px solid rgba(200, 166, 119, 0.45);
   border-left: 3px solid var(--master, var(--gold));
   background: linear-gradient(180deg, rgba(26, 22, 34, 0.94), rgba(11, 10, 16, 0.94));
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
@@ -10352,7 +10347,7 @@ html.app-tall .title-entrance {
   width: min(430px, calc(50vw - 30px));
   padding: 10px 14px 10px 10px;
   border-radius: 12px;
-  border: 1px solid rgba(216, 191, 138, 0.5);
+  border: 1px solid rgba(200, 166, 119, 0.5);
   border-left: 3px solid var(--master, var(--gold));
   background: linear-gradient(180deg, rgba(26, 22, 34, 0.97), rgba(11, 10, 16, 0.97));
   box-shadow:
@@ -10733,7 +10728,7 @@ html.app-tall .title-entrance {
   margin-bottom: 8px;
   padding-bottom: 6px;
   background:
-    linear-gradient(90deg, rgba(216, 191, 138, 0.45), transparent 70%) left bottom / 100% 1px
+    linear-gradient(90deg, rgba(200, 166, 119, 0.45), transparent 70%) left bottom / 100% 1px
     no-repeat;
 }
 
@@ -10794,7 +10789,7 @@ html.app-tall .title-entrance {
   position: absolute;
   top: 0;
   bottom: 0;
-  border-left: 1px dashed rgba(216, 191, 138, 0.28);
+  border-left: 1px dashed rgba(200, 166, 119, 0.28);
   pointer-events: none;
 }
 
@@ -10857,7 +10852,7 @@ html.app-tall .title-entrance {
 .result-chart-line.own {
   stroke-width: 3;
   opacity: 1;
-  filter: drop-shadow(0 0 4px rgba(243, 223, 176, 0.35));
+  filter: drop-shadow(0 0 4px rgba(228, 200, 151, 0.35));
 }
 
 .result-chart path.result-chart-veil {
@@ -10869,13 +10864,13 @@ html.app-tall .title-entrance {
 }
 
 .result-chart-grid {
-  stroke: rgba(216, 191, 138, 0.1);
+  stroke: rgba(200, 166, 119, 0.1);
   stroke-width: 1;
   stroke-dasharray: 2 4;
 }
 
 .result-chart-base {
-  stroke: rgba(216, 191, 138, 0.4);
+  stroke: rgba(200, 166, 119, 0.4);
   stroke-width: 1;
 }
 
@@ -11001,7 +10996,7 @@ html.app-tall .title-entrance {
   padding: 0 4px 0 16px;
   list-style: none;
   background:
-    linear-gradient(180deg, transparent, rgba(216, 191, 138, 0.3), transparent) left / 1px 100%
+    linear-gradient(180deg, transparent, rgba(200, 166, 119, 0.3), transparent) left / 1px 100%
     no-repeat;
 }
 
@@ -11031,7 +11026,7 @@ html.app-tall .title-entrance {
 
 .result-chart-legend li.best .result-chart-legend-numbers strong {
   color: var(--gold-bright);
-  text-shadow: 0 0 10px rgba(243, 223, 176, 0.35);
+  text-shadow: 0 0 10px rgba(228, 200, 151, 0.35);
 }
 
 /* Vida: barras comparables entre todos, con las cifras en Cinzel. */
@@ -11091,7 +11086,7 @@ html.app-tall .title-entrance {
 
 .result-bars-cell.best .result-bars-value {
   color: var(--gold-bright);
-  text-shadow: 0 0 10px rgba(243, 223, 176, 0.35);
+  text-shadow: 0 0 10px rgba(228, 200, 151, 0.35);
 }
 
 /* Bestias: una línea de tiempo por mago, con cada bestia en su medallón. */
@@ -11115,7 +11110,7 @@ html.app-tall .title-entrance {
   right: 0;
   top: 50%;
   height: 1px;
-  background: linear-gradient(90deg, rgba(216, 191, 138, 0.45), rgba(216, 191, 138, 0.15));
+  background: linear-gradient(90deg, rgba(200, 166, 119, 0.45), rgba(200, 166, 119, 0.15));
 }
 
 .result-beast {
@@ -11125,7 +11120,7 @@ html.app-tall .title-entrance {
   place-items: center;
   width: 22px;
   height: 22px;
-  border: 1px solid rgba(216, 191, 138, 0.55);
+  border: 1px solid rgba(200, 166, 119, 0.55);
   border-radius: 50%;
   background: radial-gradient(circle, #1d1826, #0b0a10);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
@@ -11139,8 +11134,8 @@ html.app-tall .title-entrance {
   border: 1.5px solid var(--gold-bright);
   box-shadow:
     0 0 0 2px rgba(7, 7, 12, 0.9),
-    0 0 0 3px rgba(216, 191, 138, 0.5),
-    0 0 12px rgba(243, 223, 176, 0.3);
+    0 0 0 3px rgba(200, 166, 119, 0.5),
+    0 0 12px rgba(228, 200, 151, 0.3);
   --icon-size: 18px;
 }
 
@@ -11315,7 +11310,7 @@ html.app-tall .title-entrance {
   background: #0b0a10;
   box-shadow:
     0 0 0 3px rgba(7, 7, 12, 0.85),
-    0 0 0 4px rgba(216, 191, 138, 0.45),
+    0 0 0 4px rgba(200, 166, 119, 0.45),
     0 10px 24px rgba(0, 0, 0, 0.6),
     0 0 18px color-mix(in srgb, var(--master) 25%, transparent);
   animation: fade-in 0.6s ease 0.15s both;
@@ -11627,7 +11622,7 @@ html.app-tall .title-entrance {
   max-width: 360px;
   padding: 16px 20px 14px;
   border-radius: 10px;
-  border: 1px solid rgba(216, 191, 138, 0.45);
+  border: 1px solid rgba(200, 166, 119, 0.45);
   background: linear-gradient(180deg, rgba(26, 22, 34, 0.95), rgba(11, 10, 16, 0.95));
   box-shadow:
     inset 0 0 0 3px rgba(7, 7, 12, 0.7),
@@ -11714,4 +11709,10 @@ html.app-tall .title-entrance {
 /* Mientras alguien habla en una zona, la partida está detenida: la pausa no hace falta. */
 #ui.talking .pause-button {
   visibility: hidden;
+}
+
+/* Sobre el pergamino del Grimorio, el bronce se oscurece y se perfila para que se lea. */
+.grimoire-head .title-art-image {
+  filter: brightness(0.62) contrast(1.25) drop-shadow(0 0 1px rgba(40, 24, 8, 0.85))
+    drop-shadow(0 1px 1px rgba(255, 240, 210, 0.35));
 }

@@ -1,22 +1,21 @@
 /**
- * Títulos dibujados: cada pantalla lleva su nombre en letra labrada, de la familia del logo, con
- * un hilo de la Trama que pasa entre las letras y se anuda al final. El texto sigue en la página
- * (escondido a la vista) para lectores de pantalla y por si la imagen no carga: entonces vuelve la
- * letra de siempre.
+ * Títulos dibujados: cada pantalla lleva su nombre en letras de bronce viejo labrado, de la
+ * familia del logo. El texto sigue en la página (escondido a la vista) para lectores de pantalla
+ * y por si la imagen no carga: entonces vuelve la letra de siempre.
  */
 
 /** Ancho de cada imagen a 144 px de alto (para reservar el lugar antes de que cargue). */
 const TITLE_ART: Readonly<Record<string, { readonly file: string; readonly width: number }>> = {
-  'Con amigos': { file: 'con-amigos', width: 746 },
-  'Partida rápida': { file: 'partida-rapida', width: 870 },
-  Grimorio: { file: 'grimorio', width: 723 },
-  Pausa: { file: 'pausa', width: 575 },
-  Victoria: { file: 'victoria', width: 724 },
-  Derrota: { file: 'derrota', width: 714 },
-  Perfil: { file: 'perfil', width: 608 },
-  Vestidor: { file: 'vestidor', width: 811 },
-  Entrenamiento: { file: 'entrenamiento', width: 1044 },
-  Historia: { file: 'historia', width: 691 },
+  'Con amigos': { file: 'con-amigos', width: 923 },
+  'Partida rápida': { file: 'partida-rapida', width: 1039 },
+  Grimorio: { file: 'grimorio', width: 728 },
+  Pausa: { file: 'pausa', width: 527 },
+  Victoria: { file: 'victoria', width: 801 },
+  Derrota: { file: 'derrota', width: 802 },
+  Perfil: { file: 'perfil', width: 542 },
+  Vestidor: { file: 'vestidor', width: 725 },
+  Entrenamiento: { file: 'entrenamiento', width: 1083 },
+  Historia: { file: 'historia', width: 716 },
 };
 
 const ART_HEIGHT = 144;
