@@ -2,9 +2,9 @@
 
 ## Letras
 
-- **Cinzel** para títulos, botones y etiquetas en mayúscula (calza con el logo).
-- **Spectral** para todo el texto (serif de libro hecha para pantalla, se lee bien chica).
-- Se sirven desde `apps/client/public/fonts/` (solo el subconjunto latino, ~93 KB en total), sin
+- **Alegreya SC** para títulos, botones y etiquetas (versalitas caligráficas, calzan con el bronce pintado).
+- **Alegreya** para todo el texto (serif de libro con trazo de pluma, se lee bien chica).
+- Se sirven desde `apps/client/public/fonts/` (solo el subconjunto latino, ~110 KB en total), sin
   depender de Google. Licencia SIL OFL en esa misma carpeta.
 - En CSS: `var(--display)` y `var(--text)`. No usar la letra del sistema.
 

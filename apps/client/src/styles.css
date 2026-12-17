@@ -1,28 +1,28 @@
 /* Letras del juego, servidas desde /fonts (sin depender de Google). Licencia OFL en esa carpeta.
    Solo el subconjunto latino: alcanza para el español (tildes, ñ, ¿ y ¡). */
 @font-face {
-  font-family: "Cinzel";
-  src: url("/fonts/cinzel.woff2") format("woff2");
+  font-family: "Alegreya SC";
+  src: url("/fonts/alegreya-sc-500.woff2") format("woff2");
+  font-weight: 400 599;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Alegreya SC";
+  src: url("/fonts/alegreya-sc-700.woff2") format("woff2");
+  font-weight: 600 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Alegreya";
+  src: url("/fonts/alegreya.woff2") format("woff2");
   font-weight: 400 900;
   font-display: swap;
 }
 @font-face {
-  font-family: "Spectral";
-  src: url("/fonts/spectral-400.woff2") format("woff2");
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Spectral";
-  src: url("/fonts/spectral-400-italic.woff2") format("woff2");
-  font-weight: 400;
+  font-family: "Alegreya";
+  src: url("/fonts/alegreya-italic.woff2") format("woff2");
+  font-weight: 400 900;
   font-style: italic;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Spectral";
-  src: url("/fonts/spectral-600.woff2") format("woff2");
-  font-weight: 500 800;
   font-display: swap;
 }
 
@@ -39,8 +39,8 @@
   --panel: rgba(14, 12, 20, 0.72);
   --panel-edge: rgba(200, 166, 119, 0.22);
   --bronze: rgba(200, 166, 119, 0.4);
-  --display: "Cinzel", "Trajan Pro", "Times New Roman", serif;
-  --text: "Spectral", Georgia, "Times New Roman", serif;
+  --display: "Alegreya SC", "Times New Roman", serif;
+  --text: "Alegreya", Georgia, "Times New Roman", serif;
   --safe-left: max(16px, env(safe-area-inset-left));
   --safe-right: max(16px, env(safe-area-inset-right));
   --safe-top: max(12px, env(safe-area-inset-top));
@@ -98,6 +98,8 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--text);
+  /* Alegreya trae cifras antiguas (el 0 parece una o): usamos las alineadas. */
+  font-variant-numeric: lining-nums;
   /* Safari en iPhone agranda por su cuenta los textos largos al poner el celular en
      horizontal: el informe de rendimiento empujaba los botones fuera de la pantalla. */
   -webkit-text-size-adjust: 100%;
@@ -2449,7 +2451,7 @@ html.app-tall .title-entrance {
   align-items: center;
   font-size: 10px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   color: var(--ink);
   text-shadow:
     0 0 2px #000,
@@ -3263,7 +3265,7 @@ html.app-tall .title-entrance {
 .hud-result-player-stats dd {
   flex: none;
   margin: 0;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   color: var(--ink);
 }
 
@@ -3412,7 +3414,7 @@ html.app-tall .title-entrance {
   font-weight: 700;
   font-size: 26px;
   line-height: 1.1;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   color: var(--gold-bright);
 }
 
@@ -3491,7 +3493,7 @@ html.app-tall .title-entrance {
   flex: none;
   margin: 0;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   color: var(--ink);
 }
 
@@ -3541,7 +3543,7 @@ html.app-tall .title-entrance {
 
 .profile-favorite-count {
   flex: none;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   color: var(--ink-quiet);
 }
 
@@ -3646,7 +3648,7 @@ html.app-tall .title-entrance {
   flex: none;
   width: 32px;
   text-align: right;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
   color: var(--ink);
 }
 
@@ -10482,7 +10484,7 @@ html.app-tall .title-entrance {
  * el veredicto con la frase de tu maestro; después la partida en pestañas, para compararla con
  * los demás; al final el consejo al frente, con Revancha y Menú. Usan las piezas del resto del
  * juego: el marco labrado, la textura, las pestañas del menú con su hilo y su rombo, la letra
- * Cinzel para nombres y cifras, la cursiva para lo que explica, y la placa de bronce.
+ * Alegreya SC para nombres y cifras, la cursiva para lo que explica, y la placa de bronce.
  */
 .hud-result-verdict,
 .hud-result-match,
@@ -10607,7 +10609,7 @@ html.app-tall .title-entrance {
   display: none;
 }
 
-/* Las pestañas del menú: Cinzel, y la elegida con un hilo dorado y su rombo. */
+/* Las pestañas del menú: Alegreya SC, y la elegida con un hilo dorado y su rombo. */
 #ui .hud-result-tab {
   position: relative;
   flex: none;
@@ -10761,7 +10763,7 @@ html.app-tall .title-entrance {
   color: var(--ink-quiet);
 }
 
-/* Cada mago: un rombo de su color y su nombre en Cinzel (nunca el color solo). */
+/* Cada mago: un rombo de su color y su nombre en Alegreya SC (nunca el color solo). */
 .result-tab-who {
   display: inline-flex;
   align-items: center;
@@ -10909,7 +10911,7 @@ html.app-tall .title-entrance {
   font-size: 10px;
   letter-spacing: 0.04em;
   color: var(--ink-quiet);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .result-chart-max,
@@ -10989,7 +10991,7 @@ html.app-tall .title-entrance {
   font-family: var(--display);
   font-weight: 700;
   font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .result-chart-cursor[hidden],
@@ -11034,7 +11036,7 @@ html.app-tall .title-entrance {
   font-size: 18px;
   font-weight: 700;
   color: var(--ink);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .result-chart-legend li.best .result-chart-legend-numbers strong {
@@ -11042,7 +11044,7 @@ html.app-tall .title-entrance {
   text-shadow: 0 0 10px rgba(228, 200, 151, 0.35);
 }
 
-/* Vida: barras comparables entre todos, con las cifras en Cinzel. */
+/* Vida: barras comparables entre todos, con las cifras en Alegreya SC. */
 .result-bars {
   display: grid;
   grid-template-columns: minmax(72px, auto) repeat(var(--columns, 3), minmax(0, 1fr));
@@ -11094,7 +11096,7 @@ html.app-tall .title-entrance {
   font-weight: 700;
   font-size: 13.5px;
   color: var(--ink);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 .result-bars-cell.best .result-bars-value {
@@ -11735,7 +11737,7 @@ html.app-tall .title-entrance {
  * Los textos grandes de la letra de los títulos (opciones del menú, botones, pestañas y
  * enlaces) van en el mismo bronce viejo que el logo: un degradado de bronce
  * claro arriba a bronce oscuro abajo, con una sombra corta que les da relieve. El texto de
- * lectura (Spectral) sigue claro para que se lea.
+ * lectura (Alegreya) sigue claro para que se lea.
  */
 #ui .menu-entry > span,
 #ui .menu-tab,
