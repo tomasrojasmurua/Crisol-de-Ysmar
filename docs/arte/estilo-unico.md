@@ -30,7 +30,7 @@ Capturas (en los archivos del proyecto, carpeta `estilo/`):
 - Bestias 3D.
 - Estelas, marcas y chispas de los hechizos (pintadas en tres tonos, se ven bien sobre el kit).
 - Botones del HUD con los glifos de los elementos, minimapa y barras.
-- Letras Cinzel y Spectral, y las piezas de metal arcano de los cuadros (`marco`, `boton`,
+- Letras Alegreya SC y Alegreya, y las piezas de metal arcano de los cuadros (`marco`, `boton`,
   `separador`): el bronce viejo es el mismo de los remates del kit.
 
 ## Lo que desentona
