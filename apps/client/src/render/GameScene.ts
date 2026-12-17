@@ -393,13 +393,14 @@ export class GameScene {
   ): void {
     if (!this.preview) return;
     const { view, wizard } = this.preview;
-    // Se mece solo hasta que el jugador lo gira con el dedo; desde ahí manda el dedo.
+    // Quieto de tres cuartos hasta que el jugador lo gira con el dedo; desde ahí manda el dedo.
     const turn = turntable.step(delta);
-    this.previewTurn = turntable.touched ? this.previewTurn + turn : Math.sin(time * 0.35) * 0.9;
+    this.previewTurn = turntable.touched ? this.previewTurn + turn : PREVIEW_REST_TURN;
     const angle = Math.PI + this.previewTurn;
     wizard.facing = { x: Math.sin(angle), z: Math.cos(angle) };
     view.update(wizard, 0, 0, time, delta, rules);
     placeStudioCamera(this.camera, stageWidth);
+    this.arena.fitStudioBackdrop(this.camera.aspect);
   }
 
   /**
@@ -520,6 +521,9 @@ function placeStudioCamera(camera: THREE.PerspectiveCamera, stageWidth: number):
   camera.position.set(sideways, PREVIEW_MIDDLE + 0.2, -distance);
   camera.lookAt(sideways, PREVIEW_MIDDLE, 0);
 }
+
+/** El giro del mago del Vestidor mientras nadie lo toca (radianes): de tres cuartos. */
+const PREVIEW_REST_TURN = 0.35;
 
 /** Cuánto se espera a que el navegador devuelva el dibujo antes de ofrecer recargar. */
 const LOST_GRACE_MS = 3000;

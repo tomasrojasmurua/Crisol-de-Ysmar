@@ -34,6 +34,15 @@ const FOG_DENSITY = 0.02;
 const STUDIO_FOG_DENSITY = 0.085;
 /** Color de esa niebla: el del cielo a media altura, para que no quede una línea de horizonte. */
 const STUDIO_FOG_COLOR = '#131628';
+/**
+ * La pintura de fondo del Vestidor (la sala de vestir de la torre). Con ella se esconden el cielo,
+ * el suelo y la plaza: el mago queda parado sobre el piso pintado, con su sombra de contacto.
+ */
+const STUDIO_BACKDROP_URL = '/vestidor.webp';
+/** Con la pintura detrás, apenas un velo de niebla: si no, el mago se tiñe del azul de la noche. */
+const STUDIO_PAINTED_FOG_DENSITY = 0.012;
+/** Cuánto de la pintura se guarda abajo al recortar en pantallas anchas (0 centro, 1 todo abajo). */
+const STUDIO_BACKDROP_FLOOR_BIAS = 0.35;
 /** En una zona de la aventura la niebla cierra más: el lugar se pierde a lo lejos. */
 const WILD_FOG_DENSITY = 0.05;
 const PILLAR_COUNT = 10;
@@ -81,6 +90,11 @@ export class ArenaView {
   private readonly mood = new MoodBlend();
   private readonly sky = createSky();
   private studio = false;
+  /** El color de fondo que pinta el ánimo; la pintura del Vestidor lo reemplaza mientras está. */
+  private readonly backgroundColor = new THREE.Color(BACKGROUND);
+  private studioBackdrop: THREE.Texture | null = null;
+  private studioBackdropLoading = false;
+  private readonly moonSprite: THREE.Sprite;
   /** En una zona de la aventura: sin la plaza, sus braseros ni el borde de la arena. */
   private wild = false;
   /** La plaza de combate: las losas, su borde, el círculo rúnico y los braseros. */
@@ -111,13 +125,14 @@ export class ArenaView {
     private readonly particles: Particles,
   ) {
     const scene = this.scene;
-    scene.background = new THREE.Color(BACKGROUND);
+    scene.background = this.backgroundColor;
     scene.fog = this.fog;
 
     scene.add(this.sky);
     this.stars = createStars();
     scene.add(this.stars);
-    scene.add(createMoon());
+    this.moonSprite = createMoon();
+    scene.add(this.moonSprite);
 
     // La plaza: losas pintadas en anillos alrededor del círculo rúnico (ver `paintPlaza`).
     const plaza = MAP_DECOR.plazaRadius;
@@ -259,13 +274,71 @@ export class ArenaView {
    * niebla: no se recompila ningún sombreador.
    */
   setStudio(on: boolean): void {
-    this.fog.density = on ? STUDIO_FOG_DENSITY : this.wild ? WILD_FOG_DENSITY : FOG_DENSITY;
     this.fog.color.set(on ? STUDIO_FOG_COLOR : BACKGROUND);
     this.studioPool.visible = on;
     this.studio = on;
     this.layout.visible = !on && !this.wild;
     this.backlight.intensity = on ? 0 : BACKLIGHT_INTENSITY;
     if (on) this.setPhase('hunt', true);
+    if (on) this.loadStudioBackdrop();
+    this.applyStudioBackdrop();
+  }
+
+  /**
+   * Recorta la pintura del Vestidor para cubrir la pantalla sin deformarla (`aspect` es ancho
+   * sobre alto de la cámara). En pantallas más anchas que la pintura se pierde arriba más que
+   * abajo, para no cortar el piso donde está parado el mago.
+   */
+  fitStudioBackdrop(aspect: number): void {
+    const texture = this.studioBackdrop;
+    const image = texture?.image as { width: number; height: number } | undefined;
+    if (!texture || !image?.width || !image.height) return;
+    const painting = image.width / image.height;
+    if (aspect >= painting) {
+      const shown = painting / aspect;
+      texture.repeat.set(1, shown);
+      texture.offset.set(0, (1 - shown) * (0.5 - STUDIO_BACKDROP_FLOOR_BIAS / 2));
+    } else {
+      const shown = aspect / painting;
+      texture.repeat.set(shown, 1);
+      texture.offset.set((1 - shown) / 2, 0);
+    }
+  }
+
+  /** Baja la pintura la primera vez que se abre el Vestidor; si falla, queda el estudio oscuro. */
+  private loadStudioBackdrop(): void {
+    if (this.studioBackdrop || this.studioBackdropLoading) return;
+    this.studioBackdropLoading = true;
+    new THREE.TextureLoader().load(
+      STUDIO_BACKDROP_URL,
+      (texture) => {
+        texture.colorSpace = THREE.SRGBColorSpace;
+        this.studioBackdrop = texture;
+        this.applyStudioBackdrop();
+      },
+      undefined,
+      () => {
+        this.studioBackdropLoading = false;
+      },
+    );
+  }
+
+  /** Con la pintura lista y en el Vestidor, ella es el fondo; si no, la noche de la arena. */
+  private applyStudioBackdrop(): void {
+    const painted = this.studio && this.studioBackdrop !== null;
+    this.scene.background = painted ? this.studioBackdrop : this.backgroundColor;
+    this.sky.visible = !painted;
+    this.stars.visible = !painted;
+    this.moonSprite.visible = !painted;
+    this.ground.mesh.visible = !painted;
+    this.plaza.visible = !painted && !this.wild;
+    this.fog.density = painted
+      ? STUDIO_PAINTED_FOG_DENSITY
+      : this.studio
+        ? STUDIO_FOG_DENSITY
+        : this.wild
+          ? WILD_FOG_DENSITY
+          : FOG_DENSITY;
   }
 
   /**
@@ -322,7 +395,7 @@ export class ArenaView {
       this.sky.material.uniforms.middle?.value.copy(mood.skyMiddle);
       this.sky.material.uniforms.bottom?.value.copy(mood.fog);
       if (!this.studio) this.fog.color.copy(mood.fog);
-      (this.scene.background as THREE.Color).copy(mood.fog);
+      this.backgroundColor.copy(mood.fog);
     }
     this.runeMaterial.opacity = 0.6 + 0.18 * Math.sin(timeSeconds * 0.8);
     // El círculo rúnico gira muy lento: la arena se siente viva sin distraer.
