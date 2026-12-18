@@ -10,12 +10,12 @@ vive en la cuenta y baja solo a cualquier celular donde entres. Reemplaza al res
 - Al abrir el juego sin sesión, el ingreso está en **la pantalla de carga** (`ui/AccountGate.ts`):
   el mismo Crisol pintado y el logo, con el ingreso donde iba la barra. La carga sigue por detrás,
   así que al entrar el menú ya está listo. No se puede cerrar. Tiene tres modos en el mismo cuadro:
-  - **Crea tu cuenta** (el modo de entrada): usuario y contraseña. Si este celular ya tiene un
+  - **Entra al Crisol** (lo primero que se ve): usuario y contraseña. El progreso de la cuenta
+    reemplaza al de este celular y la página se recarga.
+  - **Crea tu cuenta** (con "¿No tienes cuenta? Créala"): usuario y contraseña. Si este celular ya tiene un
     hechicero, queda guardado en la cuenta tal cual ("Ilvar y todo su progreso quedarán
-    guardados en tu cuenta"). Con "¿Tu hechicero está en otro celular?" se escribe el código de
+    guardados en tu cuenta"). Con "Traer mi hechicero de otro celular" se escribe el código de
     respaldo de ese celular y la cuenta nace con ese hechicero.
-  - **Entra al Crisol**: usuario y contraseña. El progreso de la cuenta reemplaza al de este
-    celular y la página se recarga.
   - **Recupera tu cuenta**: usuario, código de recuperación y contraseña nueva. Cierra la sesión
     en todos los otros celulares.
 - La sesión queda guardada en el celular (`crisol.cuenta`) y no se vuelve a pedir. No viaja al

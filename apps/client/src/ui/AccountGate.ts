@@ -10,8 +10,8 @@ type Mode = 'create' | 'enter' | 'recover';
  * su cuenta o se crea una (ver docs/cuentas.md). No se puede cerrar: para jugar hace falta cuenta.
  * La carga sigue por detrás, así que al entrar el menú ya está listo.
  *
- * Tres modos en el mismo cuadro, para que quepa a 844×390 aun con el teclado abierto:
- * - Crear cuenta: nombre y contraseña. El progreso que ya hay en este celular queda en la
+ * Abre en "Entrar". Tres modos en el mismo cuadro, para que quepa a 844×390 aun con el teclado abierto:
+ * - Crear cuenta (con "¿No tienes cuenta? Créala"): nombre y contraseña. El progreso que ya hay en este celular queda en la
  *   cuenta; o, con el código de respaldo, se trae el hechicero de otro celular.
  * - Entrar: nombre y contraseña. El progreso de la cuenta reemplaza al de este celular.
  * - Recuperar: nombre, código de recuperación y contraseña nueva.
@@ -123,9 +123,9 @@ export class AccountGate {
     return !this.root.hidden;
   }
 
-  /** Abre la puerta. Con hechicero en este celular, propone crear la cuenta con él. */
+  /** Abre la puerta en "Entrar": quien no tiene cuenta toca "Crear cuenta". */
   show(): void {
-    this.setMode('create');
+    this.setMode('enter');
     this.root.hidden = false;
   }
 
@@ -177,7 +177,8 @@ export class AccountGate {
       : 'Traer mi hechicero de otro celular';
     query(this.submit, 'span').textContent =
       mode === 'create' ? 'Crear cuenta' : mode === 'enter' ? 'Entrar' : 'Cambiar contraseña';
-    this.switchA.textContent = mode === 'create' ? '¿Ya tienes cuenta? Entra' : 'Crear una cuenta';
+    this.switchA.textContent =
+      mode === 'create' ? '¿Ya tienes cuenta? Entra' : '¿No tienes cuenta? Créala';
     this.switchB.textContent = mode === 'recover' ? 'Volver a entrar' : 'Olvidé mi contraseña';
     this.switchB.hidden = mode === 'create';
   }
