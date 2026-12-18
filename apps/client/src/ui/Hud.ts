@@ -10,7 +10,7 @@ import {
 import { activeSigns, drawSign, SIGN_NAMES, type SignId } from '../render/statusIcons';
 import { barWidth, el, query, setStyle, setText } from './dom';
 import { type HighlightView, highlightCard } from './HighlightCard';
-import { CAST_ICON, elementIcon } from './icons';
+import { CAST_ICON } from './icons';
 import {
   type OpinionSink,
   type RematchView,
@@ -341,7 +341,11 @@ export class Hud {
     const portraitKey = player.affinity ?? '';
     if (portraitKey !== this.lastPortrait) {
       this.lastPortrait = portraitKey;
-      this.portrait.innerHTML = player.affinity ? elementIcon(player.affinity) : CAST_ICON;
+      // Con Afinidad, su sello de cera (el mismo del Grimorio); sin ella, la estrella del Crisol.
+      this.portrait.classList.toggle('sealed', Boolean(player.affinity));
+      this.portrait.innerHTML = player.affinity
+        ? `<img src="/grimorio/sello-${player.affinity}.webp" alt="" width="112" height="112" decoding="async" />`
+        : CAST_ICON;
       const element = ELEMENTS.find((e) => e.id === player.affinity);
       this.portrait.style.setProperty('--icon-color', element?.color ?? 'var(--player)');
     }
