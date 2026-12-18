@@ -3799,11 +3799,11 @@ html.app-tall .title-entrance {
   color: var(--ink);
 }
 
+/* Un nombre largo baja a una segunda línea en vez de cortarse ("Grandes hechi…"). */
 .profile-achievement-head strong {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
   font-weight: 600;
 }
 
@@ -5087,12 +5087,17 @@ html.app-tall .title-entrance {
   background: rgba(200, 166, 119, 0.14);
 }
 
+/* Un nombre largo («Caminante del sombrero vino») baja a una segunda línea en vez de cortarse. */
 .dropdown-label {
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  line-height: 1.05;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .dropdown-caret {
@@ -11857,6 +11862,7 @@ html.app-tall .title-entrance {
 .hud-player-head {
   position: relative;
   display: block;
+  container-type: inline-size;
   width: 100%;
   aspect-ratio: 2161 / 456;
   background: url("/ui/placa-jugador.webp") 0 0 / 100% 100% no-repeat;
@@ -11902,7 +11908,7 @@ html.app-tall .title-entrance {
   border-radius: 999px;
   background: rgb(8 8 12 / 0.75);
   box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.8);
-  /* Sin recorte: la cifra va arriba, fuera del canal; el líquido ya tiene las puntas redondas. */
+  /* Sin recorte: el líquido ya tiene las puntas redondas. */
   overflow: visible;
 }
 
@@ -11917,13 +11923,6 @@ html.app-tall .title-entrance {
   background: url("/ui/vida.webp") left center / auto 100% repeat-x;
   filter: hue-rotate(-105deg) saturate(1.3);
   box-shadow: 0 0 8px rgb(208 74 82 / 0.7);
-}
-
-/* La cifra no cabe en el canal: va al final de la línea del nombre. */
-.hud-player-head .hud-hp {
-  inset: auto 0 calc(100% + 5px) auto;
-  display: block;
-  font-size: 10px;
 }
 
 /* Las ranuras del tejido: botoncitos de la misma familia, con el color del elemento por dentro. */
@@ -12006,4 +12005,88 @@ html.app-tall .title-entrance {
     radial-gradient(circle, var(--team) 0 38%, transparent 42%),
     url("/ui/marca-vacia.webp") center / 100% 100% no-repeat;
   box-shadow: 0 0 6px var(--team);
+}
+
+/*
+ * Con más de dos bandos (Todos contra todos) el marcador crece: la fase baja bajo la placa y las
+ * marcas se achican, para que todo quepa en una línea dentro del bronce.
+ */
+.hud-round {
+  flex-wrap: nowrap;
+}
+
+.hud-round.crowded .hud-phase {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 50%;
+  translate: -50% 0;
+  font-size: 10px;
+  text-shadow: 0 1px 3px #000;
+}
+
+.hud-round.crowded > .hud-phase {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: none;
+}
+
+.hud-round.crowded .hud-score {
+  gap: 6px;
+}
+
+.hud-round.crowded .hud-score-team {
+  gap: 2px;
+}
+
+.hud-round.crowded .hud-score-team .pip {
+  width: 9px;
+  height: 9px;
+}
+
+/* Marcador apretado: una marca por bando y sus rondas ganadas al lado. */
+.hud-score-count {
+  font-family: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.hud-score-team.own .hud-score-count {
+  color: var(--gold);
+}
+
+/* La línea del nombre: más ancha y apretada, para que quepan un nombre de 14 letras, las vidas y la cifra. */
+.hud-player-head .hud-name {
+  left: 24%;
+  right: 4%;
+  gap: 4px;
+  /* Todo se mide con la placa (230 px → 12 px): en un celular chico la placa encoge y la letra también. */
+  font-size: clamp(9px, 5.3cqi, 12px);
+  letter-spacing: 0.03em;
+  text-overflow: clip;
+}
+
+.hud-player-head .hud-lives {
+  margin-left: 0;
+  font-size: clamp(7px, 3.9cqi, 9px);
+  letter-spacing: 0;
+}
+
+/* La cifra cierra la línea del nombre, a la derecha (el canal es muy fino para llevarla). */
+.hud-player-head .hud-hp {
+  position: static;
+  margin-left: auto;
+  flex: none;
+  font-family: var(--text);
+  font-size: clamp(8px, 4.4cqi, 10px);
+  letter-spacing: 0;
+}
+
+.hud-player-head .hud-player-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }

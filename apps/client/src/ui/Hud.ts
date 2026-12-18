@@ -44,6 +44,8 @@ export interface FeedLine {
 
 /** Cuántos avisos caben a la vez bajo la ronda. */
 const FEED_MAX = 2;
+/** Más marcas de ronda que esto no caben en la placa de un celular chico. */
+const MAX_SCORE_PIPS = 8;
 
 /** Lo que el HUD necesita saber de cada mago para dibujarlo. */
 export interface WizardBadge {
@@ -121,8 +123,8 @@ export class Hud {
         <div class="hud-player-head">
           <div class="hud-portrait"></div>
           <div class="hud-player-main">
-            <div class="hud-name"><span class="hud-player-name">Tú</span> <span class="hud-lives"></span></div>
-            <div class="hud-bar"><div class="hud-fill"></div><span class="hud-hp"></span></div>
+            <div class="hud-name"><span class="hud-player-name">Tú</span> <span class="hud-lives"></span><span class="hud-hp"></span></div>
+            <div class="hud-bar"><div class="hud-fill"></div></div>
           </div>
         </div>
         <div class="hud-statuses"></div>
@@ -335,7 +337,7 @@ export class Hud {
       this.lastHp = player.hp;
       setStyle(this.playerFill, 'width', barWidth(player.hp, player.maxHp));
       this.playerFill.classList.toggle('low', player.hp < player.maxHp * 0.3);
-      setText(this.playerHp, `${Math.max(0, Math.ceil(player.hp))} / ${Math.round(player.maxHp)}`);
+      setText(this.playerHp, `${Math.max(0, Math.ceil(player.hp))}/${Math.round(player.maxHp)}`);
     }
     // El medallón muestra tu Afinidad; sin Afinidad, la estrella del Crisol.
     const portraitKey = player.affinity ?? '';
@@ -516,13 +518,25 @@ export class Hud {
     rules: GameRules,
   ): void {
     this.score.replaceChildren();
+    // Con más de dos bandos el marcador crece: la placa lo acomoda en una sola línea.
+    this.score.parentElement?.classList.toggle('crowded', series.wins.length > 2);
+    // Si ni así caben todas las marcas (6 bandos a mejor de 5 serían 18), cada bando lleva una
+    // sola marca con su número de rondas ganadas.
+    const dense = series.wins.length * rules.round.roundsToWin > MAX_SCORE_PIPS;
     series.wins.forEach((wins, team) => {
       const member = state.wizards.find((w) => w.team === team);
       const color = member ? (badges.get(member.id)?.color ?? '#fff') : '#fff';
       const group = el('span', `hud-score-team${team === playerTeam ? ' own' : ''}`);
       group.style.setProperty('--team', color);
-      for (let i = 0; i < rules.round.roundsToWin; i++) {
-        group.append(el('span', `pip${i < wins ? ' won' : ''}`));
+      if (dense) {
+        group.append(
+          el('span', `pip${wins > 0 ? ' won' : ''}`),
+          el('span', 'hud-score-count', String(wins)),
+        );
+      } else {
+        for (let i = 0; i < rules.round.roundsToWin; i++) {
+          group.append(el('span', `pip${i < wins ? ' won' : ''}`));
+        }
       }
       this.score.append(group);
     });
