@@ -1272,3 +1272,15 @@
 #ui .grimoire .grimoire-combo-form .grimoire-entry-facts {
   margin: 0;
 }
+
+/* Volver: el mismo botón redondo de bronce de la partida. */
+#ui .grimoire button.grimoire-close {
+  background: url("/ui/boton-redondo.webp") center / 100% 100% no-repeat;
+  filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.5));
+}
+
+/* Las cifras en la letra de libro: las de la pluma son antiguas y el 0 se lee como una o. */
+#ui .grimoire .grimoire-leaf-count {
+  font-family: var(--text);
+  font-variant-numeric: lining-nums;
+}
