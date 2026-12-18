@@ -6,8 +6,9 @@ import { el, query } from './dom';
 type Mode = 'create' | 'enter' | 'recover';
 
 /**
- * La puerta del Crisol: antes del menú, quien no tiene sesión en este celular entra con su
- * cuenta o se crea una (ver docs/cuentas.md). No se puede cerrar: para jugar hace falta cuenta.
+ * La puerta del Crisol: en la pantalla de carga, quien no tiene sesión en este celular entra con
+ * su cuenta o se crea una (ver docs/cuentas.md). No se puede cerrar: para jugar hace falta cuenta.
+ * La carga sigue por detrás, así que al entrar el menú ya está listo.
  *
  * Tres modos en el mismo cuadro, para que quepa a 844×390 aun con el teclado abierto:
  * - Crear cuenta: nombre y contraseña. El progreso que ya hay en este celular queda en la
@@ -47,7 +48,10 @@ export class AccountGate {
     this.root.hidden = true;
     this.root.setAttribute('role', 'dialog');
     this.root.setAttribute('aria-modal', 'true');
+    // Se ve como la pantalla de carga (el Crisol pintado y el logo): cuando la carga termina y
+    // se desvanece, queda esta, igual pero con el ingreso en vez de la barra.
     this.root.innerHTML = `
+      <img class="account-logo" src="/logo.webp" alt="Crisol de Ysmar" width="658" height="288" />
       <form class="home-invite-card account-card" novalidate>
         <header class="home-invite-head"><h2 class="account-title"></h2></header>
         <p class="home-invite-why account-why"></p>
@@ -73,8 +77,8 @@ export class AccountGate {
         <div class="home-invite-actions">
           <button type="submit" class="primary account-submit"><span></span></button>
         </div>
-        <button type="button" class="account-link account-bring"></button>
         <div class="account-switch">
+          <button type="button" class="account-link account-bring"></button>
           <button type="button" class="account-link account-switch-a"></button>
           <button type="button" class="account-link account-switch-b"></button>
         </div>
@@ -168,9 +172,9 @@ export class AccountGate {
     this.bringToggle.hidden = mode !== 'create';
     this.bringToggle.textContent = this.bring
       ? hero
-        ? `Mejor guardar a ${hero}, el de este celular`
-        : 'Mejor empezar con un hechicero nuevo'
-      : '¿Tu hechicero está en otro celular? Tráelo con su código';
+        ? `Mejor guardar a ${hero}`
+        : 'Mejor un hechicero nuevo'
+      : 'Traer mi hechicero de otro celular';
     query(this.submit, 'span').textContent =
       mode === 'create' ? 'Crear cuenta' : mode === 'enter' ? 'Entrar' : 'Cambiar contraseña';
     this.switchA.textContent = mode === 'create' ? '¿Ya tienes cuenta? Entra' : 'Crear una cuenta';

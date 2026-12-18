@@ -7,8 +7,9 @@ vive en la cuenta y baja solo a cualquier celular donde entres. Reemplaza al res
 
 ## Cómo funciona para el jugador
 
-- Al abrir el juego sin sesión, antes del menú, sale **la puerta** (`ui/AccountGate.ts`), que no
-  se puede cerrar. Tiene tres modos en el mismo cuadro:
+- Al abrir el juego sin sesión, el ingreso está en **la pantalla de carga** (`ui/AccountGate.ts`):
+  el mismo Crisol pintado y el logo, con el ingreso donde iba la barra. La carga sigue por detrás,
+  así que al entrar el menú ya está listo. No se puede cerrar. Tiene tres modos en el mismo cuadro:
   - **Crea tu cuenta** (el modo de entrada): usuario y contraseña. Si este celular ya tiene un
     hechicero, queda guardado en la cuenta tal cual ("Ilvar y todo su progreso quedarán
     guardados en tu cuenta"). Con "¿Tu hechicero está en otro celular?" se escribe el código de

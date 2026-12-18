@@ -7871,21 +7871,53 @@ html.app-tall .title-entrance {
 
 /* ---------- La puerta: entrar o crear la cuenta (ver ui/AccountGate.ts) ---------- */
 
-/* Encima de todo: sin cuenta no se juega. */
-.account-gate {
+/*
+ * Encima de todo: sin cuenta no se juega. Se ve como la pantalla de carga (index.html, `.boot`):
+ * el mismo Crisol pintado y el logo arriba, con el ingreso donde iba la barra.
+ */
+#ui .home-invite.account-gate {
   z-index: 8;
-  background: rgba(7, 7, 12, 0.88);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding-top: max(var(--safe-top), 3vh);
+  /* Un velo oscuro al centro, para que el texto se lea sobre la pintura. */
+  background:
+    radial-gradient(ellipse 46% 52% at 50% 58%, rgba(7, 7, 12, 0.78), transparent),
+    radial-gradient(ellipse at 50% 22%, rgba(22, 18, 30, 0.45), transparent 60%),
+    url("/carga/arranque.webp") center bottom / cover no-repeat,
+    #07070c;
+  animation: none;
 }
 
-.account-card {
+.account-logo {
+  flex: none;
+  width: min(44vw, 260px);
+  max-height: 20vh;
+  height: auto;
+  object-fit: contain;
+  user-select: none;
+}
+
+#ui .account-card {
+  flex: none;
   width: min(500px, 100%);
-  /* Con el teclado abierto queda poco alto: el cuadro se desliza en vez de cortarse. */
-  max-height: 100%;
-  overflow-y: auto;
+  padding-top: 0;
+  padding-bottom: 8px;
+}
+
+.account-card .home-invite-head {
+  min-height: 0;
+}
+
+.account-card h2 {
+  font-size: 16px;
 }
 
 .account-card .home-invite-why {
-  margin: 2px 0 8px;
+  margin: 0 0 6px;
 }
 
 .account-fields {
@@ -7903,7 +7935,7 @@ html.app-tall .title-entrance {
 }
 
 .account-code-row {
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 #ui .account-input {
@@ -7931,36 +7963,30 @@ html.app-tall .title-entrance {
 }
 
 .account-card .backup-message {
-  margin: 6px 0;
+  margin: 4px 0;
 }
 
 #ui .account-card .primary {
-  min-height: 40px;
+  min-height: 38px;
   min-width: 12em;
-  margin-top: 4px;
 }
 
 .account-switch {
   display: flex;
   justify-content: center;
-  gap: 18px;
+  flex-wrap: wrap;
+  column-gap: 18px;
 }
 
 #ui .account-link {
-  display: block;
-  margin: 6px auto 0;
+  margin: 2px 0 0;
   padding: 4px 0;
   border: 0;
   background: none;
   font-size: 12px;
-  color: var(--ink-quiet);
+  color: var(--gold-bright);
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-#ui .account-switch .account-link {
-  margin: 2px 0 0;
-  color: var(--gold-bright);
 }
 
 /* La primera vez, en el Vestidor: un enlace discreto bajo el arquetipo. */
