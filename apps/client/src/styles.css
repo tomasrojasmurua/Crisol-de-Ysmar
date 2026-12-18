@@ -11925,3 +11925,22 @@ html.app-tall .title-entrance {
   display: block;
   font-size: 10px;
 }
+
+/* Las ranuras del tejido: botoncitos de la misma familia, con el color del elemento por dentro. */
+.weave-slot {
+  border: none;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--slot-color) 30%, transparent), transparent 60%),
+    url("/ui/boton-redondo.webp") center / 100% 100% no-repeat;
+}
+
+/* El joystick: el aro con marcas del minimapa, y la perilla, un botón de bronce. */
+.joystick-base {
+  border: none;
+  background: url("/ui/marco-minimapa.webp") center / 100% 100% no-repeat;
+}
+
+.joystick-knob {
+  background: url("/ui/boton-redondo.webp") center / 100% 100% no-repeat;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.5);
+}
