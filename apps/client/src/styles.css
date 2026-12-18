@@ -11944,3 +11944,66 @@ html.app-tall .title-entrance {
   background: url("/ui/boton-redondo.webp") center / 100% 100% no-repeat;
   box-shadow: 0 3px 8px rgb(0 0 0 / 0.5);
 }
+
+/*
+ * ----- Placa de la ronda -----
+ * Cartela de bronce pintada (`ui/placa-ronda.webp`): las puntas curvas quedan fijas y el centro
+ * se estira con lo que diga (en Todos contra todos el marcador crece). El remate de arriba va
+ * aparte para que no se deforme. Las marcas de ronda son aros de bronce: vacío o con gema.
+ */
+.hud-round {
+  box-sizing: border-box;
+  height: 34px;
+  padding: 0 6px;
+  border-radius: 0;
+  border-style: solid;
+  border-width: 0 25px;
+  border-image: url("/ui/placa-ronda.webp") 0 85 fill / 0 25px / 0 stretch;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 3px 6px rgb(0 0 0 / 0.55));
+}
+
+.hud-round::before {
+  display: none;
+}
+
+.hud-round::after {
+  top: -6px;
+  right: auto;
+  left: 50%;
+  width: 16px;
+  height: 13px;
+  border: none;
+  background: url("/ui/placa-ronda-remate.webp") center / 100% 100% no-repeat;
+  rotate: none;
+  translate: -50% 0;
+}
+
+.hud-round > * + * {
+  border-left-color: rgb(200 166 119 / 0.55);
+}
+
+.hud-score-team .pip {
+  width: 11px;
+  height: 11px;
+  transform: none;
+  border: none;
+  border-radius: 50%;
+  background: url("/ui/marca-vacia.webp") center / 100% 100% no-repeat;
+  opacity: 1;
+}
+
+/* Tu ronda ganada: la gema dorada pintada. */
+.hud-score-team.own .pip.won {
+  background: url("/ui/marca-ganada.webp") center / 100% 100% no-repeat;
+  box-shadow: 0 0 6px rgb(228 200 151 / 0.6);
+}
+
+/* La de un rival: el mismo aro con una gema de su color. */
+.hud-score-team:not(.own) .pip.won {
+  background:
+    radial-gradient(circle, var(--team) 0 38%, transparent 42%),
+    url("/ui/marca-vacia.webp") center / 100% 100% no-repeat;
+  box-shadow: 0 0 6px var(--team);
+}
