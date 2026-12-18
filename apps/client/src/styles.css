@@ -2384,6 +2384,19 @@ html.app-tall .title-entrance {
   --icon-size: 56%;
 }
 
+/* Con Afinidad, el sello de cera pintado ocupa el medallón entero, sin aro de CSS. */
+.hud-portrait.sealed {
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+
+.hud-portrait.sealed img {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6));
+}
+
 .hud-player-main {
   flex: 1;
   min-width: 0;
