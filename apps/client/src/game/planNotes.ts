@@ -131,7 +131,7 @@ export function readPlan(
     return [
       {
         kind: 'empty',
-        text: 'Tu tríada está en blanco: elige tres hechizos o seguidillas.',
+        text: 'Tu Tríada está en blanco: elige tres hechizos o seguidillas.',
         moment: first,
       },
     ];
@@ -163,13 +163,13 @@ function gapNote(plan: Plan): PlanNote | null {
   if (!intents.includes('damage') && !intents.includes('control')) {
     return {
       kind: 'gap',
-      text: 'Nada en tu tríada daña ni frena: te va a costar cerrar una ronda.',
+      text: 'Nada en tu Tríada daña ni frena: te va a costar cerrar una ronda.',
     };
   }
   if (!intents.some((i) => i === 'movement' || i === 'support' || i === 'heal')) {
     return {
       kind: 'gap',
-      text: 'Nada en tu tríada te mueve, te cubre ni te cura: si te encima, no tienes salida.',
+      text: 'Nada en tu Tríada te mueve, te cubre ni te cura: si te encima, no tienes salida.',
     };
   }
   return null;

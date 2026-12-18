@@ -28,6 +28,8 @@ export const LOADING_TIPS: readonly LoadingTip[] = [
   { text: 'En la muerte súbita la zona quema cada vez más: no esperes a que el otro caiga solo.' },
   { text: 'Entre rondas eliges un Glifo. Si perdiste la ronda, eliges entre uno más.' },
   { text: 'Tu Afinidad descansa más rápido; sus dos opuestos, más lento.' },
+  { text: 'Bajo tu vida va tu Tríada: tres recetas a la vista para no tener que recordarlas.' },
+  { text: 'El Presagio cambia la partida para todos por igual: lo ves arriba, bajo la ronda.' },
   { text: 'El Grimorio guarda cada hechizo que descubres. Probarlos ahí no cuesta nada.' },
   {
     text: 'Las bestias dejan Esencia: tu magia de su elemento pega más fuerte esa ronda.',

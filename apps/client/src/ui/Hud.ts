@@ -137,7 +137,7 @@ export class Hud {
       </div>
       <div class="hud-feed" aria-live="polite"></div>
       <div class="hud-discovery" hidden>
-        <span class="hud-discovery-kicker">Nuevo conjuro</span>
+        <span class="hud-discovery-kicker">Hechizo nuevo</span>
         <span class="hud-discovery-orbs"></span>
         <strong class="hud-discovery-name"></strong>
         <span class="hud-discovery-intent"></span>
@@ -195,7 +195,7 @@ export class Hud {
     orbs: HTMLElement,
     known: number,
     total: number,
-    kicker = 'Nuevo conjuro',
+    kicker = 'Hechizo nuevo',
     intent: HTMLElement | null = null,
   ): void {
     query(this.discovery, '.hud-discovery-kicker').textContent = kicker;

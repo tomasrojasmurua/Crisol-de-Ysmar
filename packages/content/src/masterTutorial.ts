@@ -86,7 +86,7 @@ const TUTORIALS: Readonly<Record<ElementId, Omit<MasterTutorial, 'portrait'>>> =
         close: 'Eso ya parece magia. Casi.',
       },
       triada: {
-        open: 'Nadie recuerda todas las recetas. Para eso está tu tríada.',
+        open: 'Nadie recuerda todas las recetas. Para eso está tu Tríada.',
         close: 'Léela cuando dudes. Dudar es lo que mata.',
       },
       esquivar: {
@@ -173,7 +173,7 @@ const TUTORIALS: Readonly<Record<ElementId, Omit<MasterTutorial, 'portrait'>>> =
       retry: 'Perdiste, ¿y qué? Nadie se queda quieto. Revancha.',
     },
     tour: {
-      intro: 'Bienvenido al campamento. Un paseo rápido, que me aburro.',
+      intro: 'Este es el campamento. Un paseo rápido, que me aburro.',
       end: 'Eso es todo. El Crisol te espera. Yo ya me fui.',
     },
   },
@@ -202,7 +202,7 @@ const TUTORIALS: Readonly<Record<ElementId, Omit<MasterTutorial, 'portrait'>>> =
         close: 'Lo anoto: ya sabes tejer.',
       },
       triada: {
-        open: 'Yo escribo para no olvidar. Tu tríada hace lo mismo por ti.',
+        open: 'Yo escribo para no olvidar. Tu Tríada hace lo mismo por ti.',
         close: 'Ahí está, escrito. Nunca lo vas a perder.',
       },
       esquivar: {

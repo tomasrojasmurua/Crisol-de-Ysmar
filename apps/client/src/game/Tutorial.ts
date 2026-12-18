@@ -379,7 +379,7 @@ export function tutorialChapters(
         },
         {
           title: 'El descanso',
-          text: 'Cada vez que lanzas, el botón que usaste se apaga unos segundos para recargarse. Mientras, usa otro elemento.',
+          text: 'Cada vez que lanzas, ese elemento descansa unos segundos y su botón se apaga. Mientras, teje con otro.',
           goal: { kind: 'read' },
         },
       ],
@@ -392,7 +392,7 @@ export function tutorialChapters(
         {
           title: 'Combinar elementos',
           say: opens('tejer'),
-          text: 'Si tocas 2 o 3 elementos antes de ✦, sale otro hechizo. El orden cuenta: {tormenta} y {brasa} no es lo mismo que {brasa} y {tormenta}. Ahora vienen los de tu linaje.',
+          text: 'Si tocas 2 o 3 elementos antes de ✦, sale otro hechizo. El orden cuenta: {tormenta} y {brasa} no es lo mismo que {brasa} y {tormenta}. Ahora vienen los de tu Linaje.',
           goal: { kind: 'read' },
         },
         ...tejer,
@@ -401,13 +401,13 @@ export function tutorialChapters(
     },
     {
       id: 'triada',
-      title: 'Tu tríada',
+      title: 'Tu Tríada',
       close: closes('triada'),
       steps: [
         {
-          title: 'Tu tríada',
+          title: 'Tu Tríada',
           say: opens('triada'),
-          text: 'Bajo tu vida, arriba a la izquierda, llevas tres recetas: tu tríada. No hace falta memorizarlas: en plena pelea, mira ahí.',
+          text: 'Bajo tu vida, arriba a la izquierda, llevas tres recetas: tu Tríada. No hace falta memorizarlas: en plena pelea, mira ahí.',
           goal: { kind: 'read' },
           triad: true,
         },
@@ -415,7 +415,7 @@ export function tutorialChapters(
           ? [
               {
                 title: 'Leer la receta',
-                short: `Lanza ${SPELL_NAMES[triadSpell]} leyendo tu tríada`,
+                short: `Lanza ${SPELL_NAMES[triadSpell]} leyendo tu Tríada`,
                 text: 'Busca su receta bajo tu vida, toca esos botones en ese orden y después ✦.',
                 goal: releaseGoal(triadSpell),
                 triad: true as const,
@@ -486,7 +486,7 @@ export function tutorialChapters(
         {
           title: 'Combos',
           say: opens('combos'),
-          text: 'Un combo son dos hechizos seguidos que se ayudan. Ahora aprendes el de tu linaje.',
+          text: 'Un combo son dos hechizos seguidos que se ayudan. Ahora aprendes el de tu Linaje.',
           goal: { kind: 'read' },
           dummy: 'idle',
         },
@@ -501,7 +501,7 @@ export function tutorialChapters(
         },
         {
           title: 'Tu primer combo',
-          text: `${schoolCombo.name} quedó en tu Grimorio y en tu tríada. Hay más combos escondidos: el primero que hagas en una partida deja una huella, y a la segunda se guarda.`,
+          text: `${schoolCombo.name} quedó en tu Grimorio y en tu Tríada. Hay más combos escondidos: el primero que hagas en una partida deja una huella, y a la segunda se guarda.`,
           goal: { kind: 'read' },
           triad: true,
         },

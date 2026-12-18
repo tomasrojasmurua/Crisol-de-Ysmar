@@ -14,14 +14,14 @@ export const GLYPHS: readonly Glyph[] = [
   {
     id: 'eco-triple',
     name: 'Eco de tres hilos',
-    description: 'Tus conjuros de 3 elementos hacen 25% más de daño.',
+    description: 'Tus hechizos de 3 elementos hacen 25% más de daño.',
     element: null,
     mods: { damageByLength: [1, 1, 1.25] },
   },
   {
     id: 'mano-ligera',
     name: 'Mano ligera',
-    description: 'Tus conjuros de 1 elemento hacen 20% más de daño.',
+    description: 'Tus hechizos de 1 elemento hacen 20% más de daño.',
     element: null,
     mods: { damageByLength: [1.2, 1, 1] },
   },

@@ -112,7 +112,7 @@ export class Wardrobe {
               <span class="wardrobe-line-title">Afinidad</span>
             </div>
             <p class="wardrobe-affinity-detail"></p>
-            <p class="wardrobe-first-hint">Ponte un nombre y elige cómo te ves. Después eliges tu linaje y tu maestro te enseña a jugar.</p>
+            <p class="wardrobe-first-hint">Ponte un nombre y elige cómo te ves. Después eliges tu Linaje y tu maestro te enseña a jugar.</p>
             <button type="button" class="wardrobe-restore"></button>
           </div>
         </div>

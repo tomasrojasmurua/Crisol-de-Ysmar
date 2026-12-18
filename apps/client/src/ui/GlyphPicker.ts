@@ -138,7 +138,7 @@ export class GlyphPicker {
       : [];
     this.plansRow.hidden = !plans || usable.length < 2;
     if (!plans || usable.length < 2) return;
-    this.plansRow.replaceChildren(el('span', 'glyph-owned-label', 'Tu tríada'));
+    this.plansRow.replaceChildren(el('span', 'glyph-owned-label', 'Tu Tríada'));
     for (const i of usable) {
       const button = el('button', 'glyph-plan', String(i + 1));
       button.type = 'button';

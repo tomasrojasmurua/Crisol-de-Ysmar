@@ -82,7 +82,7 @@ export class PocketStrip {
       if (head instanceof HTMLButtonElement) {
         head.type = 'button';
         head.classList.add('switch');
-        head.setAttribute('aria-label', `Cambiar a la tríada ${(others[0] ?? 0) + 1}`);
+        head.setAttribute('aria-label', `Cambiar a la Tríada ${(others[0] ?? 0) + 1}`);
         head.append(el('span', 'pocket-strip-switch', '⇄'));
         head.addEventListener('click', () => {
           const next = this.otherPlans()[0];

@@ -40,7 +40,7 @@ export class TrainingChooser {
           <button type="button" class="training-option" data-kind="tutorial">
             <span class="training-option-badge">Recomendado</span>
             <strong>Tutorial</strong>
-            <span>Lo básico y tu linaje, por capítulos, y un examen al final</span>
+            <span>Lo básico y tu Linaje, por capítulos, y un examen al final</span>
           </button>
           <button type="button" class="training-option" data-kind="free">
             ${MENU_ICONS.training}

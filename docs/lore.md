@@ -15,6 +15,23 @@ habla al jugador como un libro de historia.
 - El humor sale de los personajes, nunca se burla del mundo.
 - Todo nombre es inventado para Ysmar.
 
+### Cómo se nombran las cosas
+
+Menús, tutorial, consejos e Historia usan las mismas palabras (pasada de voz de diciembre de 2026):
+
+- **Mayúscula** para lo que es propio de Ysmar: Crisol, Trama, Linaje, Grimorio, Vestidor,
+  Tríada, Glifo, Presagio, Afinidad, Esencia, Guardián. "Tu Tríada", "Elige tu Linaje".
+- **Minúscula** para las palabras de siempre: hechizo, combo, seguidilla, reacción, santuario,
+  bestia, invocación, ronda, zona.
+- **Hechizo**, nunca "conjuro". **Rival**, nunca "enemigo" ni "oponente" (salvo en la aventura,
+  donde hay enemigos de verdad). **Aliado** para tu equipo.
+- **Hechicero** es el tuyo, el que se guarda, se respalda y se viste ("Trae tu hechicero",
+  "Hechicero nuevo"). **Mago** es cualquiera en la arena o en el mundo ("Otro mago", "Un mago
+  quieto es un mago quemado").
+- Un elemento **se cansa** al usarlo y **descansa** unos segundos; nunca "se recarga".
+- Al jugador se le habla de **tú**, en español de Chile sin modismos fuertes ("pega", "harto" y
+  "mijo" solo en boca de un maestro). Sin suponer su género: "Llegaste", no "Bienvenido".
+
 ## La premisa
 
 Ysmar se sostiene en **la Trama**, cinco hilos que lo tejen todo. Cuando los hilos se aflojan, **el

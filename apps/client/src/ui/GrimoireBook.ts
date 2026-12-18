@@ -277,7 +277,7 @@ export class GrimoireBook {
     this.uses = query(this.root, '.grimoire-uses');
     query(this.root, '.grimoire-close').addEventListener('click', () => this.closeHandler());
 
-    this.tabs.append(this.tabButton('plan', 'Tu tríada', '#e8c9a0', BOOKMARK_ICON));
+    this.tabs.append(this.tabButton('plan', 'Tu Tríada', '#e8c9a0', BOOKMARK_ICON));
     for (const element of ELEMENTS) {
       const id = element.id as ElementId;
       this.tabs.append(this.tabButton(id, ELEMENT_NAMES[id], element.color, sealHtml(id)));
@@ -519,7 +519,7 @@ export class GrimoireBook {
       tab === 'combos'
         ? this.comboLog?.tutorialDone
           ? 'Encadena hechizos en partida: cada combo que aciertas queda escrito aquí.'
-          : 'El tutorial de Entrenamiento te enseña el combo de tu linaje. Después, cada combo que aciertes queda escrito aquí.'
+          : 'El tutorial de Entrenamiento te enseña el combo de tu Linaje. Después, cada combo que aciertes queda escrito aquí.'
         : `Aún no hay nombres de ${ELEMENT_NAMES[tab]}. Teje un hechizo que empiece con ${ELEMENT_NAMES[tab]} y quedará escrito aquí.`;
     entry.append(el('p', 'grimoire-entry-text', text));
     return entry;
@@ -711,7 +711,7 @@ export class GrimoireBook {
       el(
         'p',
         'grimoire-entry-text',
-        `Esto hiciste en partida. ${again} y el libro le pone nombre: ahí la puedes llevar en tu tríada.`,
+        `Esto hiciste en partida. ${again} y el libro le pone nombre: ahí la puedes llevar en tu Tríada.`,
       ),
     );
     if (combo.team) {
@@ -1062,7 +1062,7 @@ export class GrimoireBook {
   private renderPlan(grimoire: Grimoire): void {
     this.root.style.setProperty('--element', '#b9783e');
     this.root.style.setProperty('--pigment', PLAN_INK);
-    this.leafHeading(BOOKMARK_ICON, 'Tu tríada', 'lo que llevas a la partida');
+    this.leafHeading(BOOKMARK_ICON, 'Tu Tríada', 'lo que llevas a la partida');
     for (let i = 0; i < PLAN_COUNT; i++) {
       const item = el('button', 'grimoire-index-item', `Tríada ${i + 1}`);
       item.type = 'button';
@@ -1149,7 +1149,7 @@ export class GrimoireBook {
     const trial = counsel.trial;
     const tried = trial ? ALL_WEAVES.find((w) => weaveKey(w) === trial.weave) : null;
     if (trial && tried && !this.plans.trial && this.plans.momentOf(tried) === null) {
-      const go = el('button', 'grimoire-ink-button grimoire-entry-link', 'Probarlo en mi tríada');
+      const go = el('button', 'grimoire-ink-button grimoire-entry-link', 'Probarlo en mi Tríada');
       go.type = 'button';
       go.addEventListener('click', () => {
         this.plans.startTrial(trial.moment, tried, this.played());
@@ -1234,7 +1234,7 @@ export class GrimoireBook {
   private planNotes(entry: HTMLElement): void {
     const log = this.comboLog;
     const notes = readPlan(this.plans.active, this.rules(), (c) => log?.isUnlocked(c) ?? false);
-    entry.append(el('h4', 'grimoire-entry-label', 'El libro lee tu tríada'));
+    entry.append(el('h4', 'grimoire-entry-label', 'El libro lee tu Tríada'));
     const list = el('div', 'grimoire-plan-notes');
     for (const note of notes) {
       const { moment, combo } = note;
@@ -1375,7 +1375,7 @@ export class GrimoireBook {
       const read = el(
         'button',
         'grimoire-plan-note advice',
-        `Ya conoces ${combo.name}: ¿la llevas en tu tríada?`,
+        `Ya conoces ${combo.name}: ¿la llevas en tu Tríada?`,
       );
       read.type = 'button';
       read.addEventListener('click', () => this.read({ kind: 'combo', combo }));
@@ -1714,6 +1714,6 @@ function comboTrail(combo: Combo): HTMLElement {
 function pocketMark(): HTMLElement {
   const mark = el('span', 'grimoire-pocket-mark');
   mark.innerHTML = BOOKMARK_ICON;
-  mark.setAttribute('aria-label', 'En tu tríada');
+  mark.setAttribute('aria-label', 'En tu Tríada');
   return mark;
 }

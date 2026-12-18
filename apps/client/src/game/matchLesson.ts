@@ -82,7 +82,7 @@ export function chooseLesson(input: LessonInput): MatchLesson | null {
       if (!slot || used(moment) > 0) continue;
       const name = slot.kind === 'spell' ? spellName(slot.weave) : slot.combo.name;
       return {
-        kicker: 'Tu tríada',
+        kicker: 'Tu Tríada',
         text: `No usaste ${name}`,
         page: { kind: 'plan' },
       };
