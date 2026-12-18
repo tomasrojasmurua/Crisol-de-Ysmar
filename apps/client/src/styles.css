@@ -7869,6 +7869,100 @@ html.app-tall .title-entrance {
   text-align: center;
 }
 
+/* ---------- La puerta: entrar o crear la cuenta (ver ui/AccountGate.ts) ---------- */
+
+/* Encima de todo: sin cuenta no se juega. */
+.account-gate {
+  z-index: 8;
+  background: rgba(7, 7, 12, 0.88);
+}
+
+.account-card {
+  width: min(500px, 100%);
+  /* Con el teclado abierto queda poco alto: el cuadro se desliza en vez de cortarse. */
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.account-card .home-invite-why {
+  margin: 2px 0 8px;
+}
+
+.account-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.account-field {
+  display: grid;
+  gap: 2px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--ink-quiet);
+}
+
+.account-code-row {
+  margin-top: 8px;
+}
+
+#ui .account-input {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(200, 166, 119, 0.4);
+  background: rgba(7, 7, 12, 0.8);
+  color: var(--ink);
+  /* 16px: Safari en iPhone no acerca la página al escribir. */
+  font-size: 16px;
+}
+
+#ui .account-input:focus {
+  outline: none;
+  border-color: var(--gold-bright);
+}
+
+#ui .account-code {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.account-card .backup-message {
+  margin: 6px 0;
+}
+
+#ui .account-card .primary {
+  min-height: 40px;
+  min-width: 12em;
+  margin-top: 4px;
+}
+
+.account-switch {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+}
+
+#ui .account-link {
+  display: block;
+  margin: 6px auto 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  color: var(--ink-quiet);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#ui .account-switch .account-link {
+  margin: 2px 0 0;
+  color: var(--gold-bright);
+}
+
 /* La primera vez, en el Vestidor: un enlace discreto bajo el arquetipo. */
 #ui .wardrobe-restore {
   align-self: flex-start;

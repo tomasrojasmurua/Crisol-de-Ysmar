@@ -1,4 +1,5 @@
 import { isValidRoomCode } from '@crisol/protocol';
+import { handleAccount } from './accounts';
 import type { Env } from './env';
 import { receiveReports } from './errorLog';
 import { receiveMatchLog } from './matchLog';
@@ -27,6 +28,10 @@ export default {
 
     if (url.pathname === '/api/partida') {
       return receiveMatchLog(request, env.MATCHES, (task) => ctx.waitUntil(task));
+    }
+
+    if (url.pathname.startsWith('/api/cuenta/')) {
+      return handleAccount(request, env.PROFILES, url.pathname.slice('/api/cuenta/'.length));
     }
 
     if (url.pathname === '/api/perfil' || url.pathname === '/api/perfil/leer') {

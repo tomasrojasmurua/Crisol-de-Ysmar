@@ -1,5 +1,9 @@
 # Respaldo del perfil
 
+> **Desde diciembre de 2026 el progreso vive en la cuenta del jugador ([cuentas.md](cuentas.md)).**
+> El código de respaldo quedó como código de recuperación de la contraseña y para traer, al crear la
+> cuenta, un hechicero de otro celular. Lo de abajo describe cómo era antes.
+
 Hasta ahora todo el progreso (Grimorio, combos, Vestidor, Linaje, tutorial) vivía solo en el
 celular: si Safari lo borraba o alguien cambiaba de teléfono, empezaba de cero. Ahora se respalda
 en el servidor, **sin cuentas**: no se pide correo ni contraseña.

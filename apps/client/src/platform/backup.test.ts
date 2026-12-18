@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeWhen } from '../ui/BackupSheet';
+import { describeWhen } from '../ui/AccountSheet';
 import { backupEntries, fingerprint, heroName } from './backup';
 
 describe('respaldo del perfil', () => {
