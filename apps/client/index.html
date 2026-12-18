@@ -22,11 +22,14 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        justify-content: center;
-        gap: 22px;
-        /* El Crisol a lo lejos (5 KB): si todavía no llega, queda el degradado. */
+        /* El logo en el cielo y la barra abajo, en el llano: el Crisol queda a la vista entre
+           los dos. */
+        justify-content: flex-start;
+        padding: 5vh 0 7vh;
+        gap: 18px;
+        /* El Crisol a lo lejos (24 KB, con estrellas): si todavía no llega, queda el degradado. */
         background:
-          radial-gradient(ellipse at 50% 40%, rgba(22, 18, 30, 0.55), transparent 70%),
+          radial-gradient(ellipse at 50% 22%, rgba(22, 18, 30, 0.45), transparent 60%),
           url("/carga/arranque.webp") center bottom / cover no-repeat,
           #07070c;
         transition: opacity 0.4s ease-out;
@@ -37,7 +40,7 @@
       }
       .boot-logo {
         width: min(62vw, 380px);
-        max-height: 42vh;
+        max-height: 34vh;
         height: auto;
         object-fit: contain;
         user-select: none;
@@ -45,6 +48,7 @@
       }
       .boot-bar {
         position: relative;
+        margin-top: auto;
         width: min(56vw, 320px);
         height: 2px;
         background: rgba(216, 191, 138, 0.16);
