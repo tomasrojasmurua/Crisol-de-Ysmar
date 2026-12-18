@@ -183,8 +183,8 @@ function useWhatYouCarry(input: CounselInput): Advice[] {
       line: `Usa ${name} cuando veas venir el proyectil`,
       saw: `Te comiste ${read.dodgeable} de daño de proyectiles teniendo ${name} listo.`,
       why: carried
-        ? `Tu tríada sirve, pero no la aprovechaste. ${name} te saca del camino: el proyectil que no te toca no te baja vida, y el rival queda cansado.`
-        : `Tu tríada sirve: no hay que cambiarla. ${name} se teje aunque no esté en ella, y el proyectil que no te toca no te baja vida.`,
+        ? `Tu Tríada sirve, pero no la aprovechaste. ${name} te saca del camino: el proyectil que no te toca no te baja vida, y el rival queda cansado.`
+        : `Tu Tríada sirve: no hay que cambiarla. ${name} se teje aunque no esté en ella, y el proyectil que no te toca no te baja vida.`,
       todo: knows
         ? `Cuando veas salir uno, teje ${how} hacia un costado, no hacia atrás.`
         : `Cuando veas salir uno, muévete hacia un costado. Para eso existe ${name}: búscalo en tu Grimorio.`,
@@ -257,7 +257,7 @@ function useWhatYouCarry(input: CounselInput): Advice[] {
     out.push({
       key: 'use:tired',
       kind: 'use',
-      line: 'No canses tu tríada entera',
+      line: 'No canses tu Tríada entera',
       saw: `Pasaste ${seconds(read.tiredTicks)} s peleando con todo lo tuyo esperando a descansar.`,
       why: shared
         ? `${named(shared.a)} y ${named(shared.b)} piden [[${shared.element}]]: tras uno, el otro espera.`
@@ -409,7 +409,7 @@ function damageAdvice(input: CounselInput): Advice | null {
     why: 'Gana quien deja al otro sin vida, no quien aguanta más: cada intercambio que no devuelves lo pierdes.',
     todo: name
       ? `Cuando el rival se canse o falle, castígalo con ${name} (${recipe(weapon as Weave)}): ahí no puede responder.`
-      : 'Suma algo que pegue a tu tríada y úsalo cuando el rival se canse o falle.',
+      : 'Suma algo que pegue a tu Tríada y úsalo cuando el rival se canse o falle.',
     ...(weapon ? { spell: weaveKey(weapon) } : {}),
   };
 }

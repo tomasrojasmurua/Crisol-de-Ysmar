@@ -36,7 +36,7 @@ const STOPS: readonly TourStop[] = [
   {
     target: '.menu-book',
     title: 'Grimorio',
-    text: 'Cada hechizo que descubres queda aquí con su receta. En la cinta "Tu tríada" eliges los tres que llevas a pelear.',
+    text: 'Cada hechizo que descubres queda aquí con su receta. En la cinta "Tu Tríada" eliges los tres que llevas a pelear.',
   },
   {
     target: '.menu-training',

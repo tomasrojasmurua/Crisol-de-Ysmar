@@ -312,7 +312,7 @@ export class TouchControls {
 
     const cast = el('button', 'cast-button');
     cast.type = 'button';
-    cast.setAttribute('aria-label', 'Lanzar el conjuro');
+    cast.setAttribute('aria-label', 'Lanzar el hechizo');
     cast.innerHTML = CAST_ICON;
     this.castButton = cast;
     this.bindCast(cast);

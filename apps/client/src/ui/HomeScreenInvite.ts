@@ -44,7 +44,7 @@ export class HomeScreenInvite {
           <h2>Guarda tu progreso</h2>
           <button type="button" class="grimoire-card-close" aria-label="Cerrar">×</button>
         </header>
-        <p class="home-invite-why">Safari puede borrar tu Grimorio, tus combos y tu mago si pasas
+        <p class="home-invite-why">Safari puede borrar tu Grimorio, tus combos y tu hechicero si pasas
           unos días sin jugar. Desde la pantalla de inicio quedan a salvo y el Crisol se abre a
           pantalla completa.</p>
         <ol class="home-invite-steps">

@@ -53,7 +53,7 @@ export const MASTERS: readonly Master[] = [
         'Dudaste. El fuego no duda.',
       ],
       closeWin: [
-        'Casi te apagan. Casi. Eso es lo que te hace peligroso.',
+        'Casi te apagan. Casi. Eso es lo que te vuelve un peligro.',
         'Ganaste por un pelo chamuscado. Sirve igual.',
       ],
       closeLoss: [
@@ -76,7 +76,7 @@ export const MASTERS: readonly Master[] = [
     archetype: 'monje',
     personality: 'Tranquilo, se ríe de todo y nunca está donde lo dejaste.',
     lines: {
-      welcome: 'Bienvenido. No te pongas cómodo: aquí nadie se queda quieto.',
+      welcome: 'Llegaste. No te pongas cómodo: aquí nadie se queda quieto.',
       win: [
         'Ni te vieron pasar. Así me gusta.',
         'Rápido y sin drama. El cielo aprueba.',

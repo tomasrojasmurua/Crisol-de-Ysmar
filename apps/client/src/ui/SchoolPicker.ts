@@ -40,14 +40,14 @@ export class SchoolPicker {
     this.root.innerHTML = `
       <div class="school-picker-card">
         <header class="school-picker-head">
-          <h2>Elige tu linaje</h2>
+          <h2>Elige tu Linaje</h2>
           <p>Te enseña 4 hechizos para empezar. Es para siempre, pero no te cierra nada: los demás hechizos los descubres jugando.</p>
         </header>
         <div class="school-cards"></div>
         <footer class="school-picker-foot">
           <img class="school-picker-face" alt="" hidden />
           <div class="school-picker-say">
-            <span class="school-picker-hint">Toca un linaje</span>
+            <span class="school-picker-hint">Toca un Linaje</span>
             <span class="school-picker-master" hidden></span>
           </div>
           <button type="button" class="primary school-confirm" disabled><span>Elegir</span></button>
@@ -118,7 +118,7 @@ export class SchoolPicker {
     }
     const school = SCHOOLS.find((s) => s.element === this.chosen);
     this.confirm.disabled = !school;
-    this.hint.textContent = school ? `${school.name} · ${school.style}` : 'Toca un linaje';
+    this.hint.textContent = school ? `${school.name} · ${school.style}` : 'Toca un Linaje';
     // Su maestro te recibe: una línea con su voz, firmada.
     this.master.hidden = !school;
     this.face.hidden = !school;
