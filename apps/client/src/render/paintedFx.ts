@@ -56,7 +56,13 @@ export class PaintedFx {
   thorns(at: Vec2, radius: number): void {
     const group = new THREE.Group();
     group.position.set(at.x, 0, at.z);
-    const material = paintedSolidMaterial({ base: '#5a3d26', rim: '#7fe07a', rimStrength: 1.2 });
+    const material = paintedSolidMaterial({
+      base: '#4e3822',
+      rim: '#7fe07a',
+      rimStrength: 1.2,
+      // La corteza lleva el pincel de hojas: vetas pintadas y no un color plano.
+      map: brushTexture('hojas'),
+    });
     const count = 6;
     const seed = Math.random() * 100;
     for (let i = 0; i < count; i++) {
@@ -113,7 +119,7 @@ export class PaintedFx {
       const start = new THREE.Vector3(from.x, 1.3, from.z);
       const end = new THREE.Vector3(to.x, 1.2, to.z);
       const main = jagged(start, end, 9, 0.45, seed);
-      group.add(new THREE.Mesh(tubeAlong(main, 0.13 * width), material));
+      group.add(new THREE.Mesh(tubeAlong(main, 0.17 * width), material));
       // Dos ramas que salen del trazo y se pierden a un lado.
       for (let b = 0; b < 2; b++) {
         const at = main[3 + b * 3] ?? start;
@@ -127,7 +133,7 @@ export class PaintedFx {
           .add(side)
           .add(new THREE.Vector3(0, -0.3 - random(seed + b + 5), 0));
         const branch = jagged(at, tip, 4, 0.2, seed + 17 + b);
-        group.add(new THREE.Mesh(tubeAlong(branch, 0.07 * width), material));
+        group.add(new THREE.Mesh(tubeAlong(branch, 0.09 * width), material));
       }
     };
     rebuild(1);
@@ -139,7 +145,7 @@ export class PaintedFx {
         const t = age / BOLT_SECONDS;
         setUniform(material, 'uTime', time);
         // Caliente al salir y más frío al final; nunca se vuelve humo.
-        setUniform(material, 'uHeat', 1.15 - t * 0.5);
+        setUniform(material, 'uHeat', 0.95 - t * 0.3);
         if (sinceJag >= REJAG_SECONDS) {
           sinceJag = 0;
           seed += 31;

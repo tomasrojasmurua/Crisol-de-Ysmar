@@ -104,12 +104,15 @@ export interface PaintedSolid {
   /** Luz propia pareja (para el hielo, que se ve encendido por dentro). */
   readonly glow?: string;
   readonly opacity?: number;
+  /** Un pincel gris que mancha el color con trazos (opcional). */
+  readonly map?: THREE.Texture;
 }
 
 /** Material de un sólido mágico: tres tonos de luz y un borde del color del elemento. */
 export function paintedSolidMaterial(options: PaintedSolid): THREE.MeshToonMaterial {
   const material = new THREE.MeshToonMaterial({
     color: options.base,
+    map: options.map ?? null,
     gradientMap: steps(),
     emissive: options.glow ?? '#000000',
     transparent: options.opacity !== undefined,

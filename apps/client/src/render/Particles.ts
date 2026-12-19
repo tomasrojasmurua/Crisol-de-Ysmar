@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { paintedStyle } from './paintedMagic';
 import {
   ATLAS_COLUMNS,
   ATLAS_ROWS,
@@ -109,6 +110,7 @@ const VERTEX = /* glsl */ `
 
 const FRAGMENT = /* glsl */ `
   uniform sampler2D uAtlas;
+  uniform float uPainted;
   varying float vAlpha;
   varying vec3 vColor;
   varying vec2 vCell;
@@ -120,6 +122,15 @@ const FRAGMENT = /* glsl */ `
     if (local.x < 0.0 || local.x > 1.0 || local.y < 0.0 || local.y > 1.0) discard;
     vec2 uv = (vCell + vec2(local.x, 1.0 - local.y)) / vec2(${ATLAS_COLUMNS}.0, ${ATLAS_ROWS}.0);
     float mask = texture2D(uAtlas, uv).r;
+    if (uPainted > 0.5) {
+      // Pintada (prueba): la chispa es pintura, no luz. Su color sin pasar del blanco, el borde
+      // más oscuro y el centro más claro, como los tres tonos de la magia.
+      vec3 base = vColor / max(1.0, max(vColor.r, max(vColor.g, vColor.b)));
+      vec3 c = mix(base * 0.42, base, smoothstep(0.35, 0.55, mask));
+      c = mix(c, mix(base, vec3(1.0), 0.45), smoothstep(0.75, 0.9, mask));
+      gl_FragColor = vec4(c, smoothstep(0.08, 0.25, mask) * vAlpha);
+      return;
+    }
     gl_FragColor = vec4(vColor * mask, mask * vAlpha);
   }
 `;
@@ -182,7 +193,11 @@ export class Particles {
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
-      uniforms: { uScale: { value: 400 }, uAtlas: { value: particleAtlas() } },
+      uniforms: {
+        uScale: { value: 400 },
+        uAtlas: { value: particleAtlas() },
+        uPainted: { value: 0 },
+      },
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -254,6 +269,14 @@ export class Particles {
   }
 
   update(deltaSeconds: number): void {
+    // La prueba de magia pintada se dibuja como pintura (ver `paintedMagic.ts`).
+    const painted = paintedStyle.on ? 1 : 0;
+    const flag = this.material.uniforms.uPainted;
+    if (flag && flag.value !== painted) {
+      flag.value = painted;
+      this.material.blending = painted ? THREE.NormalBlending : THREE.AdditiveBlending;
+      this.material.needsUpdate = true;
+    }
     let alive = 0;
     for (let i = 0; i < this.capacity; i++) {
       const life = this.lives[i] ?? 0;

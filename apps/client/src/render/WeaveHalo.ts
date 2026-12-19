@@ -1,5 +1,7 @@
 import { type ElementId, MAX_WEAVE_LENGTH } from '@crisol/core';
 import * as THREE from 'three';
+import { brushTexture, coreMaterial, ELEMENT_BRUSH, setUniform } from './paintedBolt';
+import { paintedStyle } from './paintedMagic';
 import { elementColor, glow } from './palette';
 
 /** Altura del tejido sobre el suelo: por encima de cualquier sombrero. */
@@ -12,6 +14,19 @@ const ORB_RADIUS = 0.16;
  * que se tejió, siempre de frente a la cámara. Se lee de lejos qué viene y cuánto falta.
  * Al canalizar, los orbes crecen y se juntan al centro hasta que el hechizo sale.
  */
+/** Las bolitas pintadas del tejido, una por elemento y compartidas por todos los magos. */
+const paintedOrbs = new Map<ElementId, THREE.ShaderMaterial>();
+function paintedOrb(element: ElementId): THREE.ShaderMaterial {
+  let material = paintedOrbs.get(element);
+  if (!material) {
+    material = coreMaterial(element);
+    setUniform(material, 'uNoise', brushTexture(ELEMENT_BRUSH[element]));
+    setUniform(material, 'uBoil', 0.25);
+    paintedOrbs.set(element, material);
+  }
+  return material;
+}
+
 export class WeaveHalo {
   readonly group = new THREE.Group();
   private readonly orbs: THREE.Mesh[] = [];
@@ -67,7 +82,19 @@ export class WeaveHalo {
       socket.visible = !channeling && element === undefined;
       orb.visible = element !== undefined;
       if (element === undefined) continue;
-      (orb.material as THREE.MeshBasicMaterial).color.copy(glow(elementColor(element), 2.4));
+      if (paintedStyle.on) {
+        // Prueba: una bolita de magia que hierve con el pincel de su elemento.
+        const painted = paintedOrb(element);
+        setUniform(painted, 'uTime', timeSeconds + i);
+        orb.material = painted;
+      } else {
+        const basic =
+          orb.material instanceof THREE.MeshBasicMaterial
+            ? orb.material
+            : new THREE.MeshBasicMaterial();
+        orb.material = basic;
+        basic.color.copy(glow(elementColor(element), 2.4));
+      }
       const center = slotX((weave.length - 1) / 2);
       const x = slotX(i) + (center - slotX(i)) * gather * 0.85;
       const bob = Math.sin(timeSeconds * 3 + i * 1.7) * 0.04;

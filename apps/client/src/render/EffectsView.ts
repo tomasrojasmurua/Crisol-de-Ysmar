@@ -989,7 +989,10 @@ export class EffectsView {
     const ring = this.take(this.rings, this.ringGeometry, duration, this.ringTexture);
     ring.mesh.position.set(x, 0.06, z);
     ring.mesh.userData.size = size;
-    (ring.mesh.material as THREE.MeshBasicMaterial).color.copy(glow(color, 1.8));
+    // Pintada (prueba), la onda es un toque de luz en el suelo, no un aro de neón.
+    (ring.mesh.material as THREE.MeshBasicMaterial).color.copy(
+      glow(color, paintedStyle.on ? 0.55 : 1.8),
+    );
   }
 
   beam(
@@ -1006,7 +1009,9 @@ export class EffectsView {
     beam.mesh.position.copy(start);
     beam.mesh.lookAt(end);
     beam.mesh.scale.set(1, 1, start.distanceTo(end));
-    (beam.mesh.material as THREE.MeshBasicMaterial).color.copy(glow(color, 2.5));
+    (beam.mesh.material as THREE.MeshBasicMaterial).color.copy(
+      glow(color, paintedStyle.on ? 0.8 : 2.5),
+    );
   }
 
   column(x: number, z: number, color: THREE.Color, duration: number, width = 1): void {
