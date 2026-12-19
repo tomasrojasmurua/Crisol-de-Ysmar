@@ -13,6 +13,7 @@ import { fourthBlink } from './FourthSpellEffects';
 import { greatBlink, lineStrike } from './GreatSpellEffects';
 import { IMPACT_HEAVY, IMPACT_MEDIUM, impact, impactWeight } from './impact';
 import type { Particles } from './Particles';
+import { PaintedFx } from './paintedFx';
 import { paintedStyle } from './paintedMagic';
 import { elementColor, elementOfForm, formColor, glow } from './palette';
 import {
@@ -191,12 +192,16 @@ export class EffectsView {
     );
   }
 
+  /** Rayos y estallidos de la magia pintada (prueba). */
+  readonly painted: PaintedFx;
+
   constructor(
     private readonly scene: THREE.Scene,
     private readonly particles: Particles,
     /** El mago de este celular: en red puede ser el 1 o el 2. */
     public playerId: number,
   ) {
+    this.painted = new PaintedFx(scene);
     this.beamGeometry = new THREE.CylinderGeometry(0.05, 0.05, 1, 6, 1, true);
     this.beamGeometry.translate(0, 0.5, 0);
     this.beamGeometry.rotateX(Math.PI / 2);
@@ -820,6 +825,7 @@ export class EffectsView {
 
   update(deltaSeconds: number): void {
     this.shake = Math.max(0, this.shake - deltaSeconds * 3);
+    this.painted.update(deltaSeconds);
     for (const flash of this.flashes) {
       if (!flash.sprite.visible) continue;
       flash.age += deltaSeconds;

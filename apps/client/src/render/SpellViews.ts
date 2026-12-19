@@ -1,4 +1,4 @@
-import type { GameRules, SpellEntity, Summon, Wizard } from '@crisol/core';
+import type { ElementId, GameRules, SpellEntity, Summon, Wizard } from '@crisol/core';
 import * as THREE from 'three';
 import { createGlowTexture } from './arena/textures';
 import { disposeTree, shared } from './dispose';
@@ -181,7 +181,8 @@ export class SpellViews {
 
   /** El estallido pintado donde terminó un proyectil pintado. */
   private burstAt(view: THREE.Object3D): void {
-    const burst = createPaintedBurst('brasa', (view.userData.boltSize as number) ?? 0.4);
+    const element = (view.userData.boltElement as ElementId | undefined) ?? 'brasa';
+    const burst = createPaintedBurst(element, (view.userData.boltSize as number) ?? 0.4);
     burst.position.copy(view.position);
     this.scene.add(burst);
     this.bursts.push(burst);
@@ -196,7 +197,7 @@ export class SpellViews {
         vx: Math.cos(angle) * speed,
         vy: 2 + Math.random() * 4,
         vz: Math.sin(angle) * speed,
-        color: glow(elementColor('brasa'), 1.1),
+        color: glow(elementColor(element), 1.1),
         life: 0.5 + Math.random() * 0.4,
         size: 0.14 + Math.random() * 0.1,
         gravity: -14,
@@ -293,19 +294,24 @@ export class SpellViews {
     // La Llama negra arde en negro y violeta; el Cometa negro, en sombra con borde de fuego.
     if (spell.payload.spell === 'blackFlame') color = new THREE.Color('#5a1f7a');
     if (spell.payload.spell === 'darkComet') color = new THREE.Color('#7a3a2a');
-    if (DARK_CORES.has(spell.payload.spell)) {
+    if (paintedStyle.on) {
+      // Prueba: la magia con cuerpo, cola de lenguas y estallido (ver `paintedBolt.ts`). Las
+      // bolas de sombra (Ceguera, Llama negra, Cometa negro) son de Umbra.
+      const element = DARK_CORES.has(spell.payload.spell)
+        ? 'umbra'
+        : elementOfForm(spell.payload.form);
+      const bolt = createPaintedBolt(element, size);
+      group.add(bolt);
+      group.userData.bolt = bolt;
+      group.userData.boltSize = size;
+      group.userData.boltElement = element;
+    } else if (DARK_CORES.has(spell.payload.spell)) {
       const core = new THREE.Mesh(
         this.coreGeometry,
         new THREE.MeshBasicMaterial({ color: glow(color, 3) }),
       );
       core.scale.setScalar(size * 0.8);
       group.add(core);
-    } else if (paintedStyle.on && elementOfForm(spell.payload.form) === 'brasa') {
-      // Prueba: el fuego con cuerpo, cola de lenguas y estallido (ver `paintedBolt.ts`).
-      const bolt = createPaintedBolt('brasa', size);
-      group.add(bolt);
-      group.userData.bolt = bolt;
-      group.userData.boltSize = size;
     } else {
       // La cabeza propia del elemento (bola de fuego, esfera de agua, rayo, semilla o sombra),
       // casi blanca y fundida con su color: la magia brilla, no es una bola.

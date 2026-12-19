@@ -4,6 +4,7 @@ import type { EffectsView } from './EffectsView';
 import { fourthBurst, fourthReleased } from './FourthSpellEffects';
 import { greatBurst, greatReleased } from './GreatSpellEffects';
 import type { Particles } from './Particles';
+import { paintedStyle } from './paintedMagic';
 import { elementColor, glow } from './palette';
 
 const FIRE = elementColor('brasa');
@@ -105,6 +106,8 @@ export function spellBurst(fx: EffectsView, particles: Particles, event: Burst):
     case 'fireball':
       fx.ring(x, z, FIRE, r * 1.1, 0.5);
       fx.scorch(x, z, r * 1.8);
+      // Pintada, la explosión la dibuja el estallido del proyectil (ver `paintedBolt.ts`).
+      if (paintedStyle.on) break;
       particles.burst(x, 1, z, glow(FIRE, 2), 40, 8, 0.6, 'spark');
       particles.burst(x, 1, z, glow(FIRE, 1.8), 30, 4, 0.9, 'ember');
       particles.burst(x, 0.4, z, new THREE.Color('#3a2a22'), 20, 2, 1.4, 'smoke');
@@ -134,6 +137,12 @@ export function spellBurst(fx: EffectsView, particles: Particles, event: Burst):
     case 'thornRush':
       fx.ring(x, z, ROOT, r, 0.35);
       fx.scorch(x, z, r * 1.6, 4, 'raices');
+      if (paintedStyle.on) {
+        // Prueba: espinas de corteza que revientan el suelo y vuelven a hundirse.
+        fx.painted.thorns(event.pos, r);
+        fx.painted.burst('raiz', event.pos, 0.3, r * 0.35);
+        break;
+      }
       for (let i = 0; i < 18; i++) {
         const angle = Math.random() * Math.PI * 2;
         particles.emit({
@@ -275,6 +284,13 @@ export function chainLightning(
     const from = points[i - 1];
     const to = points[i];
     if (!from || !to) continue;
+    if (paintedStyle.on) {
+      // Prueba: un rayo pintado y quebrado que parpadea, y una descarga al llegar.
+      fx.painted.lightning(from, to);
+      fx.painted.burst('tormenta', to, 1.2, 0.28);
+      particles.burst(to.x, 1.2, to.z, glow(LIGHTNING, 0.9), 10, 4, 0.3);
+      continue;
+    }
     fx.beam(from, to, LIGHTNING, 0.3);
     fx.beam(from, to, STORM, 0.45);
     particles.burst(to.x, 1.2, to.z, glow(LIGHTNING, 2), 16, 4, 0.3);

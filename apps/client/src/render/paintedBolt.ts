@@ -11,6 +11,18 @@ import { shared } from './dispose';
  * Por ahora solo el fuego (Brasa); los tonos de los demás elementos ya están para probarlos.
  */
 
+/**
+ * En qué se convierte cada elemento al apagarse: humo para el fuego, sombra violeta para Umbra,
+ * espuma para el agua, nube para la tormenta y polvo de tierra para la raíz.
+ */
+const AFTER_TONES: Readonly<Record<ElementId, string>> = {
+  brasa: '#3a3032',
+  tormenta: '#56617a',
+  marea: '#9cc6e8',
+  raiz: '#4a3c26',
+  umbra: '#1c1028',
+};
+
 /** Los tonos de cada elemento, de la sombra al centro: borde, cuerpo, luz y centro. */
 const BOLT_TONES: Readonly<Record<ElementId, readonly [string, string, string, string]>> = {
   brasa: ['#5a1206', '#d8401a', '#ff9a3c', '#ffe9a8'],
@@ -27,7 +39,7 @@ let noiseTexture: THREE.DataTexture | null = null;
  * Un ruido suave que se repite sin costuras: el "pincel" que corre por la magia. Se arma una
  * vez en el celular (128 × 128, 16 kB) en vez de bajar otra imagen.
  */
-function brushNoise(): THREE.DataTexture {
+export function brushNoise(): THREE.DataTexture {
   if (noiseTexture) return noiseTexture;
   const size = NOISE_SIZE;
   const data = new Uint8Array(size * size * 4);
@@ -105,7 +117,7 @@ function toneUniforms(element: ElementId) {
 }
 
 /** El cuerpo: una esfera que hierve, con el pincel corriendo hacia atrás. */
-function coreMaterial(element: ElementId): THREE.ShaderMaterial {
+export function coreMaterial(element: ElementId): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,
@@ -251,7 +263,7 @@ function tongueMaterial(element: ElementId): THREE.ShaderMaterial {
  * Cambia el valor de un uniforme sin reemplazar el objeto: three.js guarda la referencia al
  * compilar, y un objeto nuevo ya no llegaría a la tarjeta gráfica.
  */
-function setUniform(material: THREE.ShaderMaterial, name: string, value: unknown): void {
+export function setUniform(material: THREE.ShaderMaterial, name: string, value: unknown): void {
   const uniform = material.uniforms[name];
   if (uniform) uniform.value = value;
 }
@@ -377,6 +389,7 @@ export function createPaintedBurst(element: ElementId, size: number): THREE.Grou
     const material = coreMaterial(element);
     setUniform(material, 'uNoise', noise);
     setUniform(material, 'uSeed', hash(i) * 7);
+    (material.uniforms.uSmoke?.value as THREE.Color | undefined)?.set(AFTER_TONES[element]);
     // Nubes desparejas: la superficie hierve el doble que en vuelo.
     setUniform(material, 'uBoil', smoke ? 0.9 : 0.7);
     const mesh = new THREE.Mesh(coreGeometry, material);
