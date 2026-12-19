@@ -3,7 +3,14 @@ import * as THREE from 'three';
 import { shared } from './dispose';
 import type { Particles } from './Particles';
 import { brushTexture, RAMP, setUniform } from './paintedBolt';
-import { lightPool, WATER_LIGHT } from './paintedGlow';
+import {
+  lightPool,
+  SPRAY_DEEP_LIT,
+  SPRAY_DEEP_MATTE,
+  SPRAY_LIT,
+  SPRAY_MATTE,
+  WATER_LIGHT,
+} from './paintedGlow';
 import { paintedStyle } from './paintedMagic';
 
 /**
@@ -200,7 +207,7 @@ function waterMaterial(): THREE.ShaderMaterial {
         uFade: { value: 1 },
         uCrest: { value: CREST },
         uMagic: { value: paintedStyle.glow ? 1 : 0 },
-        uGlowColor: { value: WATER_LIGHT.clone().multiplyScalar(1.5) },
+        uGlowColor: { value: WATER_LIGHT.clone().multiplyScalar(1.3) },
         uLight: { value: MOON.clone() },
         uTone0: { value: new THREE.Color(t0) },
         uTone1: { value: new THREE.Color(t1) },
@@ -525,7 +532,7 @@ export function createPaintedWave(sweeper: Sweeper): THREE.Group {
 
   group.add(trail, body, foam);
   // Con luz: la ola alumbra el suelo bajo ella y adelante.
-  const light = paintedStyle.glow ? lightPool(WATER_LIGHT.clone().multiplyScalar(0.7), 1) : null;
+  const light = paintedStyle.glow ? lightPool(WATER_LIGHT.clone().multiplyScalar(0.6), 1) : null;
   if (light) {
     light.scale.set(sweeper.halfWidth * 2.6, 1, 9);
     light.position.z = -1.2;
@@ -823,11 +830,6 @@ function toWorld(
 }
 
 const sprayAt = new THREE.Vector3();
-const SPRAY_MATTE = new THREE.Color('#cfe6ff');
-const SPRAY_DEEP_MATTE = new THREE.Color('#6aa6ea');
-/** Con luz, las gotas brillan como las de antes. */
-const SPRAY_LIT = new THREE.Color('#bfeaff').multiplyScalar(1.7);
-const SPRAY_DEEP_LIT = WATER_LIGHT.clone().multiplyScalar(1.5);
 let SPRAY = SPRAY_MATTE;
 let SPRAY_DEEP = SPRAY_DEEP_MATTE;
 

@@ -18,6 +18,7 @@ import { shared } from './dispose';
 import type { Particles } from './Particles';
 import { brushTexture, createPaintedBolt, updatePaintedBolt } from './paintedBolt';
 import { createPaintedGeyser, isPaintedGeyser, updatePaintedGeyser } from './paintedGeyser';
+import { EMBER_SAP_LIGHT, flowSap, sapVeins } from './paintedGlow';
 import { MAGIC_TONES, paintedSolidMaterial, paintedStyle, rootArchGeometry } from './paintedMagic';
 import { lavaRockMaterial, meteorRockGeometry } from './paintedRock';
 import { createPaintedSpear, isPaintedSpear, updatePaintedSpear } from './paintedSpear';
@@ -849,12 +850,16 @@ export function createThornRing(ring: ThornRing): THREE.Object3D {
  * borde encendido de brasa, y un trazo de tinta en el suelo.
  */
 function paintedThornRing(group: THREE.Group, ring: ThornRing): THREE.Object3D {
+  // Con la luz de Raíz, la savia de la zarza arde: brasas que suben por las vetas.
+  const lit = paintedStyle.glow;
   const material = paintedSolidMaterial({
     base: '#5a3a24',
     rim: '#e0541c',
-    rimStrength: 0.9,
+    rimStrength: lit ? 1.2 : 0.9,
     map: brushTexture('hojas'),
+    ...(lit ? sapVeins(EMBER_SAP_LIGHT, 1.3, true) : {}),
   });
+  if (lit) group.userData.sap = material;
   const count = Math.round(ring.radius * 2 * Math.PI * 1.1);
   for (let i = 0; i < count; i++) {
     const angle = (i / count) * Math.PI * 2 + Math.sin(i * 3.1) * 0.08;
@@ -881,6 +886,8 @@ function paintedThornRing(group: THREE.Group, ring: ThornRing): THREE.Object3D {
 export function updateThornRing(view: THREE.Object3D, ring: ThornRing, particles: Particles): void {
   const grow = fade(ring.ticksLeft, ring.durationTicks);
   const age = (ring.durationTicks - ring.ticksLeft) / TICK_RATE;
+  const sap = view.userData.sap as THREE.MeshToonMaterial | undefined;
+  if (sap) flowSap(sap, age);
   for (const spike of view.children) {
     const height = spike.userData.height as number | undefined;
     if (!height) continue;
@@ -963,7 +970,7 @@ export function createMangrove(wall: Wall): THREE.Object3D {
     ? paintedSolidMaterial({
         base: '#6a7a52',
         rim: '#4f9ee8',
-        rimStrength: 0.9,
+        rimStrength: paintedStyle.glow ? 1.4 : 0.9,
         map: brushTexture('hojas'),
       })
     : new THREE.MeshStandardMaterial({

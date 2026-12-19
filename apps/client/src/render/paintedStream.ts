@@ -2,7 +2,14 @@ import * as THREE from 'three';
 import { shared } from './dispose';
 import type { Particles } from './Particles';
 import { brushTexture, RAMP, setUniform } from './paintedBolt';
-import { lightPool, WATER_LIGHT } from './paintedGlow';
+import {
+  lightPool,
+  SPRAY_DEEP_LIT,
+  SPRAY_DEEP_MATTE,
+  SPRAY_LIT,
+  SPRAY_MATTE,
+  WATER_LIGHT,
+} from './paintedGlow';
 import { paintedStyle } from './paintedMagic';
 import { FOAM_LIGHT, FOAM_TONES, foamMaterial, WATER_TONES } from './paintedWave';
 
@@ -23,11 +30,6 @@ const REACH_SECONDS = 0.12;
 
 /** La luna de la arena (ver `ArenaView`). */
 const MOON = new THREE.Vector3(-12, 22, 10).normalize();
-const SPRAY_MATTE = new THREE.Color('#cfe6ff');
-const SPRAY_DEEP_MATTE = new THREE.Color('#6aa6ea');
-/** Con luz, las gotas brillan como las de antes. */
-const SPRAY_LIT = new THREE.Color('#bfeaff').multiplyScalar(1.7);
-const SPRAY_DEEP_LIT = WATER_LIGHT.clone().multiplyScalar(1.5);
 
 /** Un tubo abierto de largo 1 a lo largo de +z, con muchos anillos para poder ondear. */
 const jetGeometry = shared(
@@ -51,7 +53,7 @@ function jetMaterial(range: number): THREE.ShaderMaterial {
         uHand: { value: HAND_HEIGHT },
         uDroop: { value: DROOP },
         uMagic: { value: paintedStyle.glow ? 1 : 0 },
-        uGlowColor: { value: WATER_LIGHT.clone().multiplyScalar(1.6) },
+        uGlowColor: { value: WATER_LIGHT.clone().multiplyScalar(1.25) },
         uLight: { value: MOON.clone() },
         uTone0: { value: new THREE.Color(t0) },
         uTone1: { value: new THREE.Color(t1) },
@@ -194,7 +196,7 @@ export function createPaintedStream(group: THREE.Group, range: number): THREE.Ob
   setUniform(foam.material, 'uCloud', brushTexture('humo'));
   foam.frustumCulled = false;
   group.add(body, foam);
-  const light = paintedStyle.glow ? lightPool(WATER_LIGHT.clone().multiplyScalar(0.6), 1) : null;
+  const light = paintedStyle.glow ? lightPool(WATER_LIGHT.clone().multiplyScalar(0.45), 1) : null;
   if (light) {
     light.scale.set(2.2, 1, range * 1.5);
     light.position.z = range * 0.6;

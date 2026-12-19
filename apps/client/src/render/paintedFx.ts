@@ -10,6 +10,7 @@ import {
   setUniform,
   updatePaintedBurst,
 } from './paintedBolt';
+import { lightPool, SAP_LIGHT, sapVeins } from './paintedGlow';
 import {
   addStroke,
   boltCoreMaterial,
@@ -22,6 +23,7 @@ import {
   crystalClusterGeometry,
   MAGIC_TONES,
   paintedSolidMaterial,
+  paintedStyle,
   rootArchGeometry,
 } from './paintedMagic';
 import { lavaCrackTexture, rockChunkGeometry, rockChunkMaterial } from './paintedRock';
@@ -335,18 +337,25 @@ export class PaintedFx {
 
   /**
    * Espinas pintadas que revientan el suelo en `at`: salen de golpe inclinadas hacia afuera,
-   * se quedan un momento y se hunden.
+   * se quedan un momento y se hunden. Con la luz de Raíz, la savia de las vetas se enciende al
+   * brotar y se apaga, y el suelo se tiñe de verde un instante.
    */
   thorns(at: Vec2, radius: number): void {
     const group = new THREE.Group();
     group.position.set(at.x, 0, at.z);
+    const lit = paintedStyle.glow;
     const material = paintedSolidMaterial({
       base: '#4e3822',
       rim: '#7fe07a',
-      rimStrength: 1.2,
+      rimStrength: lit ? 1.6 : 1.2,
       // La corteza lleva el pincel de hojas: vetas pintadas y no un color plano.
       map: brushTexture('hojas'),
+      ...(lit ? sapVeins(SAP_LIGHT, 1.4) : {}),
     });
+    const light = lit
+      ? lightPool(new THREE.Color(SAP_LIGHT).multiplyScalar(0.5), radius * 3)
+      : null;
+    if (light) group.add(light);
     const count = 6;
     const seed = Math.random() * 100;
     for (let i = 0; i < count; i++) {
@@ -374,8 +383,14 @@ export class PaintedFx {
         const sink = age > 0.45 ? Math.max(0, 1 - (age - 0.45) / 0.25) : 1;
         const grow = rise * sink;
         for (const thorn of group.children) {
-          const thick = thorn.userData.thick as number;
+          const thick = thorn.userData.thick as number | undefined;
+          if (!thick) continue;
           thorn.scale.set(thick, Math.max(0.001, (thorn.userData.height as number) * grow), thick);
+        }
+        if (light) {
+          // La savia arde al brotar y se apaga mientras se hunden.
+          material.emissiveIntensity = 1.4 * (1 + 1.2 * Math.exp(-age * 8)) * sink;
+          light.material.opacity = Math.min(1, age / 0.06) * sink;
         }
         return age < 0.7;
       },

@@ -15,10 +15,11 @@ import { shared } from './dispose';
  *   borde del color del elemento, como los modelos de la arena, en vez de cubos y conos lisos.
  *
  * Mientras se decide, el estilo se elige aquí (`paintedStyle.on`); el juego sigue como antes.
- * `paintedStyle.glow` prueba la magia pintada con luz: el mismo volumen y movimiento, pero el
- * agua y el hielo brillan por dentro y por el borde, echan luz en el suelo y sueltan destellos.
+ * `paintedStyle.glow` (prendido) le da algo de luz a lo que es materia, Marea y Raíz: el mismo
+ * volumen y movimiento, pero el agua, el hielo y la savia brillan por el borde y en las vetas,
+ * echan luz en el suelo y sueltan destellos. Apagado queda mate (para comparar).
  */
-export const paintedStyle = { on: false, glow: false };
+export const paintedStyle = { on: false, glow: true };
 
 /** Los tres tonos de cada elemento: sombra, cuerpo y centro. */
 export const MAGIC_TONES: Readonly<Record<ElementId, readonly [string, string, string]>> = {
@@ -110,6 +111,8 @@ export interface PaintedSolid {
   readonly map?: THREE.Texture;
   /** Dónde brilla con luz propia (lo claro del gris), del color de `glow`: lava en las grietas. */
   readonly glowMap?: THREE.Texture;
+  /** Cuánto brilla la luz propia (1 por defecto; más de 1 la toma el resplandor). */
+  readonly glowStrength?: number;
 }
 
 /** Material de un sólido mágico: tres tonos de luz y un borde del color del elemento. */
@@ -120,6 +123,7 @@ export function paintedSolidMaterial(options: PaintedSolid): THREE.MeshToonMater
     gradientMap: steps(),
     emissive: options.glow ?? '#000000',
     emissiveMap: options.glowMap ?? null,
+    emissiveIntensity: options.glowStrength ?? 1,
     transparent: options.opacity !== undefined,
     opacity: options.opacity ?? 1,
   });

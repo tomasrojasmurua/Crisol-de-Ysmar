@@ -3,7 +3,15 @@ import * as THREE from 'three';
 import { shared } from './dispose';
 import type { Particles } from './Particles';
 import { brushTexture, RAMP, setUniform } from './paintedBolt';
-import { lightHalo, lightPool, WATER_LIGHT } from './paintedGlow';
+import {
+  lightHalo,
+  lightPool,
+  SPRAY_DEEP_LIT,
+  SPRAY_DEEP_MATTE,
+  SPRAY_LIT,
+  SPRAY_MATTE,
+  WATER_LIGHT,
+} from './paintedGlow';
 import { paintedStyle } from './paintedMagic';
 import { FOAM_LIGHT, FOAM_TONES, foamMaterial, WATER_TONES } from './paintedWave';
 
@@ -29,11 +37,6 @@ const COLUMN_WIDTH = 0.42;
 
 /** La luna de la arena (ver `ArenaView`). */
 const MOON = new THREE.Vector3(-12, 22, 10).normalize();
-const SPRAY_MATTE = new THREE.Color('#cfe6ff');
-const SPRAY_DEEP_MATTE = new THREE.Color('#6aa6ea');
-/** Con luz, las gotas brillan (pasan el umbral del resplandor) como las de antes. */
-const SPRAY_LIT = new THREE.Color('#bfeaff').multiplyScalar(1.7);
-const SPRAY_DEEP_LIT = WATER_LIGHT.clone().multiplyScalar(1.5);
 let SPRAY = SPRAY_MATTE;
 let SPRAY_DEEP = SPRAY_DEEP_MATTE;
 /** Las gotas del estilo elegido (con luz o mate). */
@@ -92,7 +95,7 @@ function columnMaterial(): THREE.ShaderMaterial {
         uFade: { value: 1 },
         uHeight: { value: HEIGHT },
         uMagic: { value: paintedStyle.glow ? 1 : 0 },
-        uGlowColor: { value: WATER_LIGHT.clone().multiplyScalar(1.6) },
+        uGlowColor: { value: WATER_LIGHT.clone().multiplyScalar(1.25) },
         uLight: { value: MOON.clone() },
         uTone0: { value: new THREE.Color(t0) },
         uTone1: { value: new THREE.Color(t1) },
@@ -335,9 +338,9 @@ export function createPaintedGeyser(strike: Strike): THREE.Object3D {
   foam.frustumCulled = false;
   group.add(pool, column, foam);
   const light = paintedStyle.glow
-    ? lightPool(WATER_LIGHT.clone().multiplyScalar(0.8), radius * 4)
+    ? lightPool(WATER_LIGHT.clone().multiplyScalar(0.6), radius * 4)
     : null;
-  const halo = paintedStyle.glow ? lightHalo(WATER_LIGHT.clone().multiplyScalar(0.5), 5) : null;
+  const halo = paintedStyle.glow ? lightHalo(WATER_LIGHT.clone().multiplyScalar(0.4), 5) : null;
   if (light) group.add(light);
   if (halo) {
     halo.position.y = HEIGHT * 0.45;

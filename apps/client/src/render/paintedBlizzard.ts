@@ -88,7 +88,7 @@ function gustMaterial(): THREE.ShaderMaterial {
       uSnow: { value: SNOW },
       uShade: { value: SNOW_SHADE },
       uMagic: { value: paintedStyle.glow ? 1 : 0 },
-      uGlowColor: { value: ICE_LIGHT.clone().multiplyScalar(1.5) },
+      uGlowColor: { value: ICE_LIGHT.clone().multiplyScalar(1.2) },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -145,7 +145,7 @@ function frostMaterial(): THREE.ShaderMaterial {
         uLight: { value: FROST_LIGHT },
         uDeep: { value: FROST_DEEP },
         uMagic: { value: paintedStyle.glow ? 1 : 0 },
-        uGlowColor: { value: ICE_LIGHT.clone().multiplyScalar(1.6) },
+        uGlowColor: { value: ICE_LIGHT.clone().multiplyScalar(1.3) },
       },
     ]),
     vertexShader: /* glsl */ `
@@ -239,8 +239,8 @@ export function createPaintedBlizzard(zone: Zone): THREE.Object3D {
     base: '#7fb6dc',
     rim: '#e8f8ff',
     // Con luz, el hielo se ve encendido por dentro.
-    glow: paintedStyle.glow ? '#3a86c8' : '#1c3a5a',
-    rimStrength: paintedStyle.glow ? 2.4 : 1.1,
+    glow: paintedStyle.glow ? '#2f74b0' : '#1c3a5a',
+    rimStrength: paintedStyle.glow ? 2 : 1.1,
     map: brushTexture('agua'),
   });
   const crystals: THREE.Mesh[] = [];
@@ -260,7 +260,7 @@ export function createPaintedBlizzard(zone: Zone): THREE.Object3D {
   }
   group.add(frost, gusts);
   const light = paintedStyle.glow
-    ? lightPool(ICE_LIGHT.clone().multiplyScalar(0.3), radius * 2.8)
+    ? lightPool(ICE_LIGHT.clone().multiplyScalar(0.25), radius * 2.8)
     : null;
   if (light) group.add(light);
   const blizzard: Blizzard = { radius, frost, gusts, gustMaterials, crystals, light };
@@ -332,7 +332,7 @@ export function updatePaintedBlizzard(
       vz: Math.cos(angle) * speed - Math.sin(angle) * 0.8,
       color: (i === 0 ? SNOW_SHADE : SNOW)
         .clone()
-        .multiplyScalar(strength * (paintedStyle.glow ? 1.7 : 1)),
+        .multiplyScalar(strength * (paintedStyle.glow ? 1.4 : 1)),
       life: 0.5 + Math.random() * 0.3,
       size: 0.16 + Math.random() * 0.14,
       shape: paintedStyle.glow && i === 3 ? 'star' : i % 2 ? 'shard' : 'dot',

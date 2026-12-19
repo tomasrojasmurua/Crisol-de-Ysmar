@@ -441,7 +441,7 @@ export class SpellViews {
         return;
       case 'wall':
         if (spell.passable) updateMangrove(view, spell);
-        else if (spell.solid) updateRootWall(view, spell);
+        else if (spell.solid) updateRootWall(view, spell, particles);
         else updateIceWall(view, spell, particles);
         return;
       case 'obsidian':

@@ -8,6 +8,7 @@ import stormBrushUrl from '../assets/vfx/pincel-rayo.webp';
 import shadowBrushUrl from '../assets/vfx/pincel-sombra.webp';
 import { createGlowTexture } from './arena/textures';
 import { shared } from './dispose';
+import { paintedStyle } from './paintedMagic';
 
 /**
  * Proyectil pintado en 3D (prueba, ver `paintedMagic.ts`): en vez de un sprite que viaja, un
@@ -51,6 +52,14 @@ export const MAGIC_GLOW: Readonly<Record<ElementId, number>> = {
   marea: 0.2,
   raiz: 0.1,
 };
+
+/** Con la luz de Marea y Raíz (`paintedStyle.glow`), el agua y la raíz brillan algo más. */
+const MAGIC_GLOW_LIT: Readonly<Partial<Record<ElementId, number>>> = { marea: 0.45, raiz: 0.35 };
+
+/** Cuánto brilla el centro de un elemento con el estilo elegido. */
+export function magicGlow(element: ElementId): number {
+  return (paintedStyle.glow ? MAGIC_GLOW_LIT[element] : undefined) ?? MAGIC_GLOW[element];
+}
 
 /** El pincel pintado de cada elemento (texturas grises pintadas en ChatGPT, 256 × 256). */
 export type BrushName = 'fuego' | 'rayo' | 'agua' | 'hojas' | 'sombra' | 'humo';
@@ -172,7 +181,7 @@ function toneUniforms(element: ElementId) {
     // El centro queda bajo el blanco: con el resplandor de la escena, pasarse lo quema a blanco
     // y deja de verse pintado (los tonos fríos, sobre todo).
     uTone3: { value: new THREE.Color(d).multiplyScalar(element === 'brasa' ? 1.2 : 0.95) },
-    uGlow: { value: MAGIC_GLOW[element] },
+    uGlow: { value: magicGlow(element) },
   };
 }
 
@@ -387,10 +396,10 @@ function lightPool(
 
 /**
  * El halo: un resplandor corto y redondo alrededor de la magia, del color de su luz y tan fuerte
- * como brilla el elemento. Nada para la raíz y el agua, que casi no brillan.
+ * como brilla el elemento. Nada para la raíz y el agua mates, que casi no brillan.
  */
 function glowHalo(element: ElementId, size: number): THREE.Sprite | null {
-  const glow = MAGIC_GLOW[element];
+  const glow = magicGlow(element);
   if (glow < 0.15) return null;
   poolTexture ??= shared(createGlowTexture());
   const halo = new THREE.Sprite(
@@ -540,7 +549,7 @@ export function createPaintedBurst(element: ElementId, size: number): THREE.Grou
     // Nubes desparejas: la superficie hierve el doble que en vuelo.
     setUniform(material, 'uBoil', smoke ? 0.9 : 0.7);
     // En los estallidos grandes cada nube brilla menos: juntas ya llenan la vista de luz.
-    setUniform(material, 'uGlow', MAGIC_GLOW[element] * Math.min(1, 0.6 / size));
+    setUniform(material, 'uGlow', magicGlow(element) * Math.min(1, 0.6 / size));
     const mesh = new THREE.Mesh(coreGeometry, material);
     mesh.scale.setScalar(0.001);
     group.add(mesh);
@@ -561,7 +570,7 @@ export function createPaintedBurst(element: ElementId, size: number): THREE.Grou
   // El golpe: un centro blanco caliente que dura dos o tres cuadros.
   const flashMaterial = coreMaterial(element);
   setUniform(flashMaterial, 'uNoise', noise);
-  setUniform(flashMaterial, 'uGlow', MAGIC_GLOW[element] * Math.min(1, 0.6 / size));
+  setUniform(flashMaterial, 'uGlow', magicGlow(element) * Math.min(1, 0.6 / size));
   const flash = new THREE.Mesh(coreGeometry, flashMaterial);
   flash.scale.setScalar(size);
   group.add(flash);

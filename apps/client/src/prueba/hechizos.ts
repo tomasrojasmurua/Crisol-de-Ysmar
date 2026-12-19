@@ -34,10 +34,10 @@ export interface SpellShot {
   readonly view: 'jugador' | 'lado' | 'amplio' | 'rival';
   readonly quality: QualityName;
   /**
-   * antes: como está hoy; pintado: la prueba de `render/paintedMagic.ts`; luz: la pintada con
-   * luz (`paintedStyle.glow`).
+   * antes: como está hoy; pintado: la prueba de `render/paintedMagic.ts`, con la luz de Marea
+   * y Raíz (`paintedStyle.glow`); mate: la pintada sin esa luz, para comparar.
    */
-  readonly style?: 'antes' | 'pintado' | 'luz';
+  readonly style?: 'antes' | 'pintado' | 'mate';
   /** Animaciones cuadro a cuadro de prueba (ver `render/flipbook.ts`), por nombre. */
   readonly flipbooks?: Record<string, FlipbookSheet>;
 }
@@ -149,8 +149,8 @@ async function setup(): Promise<void> {
   };
 
   const shot = async (options: SpellShot): Promise<string[]> => {
-    paintedStyle.on = options.style === 'pintado' || options.style === 'luz';
-    paintedStyle.glow = options.style === 'luz';
+    paintedStyle.on = options.style === 'pintado' || options.style === 'mate';
+    paintedStyle.glow = options.style !== 'mate';
     for (const [name, sheet] of Object.entries(options.flipbooks ?? {})) {
       FLIPBOOKS[name] = sheet;
       flipbookTexture(sheet);

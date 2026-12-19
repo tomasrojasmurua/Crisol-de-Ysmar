@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { EffectsView } from './EffectsView';
 import type { Particles } from './Particles';
 import type { CrackTones } from './paintedFx';
+import { SPRAY_DEEP_LIT, SPRAY_DEEP_MATTE, SPRAY_LIT, SPRAY_MATTE } from './paintedGlow';
 import { paintedStyle } from './paintedMagic';
 import { spearBolts } from './paintedSpear';
 import { elementColor, glow } from './palette';
@@ -302,16 +303,10 @@ function paintedGreatBurst(fx: EffectsView, particles: Particles, event: Burst):
   }
 }
 
-const CROWN_MATTE = new THREE.Color('#cfe6ff');
-const CROWN_DEEP_MATTE = new THREE.Color('#6aa6ea');
-/** Con luz (`paintedStyle.glow`), las gotas brillan como las de antes. */
-const CROWN_LIT = new THREE.Color('#bfeaff').multiplyScalar(1.7);
-const CROWN_DEEP_LIT = new THREE.Color('#3fb4ff').multiplyScalar(1.5);
-
 /** Una corona de agua: gotas que suben en círculo y caen, con su golpe pintado al centro. */
 function crownSplash(fx: EffectsView, particles: Particles, at: Vec2): void {
-  const crownLight = paintedStyle.glow ? CROWN_LIT : CROWN_MATTE;
-  const crownDeep = paintedStyle.glow ? CROWN_DEEP_LIT : CROWN_DEEP_MATTE;
+  const crownLight = paintedStyle.glow ? SPRAY_LIT : SPRAY_MATTE;
+  const crownDeep = paintedStyle.glow ? SPRAY_DEEP_LIT : SPRAY_DEEP_MATTE;
   fx.painted.burst('marea', at, 0.8, 0.45);
   fx.painted.shockwave('marea', at, 2.2);
   fx.painted.hitstop(0.04);
