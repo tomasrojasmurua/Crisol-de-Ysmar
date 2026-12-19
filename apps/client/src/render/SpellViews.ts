@@ -316,7 +316,11 @@ export class SpellViews {
       const element = DARK_CORES.has(spell.payload.spell)
         ? 'umbra'
         : elementOfForm(spell.payload.form);
-      const bolt = createPaintedBolt(element, size);
+      // Lo rápido (la Chispa) se estira como un cometa; lo lento queda redondo.
+      const speed = Math.hypot(spell.velocity.x, spell.velocity.z);
+      const bolt = createPaintedBolt(element, size, {
+        stretch: Math.min(2.2, Math.max(1, speed / 9)),
+      });
       group.add(bolt);
       group.userData.bolt = bolt;
       group.userData.boltSize = size;
@@ -552,14 +556,23 @@ export class SpellViews {
     const dark = DARK_CORES.has(spell.payload.spell);
     const shape = dark ? 'smoke' : ELEMENT_SHAPE[element];
     const speed = Math.hypot(spell.velocity.x, spell.velocity.z) || 1;
-    for (let i = 0; i < 2; i++) {
+    // Pintada, la estela sale repartida por todo el tramo recorrido desde el cuadro anterior:
+    // una cola seguida y no una fila de puntos (lo que vuela rápido avanza más de medio metro
+    // por cuadro).
+    const last = view.userData.lastPos as Position | undefined;
+    view.userData.lastPos = { x: pos.x, z: pos.z };
+    const gap =
+      paintedStyle.on && last ? Math.min(1.5, Math.hypot(pos.x - last.x, pos.z - last.z)) : 0;
+    const count = paintedStyle.on ? 2 + Math.round(gap * 3) : 2;
+    for (let i = 0; i < count; i++) {
       const motion = trailMotion(dark ? 'umbra' : element);
       // Las lenguas de fuego salen hacia atrás para que se orienten como la cola de un cometa.
       const back = element === 'brasa' && !dark ? 2.2 : 0;
+      const behind = gap > 0 ? Math.random() * gap : 0;
       this.particles.emit({
-        x: pos.x + (Math.random() - 0.5) * 0.2,
+        x: pos.x - (spell.velocity.x / speed) * behind + (Math.random() - 0.5) * 0.2,
         y: 1.3 + (Math.random() - 0.5) * 0.2,
-        z: pos.z + (Math.random() - 0.5) * 0.2,
+        z: pos.z - (spell.velocity.z / speed) * behind + (Math.random() - 0.5) * 0.2,
         vx: motion.vx - (spell.velocity.x / speed) * back,
         vy: motion.vy,
         vz: motion.vz - (spell.velocity.z / speed) * back,

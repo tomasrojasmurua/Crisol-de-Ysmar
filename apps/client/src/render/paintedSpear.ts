@@ -2,8 +2,16 @@ import type { Strike, Vec2 } from '@crisol/core';
 import * as THREE from 'three';
 import { shared } from './dispose';
 import type { Particles } from './Particles';
-import { brushTexture, coreMaterial, MAGIC_GLOW, RAMP, setUniform } from './paintedBolt';
+import { brushTexture, MAGIC_GLOW, RAMP, setUniform } from './paintedBolt';
 import type { PaintedFx } from './paintedFx';
+import {
+  addStroke,
+  boltCoreMaterial,
+  boltSheathMaterial,
+  boltTube,
+  clearBolt,
+  jaggedPath,
+} from './paintedLightning';
 
 /**
  * La Lanza del cielo pintada (piloto de los Grandes, ver `paintedMagic.ts`). Mientras dura el
@@ -267,119 +275,6 @@ function stripMaterial(): THREE.ShaderMaterial {
 
 // ---------- Rayos ----------
 
-/** Puntos de un trazo quebrado entre dos puntos. */
-function jagged(
-  start: THREE.Vector3,
-  end: THREE.Vector3,
-  segments: number,
-  spread: number,
-  seed: number,
-): THREE.Vector3[] {
-  const along = new THREE.Vector3().subVectors(end, start).normalize();
-  const side = new THREE.Vector3(0, 1, 0).cross(along);
-  if (side.lengthSq() < 0.01) side.set(1, 0, 0);
-  side.normalize();
-  const other = new THREE.Vector3().crossVectors(along, side);
-  const points: THREE.Vector3[] = [];
-  for (let i = 0; i <= segments; i++) {
-    const t = i / segments;
-    const point = start.clone().lerp(end, t);
-    if (i > 0 && i < segments) {
-      point.addScaledVector(side, (random(seed + i) - 0.5) * spread * 2);
-      point.addScaledVector(other, (random(seed + i + 50) - 0.5) * spread * 2);
-    }
-    points.push(point);
-  }
-  return points;
-}
-
-/** Un tubo a lo largo de un trazo quebrado, que se afina hacia la punta. */
-function boltTube(
-  points: readonly THREE.Vector3[],
-  radius: number,
-  taper: number,
-): THREE.BufferGeometry {
-  const path = new THREE.CurvePath<THREE.Vector3>();
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1];
-    const b = points[i];
-    if (a && b) path.add(new THREE.LineCurve3(a, b));
-  }
-  const tubular = (points.length - 1) * 2;
-  const radial = 6;
-  const geometry = new THREE.TubeGeometry(path, tubular, radius, radial, false);
-  // Más fino hacia la punta: se encoge cada anillo hacia su centro.
-  if (taper > 0) {
-    const position = geometry.getAttribute('position') as THREE.BufferAttribute;
-    const center = new THREE.Vector3();
-    const vertex = new THREE.Vector3();
-    for (let ring = 0; ring <= tubular; ring++) {
-      const t = ring / tubular;
-      path.getPointAt(t, center);
-      const keep = 1 - taper * t;
-      for (let j = 0; j <= radial; j++) {
-        const k = ring * (radial + 1) + j;
-        vertex.fromBufferAttribute(position, k).sub(center).multiplyScalar(keep).add(center);
-        position.setXYZ(k, vertex.x, vertex.y, vertex.z);
-      }
-    }
-  }
-  return geometry;
-}
-
-/**
- * La vaina del rayo: un tubo ancho y translúcido alrededor del centro blanco, pintado en los
- * azules de la tormenta y quebrado por el pincel. Da el borde de color sin pasar el umbral del
- * resplandor: el rayo se ve pintado y no una mancha de luz.
- */
-function sheathMaterial(): THREE.ShaderMaterial {
-  const material = new THREE.ShaderMaterial({
-    uniforms: {
-      uNoise: { value: null },
-      uTime: { value: 0 },
-      uFade: { value: 1 },
-      uDeep: { value: new THREE.Color('#3470d0') },
-      uLight: { value: new THREE.Color('#9cd2fa') },
-    },
-    vertexShader: /* glsl */ `
-      varying vec3 vNormal;
-      varying vec3 vView;
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );
-        vNormal = normalize( normalMatrix * normal );
-        vView = -mvPosition.xyz;
-        gl_Position = projectionMatrix * mvPosition;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform sampler2D uNoise;
-      uniform float uTime;
-      uniform float uFade;
-      uniform vec3 uDeep;
-      uniform vec3 uLight;
-      varying vec3 vNormal;
-      varying vec3 vView;
-      varying vec2 vUv;
-      void main() {
-        float facing = clamp( dot( normalize( vNormal ), normalize( vView ) ), 0.0, 1.0 );
-        // El pincel, borroso y a lo largo: manchas suaves y no dientes.
-        float brush = texture2D( uNoise, vec2( vUv.x * 1.5 - uTime * 2.0, vUv.y ), 2.0 ).r;
-        float body = facing * facing + ( brush - 0.5 ) * 0.35;
-        if ( body < 0.12 ) discard;
-        vec3 color = mix( uDeep, uLight, smoothstep( 0.35, 0.75, body ) );
-        gl_FragColor = vec4( color, smoothstep( 0.12, 0.5, body ) * 0.65 * uFade );
-        #include <colorspace_fragment>
-      }
-    `,
-    transparent: true,
-    depthWrite: false,
-  });
-  setUniform(material, 'uNoise', brushTexture('rayo'));
-  return material;
-}
-
 /**
  * Un rayo grande de la nube al suelo: un tronco grueso y quebrado, ramas que se abren hacia los
  * lados y raíces que corren por el suelo donde pega. Pintado con los tonos de la tormenta: el
@@ -394,13 +289,9 @@ function buildBolt(
   width: number,
   seed: number,
 ): void {
-  for (const child of [...group.children]) {
-    child.removeFromParent();
-    (child as THREE.Mesh).geometry.dispose();
-  }
-  const trunk = jagged(top, ground, 11, 0.62, seed);
-  group.add(new THREE.Mesh(boltTube(trunk, 0.17 * width, 0.35), material));
-  group.add(new THREE.Mesh(boltTube(trunk, 0.36 * width, 0.4), sheath));
+  clearBolt(group);
+  const trunk = jaggedPath(top, ground, 11, 0.62, seed);
+  addStroke(group, trunk, 0.17 * width, 0.35, material, sheath);
   // Ramas: salen del tronco hacia un lado y abajo y se pierden en el aire.
   for (let b = 0; b < 4; b++) {
     const from = trunk[2 + b * 2] ?? top;
@@ -415,9 +306,8 @@ function buildBolt(
           Math.sin(angle) * reach,
         ),
       );
-    const branch = jagged(from, tip, 5, 0.25, seed + 17 + b);
-    group.add(new THREE.Mesh(boltTube(branch, 0.07 * width, 0.8), material));
-    group.add(new THREE.Mesh(boltTube(branch, 0.15 * width, 0.8), sheath));
+    const branch = jaggedPath(from, tip, 5, 0.25, seed + 17 + b);
+    addStroke(group, branch, 0.07 * width, 0.8, material, sheath);
   }
   // Raíces: chispazos que corren por el suelo desde donde pega.
   for (let r = 0; r < 3; r++) {
@@ -426,8 +316,8 @@ function buildBolt(
     const tip = ground
       .clone()
       .add(new THREE.Vector3(Math.cos(angle) * reach, 0.05, Math.sin(angle) * reach));
-    const root = jagged(ground.clone().setY(0.15), tip, 4, 0.18, seed + 41 + r);
-    group.add(new THREE.Mesh(boltTube(root, 0.08 * width, 0.85), material));
+    const root = jaggedPath(ground.clone().setY(0.15), tip, 4, 0.18, seed + 41 + r);
+    addStroke(group, root, 0.07 * width, 0.85, material, sheath);
   }
 }
 
@@ -445,10 +335,8 @@ export function spearBolts(painted: PaintedFx, from: Vec2, to: Vec2, impact: Spe
   // A un costado: la nube no queda justo encima, los rayos bajan un poco inclinados.
   const sideX = -dz / length;
   const sideZ = dx / length;
-  const material = coreMaterial('tormenta');
-  setUniform(material, 'uBoil', 0);
-  setUniform(material, 'uNoise', brushTexture('rayo'));
-  const sheath = sheathMaterial();
+  const material = boltCoreMaterial();
+  const sheath = boltSheathMaterial();
   const root = new THREE.Group();
   const bolts = BOLT_AT.map((t, i) => {
     const group = new THREE.Group();
@@ -545,9 +433,7 @@ export function createPaintedSpear(strike: Strike): THREE.Object3D {
   const puffs = cloudPuffs(length, Math.random() * 100);
   const cloud = new THREE.InstancedMesh(puffGeometry, cloudMaterial(), puffs.length);
   cloud.frustumCulled = false;
-  const arcMaterial = coreMaterial('tormenta');
-  setUniform(arcMaterial, 'uBoil', 0);
-  setUniform(arcMaterial, 'uNoise', brushTexture('rayo'));
+  const arcMaterial = boltCoreMaterial();
   setUniform(arcMaterial, 'uGlow', MAGIC_GLOW.tormenta * 0.7);
   const arcs = new THREE.Group();
   group.add(strip, cloud, arcs);
@@ -670,10 +556,7 @@ function paintAfter(spear: Spear, view: THREE.Object3D, time: number): void {
 
 /** Dos o tres chispazos cortos y bajos en la parte ya cargada de la franja. */
 function groundArcs(spear: Spear, progress: number): void {
-  for (const child of [...spear.arcs.children]) {
-    child.removeFromParent();
-    (child as THREE.Mesh).geometry.dispose();
-  }
+  clearBolt(spear.arcs);
   const reach = spear.length * Math.max(0.08, progress);
   const count = 2 + Math.round(progress * 2);
   for (let i = 0; i < count; i++) {
@@ -684,7 +567,7 @@ function groundArcs(spear: Spear, progress: number): void {
       0.1,
       Math.min(reach, z + 0.6 + Math.random() * 1.2),
     );
-    const points = jagged(start, end, 5, 0.22, Math.random() * 1000);
+    const points = jaggedPath(start, end, 5, 0.22, Math.random() * 1000);
     for (const point of points) point.y = Math.max(0.06, point.y + 0.15);
     spear.arcs.add(new THREE.Mesh(boltTube(points, 0.045, 0.6), spear.arcMaterial));
   }

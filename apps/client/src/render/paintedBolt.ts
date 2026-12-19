@@ -421,7 +421,11 @@ interface BoltParts {
 export function createPaintedBolt(
   element: ElementId,
   size: number,
-  options: { readonly pool?: boolean } = {},
+  options: {
+    readonly pool?: boolean;
+    /** Cuánto se estiran las lenguas: más en lo que vuela rápido, como un cometa. */
+    readonly stretch?: number;
+  } = {},
 ): THREE.Group {
   const group = new THREE.Group();
   const noise = brushTexture(ELEMENT_BRUSH[element]);
@@ -437,15 +441,17 @@ export function createPaintedBolt(
     { length: 2.8, width: 0.55, x: -0.4, y: 0.2, phase: 3.4 },
     { length: 2.4, width: 0.5, x: 0.05, y: -0.35, phase: 5.1 },
   ];
+  const stretch = options.stretch ?? 1;
   for (const t of layout) {
+    const length = t.length * (t.width > 0.9 ? stretch : 1 + (stretch - 1) * 0.6);
     const material = tongueMaterial(element);
     setUniform(material, 'uNoise', noise);
     setUniform(material, 'uPhase', t.phase);
     const tongue = new THREE.Mesh(tongueGeometry, material);
     // El cono apunta hacia atrás (-z) desde el cuerpo.
     tongue.rotation.x = Math.PI / 2;
-    tongue.scale.set(size * t.width, size * t.length, size * t.width);
-    tongue.position.set(size * t.x, size * t.y, -size * (t.length * 0.5 - 0.6));
+    tongue.scale.set(size * t.width, size * length, size * t.width);
+    tongue.position.set(size * t.x, size * t.y, -size * (length * 0.5 - 0.6));
     group.add(tongue);
     tongues.push(tongue);
   }
