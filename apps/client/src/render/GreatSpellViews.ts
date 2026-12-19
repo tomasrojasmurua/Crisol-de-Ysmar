@@ -19,6 +19,7 @@ import type { Particles } from './Particles';
 import { brushTexture, createPaintedBolt, updatePaintedBolt } from './paintedBolt';
 import { MAGIC_TONES, paintedSolidMaterial, paintedStyle, rootArchGeometry } from './paintedMagic';
 import { lavaRockMaterial, meteorRockGeometry } from './paintedRock';
+import { createPaintedSpear, isPaintedSpear, updatePaintedSpear } from './paintedSpear';
 import { createPaintedWave, paintedWaveOf, updatePaintedWave } from './paintedWave';
 import { elementColor, glow } from './palette';
 import { flowTexture, type GreatArt, greatTexture } from './vfxTextures';
@@ -146,6 +147,12 @@ function strikeElement(spell: SpellId): ElementId {
 
 /** El aviso en el suelo: un círculo (o una franja) que se llena hasta que cae el golpe. */
 export function createStrike(strike: Strike): THREE.Object3D {
+  // Pintada, la Lanza del cielo arma una nube de tormenta sobre la franja (ver `paintedSpear.ts`).
+  if (strike.payload.spell === 'skySpear' && strike.line && paintedStyle.on) {
+    const spear = createPaintedSpear(strike);
+    spear.userData.lastTime = -1;
+    return spear;
+  }
   const color = strikeColor(strike.payload.spell);
   const group = new THREE.Group();
   group.position.set(strike.pos.x, 0.05, strike.pos.z);
@@ -236,6 +243,13 @@ export function updateStrike(
   particles: Particles,
 ): void {
   const progress = 1 - strike.ticksLeft / strike.delayTicks;
+  if (isPaintedSpear(view)) {
+    const last = view.userData.lastTime as number;
+    const delta = last < 0 ? 0 : Math.max(0, time - last);
+    view.userData.lastTime = time;
+    updatePaintedSpear(view, progress, time, delta, particles);
+    return;
+  }
   const fill = view.userData.fill as THREE.Mesh;
   const material = fill.material as THREE.MeshBasicMaterial;
   material.opacity = strike.line ? 0.12 + 0.25 * progress : 0.15 + 0.35 * progress;

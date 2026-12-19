@@ -2,7 +2,9 @@ import type { GameEvent, SpellId, Vec2, Wizard } from '@crisol/core';
 import * as THREE from 'three';
 import type { EffectsView } from './EffectsView';
 import type { Particles } from './Particles';
+import type { CrackTones } from './paintedFx';
 import { paintedStyle } from './paintedMagic';
+import { spearBolts } from './paintedSpear';
 import { elementColor, glow } from './palette';
 
 const FIRE = elementColor('brasa');
@@ -347,15 +349,11 @@ function crownSplash(fx: EffectsView, particles: Particles, at: Vec2): void {
 export function lineStrike(fx: EffectsView, particles: Particles, event: Line): void {
   const { from, to } = event;
   if (paintedStyle.on) {
-    // Pintada: tres rayos caen del cielo sobre la franja y uno la recorre por el suelo.
-    for (const t of [0.15, 0.5, 0.85]) {
-      const at = { x: from.x + (to.x - from.x) * t, z: from.z + (to.z - from.z) * t };
-      fx.painted.lightning({ x: at.x + 0.8, z: at.z - 0.5 }, at, 12, 0.1, 1.1);
-      fx.painted.burst('tormenta', at, 0.3, 0.4);
-      fx.scorch(at.x, at.z, 2, 5, 'rayo');
-    }
-    fx.painted.lightning(from, to, 0.5, 0.5, 1.4);
-    fx.painted.hitstop(0.05);
+    // Pintada: rayos gruesos bajan de la nube uno tras otro a lo largo de la franja (ver
+    // `paintedSpear.ts`); cada uno revienta el suelo donde pega.
+    spearBolts(fx.painted, from, to, (at, index) => spearImpact(fx, particles, at, index));
+    fx.painted.lightning(from, to, 0.35, 0.35, 0.9);
+    fx.painted.hitstop(0.06);
     return;
   }
   fx.beam(from, to, LIGHTNING, 0.35, 1.2);
@@ -375,6 +373,43 @@ export function lineStrike(fx: EffectsView, particles: Particles, event: Line): 
     fx.column(px, pz, LIGHTNING, 0.25, 0.25);
     particles.burst(px, 0.5, pz, glow(LIGHTNING, 2), 6, 4, 0.3);
   }
+}
+
+/** Las grietas que deja cada rayo: blancas al pegar, azules y después piedra quemada. */
+const SPEAR_CRACKS: CrackTones = {
+  white: new THREE.Color('#e4f4ff').multiplyScalar(0.85),
+  hot: new THREE.Color('#4f8fd8').multiplyScalar(0.75),
+  cool: new THREE.Color('#1a1f30'),
+};
+const SPEAR_SPARK = new THREE.Color('#bfe3ff').multiplyScalar(0.9);
+const SPEAR_DEEP = new THREE.Color('#4f8fd8');
+
+/** Donde pega cada rayo de la Lanza: estallido, onda, grietas, quemadura y chispas. */
+function spearImpact(fx: EffectsView, particles: Particles, at: Vec2, index: number): void {
+  fx.painted.burst('tormenta', at, 0.4, 0.38);
+  fx.painted.shockwave('tormenta', at, 2.4);
+  fx.painted.lavaCracks(at, 1.5, 1.6, SPEAR_CRACKS);
+  fx.scorch(at.x, at.z, 2.2, 5, 'rayo');
+  fx.flash(at.x, 1.2, at.z, SPEAR_SPARK, 2.6, 0.08);
+  for (let i = 0; i < 12; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const out = 3 + Math.random() * 5;
+    particles.emit({
+      x: at.x,
+      y: 0.3,
+      z: at.z,
+      vx: Math.cos(angle) * out,
+      vy: 3 + Math.random() * 5,
+      vz: Math.sin(angle) * out,
+      color: i % 3 ? SPEAR_SPARK : SPEAR_DEEP,
+      life: 0.35 + Math.random() * 0.25,
+      size: 0.35 + Math.random() * 0.25,
+      gravity: -14,
+      shape: 'spark',
+    });
+  }
+  // Piedritas del suelo que saltan con el golpe (solo en el primero y el último: no tapan).
+  if (index === 0 || index === 4) fx.painted.debris(at, 0.2, 4, 0.16, 5);
 }
 
 /** Los saltos de los Grandes hechizos. Devuelve false si no es uno de ellos. */

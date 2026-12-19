@@ -40,6 +40,14 @@ const WHITE_LAVA = new THREE.Color('#ffe9a8').multiplyScalar(0.8);
 const HOT_LAVA = new THREE.Color('#ff6a1f').multiplyScalar(0.7);
 const COOL_LAVA = new THREE.Color('#2a1a16');
 
+/** Los tres colores de unas grietas al enfriarse: recién abiertas, calientes y frías. */
+export interface CrackTones {
+  readonly white: THREE.Color;
+  readonly hot: THREE.Color;
+  readonly cool: THREE.Color;
+}
+const LAVA_TONES: CrackTones = { white: WHITE_LAVA, hot: HOT_LAVA, cool: COOL_LAVA };
+
 /** Cuánto dura un rayo: parpadea y se adelgaza hasta desaparecer. */
 const BOLT_SECONDS = 0.38;
 /** Cada cuántos segundos el rayo cambia de forma (el parpadeo de un rayo de verdad). */
@@ -73,6 +81,12 @@ export class PaintedFx {
       disposeTree(item.object);
       return false;
     });
+  }
+
+  /** Pone en la escena un efecto propio, que avanza con `step` hasta que devuelva falso. */
+  play(object: THREE.Object3D, step: (delta: number, time: number) => boolean): void {
+    this.scene.add(object);
+    this.items.push({ object, step });
   }
 
   /**
@@ -213,7 +227,7 @@ export class PaintedFx {
    * Grietas de lava en el suelo: se abren de golpe desde el centro, brillan y se enfrían de
    * amarillo a rojo y a piedra quemada en `seconds`.
    */
-  lavaCracks(at: Vec2, radius: number, seconds: number): void {
+  lavaCracks(at: Vec2, radius: number, seconds: number, tones: CrackTones = LAVA_TONES): void {
     const material = new THREE.MeshBasicMaterial({
       map: lavaCrackTexture(),
       transparent: true,
@@ -238,9 +252,9 @@ export class PaintedFx {
         // La lava se enfría: amarillo, naranjo, rojo y piedra quemada.
         const heat = Math.max(0, 1 - t * 1.6);
         material.color
-          .copy(COOL_LAVA)
-          .lerp(HOT_LAVA, heat)
-          .lerp(WHITE_LAVA, Math.max(0, 1 - age / 0.25));
+          .copy(tones.cool)
+          .lerp(tones.hot, heat)
+          .lerp(tones.white, Math.max(0, 1 - age / 0.25));
         material.opacity = t < 0.7 ? 1 : Math.max(0, (1 - t) / 0.3);
         return t < 1;
       },
