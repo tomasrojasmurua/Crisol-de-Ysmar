@@ -26,6 +26,7 @@ import {
 } from './GreatSpellViews';
 import { createGrownTree, updateGrownTree } from './JungleSpellViews';
 import type { Particles } from './Particles';
+import { paintedSpriteMaterial, paintedStyle } from './paintedMagic';
 import { elementColor, elementOfForm, formColor, glow } from './palette';
 import {
   createRootWall,
@@ -262,14 +263,17 @@ export class SpellViews {
     } else {
       // La cabeza propia del elemento (bola de fuego, esfera de agua, rayo, semilla o sombra),
       // casi blanca y fundida con su color: la magia brilla, no es una bola.
+      const element = elementOfForm(spell.payload.form);
       const core = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: projectileHead(elementOfForm(spell.payload.form)),
-          color: glow(color.clone().lerp(WHITE, 0.55), 2.6),
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          transparent: true,
-        }),
+        paintedStyle.on
+          ? paintedSpriteMaterial(projectileHead(element), element)
+          : new THREE.SpriteMaterial({
+              map: projectileHead(element),
+              color: glow(color.clone().lerp(WHITE, 0.55), 2.6),
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+              transparent: true,
+            }),
       );
       core.scale.setScalar(size * 2.6);
       core.userData.pulse = true;
@@ -278,13 +282,14 @@ export class SpellViews {
     const halo = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: this.glowTexture,
-        color: glow(color, 1.5),
+        color: paintedStyle.on ? glow(color, 0.45) : glow(color, 1.5),
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         transparent: true,
       }),
     );
-    halo.scale.setScalar(size * 6);
+    // Pintada, la magia se lee por su forma: el halo es un toque, no una bola de luz.
+    halo.scale.setScalar(size * (paintedStyle.on ? 3.6 : 6));
     group.add(halo);
     // Cada modificador deja una chispa de su color girando alrededor del proyectil.
     spell.payload.weave.slice(1).forEach((element, i) => {
@@ -468,7 +473,7 @@ export class SpellViews {
       pos.x,
       1.3,
       pos.z,
-      glow(color, 1.6),
+      paintedStyle.on ? glow(color, 0.7) : glow(color, 1.6),
       Math.max(0.14, spell.radius * 0.9),
       element === 'tormenta',
       TRAIL_ORDER.indexOf(DARK_CORES.has(spell.payload.spell) ? 'umbra' : element),
@@ -490,7 +495,7 @@ export class SpellViews {
         vy: motion.vy,
         vz: motion.vz - (spell.velocity.z / speed) * back,
         gravity: motion.gravity,
-        color: dark ? glow(color, 2.5) : glow(color, 1.5),
+        color: dark ? glow(color, 2.5) : glow(color, paintedStyle.on ? 0.6 : 1.5),
         life: motion.life,
         size: motion.size * Math.max(0.8, spell.radius * 2.2),
         shape,
@@ -501,7 +506,7 @@ export class SpellViews {
         // El centro late rápido, como una llama.
         const beat =
           1 + 0.12 * Math.sin(timeSeconds * 31 + spell.id) + 0.06 * Math.sin(timeSeconds * 53);
-        child.scale.setScalar(spell.radius * 2.6 * beat);
+        child.scale.setScalar(spell.radius * (paintedStyle.on ? 3.2 : 2.6) * beat);
         ((child as THREE.Sprite).material as THREE.SpriteMaterial).rotation = timeSeconds * 4;
         return;
       }
