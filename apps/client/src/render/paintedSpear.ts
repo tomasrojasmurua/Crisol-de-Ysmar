@@ -60,14 +60,14 @@ function smoothstep(edge0: number, edge1: number, v: number): number {
 
 // ---------- La nube ----------
 
-const puffGeometry = shared(new THREE.SphereGeometry(1, 18, 12));
+export const puffGeometry = shared(new THREE.SphereGeometry(1, 18, 12));
 
 /**
  * La nube: bultos que hierven con el pincel de humo, pintados en cuatro tonos con la luz de la
  * luna arriba. Por dentro la enciende el rayo (`uFlash` en `uFlashAt`) y, mientras se carga,
  * parpadea en manchas (`uCharge`). Se arma y se deshace por el borde, en pinceladas.
  */
-function cloudMaterial(): THREE.ShaderMaterial {
+export function cloudMaterial(): THREE.ShaderMaterial {
   const material = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,
@@ -324,34 +324,33 @@ function buildBolt(
 /** Qué hace cada golpe en el suelo (el estallido, la quemadura, las chispas): lo pone quien llama. */
 export type SpearImpact = (at: Vec2, index: number) => void;
 
+/** Un rayo grande que cae del cielo: dónde toca, de dónde baja y cuándo empieza (segundos). */
+export interface SkyBolt {
+  readonly ground: THREE.Vector3;
+  readonly top: THREE.Vector3;
+  readonly start: number;
+}
+
 /**
- * Los rayos de la Lanza: uno por cada punto de `BOLT_AT`, de la nube al suelo, uno tras otro
- * desde quien la lanzó. `impact` se llama cuando cada rayo toca el suelo.
+ * Rayos grandes del cielo al suelo, cada uno a su hora: caen, parpadean y cambian de camino
+ * hasta apagarse. `impact` se llama cuando cada rayo toca el suelo; `thickness` los engruesa.
  */
-export function spearBolts(painted: PaintedFx, from: Vec2, to: Vec2, impact: SpearImpact): void {
-  const dx = to.x - from.x;
-  const dz = to.z - from.z;
-  const length = Math.hypot(dx, dz) || 1;
-  // A un costado: la nube no queda justo encima, los rayos bajan un poco inclinados.
-  const sideX = -dz / length;
-  const sideZ = dx / length;
+export function skyBolts(
+  painted: PaintedFx,
+  falls: readonly SkyBolt[],
+  impact: SpearImpact,
+  thickness = 1,
+): void {
   const material = boltCoreMaterial();
   const sheath = boltSheathMaterial();
   const root = new THREE.Group();
-  const bolts = BOLT_AT.map((t, i) => {
+  const bolts = falls.map((fall) => {
     const group = new THREE.Group();
     group.visible = false;
     root.add(group);
-    const seed = Math.random() * 1000;
-    const lean = (random(seed) - 0.5) * 1.6;
-    const ground = new THREE.Vector3(from.x + dx * t, 0.05, from.z + dz * t);
-    const top = new THREE.Vector3(
-      ground.x + sideX * lean + (dx / length) * 0.6,
-      CLOUD_HEIGHT,
-      ground.z + sideZ * lean + (dz / length) * 0.6,
-    );
-    return { group, ground, top, seed, start: i * BOLT_STAGGER, struck: false, sinceJag: 1 };
+    return { ...fall, group, seed: Math.random() * 1000, struck: false, sinceJag: 1 };
   });
+  const last = Math.max(0, ...falls.map((fall) => fall.start));
   let clock = 0;
   painted.play(root, (delta, time) => {
     clock += delta;
@@ -379,12 +378,12 @@ export function spearBolts(painted: PaintedFx, from: Vec2, to: Vec2, impact: Spe
       if (bolt.sinceJag >= REJAG_SECONDS) {
         bolt.sinceJag = 0;
         bolt.seed += 31;
-        const width = Math.max(0.25, 1 - t * t) * (t < 0.08 ? 1.3 : 1);
+        const width = Math.max(0.25, 1 - t * t) * (t < 0.08 ? 1.3 : 1) * thickness;
         buildBolt(bolt.group, material, sheath, bolt.top, bolt.ground, width, bolt.seed);
       }
     }
     // El brillo baja a medida que se apagan.
-    const newest = Math.max(0, clock - (bolts.length - 1) * BOLT_STAGGER);
+    const newest = Math.max(0, clock - last);
     setUniform(material, 'uTime', time);
     setUniform(sheath, 'uTime', time);
     setUniform(material, 'uHeat', 1);
@@ -395,6 +394,30 @@ export function spearBolts(painted: PaintedFx, from: Vec2, to: Vec2, impact: Spe
     );
     return alive;
   });
+}
+
+/**
+ * Los rayos de la Lanza: uno por cada punto de `BOLT_AT`, de la nube al suelo, uno tras otro
+ * desde quien la lanzó. `impact` se llama cuando cada rayo toca el suelo.
+ */
+export function spearBolts(painted: PaintedFx, from: Vec2, to: Vec2, impact: SpearImpact): void {
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  const length = Math.hypot(dx, dz) || 1;
+  // A un costado: la nube no queda justo encima, los rayos bajan un poco inclinados.
+  const sideX = -dz / length;
+  const sideZ = dx / length;
+  const falls = BOLT_AT.map((t, i) => {
+    const lean = (random(Math.random() * 1000) - 0.5) * 1.6;
+    const ground = new THREE.Vector3(from.x + dx * t, 0.05, from.z + dz * t);
+    const top = new THREE.Vector3(
+      ground.x + sideX * lean + (dx / length) * 0.6,
+      CLOUD_HEIGHT,
+      ground.z + sideZ * lean + (dz / length) * 0.6,
+    );
+    return { ground, top, start: i * BOLT_STAGGER };
+  });
+  skyBolts(painted, falls, impact);
 }
 
 // ---------- La vista del aviso ----------
