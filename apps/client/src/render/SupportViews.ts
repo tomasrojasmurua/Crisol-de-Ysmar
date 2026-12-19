@@ -1,6 +1,8 @@
 import type { Aura, Bubble, GameRules, Stream, Wizard } from '@crisol/core';
 import * as THREE from 'three';
 import type { Particles } from './Particles';
+import { paintedStyle } from './paintedMagic';
+import { createPaintedStream, updatePaintedStream } from './paintedStream';
 import { elementColor, glow } from './palette';
 
 const FIRE = elementColor('brasa');
@@ -72,6 +74,8 @@ export function updateBubble(
 /** Chorro: un haz de agua que sale del mago hacia donde mira, de largo `range`. */
 export function createStream(range: number): THREE.Object3D {
   const group = new THREE.Group();
+  // Pintado, un chorro de agua de verdad, con volumen (ver `paintedStream.ts`).
+  if (paintedStyle.on) return createPaintedStream(group, range);
   // El haz apunta a +z desde el mago: se gira entero hacia donde sale el agua.
   const jet = new THREE.Mesh(
     new THREE.CylinderGeometry(0.55, 0.15, range, 14, 1, true)
@@ -98,12 +102,14 @@ export function updateStream(
   pos: Position | undefined,
   rules: GameRules,
   particles: Particles,
+  time: number,
 ): void {
   view.visible = pos !== undefined;
   if (!pos) return;
   view.position.set(pos.x, 0, pos.z);
   view.rotation.y = Math.atan2(stream.dir.x, stream.dir.z);
   const fade = Math.min(1, stream.ticksLeft / 6);
+  if (updatePaintedStream(view, fade, time, particles)) return;
   const jet = view.userData.jet as THREE.Mesh;
   (jet.material as THREE.MeshBasicMaterial).opacity = 0.4 * fade;
   const range = rules.spells.splash.range;

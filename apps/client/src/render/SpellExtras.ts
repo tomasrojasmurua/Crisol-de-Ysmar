@@ -1,7 +1,9 @@
-import type { Wall, Zone } from '@crisol/core';
+import { TICK_RATE, type Wall, type Zone } from '@crisol/core';
 import * as THREE from 'three';
 import { shared } from './dispose';
 import type { Particles } from './Particles';
+import { flowSap, lightPool, SAP_LIGHT, sapVeins } from './paintedGlow';
+import { paintedSolidMaterial, paintedStyle, rootArchGeometry } from './paintedMagic';
 import { elementColor, glow } from './palette';
 
 const FIRE = elementColor('brasa');
@@ -62,6 +64,7 @@ export function createRootWall(wall: Wall): THREE.Object3D {
   const group = new THREE.Group();
   group.position.set(wall.center.x, 0, wall.center.z);
   group.rotation.y = -Math.atan2(wall.along.z, wall.along.x);
+  if (paintedStyle.on) return paintedRootWall(group, wall);
   const material = new THREE.MeshStandardMaterial({
     color: '#3b2a1c',
     emissive: ROOT,
@@ -85,12 +88,80 @@ export function createRootWall(wall: Wall): THREE.Object3D {
   return group;
 }
 
-export function updateRootWall(view: THREE.Object3D, wall: Wall): void {
+/**
+ * Muralla de raíces pintada: raíces gruesas en arco, de corteza, con el borde verde. Con la luz
+ * de Raíz (`paintedStyle.glow`), la savia brilla en las vetas y sube en oleadas, el suelo se
+ * tiñe de verde y suben motas de luz.
+ */
+function paintedRootWall(group: THREE.Group, wall: Wall): THREE.Object3D {
+  const lit = paintedStyle.glow;
+  const material = paintedSolidMaterial({
+    base: '#5a3d26',
+    rim: '#5fd068',
+    rimStrength: lit ? 1.5 : 1.1,
+    ...(lit ? sapVeins(SAP_LIGHT, 1.5, true) : {}),
+  });
+  const count = Math.round(wall.halfLength * 2.6);
+  for (let i = 0; i <= count; i++) {
+    const t = i / count;
+    const root = new THREE.Mesh(rootArchGeometry(i), material);
+    const x = (t * 2 - 1) * wall.halfLength;
+    const height = 1.7 + Math.sin(i * 2.3) * 0.45 + Math.cos(i * 1.7) * 0.25;
+    root.position.set(x, 0, Math.sin(i * 3.1) * 0.2);
+    root.rotation.set(0, Math.sin(i * 1.7) * 1.2, 0);
+    root.userData.height = height;
+    const thick = 1 + Math.sin(i * 1.3) * 0.25;
+    root.scale.set(thick, 0.01, thick);
+    root.castShadow = true;
+    group.add(root);
+  }
+  if (lit) {
+    const light = lightPool(new THREE.Color(SAP_LIGHT).multiplyScalar(0.28), 1);
+    light.scale.set(wall.halfLength * 2 + 2.4, 1, 3.4);
+    group.add(light);
+    group.userData.sap = { material, light };
+  }
+  return group;
+}
+
+interface RootWallSap {
+  readonly material: THREE.MeshToonMaterial;
+  readonly light: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+}
+
+const MOTE = new THREE.Color(SAP_LIGHT).multiplyScalar(1.5);
+const moteAt = new THREE.Vector3();
+
+export function updateRootWall(view: THREE.Object3D, wall: Wall, particles?: Particles): void {
   const rise = Math.min(1, (wall.durationTicks - wall.ticksLeft) / 6);
   const sink = Math.min(1, wall.ticksLeft / 10);
   const grow = Math.min(rise, sink);
   for (const root of view.children) {
-    root.scale.y = Math.max(0.01, (root.userData.height as number) * grow);
+    const height = root.userData.height as number | undefined;
+    if (height) root.scale.y = Math.max(0.01, height * grow);
+  }
+  const sap = view.userData.sap as RootWallSap | undefined;
+  if (!sap) return;
+  const seconds = (wall.durationTicks - wall.ticksLeft) / TICK_RATE;
+  flowSap(sap.material, seconds);
+  sap.light.material.opacity = grow * (0.85 + 0.15 * Math.sin(seconds * 3));
+  // Motas de luz que suben de entre las raíces.
+  if (particles && grow > 0.5 && Math.random() < 0.08 * wall.halfLength) {
+    moteAt.set((Math.random() * 2 - 1) * wall.halfLength, 0.3 + Math.random() * 1.2, 0);
+    view.localToWorld(moteAt);
+    particles.emit({
+      x: moteAt.x,
+      y: moteAt.y,
+      z: moteAt.z,
+      vx: (Math.random() - 0.5) * 0.3,
+      vy: 0.5 + Math.random() * 0.4,
+      vz: (Math.random() - 0.5) * 0.3,
+      color: MOTE,
+      life: 1.3,
+      size: 0.2 + Math.random() * 0.12,
+      gravity: 0.3,
+      shape: Math.random() < 0.3 ? 'star' : 'dot',
+    });
   }
 }
 

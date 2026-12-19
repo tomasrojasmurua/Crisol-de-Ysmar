@@ -13,6 +13,8 @@ import { fourthBlink } from './FourthSpellEffects';
 import { greatBlink, lineStrike } from './GreatSpellEffects';
 import { IMPACT_HEAVY, IMPACT_MEDIUM, impact, impactWeight } from './impact';
 import type { Particles } from './Particles';
+import { PaintedFx } from './paintedFx';
+import { paintedStyle } from './paintedMagic';
 import { elementColor, elementOfForm, formColor, glow } from './palette';
 import {
   blinked,
@@ -40,6 +42,16 @@ const LIFE_COLOR = new THREE.Color('#9effc8');
 const ZONE_COLOR = new THREE.Color('#b49cff');
 const SHRINE_COLOR = new THREE.Color('#f0d9a0');
 const COMBO_COLOR = new THREE.Color('#fff4d6');
+/** Cuánto sacude cada Gran hechizo con la magia pintada (a cualquier distancia que se vea). */
+const GREAT_SHAKE: Partial<Record<SpellId, number>> = {
+  meteor: 0.9,
+  iceAge: 0.5,
+  cauldron: 0.5,
+  abyss: 0.4,
+  tempest: 0.3,
+  fireRain: 0.12,
+  tidalWave: 0.3,
+};
 /** Explosiones que sacuden la cámara si te pillan cerca. */
 const SHAKERS: ReadonlySet<SpellId> = new Set([
   'fireball',
@@ -190,12 +202,16 @@ export class EffectsView {
     );
   }
 
+  /** Rayos y estallidos de la magia pintada (prueba). */
+  readonly painted: PaintedFx;
+
   constructor(
     private readonly scene: THREE.Scene,
     private readonly particles: Particles,
     /** El mago de este celular: en red puede ser el 1 o el 2. */
     public playerId: number,
   ) {
+    this.painted = new PaintedFx(scene);
     this.beamGeometry = new THREE.CylinderGeometry(0.05, 0.05, 1, 6, 1, true);
     this.beamGeometry.translate(0, 0.5, 0);
     this.beamGeometry.rotateX(Math.PI / 2);
@@ -243,6 +259,18 @@ export class EffectsView {
               this.shake = Math.min(1, this.shake + 0.35);
             }
           }
+          // Pintados, los Grandes sacuden a todos los que los ven, más fuerte cuanto más cerca.
+          if (paintedStyle.on && GREAT_SHAKE[event.spell]) {
+            const player = byId(this.playerId);
+            const far = player
+              ? Math.hypot(player.pos.x - event.pos.x, player.pos.z - event.pos.z)
+              : 10;
+            const near = Math.max(0, 1 - far / 22);
+            this.shake = Math.min(
+              1,
+              this.shake + (GREAT_SHAKE[event.spell] ?? 0) * (0.35 + near * 0.65),
+            );
+          }
           break;
         case 'chain':
           chainLightning(this, this.particles, event.points);
@@ -250,6 +278,7 @@ export class EffectsView {
         case 'line':
           lineStrike(this, this.particles, event);
           this.shakeNear(byId(this.playerId), event.from, 6);
+          if (paintedStyle.on) this.shake = Math.min(1, this.shake + 0.5);
           break;
         case 'blink':
           if (greatBlink(this, this.particles, event.spell, event.from, event.to)) break;
@@ -819,6 +848,7 @@ export class EffectsView {
 
   update(deltaSeconds: number): void {
     this.shake = Math.max(0, this.shake - deltaSeconds * 3);
+    this.painted.update(deltaSeconds);
     for (const flash of this.flashes) {
       if (!flash.sprite.visible) continue;
       flash.age += deltaSeconds;
@@ -905,7 +935,10 @@ export class EffectsView {
     flash.sprite.visible = true;
     flash.sprite.position.set(x, y, z);
     // El centro casi blanco y el borde del color del elemento.
-    flash.sprite.material.color.copy(glow(color.clone().lerp(WHITE, 0.35), 2.6));
+    // Con la magia pintada (prueba) el destello es un toque: el golpe lo cuenta el estallido.
+    flash.sprite.material.color.copy(
+      paintedStyle.on ? glow(color, 0.5) : glow(color.clone().lerp(WHITE, 0.35), 2.6),
+    );
   }
 
   /**
@@ -979,7 +1012,10 @@ export class EffectsView {
     const ring = this.take(this.rings, this.ringGeometry, duration, this.ringTexture);
     ring.mesh.position.set(x, 0.06, z);
     ring.mesh.userData.size = size;
-    (ring.mesh.material as THREE.MeshBasicMaterial).color.copy(glow(color, 1.8));
+    // Pintada (prueba), la onda es un toque de luz en el suelo, no un aro de neón.
+    (ring.mesh.material as THREE.MeshBasicMaterial).color.copy(
+      glow(color, paintedStyle.on ? 0.55 : 1.8),
+    );
   }
 
   beam(
@@ -996,7 +1032,9 @@ export class EffectsView {
     beam.mesh.position.copy(start);
     beam.mesh.lookAt(end);
     beam.mesh.scale.set(1, 1, start.distanceTo(end));
-    (beam.mesh.material as THREE.MeshBasicMaterial).color.copy(glow(color, 2.5));
+    (beam.mesh.material as THREE.MeshBasicMaterial).color.copy(
+      glow(color, paintedStyle.on ? 0.8 : 2.5),
+    );
   }
 
   column(x: number, z: number, color: THREE.Color, duration: number, width = 1): void {

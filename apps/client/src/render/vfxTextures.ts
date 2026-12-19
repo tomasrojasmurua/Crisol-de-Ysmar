@@ -8,6 +8,7 @@ import headsUrl from '../assets/vfx/proyectiles.webp';
 import sealsUrl from '../assets/vfx/sellos.webp';
 import { shared } from './dispose';
 import { uploadEarly } from './earlyUpload';
+import { preloadBrushes } from './paintedBolt';
 import { atlasCell, type ParticleShape, particleAtlas } from './particleAtlas';
 
 /** Las marcas del suelo, a color con transparencia, en un atlas de 3 × 2 casillas. */
@@ -195,4 +196,5 @@ export function preloadVfxTextures(): void {
   load(marksUrl, THREE.SRGBColorSpace);
   trailAtlas();
   primeFlow();
+  preloadBrushes();
 }

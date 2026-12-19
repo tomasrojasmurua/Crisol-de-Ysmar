@@ -2,6 +2,7 @@ import { SPELL_FAMILIES, type SpellFamily } from '@crisol/content';
 import { type ElementId, spellOf, type Vec2 } from '@crisol/core';
 import * as THREE from 'three';
 import { shared } from './dispose';
+import { MAGIC_TONES, paintedFlowMaterial, paintedStyle } from './paintedMagic';
 import { elementColor, glow } from './palette';
 import { sealTexture } from './vfxTextures';
 
@@ -78,15 +79,18 @@ export class CastSigil {
       const family = SPELL_FAMILIES[spell];
       if (family !== this.family) this.show(family);
       this.fade = 1;
-      this.material.color.copy(glow(elementColor(first), 2));
+      this.paint(paintedStyle.on);
+      this.material.color.copy(
+        paintedStyle.on ? new THREE.Color(MAGIC_TONES[first][1]) : glow(elementColor(first), 2),
+      );
       if (aim.x !== 0 || aim.z !== 0) this.group.rotation.y = Math.atan2(aim.x, aim.z);
       this.material.opacity = PEAK_OPACITY * (0.45 + 0.55 * Math.min(1, progress * 1.5));
       this.showSeal(first);
-      this.sealMaterial.opacity = 0.25 + 0.6 * Math.min(1, progress * 1.3);
+      this.sealOpacity(0.25 + 0.6 * Math.min(1, progress * 1.3));
     } else if (this.family) {
       this.fade = Math.max(0, this.fade - deltaSeconds / FADE_SECONDS);
       this.material.opacity = PEAK_OPACITY * this.fade;
-      this.sealMaterial.opacity = 0.85 * this.fade;
+      this.sealOpacity(0.85 * this.fade);
       if (this.fade <= 0) this.show(null);
     }
     // El sello gira despacio y no sigue la puntería.
@@ -106,14 +110,48 @@ export class CastSigil {
     else this.seal.visible = false;
   }
 
+  /**
+   * Prueba de magia pintada: la silueta como pintura (no luz) y el sello con los tres tonos de
+   * su elemento, como una marca encendida en la piedra.
+   */
+  private paint(on: boolean): void {
+    const blending = on ? THREE.NormalBlending : THREE.AdditiveBlending;
+    if (this.material.blending === blending) return;
+    this.material.blending = blending;
+    this.material.needsUpdate = true;
+    this.sealElement = null;
+  }
+
+  private sealOpacity(opacity: number): void {
+    (this.seal.material as THREE.MeshBasicMaterial).opacity = opacity;
+  }
+
   private showSeal(element: ElementId): void {
     this.seal.visible = true;
+    if (paintedStyle.on) {
+      this.seal.material = paintedSeal(element);
+      this.sealElement = element;
+      return;
+    }
+    this.seal.material = this.sealMaterial;
     if (element === this.sealElement) return;
     this.sealElement = element;
     // Cambiar de textura no cambia el sombreador: no hace falta `needsUpdate`.
     this.sealMaterial.map = sealTexture(element);
     this.sealMaterial.color.copy(glow(elementColor(element), 1.5));
   }
+}
+
+/** Los sellos pintados, uno por elemento y compartidos por todos los magos. */
+const paintedSeals = new Map<ElementId, THREE.MeshBasicMaterial>();
+function paintedSeal(element: ElementId): THREE.MeshBasicMaterial {
+  let material = paintedSeals.get(element);
+  if (!material) {
+    material = paintedFlowMaterial(sealTexture(element), element);
+    material.side = THREE.FrontSide;
+    paintedSeals.set(element, material);
+  }
+  return material;
 }
 
 function mesh(geometry: THREE.BufferGeometry, material: THREE.Material, flat: boolean): THREE.Mesh {

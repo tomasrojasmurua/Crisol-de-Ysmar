@@ -9,7 +9,8 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc -p tsconfig.json",
-    "prueba:pantalla": "node prueba/pantalla.mjs"
+    "prueba:pantalla": "node prueba/pantalla.mjs",
+    "prueba:hechizos": "node prueba/hechizos.mjs"
   },
   "dependencies": {
     "@crisol/content": "workspace:*",

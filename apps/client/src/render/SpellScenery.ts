@@ -2,6 +2,8 @@ import type { Current, GameRules, Wall, Wizard, Zone } from '@crisol/core';
 import * as THREE from 'three';
 import { shared } from './dispose';
 import type { Particles } from './Particles';
+import { createPaintedBlizzard, isPaintedBlizzard, updatePaintedBlizzard } from './paintedBlizzard';
+import { crystalClusterGeometry, paintedSolidMaterial, paintedStyle } from './paintedMagic';
 import { elementColor, glow } from './palette';
 
 const FIRE = elementColor('brasa');
@@ -49,6 +51,8 @@ const ZONE_LOOK = {
 
 /** Una zona encantada: un disco tenue con un borde que gira. */
 export function createAreaZone(zone: Zone & { effect: keyof typeof ZONE_LOOK }): THREE.Object3D {
+  // Pintada, la Ventisca es un remolino de nieve (ver `paintedBlizzard.ts`).
+  if (zone.effect === 'blizzard' && paintedStyle.on) return createPaintedBlizzard(zone);
   const look = ZONE_LOOK[zone.effect];
   const group = new THREE.Group();
   group.position.set(zone.pos.x, 0.05, zone.pos.z);
@@ -102,6 +106,10 @@ export function updateAreaZone(
   particles: Particles,
 ): void {
   const strength = fade(zone.ticksLeft, zone.durationTicks);
+  if (isPaintedBlizzard(view)) {
+    updatePaintedBlizzard(view, zone, time, strength, particles);
+    return;
+  }
   const ring = view.userData.ring as THREE.Mesh;
   const disc = view.userData.disc as THREE.Mesh;
   const r = zone.radius;
@@ -340,6 +348,7 @@ export function createIceWall(wall: Wall): THREE.Object3D {
   const group = new THREE.Group();
   group.position.set(wall.center.x, 0, wall.center.z);
   group.rotation.y = -Math.atan2(wall.along.z, wall.along.x);
+  if (paintedStyle.on) return paintedIceWall(group, wall);
   const material = new THREE.MeshStandardMaterial({
     color: ICE,
     emissive: new THREE.Color('#2f7dff'),
@@ -365,12 +374,37 @@ export function createIceWall(wall: Wall): THREE.Object3D {
   return group;
 }
 
+/** Muro de hielo pintado: racimos de cristal gruesos, encendidos por dentro. */
+function paintedIceWall(group: THREE.Group, wall: Wall): THREE.Object3D {
+  const material = paintedSolidMaterial({
+    base: '#78bdf0',
+    glow: '#0e2c5c',
+    rim: '#d8f6ff',
+    rimStrength: 1.15,
+  });
+  const count = Math.max(3, Math.round(wall.halfLength * 1.8));
+  for (let i = 0; i < count; i++) {
+    const block = new THREE.Mesh(crystalClusterGeometry(), material);
+    const x = ((i + 0.5) / count - 0.5) * wall.halfLength * 2;
+    const height = 1.8 + Math.sin(i * 2.7) * 0.4;
+    block.position.set(x, 0, Math.sin(i * 1.9) * 0.12);
+    block.rotation.set(0, Math.sin(i * 1.3) * 0.9, Math.cos(i * 2.1) * 0.08);
+    block.userData.height = height;
+    const width = ((wall.halfLength * 2) / count) * 1.25;
+    block.scale.set(width, 0.01, width);
+    block.castShadow = true;
+    group.add(block);
+  }
+  return group;
+}
+
 export function updateIceWall(view: THREE.Object3D, wall: Wall, particles: Particles): void {
   const rise = Math.min(1, (wall.durationTicks - wall.ticksLeft) / 5);
   for (const block of view.children) {
     const height = (block.userData.height as number) * rise;
     block.scale.y = Math.max(0.01, height);
-    block.position.y = height / 2;
+    // Los racimos pintados tienen la base en el suelo; los bloques, el centro.
+    block.position.y = paintedStyle.on ? 0 : height / 2;
   }
   // Al final se astilla.
   if (wall.ticksLeft === 2 && !view.userData.shattered) {

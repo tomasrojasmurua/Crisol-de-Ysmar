@@ -1,4 +1,4 @@
-import type { GameRules, SpellEntity, Summon, Wizard } from '@crisol/core';
+import type { ElementId, GameRules, SpellEntity, Summon, Wizard } from '@crisol/core';
 import * as THREE from 'three';
 import { createGlowTexture } from './arena/textures';
 import { disposeTree, shared } from './dispose';
@@ -26,6 +26,13 @@ import {
 } from './GreatSpellViews';
 import { createGrownTree, updateGrownTree } from './JungleSpellViews';
 import type { Particles } from './Particles';
+import {
+  createPaintedBolt,
+  createPaintedBurst,
+  updatePaintedBolt,
+  updatePaintedBurst,
+} from './paintedBolt';
+import { paintedSpriteMaterial, paintedStyle } from './paintedMagic';
 import { elementColor, elementOfForm, formColor, glow } from './palette';
 import {
   createRootWall,
@@ -90,6 +97,9 @@ export interface SpellWorld {
   readonly occludedReach?: (id: number, pos: Position) => number;
 }
 
+/** Cómo sigue una vista después de que su conjuro terminó (ver `SpellViews.lingering`). */
+type Linger = (delta: number, time: number) => boolean;
+
 /** Arma la vista de un Señuelo: un mago igual a quien lo lanzó. */
 export type DecoyFactory = (ownerId: number) => WizardView | null;
 
@@ -106,6 +116,13 @@ export class SpellViews {
   /** La espera del Gemelo sombrío en el último cuadro: si sube, acaba de disparar. */
   private readonly twinCooldowns = new Map<number, number>();
   private readonly trails: Trails;
+  /** Estallidos pintados que siguen después de que su proyectil se fue. */
+  private bursts: THREE.Object3D[] = [];
+  /**
+   * Vistas que siguen un rato después de que el núcleo quitó su conjuro (la ola que revienta y
+   * deja el suelo mojado): cada una trae en `userData.linger` cómo avanzar; falso al terminar.
+   */
+  private lingering: { view: THREE.Object3D; step: Linger }[] = [];
   private readonly teamRings: TeamRings;
 
   constructor(
@@ -150,8 +167,11 @@ export class SpellViews {
     for (const [id, view] of this.views) {
       if (!alive.has(id)) {
         const decoy = this.decoys.get(id);
+        const linger = view.userData.linger as Linger | undefined;
         if (decoy) decoy.dispose();
+        else if (linger) this.lingering.push({ view, step: linger });
         else {
+          if (view.userData.bolt) this.burstAt(view);
           view.removeFromParent();
           disposeTree(view);
         }
@@ -161,6 +181,44 @@ export class SpellViews {
       }
     }
     this.trails.update(world.delta);
+    this.lingering = this.lingering.filter(({ view, step }) => {
+      if (step(world.delta, world.time)) return true;
+      view.removeFromParent();
+      disposeTree(view);
+      return false;
+    });
+    this.bursts = this.bursts.filter((burst) => {
+      if (updatePaintedBurst(burst, world.delta, world.time)) return true;
+      burst.removeFromParent();
+      disposeTree(burst);
+      return false;
+    });
+  }
+
+  /** El estallido pintado donde terminó un proyectil pintado. */
+  private burstAt(view: THREE.Object3D): void {
+    const element = (view.userData.boltElement as ElementId | undefined) ?? 'brasa';
+    const burst = createPaintedBurst(element, (view.userData.boltSize as number) ?? 0.4);
+    burst.position.copy(view.position);
+    this.scene.add(burst);
+    this.bursts.push(burst);
+    // Brasas que saltan y caen con su peso, y se apagan en el suelo.
+    for (let i = 0; i < 14; i++) {
+      const angle = (i / 14) * Math.PI * 2 + Math.random() * 0.4;
+      const speed = 2.5 + Math.random() * 3;
+      this.particles.emit({
+        x: view.position.x,
+        y: view.position.y,
+        z: view.position.z,
+        vx: Math.cos(angle) * speed,
+        vy: 2 + Math.random() * 4,
+        vz: Math.sin(angle) * speed,
+        color: glow(elementColor(element), 1.1),
+        life: 0.5 + Math.random() * 0.4,
+        size: 0.14 + Math.random() * 0.1,
+        gravity: -14,
+      });
+    }
   }
 
   private create(spell: SpellEntity): THREE.Object3D {
@@ -252,7 +310,22 @@ export class SpellViews {
     // La Llama negra arde en negro y violeta; el Cometa negro, en sombra con borde de fuego.
     if (spell.payload.spell === 'blackFlame') color = new THREE.Color('#5a1f7a');
     if (spell.payload.spell === 'darkComet') color = new THREE.Color('#7a3a2a');
-    if (DARK_CORES.has(spell.payload.spell)) {
+    if (paintedStyle.on) {
+      // Prueba: la magia con cuerpo, cola de lenguas y estallido (ver `paintedBolt.ts`). Las
+      // bolas de sombra (Ceguera, Llama negra, Cometa negro) son de Umbra.
+      const element = DARK_CORES.has(spell.payload.spell)
+        ? 'umbra'
+        : elementOfForm(spell.payload.form);
+      // Lo rápido (la Chispa) se estira como un cometa; lo lento queda redondo.
+      const speed = Math.hypot(spell.velocity.x, spell.velocity.z);
+      const bolt = createPaintedBolt(element, size, {
+        stretch: Math.min(2.2, Math.max(1, speed / 9)),
+      });
+      group.add(bolt);
+      group.userData.bolt = bolt;
+      group.userData.boltSize = size;
+      group.userData.boltElement = element;
+    } else if (DARK_CORES.has(spell.payload.spell)) {
       const core = new THREE.Mesh(
         this.coreGeometry,
         new THREE.MeshBasicMaterial({ color: glow(color, 3) }),
@@ -262,14 +335,17 @@ export class SpellViews {
     } else {
       // La cabeza propia del elemento (bola de fuego, esfera de agua, rayo, semilla o sombra),
       // casi blanca y fundida con su color: la magia brilla, no es una bola.
+      const element = elementOfForm(spell.payload.form);
       const core = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: projectileHead(elementOfForm(spell.payload.form)),
-          color: glow(color.clone().lerp(WHITE, 0.55), 2.6),
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          transparent: true,
-        }),
+        paintedStyle.on
+          ? paintedSpriteMaterial(projectileHead(element), element)
+          : new THREE.SpriteMaterial({
+              map: projectileHead(element),
+              color: glow(color.clone().lerp(WHITE, 0.55), 2.6),
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+              transparent: true,
+            }),
       );
       core.scale.setScalar(size * 2.6);
       core.userData.pulse = true;
@@ -278,13 +354,15 @@ export class SpellViews {
     const halo = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: this.glowTexture,
-        color: glow(color, 1.5),
+        color: paintedStyle.on ? glow(color, 0.45) : glow(color, 1.5),
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         transparent: true,
       }),
     );
-    halo.scale.setScalar(size * 6);
+    // Pintada, la magia se lee por su forma: el halo es un toque, no una bola de luz.
+    halo.scale.setScalar(size * (paintedStyle.on ? 3.6 : 6));
+    if (group.userData.bolt) halo.material.color.multiplyScalar(0.6);
     group.add(halo);
     // Cada modificador deja una chispa de su color girando alrededor del proyectil.
     spell.payload.weave.slice(1).forEach((element, i) => {
@@ -363,7 +441,7 @@ export class SpellViews {
         return;
       case 'wall':
         if (spell.passable) updateMangrove(view, spell);
-        else if (spell.solid) updateRootWall(view, spell);
+        else if (spell.solid) updateRootWall(view, spell, particles);
         else updateIceWall(view, spell, particles);
         return;
       case 'obsidian':
@@ -377,7 +455,7 @@ export class SpellViews {
         );
         return;
       case 'stream':
-        updateStream(view, spell, world.wizardPos(spell.ownerId), this.rules, particles);
+        updateStream(view, spell, world.wizardPos(spell.ownerId), this.rules, particles, time);
         return;
       case 'summon':
         if (isDouble(spell)) this.updateDecoy(spell, world);
@@ -468,7 +546,7 @@ export class SpellViews {
       pos.x,
       1.3,
       pos.z,
-      glow(color, 1.6),
+      paintedStyle.on ? glow(color, 0.7) : glow(color, 1.6),
       Math.max(0.14, spell.radius * 0.9),
       element === 'tormenta',
       TRAIL_ORDER.indexOf(DARK_CORES.has(spell.payload.spell) ? 'umbra' : element),
@@ -478,19 +556,28 @@ export class SpellViews {
     const dark = DARK_CORES.has(spell.payload.spell);
     const shape = dark ? 'smoke' : ELEMENT_SHAPE[element];
     const speed = Math.hypot(spell.velocity.x, spell.velocity.z) || 1;
-    for (let i = 0; i < 2; i++) {
+    // Pintada, la estela sale repartida por todo el tramo recorrido desde el cuadro anterior:
+    // una cola seguida y no una fila de puntos (lo que vuela rápido avanza más de medio metro
+    // por cuadro).
+    const last = view.userData.lastPos as Position | undefined;
+    view.userData.lastPos = { x: pos.x, z: pos.z };
+    const gap =
+      paintedStyle.on && last ? Math.min(1.5, Math.hypot(pos.x - last.x, pos.z - last.z)) : 0;
+    const count = paintedStyle.on ? 2 + Math.round(gap * 3) : 2;
+    for (let i = 0; i < count; i++) {
       const motion = trailMotion(dark ? 'umbra' : element);
       // Las lenguas de fuego salen hacia atrás para que se orienten como la cola de un cometa.
       const back = element === 'brasa' && !dark ? 2.2 : 0;
+      const behind = gap > 0 ? Math.random() * gap : 0;
       this.particles.emit({
-        x: pos.x + (Math.random() - 0.5) * 0.2,
+        x: pos.x - (spell.velocity.x / speed) * behind + (Math.random() - 0.5) * 0.2,
         y: 1.3 + (Math.random() - 0.5) * 0.2,
-        z: pos.z + (Math.random() - 0.5) * 0.2,
+        z: pos.z - (spell.velocity.z / speed) * behind + (Math.random() - 0.5) * 0.2,
         vx: motion.vx - (spell.velocity.x / speed) * back,
         vy: motion.vy,
         vz: motion.vz - (spell.velocity.z / speed) * back,
         gravity: motion.gravity,
-        color: dark ? glow(color, 2.5) : glow(color, 1.5),
+        color: dark ? glow(color, 2.5) : glow(color, paintedStyle.on ? 0.6 : 1.5),
         life: motion.life,
         size: motion.size * Math.max(0.8, spell.radius * 2.2),
         shape,
@@ -501,7 +588,7 @@ export class SpellViews {
         // El centro late rápido, como una llama.
         const beat =
           1 + 0.12 * Math.sin(timeSeconds * 31 + spell.id) + 0.06 * Math.sin(timeSeconds * 53);
-        child.scale.setScalar(spell.radius * 2.6 * beat);
+        child.scale.setScalar(spell.radius * (paintedStyle.on ? 3.2 : 2.6) * beat);
         ((child as THREE.Sprite).material as THREE.SpriteMaterial).rotation = timeSeconds * 4;
         return;
       }
@@ -511,5 +598,7 @@ export class SpellViews {
       child.position.set(Math.cos(angle) * 0.45, Math.sin(angle) * 0.45, 0);
     });
     view.rotation.y = Math.atan2(spell.velocity.x, spell.velocity.z);
+    const bolt = view.userData.bolt as THREE.Object3D | undefined;
+    if (bolt) updatePaintedBolt(bolt, timeSeconds);
   }
 }

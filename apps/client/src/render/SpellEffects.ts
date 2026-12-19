@@ -4,6 +4,8 @@ import type { EffectsView } from './EffectsView';
 import { fourthBurst, fourthReleased } from './FourthSpellEffects';
 import { greatBurst, greatReleased } from './GreatSpellEffects';
 import type { Particles } from './Particles';
+import { SAP_LIGHT } from './paintedGlow';
+import { paintedStyle } from './paintedMagic';
 import { elementColor, glow } from './palette';
 
 const FIRE = elementColor('brasa');
@@ -13,6 +15,8 @@ const ROOT = elementColor('raiz');
 const SHADOW = elementColor('umbra');
 const ICE = new THREE.Color('#bfe6ff');
 const LIGHTNING = new THREE.Color('#e9f6ff');
+const SAP_MOTE = new THREE.Color(SAP_LIGHT).multiplyScalar(1.5);
+const LEAF = new THREE.Color('#4f9a3a');
 const WISP_BLUE = new THREE.Color('#5fa8ff');
 
 type Burst = Extract<GameEvent, { type: 'burst' }>;
@@ -105,11 +109,20 @@ export function spellBurst(fx: EffectsView, particles: Particles, event: Burst):
     case 'fireball':
       fx.ring(x, z, FIRE, r * 1.1, 0.5);
       fx.scorch(x, z, r * 1.8);
+      // Pintada, la explosión la dibuja el estallido del proyectil (ver `paintedBolt.ts`).
+      if (paintedStyle.on) break;
       particles.burst(x, 1, z, glow(FIRE, 2), 40, 8, 0.6, 'spark');
       particles.burst(x, 1, z, glow(FIRE, 1.8), 30, 4, 0.9, 'ember');
       particles.burst(x, 0.4, z, new THREE.Color('#3a2a22'), 20, 2, 1.4, 'smoke');
       break;
     case 'geyser':
+      if (paintedStyle.on) {
+        // Pintado, la columna la dibuja la vista del aviso (ver `paintedGeyser.ts`); aquí, el
+        // golpe: la onda en el suelo y la micro‑pausa.
+        fx.painted.shockwave('marea', event.pos, r * 1.4);
+        fx.painted.hitstop(0.05);
+        break;
+      }
       fx.column(x, z, WATER, 0.9, r / 0.7);
       fx.ring(x, z, WATER, r * 1.2, 0.6);
       fx.scorch(x, z, r * 1.8, 4, 'charco');
@@ -134,6 +147,13 @@ export function spellBurst(fx: EffectsView, particles: Particles, event: Burst):
     case 'thornRush':
       fx.ring(x, z, ROOT, r, 0.35);
       fx.scorch(x, z, r * 1.6, 4, 'raices');
+      if (paintedStyle.on) {
+        // Prueba: espinas de corteza que revientan el suelo y vuelven a hundirse.
+        fx.painted.thorns(event.pos, r);
+        fx.painted.burst('raiz', event.pos, 0.3, r * 0.35);
+        if (paintedStyle.glow) sapMotes(particles, event.pos, r);
+        break;
+      }
       for (let i = 0; i < 18; i++) {
         const angle = Math.random() * Math.PI * 2;
         particles.emit({
@@ -275,6 +295,13 @@ export function chainLightning(
     const from = points[i - 1];
     const to = points[i];
     if (!from || !to) continue;
+    if (paintedStyle.on) {
+      // Prueba: un rayo pintado y quebrado que parpadea, y una descarga al llegar.
+      fx.painted.lightning(from, to);
+      fx.painted.burst('tormenta', to, 1.2, 0.28);
+      particles.burst(to.x, 1.2, to.z, glow(LIGHTNING, 0.9), 10, 4, 0.3);
+      continue;
+    }
     fx.beam(from, to, LIGHTNING, 0.3);
     fx.beam(from, to, STORM, 0.45);
     particles.burst(to.x, 1.2, to.z, glow(LIGHTNING, 2), 16, 4, 0.3);
@@ -286,4 +313,29 @@ export function blinked(fx: EffectsView, particles: Particles, from: Vec2, to: V
   particles.burst(from.x, 1, from.z, glow(STORM, 1.8), 30, 3, 0.4);
   particles.burst(to.x, 1, to.z, glow(LIGHTNING, 2), 30, 5, 0.35);
   fx.ring(to.x, to.z, STORM, 2.5, 0.4);
+}
+
+/**
+ * Con la luz de Raíz, las espinas sueltan motas de savia que suben y hojas que saltan (ver
+ * `PaintedFx.thorns`).
+ */
+function sapMotes(particles: Particles, at: Vec2, radius: number): void {
+  for (let i = 0; i < 16; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const out = radius * (0.2 + Math.random() * 0.6);
+    const leaf = i % 4 === 0;
+    particles.emit({
+      x: at.x + Math.cos(angle) * out,
+      y: 0.3 + Math.random() * 0.8,
+      z: at.z + Math.sin(angle) * out,
+      vx: Math.cos(angle) * (leaf ? 2 : 0.6),
+      vy: leaf ? 3 + Math.random() * 2 : 1 + Math.random() * 1.2,
+      vz: Math.sin(angle) * (leaf ? 2 : 0.6),
+      color: leaf ? LEAF : SAP_MOTE,
+      life: leaf ? 0.8 : 0.9 + Math.random() * 0.5,
+      size: leaf ? 0.4 : 0.2 + Math.random() * 0.12,
+      gravity: leaf ? -9 : 0.4,
+      shape: leaf ? 'leaf' : i % 3 === 0 ? 'star' : 'dot',
+    });
+  }
 }
