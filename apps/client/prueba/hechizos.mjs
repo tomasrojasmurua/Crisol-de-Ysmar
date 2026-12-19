@@ -4,6 +4,7 @@
  *
  * Uso: `node prueba/hechizos.mjs <carpeta> [hechizo:cuadro,cuadro:vista:estilo …]`
  * Ejemplo: `node prueba/hechizos.mjs /tmp/h fireball:4,10:lado:pintado meteor:20,40:jugador`
+ * Animaciones de prueba: `FLIPBOOKS='{"meteoro":{"url":"/…","cols":6,…}}' node prueba/…`
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -55,6 +56,7 @@ try {
       view,
       quality,
       style,
+      flipbooks: process.env.FLIPBOOKS ? JSON.parse(process.env.FLIPBOOKS) : undefined,
     });
     images.forEach((data, index) => {
       const file = join(out, `${spell}-${view}-${style}-${frames[index]}.jpg`);

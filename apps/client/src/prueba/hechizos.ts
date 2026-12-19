@@ -17,6 +17,7 @@ import {
 } from '@crisol/core';
 import type { QualityName } from '../game/MatchPerfLog';
 import { DUMMY_ID, TrainingMatch } from '../game/TrainingMatch';
+import { FLIPBOOKS, type FlipbookSheet, flipbookTexture } from '../render/flipbook';
 import { GameScene } from '../render/GameScene';
 import { paintedStyle } from '../render/paintedMagic';
 import { WizardView } from '../render/WizardView';
@@ -30,6 +31,8 @@ export interface SpellShot {
   readonly quality: QualityName;
   /** antes: como está hoy; pintado: la prueba de `render/paintedMagic.ts`. */
   readonly style?: 'antes' | 'pintado';
+  /** Animaciones cuadro a cuadro de prueba (ver `render/flipbook.ts`), por nombre. */
+  readonly flipbooks?: Record<string, FlipbookSheet>;
 }
 
 const STEP_SECONDS = 1 / 30;
@@ -129,6 +132,12 @@ async function setup(): Promise<void> {
 
   const shot = async (options: SpellShot): Promise<string[]> => {
     paintedStyle.on = options.style === 'pintado';
+    for (const [name, sheet] of Object.entries(options.flipbooks ?? {})) {
+      FLIPBOOKS[name] = sheet;
+      flipbookTexture(sheet);
+    }
+    // Que bajen las hojas antes de grabar (la vitrina no espera al reloj real).
+    if (options.flipbooks) await new Promise((resolve) => setTimeout(resolve, 1500));
     view.applyQuality(options.quality);
     await view.warmUp(true);
     // Cada hechizo en una arena limpia: un entrenamiento nuevo, sin lo que quedó del anterior.

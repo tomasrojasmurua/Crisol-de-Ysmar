@@ -1,6 +1,7 @@
 import type { ElementId, Vec2 } from '@crisol/core';
 import * as THREE from 'three';
-import { disposeTree } from './dispose';
+import { disposeTree, shared } from './dispose';
+import { createFlipbook, type FlipbookSheet, setFlipbookTime } from './flipbook';
 import {
   brushTexture,
   coreMaterial,
@@ -9,7 +10,12 @@ import {
   setUniform,
   updatePaintedBurst,
 } from './paintedBolt';
-import { crystalClusterGeometry, paintedSolidMaterial, rootArchGeometry } from './paintedMagic';
+import {
+  crystalClusterGeometry,
+  MAGIC_TONES,
+  paintedSolidMaterial,
+  rootArchGeometry,
+} from './paintedMagic';
 
 /**
  * Efectos pintados de un momento (prueba, ver `paintedMagic.ts`): rayos y estallidos que no
@@ -20,6 +26,9 @@ interface Item {
   /** Avanza el efecto; falso cuando terminó. */
   readonly step: (delta: number, time: number) => boolean;
 }
+
+/** El anillo de la onda de choque: ancho por fuera y fino por dentro, acostado en el suelo. */
+const shockGeometry = shared(new THREE.RingGeometry(0.72, 1, 64, 1).rotateX(-Math.PI / 2));
 
 /** Cuánto dura un rayo: parpadea y se adelgaza hasta desaparecer. */
 const BOLT_SECONDS = 0.38;
@@ -32,13 +41,86 @@ export class PaintedFx {
 
   constructor(private readonly scene: THREE.Scene) {}
 
+  /** Lo que queda de la micro‑pausa del golpe: mientras dura, la magia se queda quieta. */
+  private pause = 0;
+
+  /**
+   * La micro‑pausa de un golpe grande: la magia se congela una fracción de segundo justo al
+   * chocar, y el golpe se siente pesado. Solo lo dibujado: la partida sigue igual.
+   */
+  hitstop(seconds: number): void {
+    this.pause = Math.max(this.pause, seconds);
+  }
+
   update(delta: number): void {
-    this.time += delta;
+    const frozen = this.pause > 0;
+    this.pause = Math.max(0, this.pause - delta);
+    const step = frozen ? 0 : delta;
+    this.time += step;
     this.items = this.items.filter((item) => {
-      if (item.step(delta, this.time)) return true;
+      if (item.step(step, this.time)) return true;
       item.object.removeFromParent();
       disposeTree(item.object);
       return false;
+    });
+  }
+
+  /**
+   * Una animación cuadro a cuadro (video pintado convertido en hoja) de `size` metros de ancho,
+   * de pie en `at`. Se quita sola al terminar; si es de loop, dura `seconds`.
+   */
+  flipbook(sheet: FlipbookSheet, at: Vec2, size: number, seconds = 0): void {
+    const mesh = createFlipbook(sheet, size);
+    mesh.position.set(at.x, 0, at.z);
+    this.scene.add(mesh);
+    let age = 0;
+    this.items.push({
+      object: mesh,
+      step: (delta) => {
+        age += delta;
+        if (sheet.loop) {
+          setFlipbookTime(mesh, sheet, age);
+          // Las de loop se apagan en el último cuarto de segundo.
+          setUniform(
+            mesh.material as THREE.ShaderMaterial,
+            'uOpacity',
+            Math.min(1, (seconds - age) / 0.25),
+          );
+          return age < seconds;
+        }
+        return setFlipbookTime(mesh, sheet, age);
+      },
+    });
+  }
+
+  /**
+   * La onda de choque: un anillo pintado que corre por el suelo desde `at` hasta `radius` en un
+   * tercio de segundo, frenando, y se deshace en pinceladas.
+   */
+  shockwave(element: ElementId, at: Vec2, radius: number): void {
+    const material = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(MAGIC_TONES[element][1]).multiplyScalar(0.5),
+      alphaMap: brushTexture('humo'),
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(shockGeometry, material);
+    mesh.position.set(at.x, 0.07, at.z);
+    mesh.rotation.y = Math.random() * Math.PI * 2;
+    mesh.renderOrder = 1;
+    this.scene.add(mesh);
+    let age = 0;
+    this.items.push({
+      object: mesh,
+      step: (delta) => {
+        age += delta;
+        const t = Math.min(1, age / 0.45);
+        const grow = 1 - (1 - t) ** 3;
+        mesh.scale.setScalar(Math.max(0.01, radius * (0.15 + grow * 0.85)));
+        material.opacity = (1 - t) ** 1.5;
+        return t < 1;
+      },
     });
   }
 

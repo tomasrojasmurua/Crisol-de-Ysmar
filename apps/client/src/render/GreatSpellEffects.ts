@@ -1,6 +1,7 @@
 import type { GameEvent, SpellId, Vec2, Wizard } from '@crisol/core';
 import * as THREE from 'three';
 import type { EffectsView } from './EffectsView';
+import { FLIPBOOKS } from './flipbook';
 import type { Particles } from './Particles';
 import { paintedStyle } from './paintedMagic';
 import { elementColor, glow } from './palette';
@@ -234,6 +235,14 @@ function paintedGreatBurst(fx: EffectsView, particles: Particles, event: Burst):
       // La roca revienta: un estallido grande y dos menores que salen hacia los lados.
       fx.ring(x, z, FIRE, r * 1.3, 0.6);
       fx.scorch(x, z, r * 2.2, 6);
+      fx.painted.shockwave('brasa', at, r * 2.4);
+      fx.painted.hitstop(0.07);
+      // Con el video pintado del piloto (Kling), el estallido es esa animación.
+      if (FLIPBOOKS.meteoro) {
+        fx.painted.flipbook(FLIPBOOKS.meteoro, at, r * 2.6);
+        particles.burst(x, 1, z, glow(FIRE, 2), 20, 6, 1, 'ember');
+        return true;
+      }
       fx.painted.burst('brasa', at, 0.7, r * 0.42);
       for (const side of [-1, 1]) {
         fx.painted.burst('brasa', { x: x + side * r * 0.45, z: z - side * r * 0.2 }, 0.4, r * 0.25);
@@ -260,12 +269,14 @@ function paintedGreatBurst(fx: EffectsView, particles: Particles, event: Burst):
     case 'iceAge':
       // El hielo revienta el suelo: un bosque de cristales que se derrite.
       fx.scorch(x, z, r * 2.2, 6, 'escarcha');
+      fx.painted.shockwave('marea', at, r * 1.6);
       fx.painted.crystals(at, r, Math.round(r * 5), 1.1);
       particles.burst(x, 0.4, z, glow(ICE, 1.4), 30, 6, 0.5, 'shard');
       return true;
     case 'abyss':
       fx.ring(x, z, SHADOW, r * 1.1, 0.6);
       fx.scorch(x, z, r * 2.2, 6, 'sombra');
+      fx.painted.shockwave('umbra', at, r * 1.8);
       fx.painted.burst('umbra', at, 0.5, r * 0.38);
       return true;
     case 'fireRain':
@@ -300,6 +311,7 @@ export function lineStrike(fx: EffectsView, particles: Particles, event: Line): 
       fx.scorch(at.x, at.z, 2, 5, 'rayo');
     }
     fx.painted.lightning(from, to, 0.5, 0.5, 1.4);
+    fx.painted.hitstop(0.05);
     return;
   }
   fx.beam(from, to, LIGHTNING, 0.35, 1.2);

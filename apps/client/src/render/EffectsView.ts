@@ -42,6 +42,15 @@ const LIFE_COLOR = new THREE.Color('#9effc8');
 const ZONE_COLOR = new THREE.Color('#b49cff');
 const SHRINE_COLOR = new THREE.Color('#f0d9a0');
 const COMBO_COLOR = new THREE.Color('#fff4d6');
+/** Cuánto sacude cada Gran hechizo con la magia pintada (a cualquier distancia que se vea). */
+const GREAT_SHAKE: Partial<Record<SpellId, number>> = {
+  meteor: 0.9,
+  iceAge: 0.5,
+  cauldron: 0.5,
+  abyss: 0.4,
+  tempest: 0.3,
+  fireRain: 0.12,
+};
 /** Explosiones que sacuden la cámara si te pillan cerca. */
 const SHAKERS: ReadonlySet<SpellId> = new Set([
   'fireball',
@@ -249,6 +258,18 @@ export class EffectsView {
               this.shake = Math.min(1, this.shake + 0.35);
             }
           }
+          // Pintados, los Grandes sacuden a todos los que los ven, más fuerte cuanto más cerca.
+          if (paintedStyle.on && GREAT_SHAKE[event.spell]) {
+            const player = byId(this.playerId);
+            const far = player
+              ? Math.hypot(player.pos.x - event.pos.x, player.pos.z - event.pos.z)
+              : 10;
+            const near = Math.max(0, 1 - far / 22);
+            this.shake = Math.min(
+              1,
+              this.shake + (GREAT_SHAKE[event.spell] ?? 0) * (0.35 + near * 0.65),
+            );
+          }
           break;
         case 'chain':
           chainLightning(this, this.particles, event.points);
@@ -256,6 +277,7 @@ export class EffectsView {
         case 'line':
           lineStrike(this, this.particles, event);
           this.shakeNear(byId(this.playerId), event.from, 6);
+          if (paintedStyle.on) this.shake = Math.min(1, this.shake + 0.5);
           break;
         case 'blink':
           if (greatBlink(this, this.particles, event.spell, event.from, event.to)) break;
