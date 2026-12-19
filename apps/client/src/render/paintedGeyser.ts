@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { shared } from './dispose';
 import type { Particles } from './Particles';
 import { brushTexture, RAMP, setUniform } from './paintedBolt';
+import { lightHalo, lightPool, WATER_LIGHT } from './paintedGlow';
+import { paintedStyle } from './paintedMagic';
 import { FOAM_LIGHT, FOAM_TONES, foamMaterial, WATER_TONES } from './paintedWave';
 
 /**
@@ -27,8 +29,18 @@ const COLUMN_WIDTH = 0.42;
 
 /** La luna de la arena (ver `ArenaView`). */
 const MOON = new THREE.Vector3(-12, 22, 10).normalize();
-const SPRAY = new THREE.Color('#cfe6ff');
-const SPRAY_DEEP = new THREE.Color('#6aa6ea');
+const SPRAY_MATTE = new THREE.Color('#cfe6ff');
+const SPRAY_DEEP_MATTE = new THREE.Color('#6aa6ea');
+/** Con luz, las gotas brillan (pasan el umbral del resplandor) como las de antes. */
+const SPRAY_LIT = new THREE.Color('#bfeaff').multiplyScalar(1.7);
+const SPRAY_DEEP_LIT = WATER_LIGHT.clone().multiplyScalar(1.5);
+let SPRAY = SPRAY_MATTE;
+let SPRAY_DEEP = SPRAY_DEEP_MATTE;
+/** Las gotas del estilo elegido (con luz o mate). */
+function sprayTones(): void {
+  SPRAY = paintedStyle.glow ? SPRAY_LIT : SPRAY_MATTE;
+  SPRAY_DEEP = paintedStyle.glow ? SPRAY_DEEP_LIT : SPRAY_DEEP_MATTE;
+}
 const RING_INK = new THREE.Color('#1c5cc8');
 
 function smoothstep(edge0: number, edge1: number, v: number): number {
@@ -79,6 +91,8 @@ function columnMaterial(): THREE.ShaderMaterial {
         uTime: { value: 0 },
         uFade: { value: 1 },
         uHeight: { value: HEIGHT },
+        uMagic: { value: paintedStyle.glow ? 1 : 0 },
+        uGlowColor: { value: WATER_LIGHT.clone().multiplyScalar(1.6) },
         uLight: { value: MOON.clone() },
         uTone0: { value: new THREE.Color(t0) },
         uTone1: { value: new THREE.Color(t1) },
@@ -125,6 +139,8 @@ function columnMaterial(): THREE.ShaderMaterial {
       uniform float uTime;
       uniform float uFade;
       uniform float uHeight;
+      uniform float uMagic;
+      uniform vec3 uGlowColor;
       uniform vec3 uLight;
       uniform vec3 uTone0;
       uniform vec3 uTone1;
@@ -162,6 +178,9 @@ function columnMaterial(): THREE.ShaderMaterial {
         vec3 foamColor = mix( uFoam0, uFoam1, smoothstep( 0.3, 0.42, foamLight ) );
         foamColor = mix( foamColor, uFoam2, smoothstep( 0.62, 0.72, foamLight ) );
         color = mix( color, foamColor, foam );
+        // Con luz: el agua brilla por el borde y en las vetas, y la espuma se enciende un poco.
+        float shine = rim * 0.9 + streak * 0.8 + smoothstep( 0.7, 0.95, flow ) * 0.35 + foam * 0.3;
+        color += uGlowColor * shine * uMagic;
         // Se deshace en pinceladas al caer, primero arriba.
         float soft = texture2D( uCloud, vec2( vUv.x * 2.5, vUp * 1.2 - uTime * 0.9 ), 2.0 ).r;
         if ( soft * 0.7 + vUp * 0.35 > uFade * 1.05 ) discard;
@@ -284,6 +303,9 @@ interface Geyser {
   readonly column: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   readonly foam: THREE.InstancedMesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   readonly pool: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  /** Con luz: la mancha de luz en el suelo y el halo de la columna. */
+  readonly light: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null;
+  readonly halo: THREE.Sprite | null;
   /** Segundos desde el golpe; negativo mientras avisa. */
   after: number;
   lastTime: number;
@@ -312,11 +334,23 @@ export function createPaintedGeyser(strike: Strike): THREE.Object3D {
   foam.visible = false;
   foam.frustumCulled = false;
   group.add(pool, column, foam);
+  const light = paintedStyle.glow
+    ? lightPool(WATER_LIGHT.clone().multiplyScalar(0.8), radius * 4)
+    : null;
+  const halo = paintedStyle.glow ? lightHalo(WATER_LIGHT.clone().multiplyScalar(0.5), 5) : null;
+  if (light) group.add(light);
+  if (halo) {
+    halo.position.y = HEIGHT * 0.45;
+    halo.scale.set(radius * 2.6, HEIGHT * 1.3, 1);
+    group.add(halo);
+  }
   const geyser: Geyser = {
     radius,
     column,
     foam,
     pool,
+    light,
+    halo,
     after: -1,
     lastTime: -1,
     particles: null,
@@ -347,6 +381,9 @@ export function updatePaintedGeyser(
   const geyser = view.userData.geyser as Geyser | undefined;
   if (!geyser) return;
   geyser.particles = particles;
+  sprayTones();
+  if (geyser.light)
+    geyser.light.material.opacity = progress * 0.55 * (0.85 + 0.15 * Math.sin(time * 18));
   const pool = geyser.pool.material;
   setUniform(pool, 'uTime', time);
   setUniform(pool, 'uProgress', progress);
@@ -375,6 +412,7 @@ export function updatePaintedGeyser(
 
 /** El golpe: agua que sale disparada hacia arriba y hacia los lados desde el pie. */
 function erupt(geyser: Geyser, view: THREE.Object3D): void {
+  sprayTones();
   geyser.column.visible = true;
   geyser.foam.visible = true;
   const particles = geyser.particles;
@@ -442,6 +480,14 @@ function stepEruption(geyser: Geyser, view: THREE.Object3D, time: number): boole
   foam.visible = t < RISE + HOLD + FALL + 0.2;
   setUniform(foam.material, 'uTime', time);
   setUniform(foam.material, 'uFade', 1 - smoothstep(RISE + HOLD, RISE + HOLD + FALL + 0.2, t));
+  // Con luz: un golpe de luz al salir, que sigue latiendo mientras sube agua y se apaga al caer.
+  const glowing = (1 - smoothstep(0, 0.9, fallT)) * (1 + 0.8 * Math.max(0, 1 - t / 0.15));
+  if (geyser.light) geyser.light.material.opacity = glowing * (0.85 + 0.15 * Math.sin(t * 30));
+  if (geyser.halo) {
+    geyser.halo.material.opacity = glowing * 0.5 * Math.min(1, rise * 2);
+    geyser.halo.position.y = height * 0.5;
+    geyser.halo.scale.set(width * 5, height * 1.25, 1);
+  }
   // El suelo: el aviso se apaga y queda mojado, que se seca.
   const ground = pool.material;
   setUniform(ground, 'uTime', time);
@@ -469,6 +515,22 @@ function stepEruption(geyser: Geyser, view: THREE.Object3D, time: number): boole
         shape: Math.random() < 0.25 ? 'splash' : 'drop',
       });
     }
+  }
+  // Con luz: destellos que titilan alrededor de la columna.
+  if (particles && paintedStyle.glow && rise >= 1 && fallT < 0.8 && Math.random() < 0.7) {
+    const { x, z } = view.position;
+    const angle = Math.random() * Math.PI * 2;
+    const d = width * (0.9 + Math.random() * 0.8);
+    particles.emit({
+      x: x + Math.cos(angle) * d,
+      y: 0.4 + Math.random() * height * 0.9,
+      z: z + Math.sin(angle) * d,
+      vy: 0.6,
+      color: SPRAY_LIT,
+      life: 0.35,
+      size: 0.35 + Math.random() * 0.3,
+      shape: 'star',
+    });
   }
   // Mientras se desploma, llueve agua de la columna.
   if (particles && fallT > 0 && fallT < 1) {

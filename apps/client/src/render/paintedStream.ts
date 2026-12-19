@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { shared } from './dispose';
 import type { Particles } from './Particles';
 import { brushTexture, RAMP, setUniform } from './paintedBolt';
+import { lightPool, WATER_LIGHT } from './paintedGlow';
+import { paintedStyle } from './paintedMagic';
 import { FOAM_LIGHT, FOAM_TONES, foamMaterial, WATER_TONES } from './paintedWave';
 
 /**
@@ -21,8 +23,11 @@ const REACH_SECONDS = 0.12;
 
 /** La luna de la arena (ver `ArenaView`). */
 const MOON = new THREE.Vector3(-12, 22, 10).normalize();
-const SPRAY = new THREE.Color('#cfe6ff');
-const SPRAY_DEEP = new THREE.Color('#6aa6ea');
+const SPRAY_MATTE = new THREE.Color('#cfe6ff');
+const SPRAY_DEEP_MATTE = new THREE.Color('#6aa6ea');
+/** Con luz, las gotas brillan como las de antes. */
+const SPRAY_LIT = new THREE.Color('#bfeaff').multiplyScalar(1.7);
+const SPRAY_DEEP_LIT = WATER_LIGHT.clone().multiplyScalar(1.5);
 
 /** Un tubo abierto de largo 1 a lo largo de +z, con muchos anillos para poder ondear. */
 const jetGeometry = shared(
@@ -45,6 +50,8 @@ function jetMaterial(range: number): THREE.ShaderMaterial {
         uTail: { value: 0 },
         uHand: { value: HAND_HEIGHT },
         uDroop: { value: DROOP },
+        uMagic: { value: paintedStyle.glow ? 1 : 0 },
+        uGlowColor: { value: WATER_LIGHT.clone().multiplyScalar(1.6) },
         uLight: { value: MOON.clone() },
         uTone0: { value: new THREE.Color(t0) },
         uTone1: { value: new THREE.Color(t1) },
@@ -99,6 +106,8 @@ function jetMaterial(range: number): THREE.ShaderMaterial {
       uniform float uTime;
       uniform float uReach;
       uniform float uTail;
+      uniform float uMagic;
+      uniform vec3 uGlowColor;
       uniform vec3 uLight;
       uniform vec3 uTone0;
       uniform vec3 uTone1;
@@ -136,6 +145,9 @@ function jetMaterial(range: number): THREE.ShaderMaterial {
         vec3 foamColor = mix( uFoam0, uFoam1, smoothstep( 0.3, 0.42, foamLight ) );
         foamColor = mix( foamColor, uFoam2, smoothstep( 0.62, 0.72, foamLight ) );
         color = mix( color, foamColor, foam );
+        // Con luz: brilla por el borde y en las vetas, y la punta se enciende donde revienta.
+        float shine = rim * 0.9 + streak * 0.8 + smoothstep( 0.7, 0.95, flow ) * 0.3 + foam * tip * 0.5;
+        color += uGlowColor * shine * uMagic;
         gl_FragColor = vec4( color, mix( 0.75, 1.0, max( rim, foam ) ) );
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -155,6 +167,8 @@ interface Jet {
   readonly body: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   readonly foam: THREE.InstancedMesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   readonly range: number;
+  /** Con luz: la luz que el chorro echa en el suelo, a lo largo. */
+  readonly light: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null;
   age: number;
   lastTime: number;
 }
@@ -180,7 +194,13 @@ export function createPaintedStream(group: THREE.Group, range: number): THREE.Ob
   setUniform(foam.material, 'uCloud', brushTexture('humo'));
   foam.frustumCulled = false;
   group.add(body, foam);
-  const jet: Jet = { body, foam, range, age: 0, lastTime: -1 };
+  const light = paintedStyle.glow ? lightPool(WATER_LIGHT.clone().multiplyScalar(0.6), 1) : null;
+  if (light) {
+    light.scale.set(2.2, 1, range * 1.5);
+    light.position.z = range * 0.6;
+    group.add(light);
+  }
+  const jet: Jet = { body, foam, range, light, age: 0, lastTime: -1 };
   // Otro nombre que el del chorro de siempre (`userData.jet`, una malla).
   group.userData.paintedJet = jet;
   return group;
@@ -199,6 +219,8 @@ export function updatePaintedStream(
   jet.lastTime = time;
   jet.age += delta;
   const reach = Math.min(1.02, jet.age / REACH_SECONDS);
+  if (jet.light)
+    jet.light.material.opacity = Math.min(1, reach) * fade * (0.85 + 0.15 * Math.sin(time * 25));
   const water = jet.body.material;
   setUniform(water, 'uTime', time);
   setUniform(water, 'uReach', reach);
@@ -240,7 +262,13 @@ export function updatePaintedStream(
         vx: forward.x * push + side.x * spread,
         vy: 1 + Math.random() * 3,
         vz: forward.z * push + side.z * spread,
-        color: Math.random() < 0.65 ? SPRAY : SPRAY_DEEP,
+        color: paintedStyle.glow
+          ? Math.random() < 0.65
+            ? SPRAY_LIT
+            : SPRAY_DEEP_LIT
+          : Math.random() < 0.65
+            ? SPRAY_MATTE
+            : SPRAY_DEEP_MATTE,
         life: 0.4 + Math.random() * 0.2,
         size: 0.25 + Math.random() * 0.2,
         gravity: -14,

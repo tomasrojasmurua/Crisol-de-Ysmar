@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { shared } from './dispose';
 import type { Particles } from './Particles';
 import { brushTexture, RAMP, setUniform } from './paintedBolt';
+import { lightPool, WATER_LIGHT } from './paintedGlow';
+import { paintedStyle } from './paintedMagic';
 
 /**
  * El Maremoto pintado (piloto de los Grandes, ver `paintedMagic.ts`): una ola de verdad en 3D,
@@ -197,6 +199,8 @@ function waterMaterial(): THREE.ShaderMaterial {
         uTime: { value: 0 },
         uFade: { value: 1 },
         uCrest: { value: CREST },
+        uMagic: { value: paintedStyle.glow ? 1 : 0 },
+        uGlowColor: { value: WATER_LIGHT.clone().multiplyScalar(1.5) },
         uLight: { value: MOON.clone() },
         uTone0: { value: new THREE.Color(t0) },
         uTone1: { value: new THREE.Color(t1) },
@@ -237,6 +241,8 @@ function waterMaterial(): THREE.ShaderMaterial {
       uniform float uTime;
       uniform float uFade;
       uniform float uCrest;
+      uniform float uMagic;
+      uniform vec3 uGlowColor;
       uniform vec3 uLight;
       uniform vec3 uTone0;
       uniform vec3 uTone1;
@@ -280,6 +286,11 @@ function waterMaterial(): THREE.ShaderMaterial {
         vec3 foamColor = mix( uFoam0, uFoam1, smoothstep( 0.3, 0.42, foamLight ) );
         foamColor = mix( foamColor, uFoam2, smoothstep( 0.62, 0.72, foamLight ) );
         color = mix( color, foamColor, foam );
+        // Con luz: el agua brilla por el borde fino y en las vetas, y la espuma se enciende; el
+        // tubo queda oscuro, así la ola no pierde su forma.
+        float shine = ( rim * 0.85 + streak * 0.8 + foam * 0.3 + 0.12 + smoothstep( 0.6, 0.9, flow ) * 0.3 )
+          * ( 1.0 - vWave.y * 0.8 ) * height;
+        color += uGlowColor * shine * uMagic;
         // Al hundirse se deshace en pinceladas; el pie de atrás, siempre, con el borde roto.
         if ( cloud * 0.6 + swirl * 0.4 > uFade * 1.1 ) discard;
         if ( cloud > vWave.z * 1.6 + 0.15 ) discard;
@@ -447,6 +458,8 @@ interface Wave {
   readonly body: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   readonly foam: THREE.InstancedMesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   readonly trail: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  /** Con luz: la luz que la ola echa en el suelo. */
+  readonly light: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null;
   readonly position: Float32Array;
   readonly normal: Float32Array;
   /** Por vértice: espuma, hondura (dentro del tubo), recorrido por el perfil (m) y alto. */
@@ -511,11 +524,21 @@ export function createPaintedWave(sweeper: Sweeper): THREE.Group {
   trail.frustumCulled = false;
 
   group.add(trail, body, foam);
+  // Con luz: la ola alumbra el suelo bajo ella y adelante.
+  const light = paintedStyle.glow ? lightPool(WATER_LIGHT.clone().multiplyScalar(0.7), 1) : null;
+  if (light) {
+    light.scale.set(sweeper.halfWidth * 2.6, 1, 9);
+    light.position.z = -1.2;
+    group.add(light);
+  }
+  SPRAY = paintedStyle.glow ? SPRAY_LIT : SPRAY_MATTE;
+  SPRAY_DEEP = paintedStyle.glow ? SPRAY_DEEP_LIT : SPRAY_DEEP_MATTE;
   const dir = { x: sweeper.velocity.x / speed, z: sweeper.velocity.z / speed };
   const wave: Wave = {
     body,
     foam,
     trail,
+    light,
     position,
     normal,
     extra,
@@ -776,6 +799,10 @@ function paint(wave: Wave, time: number): void {
   // Al final se deshace en pinceladas mientras se hunde.
   const fade = wave.ending < 0 ? 1 : 1 - smoothstep(0.12, CRASH_SECONDS + 0.1, wave.ending);
   setUniform(water, 'uFade', fade);
+  if (wave.light) {
+    const birth = Math.min(1, wave.age / RISE_SECONDS);
+    wave.light.material.opacity = birth * fade * (0.85 + 0.15 * Math.sin(time * 9));
+  }
   const foamFade = wave.ending < 0 ? 1 : 1 - smoothstep(0.2, CRASH_SECONDS + 0.15, wave.ending);
   setUniform(foam, 'uFade', foamFade);
   setUniform(wet, 'uFront', wave.travelled);
@@ -796,8 +823,13 @@ function toWorld(
 }
 
 const sprayAt = new THREE.Vector3();
-const SPRAY = new THREE.Color('#cfe6ff');
-const SPRAY_DEEP = new THREE.Color('#6aa6ea');
+const SPRAY_MATTE = new THREE.Color('#cfe6ff');
+const SPRAY_DEEP_MATTE = new THREE.Color('#6aa6ea');
+/** Con luz, las gotas brillan como las de antes. */
+const SPRAY_LIT = new THREE.Color('#bfeaff').multiplyScalar(1.7);
+const SPRAY_DEEP_LIT = WATER_LIGHT.clone().multiplyScalar(1.5);
+let SPRAY = SPRAY_MATTE;
+let SPRAY_DEEP = SPRAY_DEEP_MATTE;
 
 /** Un punto de la grilla en el mundo. */
 function gridPoint(wave: Wave, view: THREE.Object3D, col: number, row: number): THREE.Vector3 {

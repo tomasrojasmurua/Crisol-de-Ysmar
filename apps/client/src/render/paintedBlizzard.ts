@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { shared } from './dispose';
 import type { Particles } from './Particles';
 import { brushTexture, setUniform } from './paintedBolt';
-import { crystalClusterGeometry, paintedSolidMaterial } from './paintedMagic';
+import { ICE_LIGHT, lightPool } from './paintedGlow';
+import { crystalClusterGeometry, paintedSolidMaterial, paintedStyle } from './paintedMagic';
 
 /**
  * La Ventisca pintada (ver `paintedMagic.ts`): un remolino de nieve en vez de un anillo de luz.
@@ -86,6 +87,8 @@ function gustMaterial(): THREE.ShaderMaterial {
       uSeed: { value: 0 },
       uSnow: { value: SNOW },
       uShade: { value: SNOW_SHADE },
+      uMagic: { value: paintedStyle.glow ? 1 : 0 },
+      uGlowColor: { value: ICE_LIGHT.clone().multiplyScalar(1.5) },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -101,6 +104,8 @@ function gustMaterial(): THREE.ShaderMaterial {
       uniform float uSeed;
       uniform vec3 uSnow;
       uniform vec3 uShade;
+      uniform float uMagic;
+      uniform vec3 uGlowColor;
       varying vec2 vUv;
       void main() {
         // Pinceladas estiradas que corren hacia la punta del trazo.
@@ -113,6 +118,8 @@ function gustMaterial(): THREE.ShaderMaterial {
         float a = smoothstep( 0.58, 0.76, body ) * uFade;
         if ( a < 0.02 ) discard;
         vec3 color = mix( uShade, uSnow, smoothstep( 0.75, 0.95, body ) );
+        // Con luz: el corazón de cada trazo brilla, como viento helado encendido.
+        color += uGlowColor * smoothstep( 0.78, 1.0, body ) * uMagic;
         gl_FragColor = vec4( color, a * 0.9 );
         #include <colorspace_fragment>
       }
@@ -134,8 +141,11 @@ function frostMaterial(): THREE.ShaderMaterial {
         uNoise: { value: null },
         uGrow: { value: 0 },
         uFade: { value: 1 },
+        uTime: { value: 0 },
         uLight: { value: FROST_LIGHT },
         uDeep: { value: FROST_DEEP },
+        uMagic: { value: paintedStyle.glow ? 1 : 0 },
+        uGlowColor: { value: ICE_LIGHT.clone().multiplyScalar(1.6) },
       },
     ]),
     vertexShader: /* glsl */ `
@@ -155,6 +165,9 @@ function frostMaterial(): THREE.ShaderMaterial {
       uniform float uFade;
       uniform vec3 uLight;
       uniform vec3 uDeep;
+      uniform float uTime;
+      uniform float uMagic;
+      uniform vec3 uGlowColor;
       varying vec2 vLocal;
       void main() {
         // vLocal en radios del remolino: 1 es el borde.
@@ -167,9 +180,12 @@ function frostMaterial(): THREE.ShaderMaterial {
         float drift = smoothstep( 0.3, 0.95, r + ( blot - 0.5 ) * 0.5 );
         float frost = smoothstep( 0.45, 0.6, blot * 0.6 + fine * 0.4 + drift * 0.35 ) * inside;
         float vein = smoothstep( 0.72, 0.8, fine ) * inside * ( 1.0 - frost );
-        float a = ( frost * 0.42 + vein * 0.3 ) * uFade;
+        // Con luz: la escarcha titila, como hielo que agarra la luz de la luna.
+        float twinkle = texture2D( uNoise, vLocal * 3.1 + vec2( floor( uTime * 6.0 ) * 0.173, 0.0 ) ).r;
+        float glint = smoothstep( 0.78, 0.86, twinkle ) * frost * uMagic;
+        float a = ( frost * 0.42 + vein * 0.3 + glint * 0.5 ) * uFade;
         if ( a < 0.01 ) discard;
-        vec3 color = mix( uDeep, uLight, frost );
+        vec3 color = mix( uDeep, uLight, frost ) + uGlowColor * glint + uGlowColor * vein * 0.25 * uMagic;
         gl_FragColor = vec4( color, a );
         #include <colorspace_fragment>
         #include <fog_fragment>
@@ -194,6 +210,8 @@ interface Blizzard {
   readonly gusts: THREE.Group;
   readonly gustMaterials: THREE.ShaderMaterial[];
   readonly crystals: THREE.Mesh[];
+  /** Con luz: el suelo iluminado por el frío. */
+  readonly light: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null;
 }
 
 /** La Ventisca pintada: escarcha, viento en espiral y cristales en el borde. */
@@ -220,8 +238,9 @@ export function createPaintedBlizzard(zone: Zone): THREE.Object3D {
   const ice = paintedSolidMaterial({
     base: '#7fb6dc',
     rim: '#e8f8ff',
-    rimStrength: 1.1,
-    glow: '#1c3a5a',
+    // Con luz, el hielo se ve encendido por dentro.
+    glow: paintedStyle.glow ? '#3a86c8' : '#1c3a5a',
+    rimStrength: paintedStyle.glow ? 2.4 : 1.1,
     map: brushTexture('agua'),
   });
   const crystals: THREE.Mesh[] = [];
@@ -240,7 +259,11 @@ export function createPaintedBlizzard(zone: Zone): THREE.Object3D {
     group.add(crystal);
   }
   group.add(frost, gusts);
-  const blizzard: Blizzard = { radius, frost, gusts, gustMaterials, crystals };
+  const light = paintedStyle.glow
+    ? lightPool(ICE_LIGHT.clone().multiplyScalar(0.3), radius * 2.8)
+    : null;
+  if (light) group.add(light);
+  const blizzard: Blizzard = { radius, frost, gusts, gustMaterials, crystals, light };
   group.userData.blizzard = blizzard;
   return group;
 }
@@ -279,6 +302,10 @@ export function updatePaintedBlizzard(
     setUniform(material, 'uFade', strength);
   }
   setUniform(blizzard.frost.material, 'uGrow', grow);
+  setUniform(blizzard.frost.material, 'uTime', time);
+  if (blizzard.light) {
+    blizzard.light.material.opacity = grow * strength * (0.85 + 0.15 * Math.sin(time * 7));
+  }
   setUniform(blizzard.frost.material, 'uFade', ending ? strength : 1);
   for (const crystal of blizzard.crystals) {
     const local = age - (crystal.userData.delay as number);
@@ -303,10 +330,12 @@ export function updatePaintedBlizzard(
       vx: -Math.sin(angle) * speed - Math.cos(angle) * 0.8,
       vy: -0.4,
       vz: Math.cos(angle) * speed - Math.sin(angle) * 0.8,
-      color: (i === 0 ? SNOW_SHADE : SNOW).clone().multiplyScalar(strength),
+      color: (i === 0 ? SNOW_SHADE : SNOW)
+        .clone()
+        .multiplyScalar(strength * (paintedStyle.glow ? 1.7 : 1)),
       life: 0.5 + Math.random() * 0.3,
       size: 0.16 + Math.random() * 0.14,
-      shape: i % 2 ? 'shard' : 'dot',
+      shape: paintedStyle.glow && i === 3 ? 'star' : i % 2 ? 'shard' : 'dot',
     });
   }
 }

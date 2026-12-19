@@ -15,8 +15,10 @@ import { shared } from './dispose';
  *   borde del color del elemento, como los modelos de la arena, en vez de cubos y conos lisos.
  *
  * Mientras se decide, el estilo se elige aquí (`paintedStyle.on`); el juego sigue como antes.
+ * `paintedStyle.glow` prueba la magia pintada con luz: el mismo volumen y movimiento, pero el
+ * agua y el hielo brillan por dentro y por el borde, echan luz en el suelo y sueltan destellos.
  */
-export const paintedStyle = { on: false };
+export const paintedStyle = { on: false, glow: false };
 
 /** Los tres tonos de cada elemento: sombra, cuerpo y centro. */
 export const MAGIC_TONES: Readonly<Record<ElementId, readonly [string, string, string]>> = {
