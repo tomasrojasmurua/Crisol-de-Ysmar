@@ -20,6 +20,7 @@ import { DUMMY_ID, TrainingMatch } from '../game/TrainingMatch';
 import { FLIPBOOKS, type FlipbookSheet, flipbookTexture } from '../render/flipbook';
 import { GameScene } from '../render/GameScene';
 import { paintedStyle } from '../render/paintedMagic';
+import { preloadSpellModels } from '../render/spellModels';
 import { WizardView } from '../render/WizardView';
 
 export interface SpellShot {
@@ -132,6 +133,8 @@ async function setup(): Promise<void> {
 
   const shot = async (options: SpellShot): Promise<string[]> => {
     paintedStyle.on = options.style === 'pintado';
+    // Las piezas de Meshy tienen que estar antes de la toma, si no sale la forma del código.
+    if (paintedStyle.on) await preloadSpellModels();
     for (const [name, sheet] of Object.entries(options.flipbooks ?? {})) {
       FLIPBOOKS[name] = sheet;
       flipbookTexture(sheet);
