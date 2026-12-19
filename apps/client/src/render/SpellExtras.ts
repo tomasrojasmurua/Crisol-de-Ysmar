@@ -2,6 +2,7 @@ import type { Wall, Zone } from '@crisol/core';
 import * as THREE from 'three';
 import { shared } from './dispose';
 import type { Particles } from './Particles';
+import { paintedSolidMaterial, paintedStyle, rootArchGeometry } from './paintedMagic';
 import { elementColor, glow } from './palette';
 
 const FIRE = elementColor('brasa');
@@ -62,6 +63,7 @@ export function createRootWall(wall: Wall): THREE.Object3D {
   const group = new THREE.Group();
   group.position.set(wall.center.x, 0, wall.center.z);
   group.rotation.y = -Math.atan2(wall.along.z, wall.along.x);
+  if (paintedStyle.on) return paintedRootWall(group, wall);
   const material = new THREE.MeshStandardMaterial({
     color: '#3b2a1c',
     emissive: ROOT,
@@ -79,6 +81,26 @@ export function createRootWall(wall: Wall): THREE.Object3D {
     root.rotation.set(Math.sin(i) * 0.25, 0, Math.cos(i * 1.3) * 0.2);
     root.userData.height = height;
     root.scale.set(1, 0.01, 1);
+    root.castShadow = true;
+    group.add(root);
+  }
+  return group;
+}
+
+/** Muralla de raíces pintada: raíces gruesas en arco, de corteza, con el borde verde. */
+function paintedRootWall(group: THREE.Group, wall: Wall): THREE.Object3D {
+  const material = paintedSolidMaterial({ base: '#5a3d26', rim: '#5fd068', rimStrength: 1.1 });
+  const count = Math.round(wall.halfLength * 2.6);
+  for (let i = 0; i <= count; i++) {
+    const t = i / count;
+    const root = new THREE.Mesh(rootArchGeometry(i), material);
+    const x = (t * 2 - 1) * wall.halfLength;
+    const height = 1.7 + Math.sin(i * 2.3) * 0.45 + Math.cos(i * 1.7) * 0.25;
+    root.position.set(x, 0, Math.sin(i * 3.1) * 0.2);
+    root.rotation.set(0, Math.sin(i * 1.7) * 1.2, 0);
+    root.userData.height = height;
+    const thick = 1 + Math.sin(i * 1.3) * 0.25;
+    root.scale.set(thick, 0.01, thick);
     root.castShadow = true;
     group.add(root);
   }

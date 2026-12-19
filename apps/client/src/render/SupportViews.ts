@@ -1,7 +1,9 @@
 import type { Aura, Bubble, GameRules, Stream, Wizard } from '@crisol/core';
 import * as THREE from 'three';
 import type { Particles } from './Particles';
+import { paintedFlowMaterial, paintedStyle } from './paintedMagic';
 import { elementColor, glow } from './palette';
+import { flowTexture } from './vfxTextures';
 
 const FIRE = elementColor('brasa');
 const STORM = elementColor('tormenta');
@@ -72,6 +74,7 @@ export function updateBubble(
 /** Chorro: un haz de agua que sale del mago hacia donde mira, de largo `range`. */
 export function createStream(range: number): THREE.Object3D {
   const group = new THREE.Group();
+  if (paintedStyle.on) return paintedStream(group, range);
   // El haz apunta a +z desde el mago: se gira entero hacia donde sale el agua.
   const jet = new THREE.Mesh(
     new THREE.CylinderGeometry(0.55, 0.15, range, 14, 1, true)
@@ -92,6 +95,29 @@ export function createStream(range: number): THREE.Object3D {
   return group;
 }
 
+/**
+ * Chorro pintado: dos cintas cruzadas con la estela del agua, que corre hacia el blanco. Se ve
+ * de lado y desde arriba, sin tubo de luz.
+ */
+function paintedStream(group: THREE.Group, range: number): THREE.Object3D {
+  const material = paintedFlowMaterial(flowTexture('marea'), 'marea');
+  const flat = new THREE.PlaneGeometry(range, 1.1, 1, 1);
+  // La cabeza de la estela queda en el blanco (a +z) y la cola en la mano.
+  flat
+    .rotateX(-Math.PI / 2)
+    .rotateY(-Math.PI / 2)
+    .translate(0, 0, range / 2);
+  const upright = new THREE.PlaneGeometry(range, 1.1, 1, 1);
+  upright.rotateY(-Math.PI / 2).translate(0, 0, range / 2);
+  for (const geometry of [flat, upright]) {
+    const ribbon = new THREE.Mesh(geometry, material);
+    ribbon.position.y = 1;
+    group.add(ribbon);
+  }
+  group.userData.painted = material;
+  return group;
+}
+
 export function updateStream(
   view: THREE.Object3D,
   stream: Stream,
@@ -104,8 +130,14 @@ export function updateStream(
   view.position.set(pos.x, 0, pos.z);
   view.rotation.y = Math.atan2(stream.dir.x, stream.dir.z);
   const fade = Math.min(1, stream.ticksLeft / 6);
-  const jet = view.userData.jet as THREE.Mesh;
-  (jet.material as THREE.MeshBasicMaterial).opacity = 0.4 * fade;
+  const painted = view.userData.painted as ReturnType<typeof paintedFlowMaterial> | undefined;
+  if (painted) {
+    painted.userData.scroll.value += 0.05;
+    painted.opacity = fade;
+  } else {
+    const jet = view.userData.jet as THREE.Mesh;
+    (jet.material as THREE.MeshBasicMaterial).opacity = 0.4 * fade;
+  }
   const range = rules.spells.splash.range;
   for (let i = 0; i < 3; i++) {
     const d = Math.random() * range;
@@ -116,7 +148,7 @@ export function updateStream(
       vx: stream.dir.x * 8,
       vy: 0.5,
       vz: stream.dir.z * 8,
-      color: glow(i === 0 ? ICE : WATER, 1.4 * fade),
+      color: glow(i === 0 ? ICE : WATER, (painted ? 0.7 : 1.4) * fade),
       life: 0.25,
       size: 0.3,
       gravity: 1,
