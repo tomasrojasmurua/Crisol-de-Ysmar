@@ -50,6 +50,7 @@ const GREAT_SHAKE: Partial<Record<SpellId, number>> = {
   abyss: 0.4,
   tempest: 0.3,
   fireRain: 0.12,
+  tidalWave: 0.3,
 };
 /** Explosiones que sacuden la cámara si te pillan cerca. */
 const SHAKERS: ReadonlySet<SpellId> = new Set([

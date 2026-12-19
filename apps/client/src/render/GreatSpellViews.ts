@@ -19,6 +19,7 @@ import type { Particles } from './Particles';
 import { brushTexture, createPaintedBolt, updatePaintedBolt } from './paintedBolt';
 import { MAGIC_TONES, paintedSolidMaterial, paintedStyle, rootArchGeometry } from './paintedMagic';
 import { lavaRockMaterial, meteorRockGeometry } from './paintedRock';
+import { createPaintedWave, paintedWaveOf, updatePaintedWave } from './paintedWave';
 import { elementColor, glow } from './palette';
 import { flowTexture, type GreatArt, greatTexture } from './vfxTextures';
 
@@ -316,6 +317,12 @@ export function updateStrike(
 // ---------- Lo que avanza solo: Huracán, Orbe errático y Maremoto ----------
 
 export function createSweeper(sweeper: Sweeper): THREE.Object3D {
+  if (sweeper.mode === 'wave' && paintedStyle.on) {
+    // Pintado, el Maremoto es una ola de verdad que se curva y rompe (ver `paintedWave.ts`).
+    const wave = createPaintedWave(sweeper);
+    wave.rotation.y = Math.atan2(sweeper.velocity.x, sweeper.velocity.z);
+    return wave;
+  }
   const group = new THREE.Group();
   if (sweeper.mode === 'tornado') {
     // Un embudo de viento que gira: anillos que se ensanchan hacia arriba, abiertos y tenues.
@@ -454,6 +461,10 @@ export function updateSweeper(
   view.position.set(pos.x, 0, pos.z);
   // El Ave de ceniza da la vuelta: mira siempre hacia donde va.
   view.rotation.y = Math.atan2(sweeper.velocity.x, sweeper.velocity.z);
+  if (paintedWaveOf(view)) {
+    updatePaintedWave(view, pos, time, delta, particles);
+    return;
+  }
   for (const child of view.children) {
     const spin = child.userData.spin as number | undefined;
     if (spin) child.rotation.y += spin * delta;

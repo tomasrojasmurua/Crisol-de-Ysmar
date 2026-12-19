@@ -97,6 +97,9 @@ export interface SpellWorld {
   readonly occludedReach?: (id: number, pos: Position) => number;
 }
 
+/** Cómo sigue una vista después de que su conjuro terminó (ver `SpellViews.lingering`). */
+type Linger = (delta: number, time: number) => boolean;
+
 /** Arma la vista de un Señuelo: un mago igual a quien lo lanzó. */
 export type DecoyFactory = (ownerId: number) => WizardView | null;
 
@@ -115,6 +118,11 @@ export class SpellViews {
   private readonly trails: Trails;
   /** Estallidos pintados que siguen después de que su proyectil se fue. */
   private bursts: THREE.Object3D[] = [];
+  /**
+   * Vistas que siguen un rato después de que el núcleo quitó su conjuro (la ola que revienta y
+   * deja el suelo mojado): cada una trae en `userData.linger` cómo avanzar; falso al terminar.
+   */
+  private lingering: { view: THREE.Object3D; step: Linger }[] = [];
   private readonly teamRings: TeamRings;
 
   constructor(
@@ -159,7 +167,9 @@ export class SpellViews {
     for (const [id, view] of this.views) {
       if (!alive.has(id)) {
         const decoy = this.decoys.get(id);
+        const linger = view.userData.linger as Linger | undefined;
         if (decoy) decoy.dispose();
+        else if (linger) this.lingering.push({ view, step: linger });
         else {
           if (view.userData.bolt) this.burstAt(view);
           view.removeFromParent();
@@ -171,6 +181,12 @@ export class SpellViews {
       }
     }
     this.trails.update(world.delta);
+    this.lingering = this.lingering.filter(({ view, step }) => {
+      if (step(world.delta, world.time)) return true;
+      view.removeFromParent();
+      disposeTree(view);
+      return false;
+    });
     this.bursts = this.bursts.filter((burst) => {
       if (updatePaintedBurst(burst, world.delta, world.time)) return true;
       burst.removeFromParent();

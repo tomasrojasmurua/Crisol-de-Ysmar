@@ -26,8 +26,12 @@ export interface SpellShot {
   readonly spell: SpellId;
   /** Cuadros (a 30 por segundo) desde que sale el hechizo en los que se saca una captura. */
   readonly frames: readonly number[];
-  /** jugador: la cámara de la partida; lado: de costado y cerca, para ver el hechizo en vuelo. */
-  readonly view: 'jugador' | 'lado';
+  /**
+   * jugador: la cámara de la partida; lado: de costado y cerca, para ver el hechizo en vuelo;
+   * amplio: de costado y lejos, para ver entero lo que cruza el campo (el Maremoto); rival: lo
+   * que ve quien lo recibe, desde atrás del muñeco.
+   */
+  readonly view: 'jugador' | 'lado' | 'amplio' | 'rival';
   readonly quality: QualityName;
   /** antes: como está hoy; pintado: la prueba de `render/paintedMagic.ts`. */
   readonly style?: 'antes' | 'pintado';
@@ -82,7 +86,7 @@ async function setup(): Promise<void> {
   }
   let time = 0;
 
-  const frame = (side: boolean): void => {
+  const frame = (camera: SpellShot['view']): void => {
     const events = match.step();
     time += STEP_SECONDS;
     const state = match.state;
@@ -116,15 +120,26 @@ async function setup(): Promise<void> {
     const dummy = state.wizards.find((w) => w.id === DUMMY_ID);
     const focus = dummy ? { id: dummy.id, pos: dummy.pos, kind: 'duel' as const } : null;
     view.rig.update(me.pos, focus, STEP_SECONDS, view.effects.shake);
-    if (side && dummy) {
-      // De costado, a media distancia entre los dos magos, un poco alto.
-      const mx = (me.pos.x + dummy.pos.x) / 2;
-      const mz = (me.pos.z + dummy.pos.z) / 2;
+    if (camera === 'rival' && dummy) {
+      // Detrás del muñeco y alto, como la cámara de la partida, mirando hacia quien lanza.
+      const dx = me.pos.x - dummy.pos.x;
+      const dz = me.pos.z - dummy.pos.z;
+      const d = Math.hypot(dx, dz) || 1;
+      view.camera.position.set(dummy.pos.x - (dx / d) * 8, 7, dummy.pos.z - (dz / d) * 8);
+      view.camera.lookAt(dummy.pos.x + (dx / d) * 4, 0.8, dummy.pos.z + (dz / d) * 4);
+    } else if (camera !== 'jugador' && dummy) {
+      // De costado, a media distancia entre los dos magos, un poco alto (amplio: más lejos y
+      // corrido hacia el rival, para ver todo el camino).
+      const wide = camera === 'amplio';
       const dx = dummy.pos.x - me.pos.x;
       const dz = dummy.pos.z - me.pos.z;
       const d = Math.hypot(dx, dz) || 1;
-      view.camera.position.set(mx - (dz / d) * 7, 3.2, mz + (dx / d) * 7);
-      view.camera.lookAt(mx, 1, mz);
+      const ahead = wide ? 0.75 : 0.5;
+      const mx = me.pos.x + dx * ahead;
+      const mz = me.pos.z + dz * ahead;
+      const away = wide ? 15 : 7;
+      view.camera.position.set(mx - (dz / d) * away, wide ? 6.5 : 3.2, mz + (dx / d) * away);
+      view.camera.lookAt(mx, wide ? 0.5 : 1, mz);
     }
     view.follow(me.pos);
     view.render(time, STEP_SECONDS, STEP_SECONDS, me.pos);
@@ -148,13 +163,13 @@ async function setup(): Promise<void> {
     match.player.pos = { x: 0, z: 5 };
     const dummy = match.state.wizards.find((w) => w.id === DUMMY_ID);
     if (dummy) dummy.pos = { x: 0, z: -4 };
-    for (let i = 0; i < 30; i++) frame(options.view === 'lado');
+    for (let i = 0; i < 30; i++) frame(options.view);
     hand.load(SPELL_WEAVES[options.spell]);
-    while (hand.pending > 0) frame(options.view === 'lado');
+    while (hand.pending > 0) frame(options.view);
     const images: string[] = [];
     const last = Math.max(0, ...options.frames);
     for (let i = 0; i <= last; i++) {
-      frame(options.view === 'lado');
+      frame(options.view);
       if (options.frames.includes(i)) images.push(canvas.toDataURL('image/jpeg', 0.9));
     }
     return images;

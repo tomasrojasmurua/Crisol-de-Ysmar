@@ -154,7 +154,7 @@ export function brushNoise(): THREE.DataTexture {
 }
 
 /** Los degradados de la magia: borde → cuerpo → luz → centro, con tramos cortos y suaves. */
-const RAMP = /* glsl */ `
+export const RAMP = /* glsl */ `
   vec3 ramp( float v ) {
     vec3 c = mix( uTone0, uTone1, smoothstep( 0.18, 0.32, v ) );
     c = mix( c, uTone2, smoothstep( 0.45, 0.6, v ) );

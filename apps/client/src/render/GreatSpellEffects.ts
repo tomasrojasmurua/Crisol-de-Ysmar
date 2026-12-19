@@ -291,8 +291,55 @@ function paintedGreatBurst(fx: EffectsView, particles: Particles, event: Burst):
     case 'drown':
       fx.painted.burst('marea', at, 1, 0.7);
       return true;
+    case 'tidalWave':
+      // La ola revienta contra el mago: una corona de agua que sube y cae alrededor.
+      crownSplash(fx, particles, at);
+      return true;
     default:
       return false;
+  }
+}
+
+const CROWN_LIGHT = new THREE.Color('#cfe6ff');
+const CROWN_DEEP = new THREE.Color('#6aa6ea');
+
+/** Una corona de agua: gotas que suben en círculo y caen, con su golpe pintado al centro. */
+function crownSplash(fx: EffectsView, particles: Particles, at: Vec2): void {
+  fx.painted.burst('marea', at, 0.8, 0.45);
+  fx.painted.shockwave('marea', at, 2.2);
+  fx.painted.hitstop(0.04);
+  for (let i = 0; i < 26; i++) {
+    const angle = (i / 26) * Math.PI * 2 + Math.random() * 0.2;
+    const out = 2.5 + Math.random() * 2.5;
+    particles.emit({
+      x: at.x + Math.cos(angle) * 0.5,
+      y: 0.4,
+      z: at.z + Math.sin(angle) * 0.5,
+      vx: Math.cos(angle) * out,
+      vy: 5 + Math.random() * 3,
+      vz: Math.sin(angle) * out,
+      color: i % 3 === 0 ? CROWN_DEEP : CROWN_LIGHT,
+      life: 0.7 + Math.random() * 0.2,
+      size: 0.35 + Math.random() * 0.3,
+      gravity: -16,
+      shape: 'drop',
+    });
+  }
+  for (let i = 0; i < 8; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    particles.emit({
+      x: at.x,
+      y: 0.8,
+      z: at.z,
+      vx: Math.cos(angle) * 1.2,
+      vy: 6 + Math.random() * 3,
+      vz: Math.sin(angle) * 1.2,
+      color: CROWN_LIGHT,
+      life: 0.6,
+      size: 0.8 + Math.random() * 0.4,
+      gravity: -14,
+      shape: 'splash',
+    });
   }
 }
 
