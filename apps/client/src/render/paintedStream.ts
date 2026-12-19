@@ -73,7 +73,7 @@ function jetMaterial(range: number): THREE.ShaderMaterial {
         vAround = atan( position.y, position.x );
         // Fino en la mano y abierto al final, abultado por el pincel que corre con el agua.
         float lump = texture2D( uCloud, vec2( vAround * 0.25, along * 1.6 - uTime * 3.5 ) ).r;
-        float radius = mix( 0.09, 0.42, pow( along, 0.7 ) ) * ( 1.0 + ( lump - 0.5 ) * 0.6 );
+        float radius = mix( 0.09, 0.42, pow( max( along, 0.0 ), 0.7 ) ) * ( 1.0 + ( lump - 0.5 ) * 0.6 );
         // Al cortarse, la cola se afina en punta: el agua suelta, no un tubo cortado.
         radius *= smoothstep( uTail - 0.02, uTail + 0.25, along );
         // Ondea como una manguera: la onda corre hacia adelante y crece hacia la punta.
