@@ -10045,7 +10045,6 @@ html.app-tall .title-entrance {
   inset: -3%;
   background: center 42% / cover no-repeat;
   opacity: 0;
-  filter: saturate(0.85);
   transform: scale(1.06);
   transition:
     opacity 0.6s ease-out,
@@ -10053,17 +10052,19 @@ html.app-tall .title-entrance {
 }
 
 .ml-art.ready {
-  opacity: 0.7;
+  opacity: 0.92;
   transform: scale(1);
 }
 
-/* Oscuro en los bordes y abajo, donde va el consejo; el centro respira la ilustración. */
+/* Oscuro abajo, donde va el consejo, y una sombra suave tras los nombres. Las pinturas ya son
+   de noche y dejan el centro tranquilo: el velo solo ayuda a leer. */
 .ml-veil {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(to top, rgba(7, 7, 12, 0.95) 0, rgba(7, 7, 12, 0.6) 26%, transparent 52%),
-    radial-gradient(ellipse at 50% 38%, rgba(7, 7, 12, 0.2), rgba(7, 7, 12, 0.88) 78%);
+    linear-gradient(to top, rgba(7, 7, 12, 0.92) 0, rgba(7, 7, 12, 0.45) 24%, transparent 46%),
+    radial-gradient(ellipse 48% 42% at 50% 42%, rgba(7, 7, 12, 0.55), transparent 100%),
+    radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(7, 7, 12, 0.6) 100%);
 }
 
 .ml-main {
