@@ -5,6 +5,7 @@ import {
   brushTexture,
   coreMaterial,
   createPaintedBurst,
+  MAGIC_GLOW,
   setUniform,
   updatePaintedBurst,
 } from './paintedBolt';
@@ -111,6 +112,8 @@ export class PaintedFx {
     let age = 0;
     let sinceJag = REJAG_SECONDS;
     let seed = Math.random() * 1000;
+    // Cada salto nuevo del rayo da un golpe de luz que se apaga enseguida, como un relámpago.
+    let pulse = 1;
     const rebuild = (width: number) => {
       for (const child of [...group.children]) {
         child.removeFromParent();
@@ -146,8 +149,11 @@ export class PaintedFx {
         setUniform(material, 'uTime', time);
         // Caliente al salir y más frío al final; nunca se vuelve humo.
         setUniform(material, 'uHeat', 0.95 - t * 0.3);
+        pulse = Math.max(0, pulse - delta * 14);
+        setUniform(material, 'uGlow', MAGIC_GLOW.tormenta * (0.7 + pulse * 1.6) * (1 - t * 0.5));
         if (sinceJag >= REJAG_SECONDS) {
           sinceJag = 0;
+          pulse = 1;
           seed += 31;
           rebuild(Math.max(0.15, 1 - t * t));
         }

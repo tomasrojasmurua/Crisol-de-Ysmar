@@ -39,6 +39,19 @@ const BOLT_TONES: Readonly<Record<ElementId, readonly [string, string, string, s
   umbra: ['#14062a', '#5a2a9a', '#a46cf0', '#ecd8ff'],
 };
 
+/**
+ * Cuánto brilla cada elemento: solo el centro más caliente pasa el umbral del resplandor, y un
+ * halo corto lo rodea. El fuego y el rayo son luz; la sombra, apenas; el agua y la raíz son
+ * materia y casi no brillan.
+ */
+export const MAGIC_GLOW: Readonly<Record<ElementId, number>> = {
+  brasa: 1,
+  tormenta: 1.1,
+  umbra: 0.45,
+  marea: 0.2,
+  raiz: 0.1,
+};
+
 /** El pincel pintado de cada elemento (texturas grises pintadas en ChatGPT, 256 × 256). */
 export type BrushName = 'fuego' | 'rayo' | 'agua' | 'hojas' | 'sombra' | 'humo';
 const BRUSH_URLS: Readonly<Record<BrushName, string>> = {
@@ -159,6 +172,7 @@ function toneUniforms(element: ElementId) {
     // El centro queda bajo el blanco: con el resplandor de la escena, pasarse lo quema a blanco
     // y deja de verse pintado (los tonos fríos, sobre todo).
     uTone3: { value: new THREE.Color(d).multiplyScalar(element === 'brasa' ? 1.2 : 0.95) },
+    uGlow: { value: MAGIC_GLOW[element] },
   };
 }
 
@@ -210,6 +224,7 @@ export function coreMaterial(element: ElementId): THREE.ShaderMaterial {
       uniform vec3 uTone1;
       uniform vec3 uTone2;
       uniform vec3 uTone3;
+      uniform float uGlow;
       varying vec3 vNormal;
       varying vec3 vView;
       varying vec2 vUv;
@@ -228,6 +243,8 @@ export function coreMaterial(element: ElementId): THREE.ShaderMaterial {
         float soft = texture2D( uNoise, vUv * vec2( 3.0, 1.2 ) + vec2( uTime * 0.25, -uTime * 1.4 ) + seed, 3.0 ).r;
         if ( soft + b * 0.25 + ( 1.0 - facing ) * 0.5 > uFade * 1.85 ) discard;
         vec3 fire = ramp( v );
+        // El corazón caliente pasa del blanco y lo toma el resplandor; el borde sigue pintado.
+        fire += uTone3 * uGlow * smoothstep( 0.8, 1.05, v ) * clamp( uHeat, 0.0, 1.2 ) * 0.9;
         float smoke = smoothstep( 0.15, 0.55, ( 1.0 - uHeat ) * 1.2 - facing * 0.35 + ( a - 0.5 ) * 0.5 );
         // El humo es pintura mate: oscuro en el borde, apenas más claro de frente.
         // y más claro arriba, donde le da la luz de la luna.
@@ -288,6 +305,7 @@ function tongueMaterial(element: ElementId): THREE.ShaderMaterial {
       uniform vec3 uTone1;
       uniform vec3 uTone2;
       uniform vec3 uTone3;
+      uniform float uGlow;
       varying vec2 vUv;
       varying float vAlong;
       ${RAMP}
@@ -297,7 +315,9 @@ function tongueMaterial(element: ElementId): THREE.ShaderMaterial {
         float edge = vAlong * 1.05 + ( n - 0.5 ) * 0.6;
         if ( edge > 0.78 ) discard;
         float v = ( 1.0 - vAlong ) * 0.95 + ( n - 0.5 ) * 0.4 - 0.08;
-        gl_FragColor = vec4( ramp( v ), 1.0 );
+        // La raíz de la lengua, pegada al cuerpo, también brilla un poco.
+        vec3 c = ramp( v ) + uTone3 * uGlow * smoothstep( 0.78, 0.95, v ) * 0.6;
+        gl_FragColor = vec4( c, 1.0 );
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
@@ -365,10 +385,33 @@ function lightPool(
   return pool;
 }
 
+/**
+ * El halo: un resplandor corto y redondo alrededor de la magia, del color de su luz y tan fuerte
+ * como brilla el elemento. Nada para la raíz y el agua, que casi no brillan.
+ */
+function glowHalo(element: ElementId, size: number): THREE.Sprite | null {
+  const glow = MAGIC_GLOW[element];
+  if (glow < 0.15) return null;
+  poolTexture ??= shared(createGlowTexture());
+  const halo = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: poolTexture,
+      color: new THREE.Color(BOLT_TONES[element][2]).multiplyScalar(0.55 * glow),
+      blending: THREE.AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  halo.scale.setScalar(size);
+  halo.userData.size = size;
+  return halo;
+}
+
 interface BoltParts {
   readonly core: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   readonly tongues: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[];
   readonly materials: THREE.ShaderMaterial[];
+  readonly halo: THREE.Sprite | null;
 }
 
 /**
@@ -405,10 +448,13 @@ export function createPaintedBolt(element: ElementId, size: number): THREE.Group
   // Proyectiles a 1,3 m del suelo (ver `SpellViews.updateProjectile`).
   const pool = lightPool(element, 3.2, 1.3);
   group.add(pool);
+  const halo = glowHalo(element, size * 3.4);
+  if (halo) group.add(halo);
   const parts: BoltParts = {
     core,
     tongues,
     materials: [core.material, ...tongues.map((t) => t.material)],
+    halo,
   };
   group.userData.bolt = parts;
   return group;
@@ -427,6 +473,11 @@ export function updatePaintedBolt(group: THREE.Object3D, time: number): void {
     parts.core.scale.x * (1.12 - beat * 0.05),
   );
   parts.core.rotation.z = time * 3;
+  // El halo titila, como una llama o una chispa viva.
+  if (parts.halo) {
+    const flicker = 1 + Math.sin(time * 23) * 0.06 + Math.sin(time * 37 + 1.3) * 0.05;
+    parts.halo.scale.setScalar((parts.halo.userData.size as number) * flicker);
+  }
 }
 
 /**
@@ -452,6 +503,8 @@ interface Burst {
   readonly flash: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   /** La luz en el suelo: fuerte en el golpe y se apaga con el fuego. */
   readonly pool: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** El resplandor del golpe: grande en el instante y se apaga rápido. */
+  readonly halo: THREE.Sprite | null;
   readonly size: number;
   age: number;
 }
@@ -501,7 +554,9 @@ export function createPaintedBurst(element: ElementId, size: number): THREE.Grou
   group.add(flash);
   const pool = lightPool(element, size * 9, 1.3);
   group.add(pool);
-  const burst: Burst = { puffs, flash, pool, size, age: 0 };
+  const halo = glowHalo(element, size * 7);
+  if (halo) group.add(halo);
+  const burst: Burst = { puffs, flash, pool, halo, size, age: 0 };
   group.userData.burst = burst;
   return group;
 }
@@ -523,6 +578,12 @@ export function updatePaintedBurst(group: THREE.Object3D, delta: number, time: n
   setUniform(burst.flash.material, 'uHeat', 1.1);
   setUniform(burst.flash.material, 'uFade', 1 - flashT * 0.6);
   burst.pool.material.opacity = Math.max(0, 1 - age / 0.7) * 1.6;
+  if (burst.halo) {
+    // Llega a lo más grande en el golpe y se apaga en un tercio de segundo.
+    const h = Math.min(1, age / 0.35);
+    burst.halo.material.opacity = (1 - h) ** 2;
+    burst.halo.scale.setScalar((burst.halo.userData.size as number) * (0.6 + h * 0.5));
+  }
   for (const puff of burst.puffs) {
     const life = puff.smoke ? 0.85 : 0.75;
     const t = Math.min(1, Math.max(0, (age - puff.delay) / life));
