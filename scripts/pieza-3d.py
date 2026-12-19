@@ -79,10 +79,8 @@ PIEZAS = {
     # chica que en el modelo para que entre los árboles se vea el suelo. `tris_copa` es aparte.
     "arbol-jungla-2": {"plano": True, "alto": 5.4, "tris": 100, "tris_copa": 200, "copa": 0.42, "achica_copa": 0.75, "dos_caras": True},
     "arbol-torcido-2": {"plano": True, "alto": 4.6, "tris": 180, "tris_copa": 180, "copa": 0.45, "achica_copa": 0.75, "dos_caras": True},
-    # Piezas de los hechizos (piloto de los Grandes, `assets/hechizos/`): la roca del Meteoro mide
-    # 1 m de ancho (el juego la escala) y la zarza del Anillo de zarzas 1 m de alto. El anillo
-    # usa unas 12 zarzas a la vez, por eso tiene menos triángulos que la roca.
-    "meteoro-roca": {"base": 1.0, "tris": 2400},
+    # Piezas de los hechizos (piloto de los Grandes, `assets/hechizos/`): la zarza del Anillo de
+    # zarzas mide 1 m de alto (el juego la escala). El anillo usa unas 13 a la vez.
     "zarza-ardiente": {"alto": 1.0, "tris": 1100},
 }
 

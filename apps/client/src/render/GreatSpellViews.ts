@@ -20,7 +20,7 @@ import { brushTexture, createPaintedBolt, updatePaintedBolt } from './paintedBol
 import { MAGIC_TONES, paintedSolidMaterial, paintedStyle, rootArchGeometry } from './paintedMagic';
 import { lavaRockMaterial, meteorRockGeometry } from './paintedRock';
 import { elementColor, glow } from './palette';
-import { spellModel, useSpellModel } from './spellModels';
+import { spellModel } from './spellModels';
 import { flowTexture, type GreatArt, greatTexture } from './vfxTextures';
 
 const FIRE = elementColor('brasa');
@@ -190,26 +190,12 @@ export function createStrike(strike: Strike): THREE.Object3D {
   if (strike.payload.spell === 'meteor' && paintedStyle.on) {
     // Pintada, cae una roca de basalto con lava en las vetas, envuelta en su cola de fuego.
     const rock = createPaintedBolt('brasa', 1.25, { pool: false });
-    const parts = rock.userData.bolt as
-      | { core: THREE.Object3D; tongues: readonly THREE.Object3D[] }
-      | undefined;
-    if (parts) {
-      // Sin la bola de fuego del centro: ahí va la roca, que se ve.
-      parts.core.visible = false;
-      // Las lenguas salen desde detrás de la roca: si nacen en su centro, la envuelven y sus
-      // tonos oscuros la tapan.
-      for (const tongue of parts.tongues) tongue.position.z -= 1.3;
-    }
+    const parts = rock.userData.bolt as { core: THREE.Object3D } | undefined;
+    // Sin la bola de fuego del centro: ahí va la roca, que se ve.
+    if (parts) parts.core.visible = false;
     const stone = new THREE.Mesh(meteorRockGeometry(), lavaRockMaterial());
     stone.scale.setScalar(1.05);
     stone.castShadow = true;
-    // La roca de Meshy (1 m de ancho) reemplaza a la del código (2 m) en cuanto baja.
-    useSpellModel(stone, 'meteoro-roca', 2.1);
-    // El resplandor, más chico que el de una bola de fuego: la roca es lo que se tiene que ver.
-    for (const child of rock.children) {
-      if ((child as THREE.Sprite).isSprite)
-        child.userData.size = (child.userData.size as number) * 0.55;
-    }
     rock.add(stone);
     rock.quaternion.setFromUnitVectors(
       new THREE.Vector3(0, 0, 1),
