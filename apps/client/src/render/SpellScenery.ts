@@ -2,6 +2,7 @@ import type { Current, GameRules, Wall, Wizard, Zone } from '@crisol/core';
 import * as THREE from 'three';
 import { shared } from './dispose';
 import type { Particles } from './Particles';
+import { createPaintedBlizzard, isPaintedBlizzard, updatePaintedBlizzard } from './paintedBlizzard';
 import { crystalClusterGeometry, paintedSolidMaterial, paintedStyle } from './paintedMagic';
 import { elementColor, glow } from './palette';
 
@@ -50,6 +51,8 @@ const ZONE_LOOK = {
 
 /** Una zona encantada: un disco tenue con un borde que gira. */
 export function createAreaZone(zone: Zone & { effect: keyof typeof ZONE_LOOK }): THREE.Object3D {
+  // Pintada, la Ventisca es un remolino de nieve (ver `paintedBlizzard.ts`).
+  if (zone.effect === 'blizzard' && paintedStyle.on) return createPaintedBlizzard(zone);
   const look = ZONE_LOOK[zone.effect];
   const group = new THREE.Group();
   group.position.set(zone.pos.x, 0.05, zone.pos.z);
@@ -103,6 +106,10 @@ export function updateAreaZone(
   particles: Particles,
 ): void {
   const strength = fade(zone.ticksLeft, zone.durationTicks);
+  if (isPaintedBlizzard(view)) {
+    updatePaintedBlizzard(view, zone, time, strength, particles);
+    return;
+  }
   const ring = view.userData.ring as THREE.Mesh;
   const disc = view.userData.disc as THREE.Mesh;
   const r = zone.radius;
