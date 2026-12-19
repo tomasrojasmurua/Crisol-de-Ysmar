@@ -108,11 +108,6 @@ export interface PaintedSolid {
   readonly map?: THREE.Texture;
   /** Dónde brilla con luz propia (lo claro del gris), del color de `glow`: lava en las grietas. */
   readonly glowMap?: THREE.Texture;
-  /**
-   * Con un `map` pintado a color (un modelo de Meshy): lo naranjo del mapa (lava, brasas) brilla
-   * con luz propia de este color, y el resto queda en piedra o corteza.
-   */
-  readonly hotGlow?: string;
 }
 
 /** Material de un sólido mágico: tres tonos de luz y un borde del color del elemento. */
@@ -127,13 +122,10 @@ export function paintedSolidMaterial(options: PaintedSolid): THREE.MeshToonMater
     opacity: options.opacity ?? 1,
   });
   const rim = { value: new THREE.Color(options.rim).multiplyScalar(options.rimStrength ?? 1.6) };
-  const hot = { value: new THREE.Color(options.hotGlow ?? '#000000') };
-  const hotGlow = options.hotGlow !== undefined && options.map !== undefined;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uRim = rim;
-    shader.uniforms.uHot = hot;
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', 'uniform vec3 uRim;\nuniform vec3 uHot;\nvoid main() {')
+      .replace('void main() {', 'uniform vec3 uRim;\nvoid main() {')
       .replace(
         '#include <opaque_fragment>',
         `{
@@ -141,20 +133,11 @@ export function paintedSolidMaterial(options: PaintedSolid): THREE.MeshToonMater
           float facing = abs( dot( normalize( vViewPosition ), normal ) );
           float edge = smoothstep( 0.42, 0.32, facing );
           outgoingLight = mix( outgoingLight, uRim, edge * 0.85 );
-          ${
-            hotGlow
-              ? `// Lo naranjo del mapa (rojo bastante mayor que el azul) es lava: brilla aunque esté
-          // a la sombra.
-          vec3 painted = texture2D( map, vMapUv ).rgb;
-          float heat = smoothstep( 0.22, 0.5, painted.r - painted.b ) * smoothstep( 0.25, 0.5, painted.r );
-          outgoingLight += uHot * heat;`
-              : ''
-          }
         }
         #include <opaque_fragment>`,
       );
   };
-  material.customProgramCacheKey = () => (hotGlow ? 'solido-pintado-lava' : 'solido-pintado');
+  material.customProgramCacheKey = () => 'solido-pintado';
   return material;
 }
 

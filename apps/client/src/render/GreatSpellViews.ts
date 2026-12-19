@@ -20,7 +20,6 @@ import { brushTexture, createPaintedBolt, updatePaintedBolt } from './paintedBol
 import { MAGIC_TONES, paintedSolidMaterial, paintedStyle, rootArchGeometry } from './paintedMagic';
 import { lavaRockMaterial, meteorRockGeometry } from './paintedRock';
 import { elementColor, glow } from './palette';
-import { spellModel } from './spellModels';
 import { flowTexture, type GreatArt, greatTexture } from './vfxTextures';
 
 const FIRE = elementColor('brasa');
@@ -824,10 +823,7 @@ function paintedThornRing(group: THREE.Group, ring: ThornRing): THREE.Object3D {
     rimStrength: 0.9,
     map: brushTexture('hojas'),
   });
-  // Con la zarza de Meshy van menos y más grandes (unas 12 en un anillo de 6 m): cada una tiene
-  // más triángulos que la raíz del código.
-  const bramble = spellModel('zarza-ardiente');
-  const count = Math.round(ring.radius * 2 * Math.PI * (bramble ? 0.65 : 1.1));
+  const count = Math.round(ring.radius * 2 * Math.PI * 1.1);
   for (let i = 0; i < count; i++) {
     const angle = (i / count) * Math.PI * 2 + Math.sin(i * 3.1) * 0.08;
     const thorn: THREE.Mesh = new THREE.Mesh(rootArchGeometry(i), material);
@@ -841,14 +837,6 @@ function paintedThornRing(group: THREE.Group, ring: ThornRing): THREE.Object3D {
     thorn.userData.delay = (i / count) * 0.45;
     thorn.scale.set(1, 0.01, 1);
     thorn.castShadow = true;
-    if (bramble) {
-      thorn.geometry = bramble.geometry;
-      thorn.material = bramble.material;
-      thorn.userData.modelScale = 1.7;
-      thorn.userData.thick = 1;
-      // La zarza se arquea hacia +x: se gira para que mire hacia afuera del anillo.
-      thorn.rotation.y = -angle + Math.sin(i * 1.7) * 0.25;
-    }
     group.add(thorn);
   }
   const line = new THREE.Mesh(ringGeometry, inked(new THREE.Color('#ff6a2b'), 0.55));
@@ -869,9 +857,8 @@ export function updateThornRing(view: THREE.Object3D, ring: ThornRing, particles
     // Cada una brota con su retraso y se pasa un poco de largo antes de asentarse.
     const t = Math.min(1, Math.max(0, (age - delay) / 0.22));
     const pop = t < 1 ? t * (1 + 0.25 * Math.sin(t * Math.PI)) : 1;
-    const size = (spike.userData.modelScale as number | undefined) ?? 1;
-    const y = Math.max(0.01, height * Math.min(grow, pop) * size);
-    if (thick) spike.scale.set(thick * size, y, thick * size);
+    const y = Math.max(0.01, height * Math.min(grow, pop));
+    if (thick) spike.scale.set(thick, y, thick);
     else spike.scale.y = y;
   }
   if (Math.random() < 0.6) {
