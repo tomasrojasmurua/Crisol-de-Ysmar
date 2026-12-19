@@ -185,6 +185,23 @@ export class SpellViews {
     burst.position.copy(view.position);
     this.scene.add(burst);
     this.bursts.push(burst);
+    // Brasas que saltan y caen con su peso, y se apagan en el suelo.
+    for (let i = 0; i < 14; i++) {
+      const angle = (i / 14) * Math.PI * 2 + Math.random() * 0.4;
+      const speed = 2.5 + Math.random() * 3;
+      this.particles.emit({
+        x: view.position.x,
+        y: view.position.y,
+        z: view.position.z,
+        vx: Math.cos(angle) * speed,
+        vy: 2 + Math.random() * 4,
+        vz: Math.sin(angle) * speed,
+        color: glow(elementColor('brasa'), 1.1),
+        life: 0.5 + Math.random() * 0.4,
+        size: 0.14 + Math.random() * 0.1,
+        gravity: -14,
+      });
+    }
   }
 
   private create(spell: SpellEntity): THREE.Object3D {

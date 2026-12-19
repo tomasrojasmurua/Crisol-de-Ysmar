@@ -109,13 +109,22 @@ function coreMaterial(element: ElementId): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,
-      { uNoise: { value: null }, uTime: { value: 0 }, uFade: { value: 1 } },
+      {
+        uNoise: { value: null },
+        uTime: { value: 0 },
+        uFade: { value: 1 },
+        uHeat: { value: 1 },
+        uSmoke: { value: new THREE.Color('#3a3032') },
+        uSeed: { value: 0 },
+        uBoil: { value: 0.35 },
+      },
       toneUniforms(element),
     ]),
     vertexShader: /* glsl */ `
       #include <fog_pars_vertex>
       uniform sampler2D uNoise;
       uniform float uTime;
+      uniform float uBoil;
       varying vec3 vNormal;
       varying vec3 vView;
       varying vec2 vUv;
@@ -123,7 +132,7 @@ function coreMaterial(element: ElementId): THREE.ShaderMaterial {
         vUv = uv;
         // Hierve: la superficie sube y baja con el pincel que corre.
         float boil = texture2D( uNoise, uv * vec2( 2.0, 1.0 ) + vec2( uTime * 0.35, -uTime * 0.9 ) ).r;
-        vec3 displaced = position + normal * ( boil - 0.5 ) * 0.35;
+        vec3 displaced = position + normal * ( boil - 0.5 ) * uBoil;
         vec4 mvPosition = modelViewMatrix * vec4( displaced, 1.0 );
         vNormal = normalize( normalMatrix * normal );
         vView = -mvPosition.xyz;
@@ -136,6 +145,9 @@ function coreMaterial(element: ElementId): THREE.ShaderMaterial {
       uniform sampler2D uNoise;
       uniform float uTime;
       uniform float uFade;
+      uniform float uHeat;
+      uniform vec3 uSmoke;
+      uniform float uSeed;
       uniform vec3 uTone0;
       uniform vec3 uTone1;
       uniform vec3 uTone2;
@@ -147,12 +159,19 @@ function coreMaterial(element: ElementId): THREE.ShaderMaterial {
       void main() {
         float facing = clamp( dot( normalize( vNormal ), normalize( vView ) ), 0.0, 1.0 );
         // Dos pinceladas que corren a distinta velocidad, estiradas como lenguas.
-        float a = texture2D( uNoise, vUv * vec2( 3.0, 1.2 ) + vec2( uTime * 0.25, -uTime * 1.4 ) ).r;
-        float b = texture2D( uNoise, vUv * vec2( 5.0, 2.0 ) - vec2( uTime * 0.4, uTime * 2.1 ) ).r;
-        float v = facing * 0.85 + ( a - 0.5 ) * 0.55 + ( b - 0.5 ) * 0.3;
-        // Se deshace en pinceladas al apagarse (en el estallido).
-        if ( a + b * 0.5 > uFade * 1.6 ) discard;
-        gl_FragColor = vec4( ramp( v ), 1.0 );
+        vec2 seed = vec2( uSeed, uSeed * 0.37 );
+        float a = texture2D( uNoise, vUv * vec2( 3.0, 1.2 ) + vec2( uTime * 0.25, -uTime * 1.4 ) + seed ).r;
+        float b = texture2D( uNoise, vUv * vec2( 5.0, 2.0 ) - vec2( uTime * 0.4, uTime * 2.1 ) + seed ).r;
+        // Al enfriarse (en el estallido) el fuego baja de tono y se vuelve humo desde el borde.
+        float v = facing * 0.85 + ( a - 0.5 ) * 0.55 + ( b - 0.5 ) * 0.3 - ( 1.0 - uHeat ) * 0.55;
+        // Se deshace en pinceladas al apagarse, primero por el borde.
+        if ( a + b * 0.5 + ( 1.0 - facing ) * 0.5 > uFade * 2.1 ) discard;
+        vec3 fire = ramp( v );
+        float smoke = smoothstep( 0.15, 0.55, ( 1.0 - uHeat ) * 1.2 - facing * 0.35 + ( a - 0.5 ) * 0.5 );
+        // El humo es pintura mate: oscuro en el borde, apenas más claro de frente.
+        // y más claro arriba, donde le da la luz de la luna.
+        vec3 smokeColor = uSmoke * ( 0.6 + facing * 0.45 + max( normalize( vNormal ).y, 0.0 ) * 0.5 );
+        gl_FragColor = vec4( mix( fire, smokeColor, smoke ), 1.0 );
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
@@ -318,60 +337,113 @@ export function updatePaintedBolt(group: THREE.Object3D, time: number): void {
 }
 
 /**
- * El estallido al chocar: el cuerpo se agranda y se deshace en pinceladas, y unas lenguas
- * salen hacia arriba y a los lados. Dura `BURST_SECONDS`.
+ * El estallido al chocar, por etapas como una explosión de verdad: un golpe de luz corto, unas
+ * nubes de fuego que salen rápido y frenan, suben con el calor y se enfrían hasta volverse
+ * humo, y brasas que saltan y caen. Dura `BURST_SECONDS`.
  */
-export const BURST_SECONDS = 0.5;
+export const BURST_SECONDS = 1.1;
+
+interface Puff {
+  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  /** Hacia dónde sale (y cuánto). */
+  readonly drift: THREE.Vector3;
+  /** Cuándo empieza (segundos) y cuánto crece. */
+  readonly delay: number;
+  readonly grow: number;
+  /** Las de humo salen más tarde, suben lento y nunca arden. */
+  readonly smoke: boolean;
+}
+
+interface Burst {
+  readonly puffs: Puff[];
+  readonly flash: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  readonly size: number;
+  age: number;
+}
+
+/** Un número fijo entre 0 y 1 por índice: el estallido se ve igual en todos los celulares. */
+function hash(i: number): number {
+  const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
 
 export function createPaintedBurst(element: ElementId, size: number): THREE.Group {
   const group = new THREE.Group();
   const noise = brushNoise();
-  const core = new THREE.Mesh(coreGeometry, coreMaterial(element));
-  setUniform(core.material, 'uNoise', noise);
-  group.add(core);
-  const flames: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = [];
-  for (let i = 0; i < 6; i++) {
-    const material = tongueMaterial(element);
+  const puffs: Puff[] = [];
+  // Siete nubes de fuego alrededor del golpe (más arriba que abajo) y seis de humo encima.
+  for (let i = 0; i < 13; i++) {
+    const smoke = i >= 7;
+    const material = coreMaterial(element);
     setUniform(material, 'uNoise', noise);
-    setUniform(material, 'uPhase', i * 1.3);
-    const flame = new THREE.Mesh(tongueGeometry, material);
-    const angle = (i / 6) * Math.PI * 2;
-    // Base en el centro, punta hacia afuera y arriba.
-    flame.userData.dir = new THREE.Vector3(Math.cos(angle), 0.9, Math.sin(angle)).normalize();
-    flames.push(flame);
-    group.add(flame);
+    setUniform(material, 'uSeed', hash(i) * 7);
+    // Nubes desparejas: la superficie hierve el doble que en vuelo.
+    setUniform(material, 'uBoil', smoke ? 0.9 : 0.7);
+    const mesh = new THREE.Mesh(coreGeometry, material);
+    mesh.scale.setScalar(0.001);
+    group.add(mesh);
+    const angle = hash(i + 20) * Math.PI * 2;
+    const out = smoke ? 0.6 + hash(i + 40) * 0.5 : 0.7 + hash(i + 40) * 0.6;
+    puffs.push({
+      mesh,
+      drift: new THREE.Vector3(
+        Math.cos(angle) * out,
+        smoke ? 0.9 + hash(i + 60) * 0.8 : 0.2 + hash(i + 60) * 0.8,
+        Math.sin(angle) * out,
+      ).multiplyScalar(size),
+      delay: smoke ? 0.16 + (i - 7) * 0.05 : hash(i + 80) * 0.06,
+      grow: smoke ? 0.4 + hash(i + 90) * 0.25 : 0.7 + hash(i + 90) * 0.5,
+      smoke,
+    });
   }
-  group.userData.burst = { core, flames, size, age: 0 };
+  // El golpe: un centro blanco caliente que dura dos o tres cuadros.
+  const flashMaterial = coreMaterial(element);
+  setUniform(flashMaterial, 'uNoise', noise);
+  const flash = new THREE.Mesh(coreGeometry, flashMaterial);
+  flash.scale.setScalar(size);
+  group.add(flash);
+  const burst: Burst = { puffs, flash, size, age: 0 };
+  group.userData.burst = burst;
   return group;
 }
 
+/** Sale rápido y frena: el golpe se siente al principio. */
+const easeOut = (t: number) => 1 - (1 - t) ** 3;
+
 /** Avanza el estallido; devuelve falso cuando terminó y hay que quitarlo. */
 export function updatePaintedBurst(group: THREE.Object3D, delta: number, time: number): boolean {
-  const burst = group.userData.burst as
-    | {
-        core: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-        flames: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[];
-        size: number;
-        age: number;
-      }
-    | undefined;
+  const burst = group.userData.burst as Burst | undefined;
   if (!burst) return false;
   burst.age += delta;
-  const t = Math.min(1, burst.age / BURST_SECONDS);
-  // Sale rápido y frena: el golpe se siente al principio.
-  const grow = 1 - (1 - t) ** 3;
-  const size = burst.size;
-  burst.core.scale.setScalar(size * (0.9 + grow * 1.3));
-  setUniform(burst.core.material, 'uTime', time);
-  setUniform(burst.core.material, 'uFade', (1 - t) ** 1.6);
-  const up = new THREE.Vector3(0, 1, 0);
-  for (const flame of burst.flames) {
-    const dir = flame.userData.dir as THREE.Vector3;
-    const length = size * (1 + grow * 3.2) * (1 - t * 0.6);
-    flame.quaternion.setFromUnitVectors(up, dir.clone().negate());
-    flame.scale.set(size * 1.1 * (1 - t * 0.7), length, size * 1.1 * (1 - t * 0.7));
-    flame.position.copy(dir).multiplyScalar(length * 0.5 + size * grow);
-    setUniform(flame.material, 'uTime', time);
+  const { size, age } = burst;
+  // El golpe de luz: crece y se apaga en 0,1 s.
+  const flashT = Math.min(1, age / 0.1);
+  burst.flash.visible = flashT < 1;
+  burst.flash.scale.setScalar(size * (0.9 + flashT * 0.7));
+  setUniform(burst.flash.material, 'uTime', time);
+  setUniform(burst.flash.material, 'uHeat', 1.1);
+  setUniform(burst.flash.material, 'uFade', 1 - flashT * 0.6);
+  for (const puff of burst.puffs) {
+    const life = puff.smoke ? 0.85 : 0.75;
+    const t = Math.min(1, Math.max(0, (age - puff.delay) / life));
+    puff.mesh.visible = age >= puff.delay && t < 1;
+    if (!puff.mesh.visible) continue;
+    const grow = easeOut(Math.min(1, t * (puff.smoke ? 1.4 : 2.2)));
+    // Sale hacia afuera y frena, y el calor la sigue subiendo todo el rato.
+    puff.mesh.position.set(
+      puff.drift.x * grow,
+      puff.drift.y * grow + t * t * size * (puff.smoke ? 1.6 : 1.1),
+      puff.drift.z * grow,
+    );
+    puff.mesh.scale.setScalar(
+      size * puff.grow * (0.35 + grow * 0.85) * (puff.smoke ? 1 + t * 0.5 : 1),
+    );
+    puff.mesh.rotation.y = t * 1.5;
+    const material = puff.mesh.material;
+    setUniform(material, 'uTime', time);
+    // El fuego se enfría: blanco amarillo al salir, rojo después y humo al final.
+    setUniform(material, 'uHeat', puff.smoke ? 0 : 1 - easeOut(t) * 1.05);
+    setUniform(material, 'uFade', puff.smoke ? (1 - t) * 0.55 : 1 - t ** 1.3);
   }
-  return t < 1;
+  return age < BURST_SECONDS;
 }
