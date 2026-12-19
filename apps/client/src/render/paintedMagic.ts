@@ -106,6 +106,8 @@ export interface PaintedSolid {
   readonly opacity?: number;
   /** Un pincel gris que mancha el color con trazos (opcional). */
   readonly map?: THREE.Texture;
+  /** Dónde brilla con luz propia (lo claro del gris), del color de `glow`: lava en las grietas. */
+  readonly glowMap?: THREE.Texture;
 }
 
 /** Material de un sólido mágico: tres tonos de luz y un borde del color del elemento. */
@@ -115,6 +117,7 @@ export function paintedSolidMaterial(options: PaintedSolid): THREE.MeshToonMater
     map: options.map ?? null,
     gradientMap: steps(),
     emissive: options.glow ?? '#000000',
+    emissiveMap: options.glowMap ?? null,
     transparent: options.opacity !== undefined,
     opacity: options.opacity ?? 1,
   });

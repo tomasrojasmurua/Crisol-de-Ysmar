@@ -17,6 +17,7 @@ import { shared } from './dispose';
 import type { Particles } from './Particles';
 import { brushTexture, createPaintedBolt, updatePaintedBolt } from './paintedBolt';
 import { MAGIC_TONES, paintedSolidMaterial, paintedStyle, rootArchGeometry } from './paintedMagic';
+import { lavaRockMaterial, meteorRockGeometry } from './paintedRock';
 import { elementColor, glow } from './palette';
 import { flowTexture, type GreatArt, greatTexture } from './vfxTextures';
 
@@ -185,13 +186,21 @@ export function createStrike(strike: Strike): THREE.Object3D {
     group.userData.art = art;
   }
   if (strike.payload.spell === 'meteor' && paintedStyle.on) {
-    // Pintada, la roca es una bola de fuego enorme que cae en diagonal con su cola hacia arriba.
-    const rock = createPaintedBolt('brasa', 1.1, { pool: false });
+    // Pintada, cae una roca de basalto con lava en las vetas, envuelta en su cola de fuego.
+    const rock = createPaintedBolt('brasa', 1.25, { pool: false });
+    const parts = rock.userData.bolt as { core: THREE.Object3D } | undefined;
+    // Sin la bola de fuego del centro: ahí va la roca, que se ve.
+    if (parts) parts.core.visible = false;
+    const stone = new THREE.Mesh(meteorRockGeometry(), lavaRockMaterial());
+    stone.scale.setScalar(1.05);
+    stone.castShadow = true;
+    rock.add(stone);
     rock.quaternion.setFromUnitVectors(
       new THREE.Vector3(0, 0, 1),
       new THREE.Vector3(6, -22, 0).normalize(),
     );
     rock.userData.painted = true;
+    rock.userData.stone = stone;
     group.add(rock);
     group.userData.rock = rock;
   } else if (strike.payload.spell === 'meteor') {
@@ -260,6 +269,9 @@ export function updateStrike(
         FALL.clone().applyAxisAngle(UP, -view.rotation.y),
       );
       updatePaintedBolt(rock, time);
+      const stone = rock.userData.stone as THREE.Object3D | undefined;
+      // La roca gira sobre sí misma mientras cae.
+      if (stone) stone.rotation.set(time * 2.3, time * 1.7, 0);
     } else rock.rotation.set(time * 3, time * 2, 0);
     // La cola de fuego: lenguas de llama que la roca va soltando al caer.
     rock.getWorldPosition(rockAt);

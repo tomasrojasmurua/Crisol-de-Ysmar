@@ -1,7 +1,6 @@
 import type { GameEvent, SpellId, Vec2, Wizard } from '@crisol/core';
 import * as THREE from 'three';
 import type { EffectsView } from './EffectsView';
-import { FLIPBOOKS } from './flipbook';
 import type { Particles } from './Particles';
 import { paintedStyle } from './paintedMagic';
 import { elementColor, glow } from './palette';
@@ -237,15 +236,13 @@ function paintedGreatBurst(fx: EffectsView, particles: Particles, event: Burst):
       fx.scorch(x, z, r * 2.2, 6);
       fx.painted.shockwave('brasa', at, r * 2.4);
       fx.painted.hitstop(0.07);
-      // Con el video pintado del piloto (Kling), el estallido es esa animación.
-      if (FLIPBOOKS.meteoro) {
-        fx.painted.flipbook(FLIPBOOKS.meteoro, at, r * 1.8);
-        particles.burst(x, 1, z, glow(FIRE, 2), 20, 6, 1, 'ember');
-        return true;
-      }
-      fx.painted.burst('brasa', at, 0.7, r * 0.42);
+      // El suelo se raja con lava, la roca vuela en pedazos y el polvo corre por el suelo.
+      fx.painted.lavaCracks(at, r * 1.05, 4.5);
+      fx.painted.debris(at, 0.9, 10, 0.32, 9);
+      fx.painted.dustRing(at, r * 1.4);
+      fx.painted.burst('brasa', at, 0.7, r * 0.34);
       for (const side of [-1, 1]) {
-        fx.painted.burst('brasa', { x: x + side * r * 0.45, z: z - side * r * 0.2 }, 0.4, r * 0.25);
+        fx.painted.burst('brasa', { x: x + side * r * 0.4, z: z - side * r * 0.2 }, 0.4, r * 0.2);
       }
       particles.burst(x, 1, z, glow(FIRE, 2), 30, 6, 1, 'ember');
       particles.burst(x, 0.5, z, new THREE.Color('#3a2a22'), 30, 4, 1.2);

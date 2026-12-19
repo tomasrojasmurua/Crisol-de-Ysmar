@@ -16,6 +16,7 @@ import {
   paintedSolidMaterial,
   rootArchGeometry,
 } from './paintedMagic';
+import { lavaCrackTexture, rockChunkGeometry, rockChunkMaterial } from './paintedRock';
 
 /**
  * Efectos pintados de un momento (prueba, ver `paintedMagic.ts`): rayos y estallidos que no
@@ -29,6 +30,15 @@ interface Item {
 
 /** El anillo de la onda de choque: ancho por fuera y fino por dentro, acostado en el suelo. */
 const shockGeometry = shared(new THREE.RingGeometry(0.72, 1, 64, 1).rotateX(-Math.PI / 2));
+
+/** Un cuadrado acostado en el suelo, para las grietas. */
+const flatQuad = shared(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
+/** Una nube de polvo: esfera baja que hierve con el pincel de humo. */
+const puffGeometry = shared(new THREE.SphereGeometry(1, 14, 10));
+/** La lava de las grietas al enfriarse (sin pasar del blanco: la escena se expone fuerte). */
+const WHITE_LAVA = new THREE.Color('#ffe9a8').multiplyScalar(0.8);
+const HOT_LAVA = new THREE.Color('#ff6a1f').multiplyScalar(0.7);
+const COOL_LAVA = new THREE.Color('#2a1a16');
 
 /** Cuánto dura un rayo: parpadea y se adelgaza hasta desaparecer. */
 const BOLT_SECONDS = 0.38;
@@ -119,6 +129,175 @@ export class PaintedFx {
         const grow = 1 - (1 - t) ** 3;
         mesh.scale.setScalar(Math.max(0.01, radius * (0.15 + grow * 0.85)));
         material.opacity = (1 - t) ** 1.5;
+        return t < 1;
+      },
+    });
+  }
+
+  /**
+   * Pedazos de roca que salen volando desde `at` en arcos, giran, pican una vez en el suelo,
+   * se quedan un momento y se hunden. `power` es la velocidad con que salen (m/s).
+   */
+  debris(at: Vec2, y: number, count: number, size: number, power: number): void {
+    const group = new THREE.Group();
+    group.position.set(at.x, 0, at.z);
+    const seed = Math.random() * 100;
+    interface Chunk {
+      readonly mesh: THREE.Mesh;
+      readonly velocity: THREE.Vector3;
+      readonly spin: THREE.Vector3;
+      readonly radius: number;
+      bounced: boolean;
+    }
+    const chunks: Chunk[] = [];
+    for (let i = 0; i < count; i++) {
+      const mesh = new THREE.Mesh(rockChunkGeometry(i), rockChunkMaterial());
+      const radius = size * (0.5 + random(seed + i) * 0.7);
+      mesh.scale.setScalar(radius);
+      mesh.position.set(0, y, 0);
+      mesh.castShadow = true;
+      const angle = (i / count) * Math.PI * 2 + random(seed + i + 3) * 0.8;
+      const out = power * (0.45 + random(seed + i + 5) * 0.55);
+      const velocity = new THREE.Vector3(
+        Math.cos(angle) * out,
+        power * (0.6 + random(seed + i + 7) * 0.7),
+        Math.sin(angle) * out,
+      );
+      const spin = new THREE.Vector3(
+        random(seed + i + 9) * 12 - 6,
+        random(seed + i + 11) * 12 - 6,
+        random(seed + i + 13) * 12 - 6,
+      );
+      group.add(mesh);
+      chunks.push({ mesh, velocity, spin, radius, bounced: false });
+    }
+    this.scene.add(group);
+    let age = 0;
+    const settle = 1.5;
+    const end = settle + 0.5;
+    this.items.push({
+      object: group,
+      step: (delta) => {
+        age += delta;
+        for (const chunk of chunks) {
+          const { mesh, velocity, spin } = chunk;
+          const floor = chunk.radius * 0.6;
+          if (age < settle && (velocity.lengthSq() > 0 || mesh.position.y > floor)) {
+            velocity.y -= 24 * delta;
+            mesh.position.addScaledVector(velocity, delta);
+            mesh.rotation.x += spin.x * delta;
+            mesh.rotation.y += spin.y * delta;
+            mesh.rotation.z += spin.z * delta;
+            if (mesh.position.y < floor) {
+              mesh.position.y = floor;
+              if (chunk.bounced) {
+                velocity.set(0, 0, 0);
+                spin.set(0, 0, 0);
+              } else {
+                // Pica una vez: rebota bajo y frena.
+                chunk.bounced = true;
+                velocity.set(velocity.x * 0.35, -velocity.y * 0.25, velocity.z * 0.35);
+                spin.multiplyScalar(0.4);
+              }
+            }
+          }
+          // Al final se hunden en el suelo.
+          if (age > settle) mesh.position.y = floor - ((age - settle) / 0.5) * chunk.radius * 1.4;
+        }
+        return age < end;
+      },
+    });
+  }
+
+  /**
+   * Grietas de lava en el suelo: se abren de golpe desde el centro, brillan y se enfrían de
+   * amarillo a rojo y a piedra quemada en `seconds`.
+   */
+  lavaCracks(at: Vec2, radius: number, seconds: number): void {
+    const material = new THREE.MeshBasicMaterial({
+      map: lavaCrackTexture(),
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -8,
+    });
+    const mesh = new THREE.Mesh(flatQuad, material);
+    mesh.position.set(at.x, 0.045, at.z);
+    mesh.rotation.y = Math.random() * Math.PI * 2;
+    mesh.renderOrder = 1;
+    this.scene.add(mesh);
+    let age = 0;
+    this.items.push({
+      object: mesh,
+      step: (delta) => {
+        age += delta;
+        const t = age / seconds;
+        // Se abren en 0,15 s, como la piedra que revienta.
+        mesh.scale.setScalar(radius * 2 * Math.min(1, 0.3 + (age / 0.15) * 0.7));
+        // La lava se enfría: amarillo, naranjo, rojo y piedra quemada.
+        const heat = Math.max(0, 1 - t * 1.6);
+        material.color
+          .copy(COOL_LAVA)
+          .lerp(HOT_LAVA, heat)
+          .lerp(WHITE_LAVA, Math.max(0, 1 - age / 0.25));
+        material.opacity = t < 0.7 ? 1 : Math.max(0, (1 - t) / 0.3);
+        return t < 1;
+      },
+    });
+  }
+
+  /** Un anillo de polvo y humo que corre bajo por el suelo desde `at` hasta `radius`. */
+  dustRing(at: Vec2, radius: number): void {
+    const group = new THREE.Group();
+    group.position.set(at.x, 0, at.z);
+    const noise = brushTexture('humo');
+    interface Puff {
+      readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+      readonly angle: number;
+      readonly grow: number;
+    }
+    const puffs: Puff[] = [];
+    const count = 12;
+    for (let i = 0; i < count; i++) {
+      const material = coreMaterial('brasa');
+      setUniform(material, 'uNoise', noise);
+      setUniform(material, 'uHeat', 0);
+      setUniform(material, 'uBoil', 0.8);
+      setUniform(material, 'uSeed', i * 1.7);
+      (material.uniforms.uSmoke?.value as THREE.Color | undefined)?.set('#4a3e3a');
+      const mesh = new THREE.Mesh(puffGeometry, material);
+      group.add(mesh);
+      puffs.push({
+        mesh,
+        angle: (i / count) * Math.PI * 2 + random(i) * 0.4,
+        grow: 0.7 + random(i + 4) * 0.6,
+      });
+    }
+    this.scene.add(group);
+    let age = 0;
+    const life = 1.3;
+    this.items.push({
+      object: group,
+      step: (delta, time) => {
+        age += delta;
+        const t = Math.min(1, age / life);
+        const out = 1 - (1 - t) ** 3;
+        for (const puff of puffs) {
+          const r = radius * (0.25 + out * 0.75);
+          puff.mesh.position.set(
+            Math.cos(puff.angle) * r,
+            0.25 + t * 0.6,
+            Math.sin(puff.angle) * r,
+          );
+          puff.mesh.scale.set(
+            radius * 0.16 * puff.grow * (0.6 + t * 0.8),
+            radius * 0.1 * puff.grow * (0.6 + t * 0.8),
+            radius * 0.16 * puff.grow * (0.6 + t * 0.8),
+          );
+          setUniform(puff.mesh.material, 'uTime', time);
+          setUniform(puff.mesh.material, 'uFade', (1 - t) * 0.6);
+        }
         return t < 1;
       },
     });
