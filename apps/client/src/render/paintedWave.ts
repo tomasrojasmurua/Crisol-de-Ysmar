@@ -68,10 +68,10 @@ const BACK = 0.55;
 /** La luna de la arena (ver `ArenaView`): de arriba, desde la izquierda y adelante. */
 const MOON = new THREE.Vector3(-12, 22, 10).normalize();
 /** Los tonos del agua, de lo hondo a la luz (los de Marea), y los de la espuma. */
-const WATER_TONES = ['#0a2a6e', '#1c5cc8', '#4a98e6', '#a6daf6'];
-const FOAM_TONES = ['#3468b8', '#86b6e6', '#d2e7fb'];
+export const WATER_TONES = ['#0a2a6e', '#1c5cc8', '#4a98e6', '#a6daf6'];
+export const FOAM_TONES = ['#3468b8', '#86b6e6', '#d2e7fb'];
 /** La espuma más clara queda bajo el umbral del resplandor: es agua, no luz. */
-const FOAM_LIGHT = 0.8;
+export const FOAM_LIGHT = 0.8;
 
 /** Un número fijo entre 0 y 1 por índice. */
 function hash(i: number): number {
@@ -294,8 +294,11 @@ function waterMaterial(): THREE.ShaderMaterial {
   });
 }
 
-/** La espuma en volumen: nubes que hierven, blancas arriba y celestes en la sombra. */
-function foamMaterial(): THREE.ShaderMaterial {
+/**
+ * La espuma en volumen: nubes que hierven, blancas arriba y celestes en la sombra (para una
+ * malla de instancias; también la usa el Géiser). Falta ponerle `uCloud`.
+ */
+export function foamMaterial(): THREE.ShaderMaterial {
   const [f0, f1, f2] = FOAM_TONES;
   return new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([

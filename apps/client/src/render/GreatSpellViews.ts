@@ -17,6 +17,7 @@ import { createGlowTexture } from './arena/textures';
 import { shared } from './dispose';
 import type { Particles } from './Particles';
 import { brushTexture, createPaintedBolt, updatePaintedBolt } from './paintedBolt';
+import { createPaintedGeyser, isPaintedGeyser, updatePaintedGeyser } from './paintedGeyser';
 import { MAGIC_TONES, paintedSolidMaterial, paintedStyle, rootArchGeometry } from './paintedMagic';
 import { lavaRockMaterial, meteorRockGeometry } from './paintedRock';
 import { createPaintedSpear, isPaintedSpear, updatePaintedSpear } from './paintedSpear';
@@ -153,6 +154,8 @@ export function createStrike(strike: Strike): THREE.Object3D {
     spear.userData.lastTime = -1;
     return spear;
   }
+  // Pintado, el Géiser moja el suelo y revienta en una columna de agua (ver `paintedGeyser.ts`).
+  if (strike.payload.spell === 'geyser' && paintedStyle.on) return createPaintedGeyser(strike);
   const color = strikeColor(strike.payload.spell);
   const group = new THREE.Group();
   group.position.set(strike.pos.x, 0.05, strike.pos.z);
@@ -248,6 +251,10 @@ export function updateStrike(
     const delta = last < 0 ? 0 : Math.max(0, time - last);
     view.userData.lastTime = time;
     updatePaintedSpear(view, progress, time, delta, particles);
+    return;
+  }
+  if (isPaintedGeyser(view)) {
+    updatePaintedGeyser(view, progress, time, particles);
     return;
   }
   const fill = view.userData.fill as THREE.Mesh;

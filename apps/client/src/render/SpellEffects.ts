@@ -113,6 +113,13 @@ export function spellBurst(fx: EffectsView, particles: Particles, event: Burst):
       particles.burst(x, 0.4, z, new THREE.Color('#3a2a22'), 20, 2, 1.4, 'smoke');
       break;
     case 'geyser':
+      if (paintedStyle.on) {
+        // Pintado, la columna la dibuja la vista del aviso (ver `paintedGeyser.ts`); aquí, el
+        // golpe: la onda en el suelo y la micro‑pausa.
+        fx.painted.shockwave('marea', event.pos, r * 1.4);
+        fx.painted.hitstop(0.05);
+        break;
+      }
       fx.column(x, z, WATER, 0.9, r / 0.7);
       fx.ring(x, z, WATER, r * 1.2, 0.6);
       fx.scorch(x, z, r * 1.8, 4, 'charco');
