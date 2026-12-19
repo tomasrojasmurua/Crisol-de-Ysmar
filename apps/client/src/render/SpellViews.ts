@@ -26,6 +26,12 @@ import {
 } from './GreatSpellViews';
 import { createGrownTree, updateGrownTree } from './JungleSpellViews';
 import type { Particles } from './Particles';
+import {
+  createPaintedBolt,
+  createPaintedBurst,
+  updatePaintedBolt,
+  updatePaintedBurst,
+} from './paintedBolt';
 import { paintedSpriteMaterial, paintedStyle } from './paintedMagic';
 import { elementColor, elementOfForm, formColor, glow } from './palette';
 import {
@@ -107,6 +113,8 @@ export class SpellViews {
   /** La espera del Gemelo sombrío en el último cuadro: si sube, acaba de disparar. */
   private readonly twinCooldowns = new Map<number, number>();
   private readonly trails: Trails;
+  /** Estallidos pintados que siguen después de que su proyectil se fue. */
+  private bursts: THREE.Object3D[] = [];
   private readonly teamRings: TeamRings;
 
   constructor(
@@ -153,6 +161,7 @@ export class SpellViews {
         const decoy = this.decoys.get(id);
         if (decoy) decoy.dispose();
         else {
+          if (view.userData.bolt) this.burstAt(view);
           view.removeFromParent();
           disposeTree(view);
         }
@@ -162,6 +171,20 @@ export class SpellViews {
       }
     }
     this.trails.update(world.delta);
+    this.bursts = this.bursts.filter((burst) => {
+      if (updatePaintedBurst(burst, world.delta, world.time)) return true;
+      burst.removeFromParent();
+      disposeTree(burst);
+      return false;
+    });
+  }
+
+  /** El estallido pintado donde terminó un proyectil pintado. */
+  private burstAt(view: THREE.Object3D): void {
+    const burst = createPaintedBurst('brasa', (view.userData.boltSize as number) ?? 0.4);
+    burst.position.copy(view.position);
+    this.scene.add(burst);
+    this.bursts.push(burst);
   }
 
   private create(spell: SpellEntity): THREE.Object3D {
@@ -260,6 +283,12 @@ export class SpellViews {
       );
       core.scale.setScalar(size * 0.8);
       group.add(core);
+    } else if (paintedStyle.on && elementOfForm(spell.payload.form) === 'brasa') {
+      // Prueba: el fuego con cuerpo, cola de lenguas y estallido (ver `paintedBolt.ts`).
+      const bolt = createPaintedBolt('brasa', size);
+      group.add(bolt);
+      group.userData.bolt = bolt;
+      group.userData.boltSize = size;
     } else {
       // La cabeza propia del elemento (bola de fuego, esfera de agua, rayo, semilla o sombra),
       // casi blanca y fundida con su color: la magia brilla, no es una bola.
@@ -290,6 +319,7 @@ export class SpellViews {
     );
     // Pintada, la magia se lee por su forma: el halo es un toque, no una bola de luz.
     halo.scale.setScalar(size * (paintedStyle.on ? 3.6 : 6));
+    if (group.userData.bolt) halo.material.color.multiplyScalar(0.6);
     group.add(halo);
     // Cada modificador deja una chispa de su color girando alrededor del proyectil.
     spell.payload.weave.slice(1).forEach((element, i) => {
@@ -516,5 +546,7 @@ export class SpellViews {
       child.position.set(Math.cos(angle) * 0.45, Math.sin(angle) * 0.45, 0);
     });
     view.rotation.y = Math.atan2(spell.velocity.x, spell.velocity.z);
+    const bolt = view.userData.bolt as THREE.Object3D | undefined;
+    if (bolt) updatePaintedBolt(bolt, timeSeconds);
   }
 }

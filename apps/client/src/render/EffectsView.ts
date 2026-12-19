@@ -13,6 +13,7 @@ import { fourthBlink } from './FourthSpellEffects';
 import { greatBlink, lineStrike } from './GreatSpellEffects';
 import { IMPACT_HEAVY, IMPACT_MEDIUM, impact, impactWeight } from './impact';
 import type { Particles } from './Particles';
+import { paintedStyle } from './paintedMagic';
 import { elementColor, elementOfForm, formColor, glow } from './palette';
 import {
   blinked,
@@ -905,7 +906,10 @@ export class EffectsView {
     flash.sprite.visible = true;
     flash.sprite.position.set(x, y, z);
     // El centro casi blanco y el borde del color del elemento.
-    flash.sprite.material.color.copy(glow(color.clone().lerp(WHITE, 0.35), 2.6));
+    // Con la magia pintada (prueba) el destello es un toque: el golpe lo cuenta el estallido.
+    flash.sprite.material.color.copy(
+      paintedStyle.on ? glow(color, 0.5) : glow(color.clone().lerp(WHITE, 0.35), 2.6),
+    );
   }
 
   /**

@@ -42,7 +42,13 @@ try {
   for (const request of requests) {
     const [spell, frameList = '6', view = 'jugador', style = 'antes', quality = 'alta'] =
       request.split(':');
-    const frames = frameList.split(',').map(Number);
+    // "6,9,12" o un tramo "0-40" (todos los cuadros entre los dos).
+    const frames = frameList.includes('-')
+      ? (() => {
+          const [from, to] = frameList.split('-').map(Number);
+          return Array.from({ length: to - from + 1 }, (_, i) => from + i);
+        })()
+      : frameList.split(',').map(Number);
     const images = await page.evaluate((options) => window.crisolHechizos.shot(options), {
       spell,
       frames,
