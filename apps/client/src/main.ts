@@ -85,6 +85,7 @@ import { leftRoom, recentRoomCode, roomToRejoin } from './net/lastRoom';
 import type { NetMatch } from './net/NetMatch';
 import { openRoom } from './net/openRoom';
 import { chooseRoomServer, newRoomServer, quickMatchUrls, warmUpRooms } from './net/serverUrl';
+import { Account } from './platform/account';
 import { BackGuard } from './platform/BackGuard';
 import { blackBox } from './platform/BlackBox';
 import { BootScreen } from './platform/BootScreen';
@@ -108,8 +109,9 @@ import {
   preloadSkinnedWizard,
   uploadTexturesWith,
 } from './render/wizard/SkinnedWizard';
+import { AccountGate } from './ui/AccountGate';
+import { AccountSheet } from './ui/AccountSheet';
 import { AdventureToast } from './ui/AdventureToast';
-import { BackupSheet } from './ui/BackupSheet';
 import { BlindVeil } from './ui/BlindVeil';
 import { CampTour } from './ui/CampTour';
 import { ComboCallouts } from './ui/ComboCallouts';
@@ -161,9 +163,15 @@ blockBrowserGestures();
 watchInstalledViewport();
 // Abierto desde el ícono recién agregado a inicio: trae el progreso que tenía Safari.
 adoptCarriedProgress();
-// Y se respalda en el servidor cada vez que cambia (ver docs/respaldo.md).
-const backup = new ProfileBackup();
-backup.start();
+// Para jugar hace falta cuenta (ver docs/cuentas.md). Si con esta cuenta se jugó en otro celular
+// desde la última vez, se trae ese progreso (y se abre de nuevo con él).
+const account = new Account();
+const accountChecked = account.refresh().then((changed) => {
+  if (changed) location.reload();
+});
+// Y el progreso se guarda en la cuenta cada vez que cambia.
+const backup = new ProfileBackup(account);
+backup.start(accountChecked);
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 const uiRoot = document.querySelector<HTMLElement>('#ui');
 if (!canvas || !uiRoot) {
@@ -345,10 +353,20 @@ const wardrobe = new Wardrobe(
     closeOverlays();
   },
   profile,
-  (restoreOnly) => backupSheet.open(restoreOnly),
+  () => accountSheet.open(),
 );
 wardrobe.outfits = outfitUnlocks;
-const backupSheet = new BackupSheet(menu.side, uiRoot, backup);
+const accountSheet = new AccountSheet(menu.side, uiRoot, account, backup);
+const accountGate = new AccountGate(uiRoot, account, backup, () => profile.name);
+accountGate.onDone = () => {
+  accountSheet.refresh();
+  welcome();
+};
+// Si la sesión deja de servir (se cerró o cambió la contraseña en otro celular), se vuelve a entrar.
+account.onSignedOut = () => {
+  accountSheet.close();
+  accountGate.show();
+};
 const grimoireBook = new GrimoireBook(
   uiRoot,
   () => closeOverlays(),
@@ -1797,15 +1815,25 @@ boot.track('Llamando a tu hechicero…', 3, ownWizard);
 boot.finish(() => menu.replayEntrance());
 // Con tu hechicero ya bajado y el menú a la vista, se prepara el Vestidor en un rato libre.
 void ownWizard.then(() => setTimeout(prewarmStudio, STUDIO_PREWARM_DELAY_MS));
-// La primera vez eliges nombre y personaje, y después tu linaje (también los perfiles de antes).
-if (!profile.name) openWardrobe();
-else if (!profile.school) {
-  menu.visible = false;
-  schoolPicker.show();
-}
-if (isValidRoomCode(invited)) {
-  if (profile.name && profile.school) joinRoom(invited);
-  else pendingInvite = invited;
+if (isValidRoomCode(invited)) pendingInvite = invited;
+// Sin sesión en este celular, primero se entra o se crea la cuenta.
+if (account.signedIn) welcome();
+else accountGate.show();
+
+/**
+ * Con la cuenta abierta: la primera vez eliges nombre y personaje, y después tu linaje (también
+ * los perfiles de antes). Si venías de una invitación, a la sala.
+ */
+function welcome(): void {
+  if (!profile.name) openWardrobe();
+  else if (!profile.school) {
+    menu.visible = false;
+    schoolPicker.show();
+  } else if (pendingInvite) {
+    const code = pendingInvite;
+    pendingInvite = '';
+    joinRoom(code);
+  }
 }
 
 // Solo en desarrollo: acceso a la partida desde la consola para probar pantallas.

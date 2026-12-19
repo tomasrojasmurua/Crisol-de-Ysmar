@@ -11,8 +11,11 @@
 
 /** Todo lo del juego en el celular empieza así. */
 const PREFIX = 'crisol.';
-/** Cosas del momento que no tiene sentido llevar al ícono. */
-const NOT_CARRIED = ['crisol.ultimaSala', 'crisol.sala.', 'crisol.inicio'];
+/**
+ * Cosas del momento que no tiene sentido llevar al ícono. La sesión de la cuenta tampoco: no
+ * debe quedar en una dirección, y en el ícono basta con entrar una vez.
+ */
+const NOT_CARRIED = ['crisol.ultimaSala', 'crisol.sala.', 'crisol.inicio', 'crisol.cuenta'];
 const HASH_KEY = 'traer';
 /** Si ya agregaste el juego o pediste "ahora no" (y hasta cuándo). */
 const INVITE_KEY = 'crisol.inicio';

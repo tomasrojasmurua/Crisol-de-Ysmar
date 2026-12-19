@@ -88,10 +88,9 @@ export class Wardrobe {
     private readonly onDone: (profile: Profile) => void,
     initial: Profile,
     /**
-     * Abre la ventana del código de respaldo. La primera vez (sin nombre) es para traer un
-     * hechicero de otro celular (`restoreOnly`); después, para ver tu código.
+     * Abre la ventana de tu cuenta (no se ofrece la primera vez, sin nombre todavía).
      */
-    onBackup: (restoreOnly: boolean) => void = () => {},
+    onAccount: () => void = () => {},
   ) {
     this.profile = initial;
     this.root = el('div', 'wardrobe');
@@ -138,9 +137,7 @@ export class Wardrobe {
       if (event.key === 'Enter') this.nameInput.blur();
     });
     query(this.root, '.wardrobe-done').addEventListener('click', () => this.finish());
-    query(this.root, '.wardrobe-restore').addEventListener('click', () =>
-      onBackup(this.profile.name === '' && this.nameInput.value.trim() === ''),
-    );
+    query(this.root, '.wardrobe-restore').addEventListener('click', () => onAccount());
     query(this.root, '.wardrobe-random').addEventListener('click', () => {
       const rng = new SeededRng((Math.random() * 2 ** 32) >>> 0);
       // Al azar entre los que tienes.
@@ -195,11 +192,10 @@ export class Wardrobe {
   show(profile: Profile): void {
     this.profile = profile;
     this.nameInput.value = profile.name;
-    // La primera vez (sin nombre) se ofrece traer un hechicero de otro celular; después, tu código.
-    query(this.root, '.wardrobe-restore').textContent =
-      profile.name === ''
-        ? '¿Ya tienes un hechicero? Tráelo con tu código'
-        : 'Tu código de respaldo';
+    // La primera vez (sin nombre) no hay nada que ver de la cuenta todavía.
+    const accountLink = query(this.root, '.wardrobe-restore');
+    accountLink.textContent = 'Tu cuenta';
+    accountLink.hidden = profile.name === '';
     // La primera vez, solo nombre y aspecto: la Afinidad habla de elementos que todavía no
     // conoces, y la fija tu linaje (después se cambia aquí).
     this.root.classList.toggle('first-time', profile.name === '');

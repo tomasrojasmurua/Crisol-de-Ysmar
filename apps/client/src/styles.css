@@ -7869,6 +7869,126 @@ html.app-tall .title-entrance {
   text-align: center;
 }
 
+/* ---------- La puerta: entrar o crear la cuenta (ver ui/AccountGate.ts) ---------- */
+
+/*
+ * Encima de todo: sin cuenta no se juega. Se ve como la pantalla de carga (index.html, `.boot`):
+ * el mismo Crisol pintado y el logo arriba, con el ingreso donde iba la barra.
+ */
+#ui .home-invite.account-gate {
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding-top: max(var(--safe-top), 3vh);
+  /* Un velo oscuro al centro, para que el texto se lea sobre la pintura. */
+  background:
+    radial-gradient(ellipse 46% 52% at 50% 58%, rgba(7, 7, 12, 0.78), transparent),
+    radial-gradient(ellipse at 50% 22%, rgba(22, 18, 30, 0.45), transparent 60%),
+    url("/carga/arranque.webp") center bottom / cover no-repeat,
+    #07070c;
+  animation: none;
+}
+
+.account-logo {
+  flex: none;
+  width: min(44vw, 260px);
+  max-height: 20vh;
+  height: auto;
+  object-fit: contain;
+  user-select: none;
+}
+
+#ui .account-card {
+  flex: none;
+  width: min(500px, 100%);
+  padding-top: 0;
+  padding-bottom: 8px;
+}
+
+.account-card .home-invite-head {
+  min-height: 0;
+}
+
+.account-card h2 {
+  font-size: 16px;
+}
+
+.account-card .home-invite-why {
+  margin: 0 0 6px;
+}
+
+.account-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.account-field {
+  display: grid;
+  gap: 2px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--ink-quiet);
+}
+
+.account-code-row {
+  margin-top: 6px;
+}
+
+#ui .account-input {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(200, 166, 119, 0.4);
+  background: rgba(7, 7, 12, 0.8);
+  color: var(--ink);
+  /* 16px: Safari en iPhone no acerca la página al escribir. */
+  font-size: 16px;
+}
+
+#ui .account-input:focus {
+  outline: none;
+  border-color: var(--gold-bright);
+}
+
+#ui .account-code {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.account-card .backup-message {
+  margin: 4px 0;
+}
+
+#ui .account-card .primary {
+  min-height: 38px;
+  min-width: 12em;
+}
+
+.account-switch {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  column-gap: 18px;
+}
+
+#ui .account-link {
+  margin: 2px 0 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  color: var(--gold-bright);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* La primera vez, en el Vestidor: un enlace discreto bajo el arquetipo. */
 #ui .wardrobe-restore {
   align-self: flex-start;

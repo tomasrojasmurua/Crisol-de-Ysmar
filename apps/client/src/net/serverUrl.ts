@@ -118,9 +118,9 @@ export function roomsServerName(code: string): string {
   return (chosen.get(code) ?? defaultUrl(code)) === SANTIAGO_URL ? 'Santiago' : 'Cloudflare';
 }
 
-/** Dónde se respalda el perfil (ver platform/backup.ts). */
-export function profileBackupUrl(): string {
-  return `${SERVER_URL}/api/perfil`;
+/** Las rutas de la cuenta del jugador (ver docs/cuentas.md). */
+export function accountUrl(action: string): string {
+  return `${SERVER_URL}/api/cuenta/${action}`;
 }
 
 /** Dónde se manda el registro de cada partida contra la IA (ver platform/matchLog.ts). */

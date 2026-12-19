@@ -1,20 +1,14 @@
-import {
-  type BackupEntries,
-  generateBackupCode,
-  normalizeBackupCode,
-  parseBackupEntries,
-} from '@crisol/protocol';
-import { profileBackupUrl } from '../net/serverUrl';
+import { type BackupEntries, generateBackupCode, normalizeBackupCode } from '@crisol/protocol';
+import type { Account } from './account';
 import { isCarried } from './homeScreen';
 
 /**
- * El respaldo del progreso en el servidor (ver docs/respaldo.md). Sin cuentas: este celular
- * inventa un código de respaldo la primera vez y, cada vez que cambia algo, sube todo lo que el
- * juego guarda aquí (Grimorio, combos, Vestidor, Linaje, tutorial). Con el código se recupera el
- * hechicero en otro celular. Si no hay red no pasa nada: se reintenta más tarde.
+ * El progreso se guarda en la cuenta del jugador (ver docs/cuentas.md): cada vez que cambia
+ * algo, se sube todo lo que el juego guarda aquí (Grimorio, combos, Vestidor, Linaje, tutorial).
+ * Si no hay red no pasa nada: se reintenta más tarde.
  *
- * El código vive en `crisol.respaldo`, que sí viaja al ícono de inicio del iPhone (ver
- * homeScreen.ts): así Safari y el ícono respaldan al mismo hechicero.
+ * El código de 12 letras de antes (docs/respaldo.md) sigue viviendo en `crisol.respaldo`: al
+ * crear la cuenta queda como su código de recuperación de la contraseña.
  */
 
 const STATE_KEY = 'crisol.respaldo';
@@ -30,11 +24,6 @@ interface BackupState {
   /** Cuándo se subió por última vez (milisegundos). */
   readonly savedAt?: number;
 }
-
-/** Lo que encontró el servidor para un código. */
-export type FoundBackup =
-  | { readonly kind: 'found'; readonly code: string; readonly entries: BackupEntries }
-  | { readonly kind: 'invalid' | 'missing' | 'offline' };
 
 /** Huella corta de un texto (FNV-1a de 32 bits): basta para saber si algo cambió. */
 export function fingerprint(text: string): string {
@@ -106,11 +95,19 @@ function writeState(state: BackupState): void {
 export class ProfileBackup {
   private state: BackupState | null = readState();
   private sending = false;
-  /** Avisa cuando cambia lo que muestra la tarjeta del respaldo. */
+  /** Hasta que no se revise si hay progreso más nuevo en la cuenta, no se sube nada. */
+  private checked: Promise<unknown> = Promise.resolve();
+  /** Avisa cuando cambia lo que muestra la tarjeta de la cuenta. */
   onChange: () => void = () => {};
 
-  /** Empieza a respaldar solo: al rato de abrir, cada tanto y al dejar la app. */
-  start(): void {
+  constructor(private readonly account: Account) {}
+
+  /**
+   * Empieza a guardar solo: al rato de abrir, cada tanto y al dejar la app. `checked`: la
+   * revisión de la cuenta al abrir, que tiene que terminar antes del primer envío.
+   */
+  start(checked: Promise<unknown>): void {
+    this.checked = checked;
     setTimeout(() => void this.sync(), FIRST_CHECK_MS);
     setInterval(() => {
       if (!document.hidden) void this.sync();
@@ -121,7 +118,7 @@ export class ProfileBackup {
     window.addEventListener('pagehide', () => void this.sync(true));
   }
 
-  /** El código de este celular (se inventa la primera vez que se pide). */
+  /** El código de respaldo de este celular (se inventa la primera vez que se pide). */
   get code(): string {
     if (!this.state) {
       this.state = {
@@ -132,78 +129,40 @@ export class ProfileBackup {
     return this.state.code;
   }
 
-  /** Cuándo se respaldó por última vez, o null si nunca. */
+  /** Adopta otro código (el de recuperación de la cuenta, cuando se conoce). */
+  useCode(code: string): void {
+    const clean = normalizeBackupCode(code);
+    if (!clean) return;
+    this.state = { ...this.state, code: clean };
+    writeState(this.state);
+    this.onChange();
+  }
+
+  /** Cuándo se guardó por última vez, o null si nunca. */
   get savedAt(): number | null {
     return this.state?.savedAt ?? null;
   }
 
-  /** Sube el progreso si cambió desde la última vez. `leaving`: la app se está cerrando. */
-  async sync(leaving = false): Promise<void> {
-    if (this.sending) return;
+  /**
+   * Sube el progreso si cambió desde la última vez. `leaving`: la app se está cerrando.
+   * Devuelve true si la cuenta quedó al día.
+   */
+  async sync(leaving = false): Promise<boolean> {
+    if (this.sending || !this.account.signedIn) return false;
+    if (!leaving) await this.checked;
     const entries = backupEntries(readAll());
-    if (!heroName(entries)) return;
-    const body = JSON.stringify({ code: this.code, entries });
-    const sent = fingerprint(body);
-    if (sent === this.state?.sent) return;
+    if (!heroName(entries)) return true;
+    const sent = fingerprint(`${this.account.username}\n${JSON.stringify(entries)}`);
+    if (sent === this.state?.sent) return true;
     this.sending = true;
     try {
-      const response = await fetch(profileBackupUrl(), {
-        method: 'POST',
-        // Texto plano: el navegador no pregunta antes, y `keepalive` llega aunque se cierre la app.
-        headers: { 'Content-Type': 'text/plain' },
-        body,
-        keepalive: leaving,
-      });
-      if (response.ok) {
-        this.state = { code: this.code, sent, savedAt: Date.now() };
-        writeState(this.state);
-        this.onChange();
-      }
-    } catch {
-      // Sin red: se reintenta en la próxima revisión.
+      if (!(await this.account.save(entries, leaving))) return false;
+      this.state = { code: this.code, sent, savedAt: Date.now() };
+      writeState(this.state);
+      this.onChange();
+      return true;
     } finally {
       this.sending = false;
     }
-  }
-
-  /** Busca en el servidor el respaldo de un código escrito por el jugador. */
-  async find(raw: string): Promise<FoundBackup> {
-    const code = normalizeBackupCode(raw);
-    if (!code) return { kind: 'invalid' };
-    try {
-      const response = await fetch(`${profileBackupUrl()}/leer`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain' },
-        body: JSON.stringify({ code }),
-      });
-      if (response.status === 404) return { kind: 'missing' };
-      if (!response.ok) return { kind: 'offline' };
-      const data = (await response.json()) as { entries?: unknown };
-      const entries = parseBackupEntries(data.entries);
-      return entries ? { kind: 'found', code, entries } : { kind: 'missing' };
-    } catch {
-      return { kind: 'offline' };
-    }
-  }
-
-  /**
-   * Trae un respaldo a este celular: borra el progreso de aquí, pone el del respaldo y adopta su
-   * código. Después hay que recargar la página para que todo lo lea de nuevo.
-   */
-  adopt(found: Extract<FoundBackup, { kind: 'found' }>): void {
-    try {
-      const old: string[] = [];
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (key !== null && isCarried(key)) old.push(key);
-      }
-      for (const key of old) localStorage.removeItem(key);
-      for (const [key, value] of Object.entries(found.entries)) localStorage.setItem(key, value);
-    } catch {
-      // Sin almacenamiento no hay dónde ponerlo.
-    }
-    const sent = fingerprint(JSON.stringify({ code: found.code, entries: found.entries }));
-    this.state = { code: found.code, sent, savedAt: Date.now() };
-    writeState(this.state);
   }
 }
