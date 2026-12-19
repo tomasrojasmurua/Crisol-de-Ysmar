@@ -1,5 +1,6 @@
 import type {
   Drown,
+  ElementId,
   FireRain,
   Portal,
   Pyre,
@@ -14,6 +15,8 @@ import * as THREE from 'three';
 import { createGlowTexture } from './arena/textures';
 import { shared } from './dispose';
 import type { Particles } from './Particles';
+import { brushTexture, createPaintedBolt, updatePaintedBolt } from './paintedBolt';
+import { MAGIC_TONES, paintedSolidMaterial, paintedStyle, rootArchGeometry } from './paintedMagic';
 import { elementColor, glow } from './palette';
 import { flowTexture, type GreatArt, greatTexture } from './vfxTextures';
 
@@ -44,6 +47,19 @@ function additive(color: THREE.Color, opacity: number): THREE.MeshBasicMaterial 
     opacity,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    forceSinglePass: true,
+  });
+}
+
+/** Un trazo de tinta: color plano y mezcla normal, sin sumar luz (para la magia pintada). */
+function inked(color: THREE.Color, opacity: number): THREE.MeshBasicMaterial {
+  return new THREE.MeshBasicMaterial({
+    // La escena se expone fuerte (1,7): un color plano sin bajar se quema a blanco.
+    color: color.clone().multiplyScalar(0.45),
+    transparent: true,
+    opacity,
+    depthWrite: false,
     side: THREE.DoubleSide,
     forceSinglePass: true,
   });
@@ -110,6 +126,21 @@ function strikeColor(spell: SpellId): THREE.Color {
   }
 }
 
+/** El elemento de cada golpe, para pintar su aviso con sus tonos. */
+function strikeElement(spell: SpellId): ElementId {
+  switch (spell) {
+    case 'meteor':
+    case 'cauldron':
+      return 'brasa';
+    case 'abyss':
+      return 'umbra';
+    case 'skySpear':
+      return 'tormenta';
+    default:
+      return 'marea';
+  }
+}
+
 /** El aviso en el suelo: un círculo (o una franja) que se llena hasta que cae el golpe. */
 export function createStrike(strike: Strike): THREE.Object3D {
   const color = strikeColor(strike.payload.spell);
@@ -127,9 +158,21 @@ export function createStrike(strike: Strike): THREE.Object3D {
     group.userData.length = strike.line.length;
     return group;
   }
-  const ring = new THREE.Mesh(ringGeometry, additive(glow(color, 1.8), 0.8));
+  // Pintado, el aviso es tinta del color del elemento y no una luz blanca: se lee igual, sin
+  // quemarse con el resplandor.
+  const ring = new THREE.Mesh(
+    ringGeometry,
+    paintedStyle.on
+      ? inked(new THREE.Color(MAGIC_TONES[strikeElement(strike.payload.spell)][1]), 0.85)
+      : additive(glow(color, 1.8), 0.8),
+  );
   ring.scale.setScalar(strike.radius);
-  const fill = new THREE.Mesh(discGeometry, additive(glow(color, 1.2), 0.15));
+  const fill = new THREE.Mesh(
+    discGeometry,
+    paintedStyle.on
+      ? inked(new THREE.Color(MAGIC_TONES[strikeElement(strike.payload.spell)][0]), 0.15)
+      : additive(glow(color, 1.2), 0.15),
+  );
   fill.scale.setScalar(strike.radius);
   group.add(ring, fill);
   group.userData.fill = fill;
@@ -141,7 +184,17 @@ export function createStrike(strike: Strike): THREE.Object3D {
     group.add(art);
     group.userData.art = art;
   }
-  if (strike.payload.spell === 'meteor') {
+  if (strike.payload.spell === 'meteor' && paintedStyle.on) {
+    // Pintada, la roca es una bola de fuego enorme que cae en diagonal con su cola hacia arriba.
+    const rock = createPaintedBolt('brasa', 1.1, { pool: false });
+    rock.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 0, 1),
+      new THREE.Vector3(6, -22, 0).normalize(),
+    );
+    rock.userData.painted = true;
+    group.add(rock);
+    group.userData.rock = rock;
+  } else if (strike.payload.spell === 'meteor') {
     // La roca que cae, cada vez más cerca y más brillante.
     const rock = new THREE.Mesh(
       new THREE.IcosahedronGeometry(0.9, 1),
@@ -160,6 +213,10 @@ export function createStrike(strike: Strike): THREE.Object3D {
 }
 
 const rockAt = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+const FORWARD = new THREE.Vector3(0, 0, 1);
+/** Hacia dónde cae el meteoro (de arriba a la izquierda hacia el punto). */
+const FALL = new THREE.Vector3(6, -22, 0).normalize();
 
 export function updateStrike(
   view: THREE.Object3D,
@@ -195,7 +252,15 @@ export function updateStrike(
   const rock = view.userData.rock as THREE.Object3D | undefined;
   if (rock) {
     rock.position.set(-6 * (1 - progress), 0.6 + 22 * (1 - progress), 0);
-    rock.rotation.set(time * 3, time * 2, 0);
+    if (rock.userData.painted) {
+      // El aviso gira; la bola no: se deshace el giro para que caiga derecha.
+      rock.position.applyAxisAngle(UP, -view.rotation.y);
+      rock.quaternion.setFromUnitVectors(
+        FORWARD,
+        FALL.clone().applyAxisAngle(UP, -view.rotation.y),
+      );
+      updatePaintedBolt(rock, time);
+    } else rock.rotation.set(time * 3, time * 2, 0);
     // La cola de fuego: lenguas de llama que la roca va soltando al caer.
     rock.getWorldPosition(rockAt);
     for (let i = 0; i < 2; i++) {
@@ -263,6 +328,12 @@ export function createSweeper(sweeper: Sweeper): THREE.Object3D {
       band.userData.twist = 6 - t * 3;
       group.add(band);
     }
+  } else if (sweeper.mode === 'orb' && paintedStyle.on) {
+    // Pintado, el orbe es una bola de rayo que hierve, con su cola de chispas.
+    const orb = createPaintedBolt('tormenta', sweeper.radius * 0.75);
+    orb.position.y = 1.4;
+    group.add(orb);
+    group.userData.orb = orb;
   } else if (sweeper.mode === 'orb') {
     const core = new THREE.Mesh(
       new THREE.IcosahedronGeometry(sweeper.radius * 0.7, 2),
@@ -461,6 +532,8 @@ export function updateSweeper(
       size: 0.35,
     });
   } else if (sweeper.mode === 'orb') {
+    const orb = view.userData.orb as THREE.Object3D | undefined;
+    if (orb) updatePaintedBolt(orb, time);
     if (Math.random() < 0.6) {
       const angle = Math.random() * Math.PI * 2;
       particles.emit({
@@ -505,6 +578,18 @@ export function updateSweeper(
 /** Pira de almas: una llama violeta que crece sobre la cabeza del marcado. */
 export function createPyre(): THREE.Object3D {
   const group = new THREE.Group();
+  if (paintedStyle.on) {
+    // Pintada, una llama de sombra con lenguas que suben (el proyectil pintado, de pie).
+    const flame = createPaintedBolt('umbra', 0.32, { pool: false });
+    flame.rotation.x = Math.PI / 2;
+    flame.position.y = 0.3;
+    const holder = new THREE.Group();
+    holder.add(flame);
+    group.add(holder);
+    group.userData.flame = holder;
+    group.userData.bolt = flame;
+    return group;
+  }
   const flame = new THREE.Mesh(
     new THREE.ConeGeometry(0.28, 0.8, 8).translate(0, 0.4, 0),
     additive(glow(SHADOW, 2.2), 0.8),
@@ -528,6 +613,8 @@ export function updatePyre(
   view.position.set(target.x, 2.4, target.z);
   const flame = view.userData.flame as THREE.Mesh;
   flame.scale.setScalar(0.6 + progress * 1.2 + 0.1 * Math.sin(time * 20));
+  const bolt = view.userData.bolt as THREE.Object3D | undefined;
+  if (bolt) updatePaintedBolt(bolt, time);
   if (Math.random() < 0.3 + progress) {
     particles.emit({
       x: target.x + (Math.random() - 0.5) * 0.3,
@@ -687,6 +774,7 @@ export function updatePortal(
 export function createThornRing(ring: ThornRing): THREE.Object3D {
   const group = new THREE.Group();
   group.position.set(ring.pos.x, 0, ring.pos.z);
+  if (paintedStyle.on) return paintedThornRing(group, ring);
   const material = new THREE.MeshStandardMaterial({
     color: '#3b2a1c',
     emissive: FIRE,
@@ -711,11 +799,46 @@ export function createThornRing(ring: ThornRing): THREE.Object3D {
   return group;
 }
 
+/**
+ * El anillo pintado: raíces con espinas que arquean hacia afuera, de corteza con vetas y el
+ * borde encendido de brasa, y un trazo de tinta en el suelo.
+ */
+function paintedThornRing(group: THREE.Group, ring: ThornRing): THREE.Object3D {
+  const material = paintedSolidMaterial({
+    base: '#5a3a24',
+    rim: '#e0541c',
+    rimStrength: 0.9,
+    map: brushTexture('hojas'),
+  });
+  const count = Math.round(ring.radius * 2 * Math.PI * 1.1);
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2 + Math.sin(i * 3.1) * 0.08;
+    const thorn = new THREE.Mesh(rootArchGeometry(i), material);
+    const out = ring.radius * (0.92 + Math.sin(i * 2.3) * 0.08);
+    thorn.position.set(Math.cos(angle) * out, 0, Math.sin(angle) * out);
+    // De espaldas al centro: las espinas se curvan hacia afuera, contra quien quiera pasar.
+    thorn.rotation.set(0, -angle + Math.PI / 2 + Math.sin(i * 1.7) * 0.3, 0);
+    thorn.userData.height = 0.8 + Math.abs(Math.sin(i * 1.3)) * 0.5;
+    thorn.userData.thick = 0.6 + Math.abs(Math.cos(i * 2.9)) * 0.3;
+    thorn.scale.set(1, 0.01, 1);
+    thorn.castShadow = true;
+    group.add(thorn);
+  }
+  const line = new THREE.Mesh(ringGeometry, inked(new THREE.Color('#ff6a2b'), 0.55));
+  line.scale.setScalar(ring.radius);
+  line.position.y = 0.05;
+  group.add(line);
+  return group;
+}
+
 export function updateThornRing(view: THREE.Object3D, ring: ThornRing, particles: Particles): void {
   const grow = fade(ring.ticksLeft, ring.durationTicks);
   for (const spike of view.children) {
     const height = spike.userData.height as number | undefined;
-    if (height) spike.scale.y = Math.max(0.01, height * grow);
+    if (!height) continue;
+    const thick = spike.userData.thick as number | undefined;
+    if (thick) spike.scale.set(thick, Math.max(0.01, height * grow), thick);
+    else spike.scale.y = Math.max(0.01, height * grow);
   }
   if (Math.random() < 0.6) {
     const angle = Math.random() * Math.PI * 2;
@@ -782,15 +905,23 @@ export function createMangrove(wall: Wall): THREE.Object3D {
   const group = new THREE.Group();
   group.position.set(wall.center.x, 0, wall.center.z);
   group.rotation.y = -Math.atan2(wall.along.z, wall.along.x);
-  const material = new THREE.MeshStandardMaterial({
-    color: '#2f4a3a',
-    emissive: WATER,
-    emissiveIntensity: 0.3,
-    transparent: true,
-    opacity: 0.7,
-    roughness: 0.6,
-    flatShading: true,
-  });
+  // Pintados, los troncos son corteza mojada con el borde del agua; los de hoy, vidrio.
+  const material = paintedStyle.on
+    ? paintedSolidMaterial({
+        base: '#6a7a52',
+        rim: '#4f9ee8',
+        rimStrength: 0.9,
+        map: brushTexture('hojas'),
+      })
+    : new THREE.MeshStandardMaterial({
+        color: '#2f4a3a',
+        emissive: WATER,
+        emissiveIntensity: 0.3,
+        transparent: true,
+        opacity: 0.7,
+        roughness: 0.6,
+        flatShading: true,
+      });
   const count = Math.round(wall.halfLength * 2.4);
   for (let i = 0; i <= count; i++) {
     const t = i / count;

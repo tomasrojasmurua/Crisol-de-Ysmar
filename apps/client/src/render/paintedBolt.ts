@@ -418,7 +418,11 @@ interface BoltParts {
  * Arma el proyectil pintado de un elemento con radio `size`. Va dentro del grupo del
  * proyectil, que ya se gira hacia donde vuela (+z hacia adelante).
  */
-export function createPaintedBolt(element: ElementId, size: number): THREE.Group {
+export function createPaintedBolt(
+  element: ElementId,
+  size: number,
+  options: { readonly pool?: boolean } = {},
+): THREE.Group {
   const group = new THREE.Group();
   const noise = brushTexture(ELEMENT_BRUSH[element]);
   const core = new THREE.Mesh(coreGeometry, coreMaterial(element));
@@ -446,8 +450,8 @@ export function createPaintedBolt(element: ElementId, size: number): THREE.Group
     tongues.push(tongue);
   }
   // Proyectiles a 1,3 m del suelo (ver `SpellViews.updateProjectile`).
-  const pool = lightPool(element, 3.2, 1.3);
-  group.add(pool);
+  // La luz en el suelo, solo si vuela derecho a la altura de un proyectil.
+  if (options.pool !== false) group.add(lightPool(element, 3.2, 1.3));
   const halo = glowHalo(element, size * 3.4);
   if (halo) group.add(halo);
   const parts: BoltParts = {
@@ -529,6 +533,8 @@ export function createPaintedBurst(element: ElementId, size: number): THREE.Grou
     (material.uniforms.uSmoke?.value as THREE.Color | undefined)?.set(AFTER_TONES[element]);
     // Nubes desparejas: la superficie hierve el doble que en vuelo.
     setUniform(material, 'uBoil', smoke ? 0.9 : 0.7);
+    // En los estallidos grandes cada nube brilla menos: juntas ya llenan la vista de luz.
+    setUniform(material, 'uGlow', MAGIC_GLOW[element] * Math.min(1, 0.6 / size));
     const mesh = new THREE.Mesh(coreGeometry, material);
     mesh.scale.setScalar(0.001);
     group.add(mesh);
@@ -549,12 +555,15 @@ export function createPaintedBurst(element: ElementId, size: number): THREE.Grou
   // El golpe: un centro blanco caliente que dura dos o tres cuadros.
   const flashMaterial = coreMaterial(element);
   setUniform(flashMaterial, 'uNoise', noise);
+  setUniform(flashMaterial, 'uGlow', MAGIC_GLOW[element] * Math.min(1, 0.6 / size));
   const flash = new THREE.Mesh(coreGeometry, flashMaterial);
   flash.scale.setScalar(size);
   group.add(flash);
   const pool = lightPool(element, size * 9, 1.3);
   group.add(pool);
-  const halo = glowHalo(element, size * 7);
+  // Grande en los estallidos chicos; en los enormes (meteoro) no pasa de 6 m, que si no
+  // lava toda la escena de luz.
+  const halo = glowHalo(element, Math.min(size * 7, 6));
   if (halo) group.add(halo);
   const burst: Burst = { puffs, flash, pool, halo, size, age: 0 };
   group.userData.burst = burst;
@@ -581,7 +590,7 @@ export function updatePaintedBurst(group: THREE.Object3D, delta: number, time: n
   if (burst.halo) {
     // Llega a lo más grande en el golpe y se apaga en un tercio de segundo.
     const h = Math.min(1, age / 0.35);
-    burst.halo.material.opacity = (1 - h) ** 2;
+    burst.halo.material.opacity = (1 - h) ** 2 * Math.min(1, 0.6 / size);
     burst.halo.scale.setScalar((burst.halo.userData.size as number) * (0.6 + h * 0.5));
   }
   for (const puff of burst.puffs) {

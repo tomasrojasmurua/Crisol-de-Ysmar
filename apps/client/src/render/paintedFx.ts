@@ -9,7 +9,7 @@ import {
   setUniform,
   updatePaintedBurst,
 } from './paintedBolt';
-import { paintedSolidMaterial, rootArchGeometry } from './paintedMagic';
+import { crystalClusterGeometry, paintedSolidMaterial, rootArchGeometry } from './paintedMagic';
 
 /**
  * Efectos pintados de un momento (prueba, ver `paintedMagic.ts`): rayos y estallidos que no
@@ -100,10 +100,65 @@ export class PaintedFx {
   }
 
   /**
+   * Cristales de hielo pintados que brotan del suelo en un círculo de `radius`: salen de golpe,
+   * se quedan `hold` segundos y se hunden derritiéndose.
+   */
+  crystals(at: Vec2, radius: number, count: number, hold = 0.9): void {
+    const group = new THREE.Group();
+    group.position.set(at.x, 0, at.z);
+    const material = paintedSolidMaterial({
+      base: '#7fb6dc',
+      rim: '#e8f8ff',
+      rimStrength: 1.1,
+      glow: '#1c3a5a',
+      map: brushTexture('agua'),
+    });
+    const seed = Math.random() * 100;
+    for (let i = 0; i < count; i++) {
+      const crystal = new THREE.Mesh(crystalClusterGeometry(), material);
+      const angle = random(seed + i) * Math.PI * 2;
+      // Más juntos hacia el centro, como si el frío saliera de ahí.
+      const out = radius * Math.sqrt(random(seed + i + 9)) * 0.9;
+      crystal.position.set(Math.cos(angle) * out, 0, Math.sin(angle) * out);
+      // Se inclinan hacia afuera.
+      crystal.rotation.set(
+        Math.sin(angle) * 0.35,
+        random(seed + i + 4) * 6,
+        -Math.cos(angle) * 0.35,
+      );
+      crystal.userData.size = 0.7 + random(seed + i + 3) * 0.8 * (1 - out / radius);
+      crystal.userData.delay = (out / radius) * 0.12;
+      crystal.scale.setScalar(0.001);
+      crystal.castShadow = true;
+      group.add(crystal);
+    }
+    this.scene.add(group);
+    let age = 0;
+    const end = 0.2 + hold + 0.35;
+    this.items.push({
+      object: group,
+      step: (delta) => {
+        age += delta;
+        for (const crystal of group.children) {
+          const local = age - (crystal.userData.delay as number);
+          const rise =
+            local <= 0
+              ? 0
+              : Math.min(1, local / 0.12) *
+                (1 + Math.sin(Math.min(1, local / 0.25) * Math.PI) * 0.1);
+          const sink = age > end - 0.35 ? Math.max(0, (end - age) / 0.35) : 1;
+          crystal.scale.setScalar(Math.max(0.001, (crystal.userData.size as number) * rise * sink));
+        }
+        return age < end;
+      },
+    });
+  }
+
+  /**
    * Un rayo pintado de `from` a `to`: un trazo grueso y quebrado con dos ramas, que cambia de
    * forma varias veces mientras dura y se adelgaza al apagarse.
    */
-  lightning(from: Vec2, to: Vec2): void {
+  lightning(from: Vec2, to: Vec2, fromY = 1.3, toY = 1.2, width = 1): void {
     const group = new THREE.Group();
     const material = coreMaterial('tormenta');
     setUniform(material, 'uBoil', 0);
@@ -119,8 +174,8 @@ export class PaintedFx {
         child.removeFromParent();
         (child as THREE.Mesh).geometry.dispose();
       }
-      const start = new THREE.Vector3(from.x, 1.3, from.z);
-      const end = new THREE.Vector3(to.x, 1.2, to.z);
+      const start = new THREE.Vector3(from.x, fromY, from.z);
+      const end = new THREE.Vector3(to.x, toY, to.z);
       const main = jagged(start, end, 9, 0.45, seed);
       group.add(new THREE.Mesh(tubeAlong(main, 0.17 * width), material));
       // Dos ramas que salen del trazo y se pierden a un lado.
@@ -139,7 +194,7 @@ export class PaintedFx {
         group.add(new THREE.Mesh(tubeAlong(branch, 0.09 * width), material));
       }
     };
-    rebuild(1);
+    rebuild(width);
     this.items.push({
       object: group,
       step: (delta, time) => {
@@ -150,12 +205,12 @@ export class PaintedFx {
         // Caliente al salir y más frío al final; nunca se vuelve humo.
         setUniform(material, 'uHeat', 0.95 - t * 0.3);
         pulse = Math.max(0, pulse - delta * 14);
-        setUniform(material, 'uGlow', MAGIC_GLOW.tormenta * (0.7 + pulse * 1.6) * (1 - t * 0.5));
+        setUniform(material, 'uGlow', MAGIC_GLOW.tormenta * (0.55 + pulse * 1.1) * (1 - t * 0.5));
         if (sinceJag >= REJAG_SECONDS) {
           sinceJag = 0;
           pulse = 1;
           seed += 31;
-          rebuild(Math.max(0.15, 1 - t * t));
+          rebuild(width * Math.max(0.15, 1 - t * t));
         }
         return t < 1;
       },

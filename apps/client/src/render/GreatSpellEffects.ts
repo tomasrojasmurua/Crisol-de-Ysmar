@@ -2,6 +2,7 @@ import type { GameEvent, SpellId, Vec2, Wizard } from '@crisol/core';
 import * as THREE from 'three';
 import type { EffectsView } from './EffectsView';
 import type { Particles } from './Particles';
+import { paintedStyle } from './paintedMagic';
 import { elementColor, glow } from './palette';
 
 const FIRE = elementColor('brasa');
@@ -56,7 +57,8 @@ export function greatReleased(
   switch (spell) {
     case 'meteor':
     case 'fireRain':
-      fx.column(x, z, FIRE, 0.5, 0.6);
+      // Pintada, la columna de luz no va: el fuego sale de las manos, no del cielo.
+      if (!paintedStyle.on) fx.column(x, z, FIRE, 0.5, 0.6);
       particles.burst(x, 2.5, z, glow(FIRE, 2), 30, 3, 0.5);
       return true;
     case 'iceAge':
@@ -100,6 +102,7 @@ export function greatReleased(
 
 /** Explosiones y golpes de los Grandes hechizos. Devuelve false si no es uno de ellos. */
 export function greatBurst(fx: EffectsView, particles: Particles, event: Burst): boolean {
+  if (paintedStyle.on && paintedGreatBurst(fx, particles, event)) return true;
   const { x, z } = event.pos;
   const r = event.radius;
   switch (event.spell) {
@@ -218,9 +221,87 @@ export function greatBurst(fx: EffectsView, particles: Particles, event: Burst):
   }
 }
 
+/**
+ * Los golpes de los Grandes con la magia pintada: estallidos, cristales y rayos dibujados en
+ * lugar de columnas y destellos de luz. Devuelve false si el hechizo sigue con su golpe de hoy.
+ */
+function paintedGreatBurst(fx: EffectsView, particles: Particles, event: Burst): boolean {
+  const { x, z } = event.pos;
+  const at = event.pos;
+  const r = event.radius;
+  switch (event.spell) {
+    case 'meteor':
+      // La roca revienta: un estallido grande y dos menores que salen hacia los lados.
+      fx.ring(x, z, FIRE, r * 1.3, 0.6);
+      fx.scorch(x, z, r * 2.2, 6);
+      fx.painted.burst('brasa', at, 0.7, r * 0.42);
+      for (const side of [-1, 1]) {
+        fx.painted.burst('brasa', { x: x + side * r * 0.45, z: z - side * r * 0.2 }, 0.4, r * 0.25);
+      }
+      particles.burst(x, 1, z, glow(FIRE, 2), 30, 6, 1, 'ember');
+      particles.burst(x, 0.5, z, new THREE.Color('#3a2a22'), 30, 4, 1.2);
+      return true;
+    case 'cauldron':
+      // La olla revienta en tres borbotones de magma, con vapor.
+      fx.ring(x, z, MAGMA, r * 1.1, 0.6);
+      fx.scorch(x, z, r * 1.8, 5);
+      for (let i = 0; i < 3; i++) {
+        const angle = (i / 3) * Math.PI * 2 + 0.4;
+        const d = r * 0.4;
+        fx.painted.burst(
+          'brasa',
+          { x: x + Math.cos(angle) * d, z: z + Math.sin(angle) * d },
+          0.3,
+          r * 0.26,
+        );
+      }
+      fountain(particles, x, z, r, new THREE.Color('#c9d2d8'), 24, 5);
+      return true;
+    case 'iceAge':
+      // El hielo revienta el suelo: un bosque de cristales que se derrite.
+      fx.scorch(x, z, r * 2.2, 6, 'escarcha');
+      fx.painted.crystals(at, r, Math.round(r * 5), 1.1);
+      particles.burst(x, 0.4, z, glow(ICE, 1.4), 30, 6, 0.5, 'shard');
+      return true;
+    case 'abyss':
+      fx.ring(x, z, SHADOW, r * 1.1, 0.6);
+      fx.scorch(x, z, r * 2.2, 6, 'sombra');
+      fx.painted.burst('umbra', at, 0.5, r * 0.38);
+      return true;
+    case 'fireRain':
+      fx.painted.burst('brasa', at, 0.3, r * 0.4);
+      return true;
+    case 'tempest':
+      // El rayo cae del cielo sobre el punto.
+      fx.painted.lightning({ x: x + 1.2, z: z - 0.6 }, at, 11, 0.1, 1);
+      fx.painted.burst('tormenta', at, 0.3, r * 0.3);
+      fx.scorch(x, z, r * 1.6, 4, 'rayo');
+      return true;
+    case 'soulPyre':
+      fx.painted.burst('umbra', at, 1.4, 0.75);
+      return true;
+    case 'drown':
+      fx.painted.burst('marea', at, 1, 0.7);
+      return true;
+    default:
+      return false;
+  }
+}
+
 /** Lanza del cielo: un rayo enorme a lo largo de la franja. */
 export function lineStrike(fx: EffectsView, particles: Particles, event: Line): void {
   const { from, to } = event;
+  if (paintedStyle.on) {
+    // Pintada: tres rayos caen del cielo sobre la franja y uno la recorre por el suelo.
+    for (const t of [0.15, 0.5, 0.85]) {
+      const at = { x: from.x + (to.x - from.x) * t, z: from.z + (to.z - from.z) * t };
+      fx.painted.lightning({ x: at.x + 0.8, z: at.z - 0.5 }, at, 12, 0.1, 1.1);
+      fx.painted.burst('tormenta', at, 0.3, 0.4);
+      fx.scorch(at.x, at.z, 2, 5, 'rayo');
+    }
+    fx.painted.lightning(from, to, 0.5, 0.5, 1.4);
+    return;
+  }
   fx.beam(from, to, LIGHTNING, 0.35, 1.2);
   fx.beam(from, to, STORM, 0.5, 1.2);
   // La lanza de luz cae en tres puntos de la franja y deja la piedra quemada.
@@ -273,7 +354,8 @@ export function greatBlink(
       particles.burst(to.x, 1, to.z, SHADOW.clone().multiplyScalar(0.7), 20, 2, 0.6);
       return true;
     case 'tempest':
-      fx.beam(from, to, LIGHTNING, 0.2, 1.2);
+      if (paintedStyle.on) fx.painted.lightning(from, to, 1.2, 1.2, 0.9);
+      else fx.beam(from, to, LIGHTNING, 0.2, 1.2);
       particles.burst(from.x, 1, from.z, glow(STORM, 1.6), 16, 3, 0.3);
       return true;
     default:
