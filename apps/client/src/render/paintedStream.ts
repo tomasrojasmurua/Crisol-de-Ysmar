@@ -181,7 +181,8 @@ export function createPaintedStream(group: THREE.Group, range: number): THREE.Ob
   foam.frustumCulled = false;
   group.add(body, foam);
   const jet: Jet = { body, foam, range, age: 0, lastTime: -1 };
-  group.userData.jet = jet;
+  // Otro nombre que el del chorro de siempre (`userData.jet`, una malla).
+  group.userData.paintedJet = jet;
   return group;
 }
 
@@ -192,7 +193,7 @@ export function updatePaintedStream(
   time: number,
   particles: Particles,
 ): boolean {
-  const jet = view.userData.jet as Jet | undefined;
+  const jet = view.userData.paintedJet as Jet | undefined;
   if (!jet) return false;
   const delta = jet.lastTime < 0 ? 0 : Math.max(0, time - jet.lastTime);
   jet.lastTime = time;
