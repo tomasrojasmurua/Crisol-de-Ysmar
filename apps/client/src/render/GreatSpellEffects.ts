@@ -2,10 +2,12 @@ import type { GameEvent, SpellId, Vec2, Wizard } from '@crisol/core';
 import * as THREE from 'three';
 import type { EffectsView } from './EffectsView';
 import type { Particles } from './Particles';
+import { fireRainDrop } from './paintedFireRain';
 import type { CrackTones } from './paintedFx';
 import { SPRAY_DEEP_LIT, SPRAY_DEEP_MATTE, SPRAY_LIT, SPRAY_MATTE } from './paintedGlow';
 import { paintedStyle } from './paintedMagic';
 import { spearBolts } from './paintedSpear';
+import { tempestBolts } from './paintedTempest';
 import { elementColor, glow } from './palette';
 
 const FIRE = elementColor('brasa');
@@ -251,9 +253,12 @@ function paintedGreatBurst(fx: EffectsView, particles: Particles, event: Burst):
       particles.burst(x, 0.5, z, new THREE.Color('#3a2a22'), 30, 4, 1.2);
       return true;
     case 'cauldron':
-      // La olla revienta en tres borbotones de magma, con vapor.
+      // La olla revienta en tres borbotones de magma, con vapor, y el suelo se raja.
       fx.ring(x, z, MAGMA, r * 1.1, 0.6);
       fx.scorch(x, z, r * 1.8, 5);
+      fx.painted.shockwave('brasa', at, r * 1.5);
+      fx.painted.lavaCracks(at, r * 0.9, 2.2);
+      fx.painted.hitstop(0.06);
       for (let i = 0; i < 3; i++) {
         const angle = (i / 3) * Math.PI * 2 + 0.4;
         const d = r * 0.4;
@@ -279,17 +284,34 @@ function paintedGreatBurst(fx: EffectsView, particles: Particles, event: Burst):
       fx.painted.shockwave('umbra', at, r * 1.8);
       fx.painted.burst('umbra', at, 0.5, r * 0.38);
       return true;
-    case 'fireRain':
-      fx.painted.burst('brasa', at, 0.3, r * 0.4);
+    case 'fireRain': {
+      // Una bola de fuego grande cae sobre el rival y revienta (ver `paintedFireRain.ts`).
+      const drop = fireRainDrop(at);
+      fx.painted.play(drop.bolt, (delta, time) => {
+        if (drop.step(delta, time)) return true;
+        fx.painted.burst('brasa', at, 0.3, 0.5);
+        fx.painted.shockwave('brasa', at, 1.8);
+        fx.painted.lavaCracks(at, 0.8, 1.6);
+        fx.scorch(x, z, r * 1.8, 4);
+        particles.burst(x, 0.6, z, glow(FIRE, 1.8), 16, 4, 0.5, 'ember');
+        return false;
+      });
       return true;
+    }
     case 'tempest':
-      // El rayo cae del cielo sobre el punto.
-      fx.painted.lightning({ x: x + 1.2, z: z - 0.6 }, at, 11, 0.1, 1);
-      fx.painted.burst('tormenta', at, 0.3, r * 0.3);
+      // Tres rayos de la nube que sigue al mago caen sobre donde llega (ver `paintedTempest.ts`).
+      tempestBolts(fx.painted, at, (point, index) => tempestImpact(fx, particles, point, index, r));
       fx.scorch(x, z, r * 1.6, 4, 'rayo');
       return true;
     case 'soulPyre':
-      fx.painted.burst('umbra', at, 1.4, 0.75);
+      // La pira revienta en una columna de fuego de sombra, con brasas, y el suelo se raja.
+      fx.painted.burst('umbra', at, 0.4, 0.6);
+      fx.painted.burst('umbra', at, 1.6, 0.7);
+      fx.painted.burst('umbra', at, 2.9, 0.55);
+      fx.painted.burst('brasa', at, 1.2, 0.35);
+      fx.painted.shockwave('umbra', at, 2.6);
+      fx.painted.lavaCracks(at, 1.1, 1.8, PYRE_CRACKS);
+      fx.painted.hitstop(0.05);
       return true;
     case 'drown':
       fx.painted.burst('marea', at, 1, 0.7);
@@ -382,6 +404,12 @@ const SPEAR_CRACKS: CrackTones = {
   cool: new THREE.Color('#1a1f30'),
 };
 const SPEAR_SPARK = new THREE.Color('#bfe3ff').multiplyScalar(0.9);
+/** Las grietas de la Pira de almas: sombra encendida que se enfría en negro violeta. */
+const PYRE_CRACKS: CrackTones = {
+  white: new THREE.Color('#ecd8ff').multiplyScalar(0.8),
+  hot: new THREE.Color('#a46cf0').multiplyScalar(0.7),
+  cool: new THREE.Color('#1a1024'),
+};
 const SPEAR_DEEP = new THREE.Color('#4f8fd8');
 
 /** Donde pega cada rayo de la Lanza: estallido, onda, grietas, quemadura y chispas. */
@@ -390,8 +418,15 @@ function spearImpact(fx: EffectsView, particles: Particles, at: Vec2, index: num
   fx.painted.shockwave('tormenta', at, 2.4);
   fx.painted.lavaCracks(at, 1.5, 1.6, SPEAR_CRACKS);
   fx.scorch(at.x, at.z, 2.2, 5, 'rayo');
+  boltSparks(fx, particles, at, 12);
+  // Piedritas del suelo que saltan con el golpe (solo en el primero y el último: no tapan).
+  if (index === 0 || index === 4) fx.painted.debris(at, 0.2, 4, 0.16, 5);
+}
+
+/** El destello y las chispas de un rayo que toca el suelo. */
+function boltSparks(fx: EffectsView, particles: Particles, at: Vec2, count: number): void {
   fx.flash(at.x, 1.2, at.z, SPEAR_SPARK, 2.6, 0.08);
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < count; i++) {
     const angle = Math.random() * Math.PI * 2;
     const out = 3 + Math.random() * 5;
     particles.emit({
@@ -408,8 +443,29 @@ function spearImpact(fx: EffectsView, particles: Particles, at: Vec2, index: num
       shape: 'spark',
     });
   }
-  // Piedritas del suelo que saltan con el golpe (solo en el primero y el último: no tapan).
-  if (index === 0 || index === 4) fx.painted.debris(at, 0.2, 4, 0.16, 5);
+}
+
+/**
+ * El golpe de un destello de la Tempestad: el primer rayo revienta el suelo como la Lanza (más
+ * ancho, porque el radio es de 2 m); los otros dos solo chispean.
+ */
+function tempestImpact(
+  fx: EffectsView,
+  particles: Particles,
+  at: Vec2,
+  index: number,
+  radius: number,
+): void {
+  if (index > 0) {
+    boltSparks(fx, particles, at, 6);
+    return;
+  }
+  fx.painted.burst('tormenta', at, 0.4, radius * 0.22);
+  fx.painted.shockwave('tormenta', at, radius * 1.5);
+  fx.painted.lavaCracks(at, radius * 0.85, 1.6, SPEAR_CRACKS);
+  fx.painted.debris(at, 0.2, 5, 0.16, 6);
+  fx.painted.hitstop(0.05);
+  boltSparks(fx, particles, at, 14);
 }
 
 /** Los saltos de los Grandes hechizos. Devuelve false si no es uno de ellos. */

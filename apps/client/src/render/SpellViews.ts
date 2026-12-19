@@ -32,7 +32,9 @@ import {
   updatePaintedBolt,
   updatePaintedBurst,
 } from './paintedBolt';
+import { createPaintedFireRain, isPaintedFireRain, updatePaintedFireRain } from './paintedFireRain';
 import { paintedSpriteMaterial, paintedStyle } from './paintedMagic';
+import { createPaintedTempest, isPaintedTempest, updatePaintedTempest } from './paintedTempest';
 import { elementColor, elementOfForm, formColor, glow } from './palette';
 import {
   createRootWall,
@@ -245,7 +247,9 @@ export class SpellViews {
       case 'drown':
         return createDrown();
       case 'fireRain':
-        return createFireRain(this.rules.spells.fireRain.radius);
+        return paintedStyle.on
+          ? createPaintedFireRain(this.rules.spells.fireRain.radius)
+          : createFireRain(this.rules.spells.fireRain.radius);
       case 'portal':
         return createPortal(spell);
       case 'thornRing':
@@ -253,8 +257,8 @@ export class SpellViews {
       case 'trap':
         return createTrap(spell);
       case 'tempest':
-        // Los destellos se dibujan al saltar.
-        return new THREE.Group();
+        // Pintada, una nube de tormenta sigue al mago; si no, los destellos se dibujan al saltar.
+        return paintedStyle.on ? createPaintedTempest() : new THREE.Group();
       case 'tether':
         return createTether();
       case 'obsidian':
@@ -414,7 +418,16 @@ export class SpellViews {
         );
         return;
       case 'fireRain':
-        updateFireRain(view, spell, world.wizardPos(spell.ownerId), time, particles);
+        if (isPaintedFireRain(view)) {
+          updatePaintedFireRain(
+            view,
+            spell,
+            world.wizardPos(spell.ownerId),
+            time,
+            world.delta,
+            particles,
+          );
+        } else updateFireRain(view, spell, world.wizardPos(spell.ownerId), time, particles);
         return;
       case 'portal':
         updatePortal(view, spell, time, particles);
@@ -426,6 +439,16 @@ export class SpellViews {
         updateTrap(view, spell, time);
         return;
       case 'tempest':
+        if (isPaintedTempest(view)) {
+          updatePaintedTempest(
+            view,
+            world.wizardPos(spell.ownerId),
+            spell.jumpsLeft,
+            time,
+            world.delta,
+            particles,
+          );
+        }
         return;
       case 'tether':
         updateTether(

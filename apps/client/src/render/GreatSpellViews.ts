@@ -17,11 +17,14 @@ import { createGlowTexture } from './arena/textures';
 import { shared } from './dispose';
 import type { Particles } from './Particles';
 import { brushTexture, createPaintedBolt, updatePaintedBolt } from './paintedBolt';
+import { createPaintedCauldron, isPaintedCauldron, updatePaintedCauldron } from './paintedCauldron';
 import { createPaintedGeyser, isPaintedGeyser, updatePaintedGeyser } from './paintedGeyser';
 import { EMBER_SAP_LIGHT, flowSap, sapVeins } from './paintedGlow';
 import { MAGIC_TONES, paintedSolidMaterial, paintedStyle, rootArchGeometry } from './paintedMagic';
+import { createPaintedPyre, isPaintedPyre, updatePaintedPyre } from './paintedPyre';
 import { lavaRockMaterial, meteorRockGeometry } from './paintedRock';
 import { createPaintedSpear, isPaintedSpear, updatePaintedSpear } from './paintedSpear';
+import { createPaintedTornado, isPaintedTornado, updatePaintedTornado } from './paintedTornado';
 import { createPaintedWave, paintedWaveOf, updatePaintedWave } from './paintedWave';
 import { elementColor, glow } from './palette';
 import { flowTexture, type GreatArt, greatTexture } from './vfxTextures';
@@ -157,6 +160,8 @@ export function createStrike(strike: Strike): THREE.Object3D {
   }
   // Pintado, el Géiser moja el suelo y revienta en una columna de agua (ver `paintedGeyser.ts`).
   if (strike.payload.spell === 'geyser' && paintedStyle.on) return createPaintedGeyser(strike);
+  // Pintado, el Hervidero es un pozo que se calienta y hierve (ver `paintedCauldron.ts`).
+  if (strike.payload.spell === 'cauldron' && paintedStyle.on) return createPaintedCauldron(strike);
   const color = strikeColor(strike.payload.spell);
   const group = new THREE.Group();
   group.position.set(strike.pos.x, 0.05, strike.pos.z);
@@ -258,6 +263,10 @@ export function updateStrike(
     updatePaintedGeyser(view, progress, time, particles);
     return;
   }
+  if (isPaintedCauldron(view)) {
+    updatePaintedCauldron(view, progress, time, particles);
+    return;
+  }
   const fill = view.userData.fill as THREE.Mesh;
   const material = fill.material as THREE.MeshBasicMaterial;
   material.opacity = strike.line ? 0.12 + 0.25 * progress : 0.15 + 0.35 * progress;
@@ -345,6 +354,8 @@ export function createSweeper(sweeper: Sweeper): THREE.Object3D {
     wave.rotation.y = Math.atan2(sweeper.velocity.x, sweeper.velocity.z);
     return wave;
   }
+  // Pintado, el Huracán es un embudo de viento y agua con volumen (ver `paintedTornado.ts`).
+  if (sweeper.mode === 'tornado' && paintedStyle.on) return createPaintedTornado(sweeper);
   const group = new THREE.Group();
   if (sweeper.mode === 'tornado') {
     // Un embudo de viento que gira: anillos que se ensanchan hacia arriba, abiertos y tenues.
@@ -487,6 +498,10 @@ export function updateSweeper(
     updatePaintedWave(view, pos, time, delta, particles);
     return;
   }
+  if (isPaintedTornado(view)) {
+    updatePaintedTornado(view, time, delta, particles);
+    return;
+  }
   for (const child of view.children) {
     const spin = child.userData.spin as number | undefined;
     if (spin) child.rotation.y += spin * delta;
@@ -623,19 +638,10 @@ export function updateSweeper(
 
 /** Pira de almas: una llama violeta que crece sobre la cabeza del marcado. */
 export function createPyre(): THREE.Object3D {
+  // Pintada, una pira de sombra a los pies del rival y la marca sobre su cabeza (ver
+  // `paintedPyre.ts`).
+  if (paintedStyle.on) return createPaintedPyre();
   const group = new THREE.Group();
-  if (paintedStyle.on) {
-    // Pintada, una llama de sombra con lenguas que suben (el proyectil pintado, de pie).
-    const flame = createPaintedBolt('umbra', 0.32, { pool: false });
-    flame.rotation.x = Math.PI / 2;
-    flame.position.y = 0.3;
-    const holder = new THREE.Group();
-    holder.add(flame);
-    group.add(holder);
-    group.userData.flame = holder;
-    group.userData.bolt = flame;
-    return group;
-  }
   const flame = new THREE.Mesh(
     new THREE.ConeGeometry(0.28, 0.8, 8).translate(0, 0.4, 0),
     additive(glow(SHADOW, 2.2), 0.8),
@@ -656,11 +662,13 @@ export function updatePyre(
   view.visible = target !== undefined;
   if (!target) return;
   const progress = 1 - pyre.ticksLeft / delayTicks;
+  if (isPaintedPyre(view)) {
+    updatePaintedPyre(view, progress, target, time, particles);
+    return;
+  }
   view.position.set(target.x, 2.4, target.z);
   const flame = view.userData.flame as THREE.Mesh;
   flame.scale.setScalar(0.6 + progress * 1.2 + 0.1 * Math.sin(time * 20));
-  const bolt = view.userData.bolt as THREE.Object3D | undefined;
-  if (bolt) updatePaintedBolt(bolt, time);
   if (Math.random() < 0.3 + progress) {
     particles.emit({
       x: target.x + (Math.random() - 0.5) * 0.3,
