@@ -455,7 +455,7 @@ export class SpellViews {
         );
         return;
       case 'stream':
-        updateStream(view, spell, world.wizardPos(spell.ownerId), this.rules, particles);
+        updateStream(view, spell, world.wizardPos(spell.ownerId), this.rules, particles, time);
         return;
       case 'summon':
         if (isDouble(spell)) this.updateDecoy(spell, world);
