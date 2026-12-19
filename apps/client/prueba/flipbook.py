@@ -40,11 +40,13 @@ def frames_from(video: str, count: int, start: float, end: float | None) -> list
 def key_black(rgb: np.ndarray) -> np.ndarray:
     c = rgb.astype(np.float32) / 255
     bright = c.max(axis=2)
-    # Lo casi negro es fondo; desde ahí el alfa sube rápido para que el humo y el borde tapen.
-    alpha = np.clip((bright - 0.03) / 0.32, 0, 1)
+    # Lo casi negro es fondo (y el ruido de compresión del video, que forma cuadritos); desde
+    # ahí el alfa sube rápido para que el humo y el borde tapen.
+    alpha = np.clip((bright - 0.15) / 0.3, 0, 1)
     alpha = alpha * alpha * (3 - 2 * alpha)
     # Sobre negro el color ya está "multiplicado": se queda igual (el fuego suma luz).
-    return np.dstack([c, alpha])
+    # El color también se apaga bajo el umbral: el ruido no suma luz.
+    return np.dstack([c * np.minimum(1, alpha * 4)[..., None], alpha])
 
 
 def key_green(rgb: np.ndarray) -> np.ndarray:
@@ -96,7 +98,8 @@ def main() -> None:
         crop = (np.clip(f[y0:y1, x0:x1], 0, 1) * 255).round().astype(np.uint8)
         cell = Image.fromarray(crop, "RGBA").resize((cell_w, cell_h), Image.LANCZOS)
         sheet.paste(cell, ((i % cols) * cell_w, (i // cols) * cell_h))
-    sheet.save(opts.salida, "WEBP", quality=88, method=6)
+    # exact: la webp no inventa color bajo lo transparente (con alfa premultiplicado sumaría luz).
+    sheet.save(opts.salida, "WEBP", quality=88, method=6, exact=True)
 
     clip_seconds = (opts.hasta or float(subprocess.check_output([
         "ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", opts.video,

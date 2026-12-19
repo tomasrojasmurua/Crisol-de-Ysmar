@@ -239,7 +239,7 @@ function paintedGreatBurst(fx: EffectsView, particles: Particles, event: Burst):
       fx.painted.hitstop(0.07);
       // Con el video pintado del piloto (Kling), el estallido es esa animación.
       if (FLIPBOOKS.meteoro) {
-        fx.painted.flipbook(FLIPBOOKS.meteoro, at, r * 2.6);
+        fx.painted.flipbook(FLIPBOOKS.meteoro, at, r * 1.8);
         particles.burst(x, 1, z, glow(FIRE, 2), 20, 6, 1, 'ember');
         return true;
       }

@@ -57,6 +57,8 @@ export function flipbookMaterial(sheet: FlipbookSheet): THREE.ShaderMaterial {
         uMap: { value: null },
         uFrame: { value: 0 },
         uOpacity: { value: 1 },
+        // La escena se expone fuerte (1,7): un video sin luz propia se quemaría a blanco.
+        uBrightness: { value: 0.5 },
         uGrid: { value: new THREE.Vector2(sheet.cols, sheet.rows) },
         uFrames: { value: sheet.frames },
         uLoop: { value: sheet.loop ? 1 : 0 },
@@ -77,6 +79,7 @@ export function flipbookMaterial(sheet: FlipbookSheet): THREE.ShaderMaterial {
       uniform sampler2D uMap;
       uniform float uFrame;
       uniform float uOpacity;
+      uniform float uBrightness;
       uniform vec2 uGrid;
       uniform float uFrames;
       uniform float uLoop;
@@ -91,6 +94,7 @@ export function flipbookMaterial(sheet: FlipbookSheet): THREE.ShaderMaterial {
         float a = floor( uFrame );
         float b = uLoop > 0.5 ? mod( a + 1.0, uFrames ) : min( a + 1.0, uFrames - 1.0 );
         vec4 c = mix( frameAt( a ), frameAt( b ), fract( uFrame ) ) * uOpacity;
+        c.rgb *= uBrightness;
         if ( c.a < 0.004 && max( c.r, max( c.g, c.b ) ) < 0.004 ) discard;
         gl_FragColor = c;
         #include <tonemapping_fragment>
