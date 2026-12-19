@@ -2,7 +2,7 @@ import type { ElementId, Vec2 } from '@crisol/core';
 import * as THREE from 'three';
 import { disposeTree } from './dispose';
 import {
-  brushNoise,
+  brushTexture,
   coreMaterial,
   createPaintedBurst,
   setUniform,
@@ -100,7 +100,7 @@ export class PaintedFx {
     const group = new THREE.Group();
     const material = coreMaterial('tormenta');
     setUniform(material, 'uBoil', 0);
-    setUniform(material, 'uNoise', brushNoise());
+    setUniform(material, 'uNoise', brushTexture('rayo'));
     this.scene.add(group);
     let age = 0;
     let sinceJag = REJAG_SECONDS;

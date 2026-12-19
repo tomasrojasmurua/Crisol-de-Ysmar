@@ -1,5 +1,11 @@
 import type { ElementId } from '@crisol/core';
 import * as THREE from 'three';
+import waterBrushUrl from '../assets/vfx/pincel-agua.webp';
+import fireBrushUrl from '../assets/vfx/pincel-fuego.webp';
+import leafBrushUrl from '../assets/vfx/pincel-hojas.webp';
+import smokeBrushUrl from '../assets/vfx/pincel-humo.webp';
+import stormBrushUrl from '../assets/vfx/pincel-rayo.webp';
+import shadowBrushUrl from '../assets/vfx/pincel-sombra.webp';
 import { shared } from './dispose';
 
 /**
@@ -31,6 +37,44 @@ const BOLT_TONES: Readonly<Record<ElementId, readonly [string, string, string, s
   raiz: ['#173f16', '#3f9a3a', '#8fdc6a', '#eaffc4'],
   umbra: ['#14062a', '#5a2a9a', '#a46cf0', '#ecd8ff'],
 };
+
+/** El pincel pintado de cada elemento (texturas grises pintadas en ChatGPT, 256 × 256). */
+export type BrushName = 'fuego' | 'rayo' | 'agua' | 'hojas' | 'sombra' | 'humo';
+const BRUSH_URLS: Readonly<Record<BrushName, string>> = {
+  fuego: fireBrushUrl,
+  rayo: stormBrushUrl,
+  agua: waterBrushUrl,
+  hojas: leafBrushUrl,
+  sombra: shadowBrushUrl,
+  humo: smokeBrushUrl,
+};
+export const ELEMENT_BRUSH: Readonly<Record<ElementId, BrushName>> = {
+  brasa: 'fuego',
+  tormenta: 'rayo',
+  marea: 'agua',
+  raiz: 'hojas',
+  umbra: 'sombra',
+};
+const brushes = new Map<BrushName, THREE.Texture>();
+
+/** El pincel pintado, compartido y repetible (baja con el resto de las imágenes de la magia). */
+export function brushTexture(name: BrushName): THREE.Texture {
+  let texture = brushes.get(name);
+  if (!texture) {
+    texture = new THREE.TextureLoader().load(BRUSH_URLS[name]);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.colorSpace = THREE.NoColorSpace;
+    texture.anisotropy = 2;
+    brushes.set(name, shared(texture));
+  }
+  return texture;
+}
+
+/** Empieza a bajar los seis pinceles, para que estén listos antes del primer hechizo. */
+export function preloadBrushes(): void {
+  for (const name of Object.keys(BRUSH_URLS) as BrushName[]) brushTexture(name);
+}
 
 const NOISE_SIZE = 128;
 let noiseTexture: THREE.DataTexture | null = null;
@@ -299,7 +343,7 @@ interface BoltParts {
  */
 export function createPaintedBolt(element: ElementId, size: number): THREE.Group {
   const group = new THREE.Group();
-  const noise = brushNoise();
+  const noise = brushTexture(ELEMENT_BRUSH[element]);
   const core = new THREE.Mesh(coreGeometry, coreMaterial(element));
   setUniform(core.material, 'uNoise', noise);
   core.scale.setScalar(size * 0.85);
@@ -381,13 +425,14 @@ function hash(i: number): number {
 
 export function createPaintedBurst(element: ElementId, size: number): THREE.Group {
   const group = new THREE.Group();
-  const noise = brushNoise();
+  const noise = brushTexture(ELEMENT_BRUSH[element]);
+  const smokeBrush = brushTexture('humo');
   const puffs: Puff[] = [];
   // Siete nubes de fuego alrededor del golpe (más arriba que abajo) y seis de humo encima.
   for (let i = 0; i < 13; i++) {
     const smoke = i >= 7;
     const material = coreMaterial(element);
-    setUniform(material, 'uNoise', noise);
+    setUniform(material, 'uNoise', smoke ? smokeBrush : noise);
     setUniform(material, 'uSeed', hash(i) * 7);
     (material.uniforms.uSmoke?.value as THREE.Color | undefined)?.set(AFTER_TONES[element]);
     // Nubes desparejas: la superficie hierve el doble que en vuelo.
