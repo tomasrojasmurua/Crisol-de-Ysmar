@@ -43,6 +43,8 @@ export interface SpellShot {
 }
 
 const STEP_SECONDS = 1 / 30;
+/** Hechizos que no llegan a 9 m: la vitrina acerca al rival. */
+const SHORT_RANGE: ReadonlySet<string> = new Set(['drown', 'steamJet', 'claw']);
 const PLAYER_ID = 1;
 
 /** El dedo de la vitrina: fija al muñeco, teje los elementos de a uno y suelta. */
@@ -166,7 +168,8 @@ async function setup(): Promise<void> {
     // ruinas quedan a los lados).
     match.player.pos = { x: 0, z: 5 };
     const dummy = match.state.wizards.find((w) => w.id === DUMMY_ID);
-    if (dummy) dummy.pos = { x: 0, z: -4 };
+    // Los de corto alcance (el Ahogo, el Chorro de vapor) necesitan al rival a 5 m.
+    if (dummy) dummy.pos = { x: 0, z: SHORT_RANGE.has(options.spell) ? 0 : -4 };
     for (let i = 0; i < 30; i++) frame(options.view);
     hand.load(SPELL_WEAVES[options.spell]);
     while (hand.pending > 0) frame(options.view);

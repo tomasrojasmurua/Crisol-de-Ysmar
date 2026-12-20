@@ -18,6 +18,7 @@ import { shared } from './dispose';
 import type { Particles } from './Particles';
 import { brushTexture, createPaintedBolt, updatePaintedBolt } from './paintedBolt';
 import { createPaintedCauldron, isPaintedCauldron, updatePaintedCauldron } from './paintedCauldron';
+import { createPaintedDrown, isPaintedDrown, updatePaintedDrown } from './paintedDrown';
 import { createPaintedGeyser, isPaintedGeyser, updatePaintedGeyser } from './paintedGeyser';
 import { EMBER_SAP_LIGHT, flowSap, sapVeins } from './paintedGlow';
 import { MAGIC_TONES, paintedSolidMaterial, paintedStyle, rootArchGeometry } from './paintedMagic';
@@ -25,6 +26,7 @@ import { createPaintedPyre, isPaintedPyre, updatePaintedPyre } from './paintedPy
 import { lavaRockMaterial, meteorRockGeometry } from './paintedRock';
 import { createPaintedSpear, isPaintedSpear, updatePaintedSpear } from './paintedSpear';
 import { createPaintedTornado, isPaintedTornado, updatePaintedTornado } from './paintedTornado';
+import { createPaintedTrap, isPaintedTrap, updatePaintedTrap } from './paintedTrap';
 import { createPaintedWave, paintedWaveOf, updatePaintedWave } from './paintedWave';
 import { elementColor, glow } from './palette';
 import { flowTexture, type GreatArt, greatTexture } from './vfxTextures';
@@ -685,6 +687,8 @@ export function updatePyre(
 
 /** Ahogo: una columna de agua que sube por el rival y un hilo hasta quien la lanzó. */
 export function createDrown(): THREE.Object3D {
+  // Pintado, un remolino de agua sube girando por el rival (ver `paintedDrown.ts`).
+  if (paintedStyle.on) return createPaintedDrown();
   const group = new THREE.Group();
   const column = new THREE.Mesh(
     new THREE.CylinderGeometry(0.6, 0.6, 1, 18, 1, true).translate(0, 0.5, 0),
@@ -700,10 +704,15 @@ export function updateDrown(
   drown: Drown,
   caster: Position | undefined,
   target: Position | undefined,
+  time: number,
   particles: Particles,
 ): void {
   view.visible = target !== undefined;
   if (!target) return;
+  if (isPaintedDrown(view)) {
+    updatePaintedDrown(view, drown, caster, target, time, particles);
+    return;
+  }
   const progress = 1 - drown.ticksLeft / drown.durationTicks;
   view.position.set(target.x, 0, target.z);
   const column = view.userData.column as THREE.Mesh;
@@ -941,6 +950,8 @@ export function updateThornRing(view: THREE.Object3D, ring: ThornRing, particles
 
 /** Una trampa de la Siembra: una semilla con pétalos que se abren al armarse. */
 export function createTrap(trap: Trap): THREE.Object3D {
+  // Pintada, un bulbo con hojas que se abren como una flor (ver `paintedTrap.ts`).
+  if (paintedStyle.on) return createPaintedTrap(trap);
   const group = new THREE.Group();
   group.position.set(trap.pos.x, 0.04, trap.pos.z);
   // Las flores del Jardín son claras, para que tus aliados sepan que pueden pisarlas.
@@ -959,6 +970,10 @@ export function createTrap(trap: Trap): THREE.Object3D {
 }
 
 export function updateTrap(view: THREE.Object3D, trap: Trap, time: number): void {
+  if (isPaintedTrap(view)) {
+    updatePaintedTrap(view, trap, time);
+    return;
+  }
   const petals = view.userData.petals as THREE.Mesh;
   const armed = trap.armTicks === 0;
   petals.scale.setScalar(armed ? 1 : 0.4);

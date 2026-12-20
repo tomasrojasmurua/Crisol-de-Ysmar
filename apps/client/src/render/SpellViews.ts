@@ -414,6 +414,7 @@ export class SpellViews {
           spell,
           world.wizardPos(spell.ownerId),
           world.wizardPos(spell.targetId),
+          time,
           particles,
         );
         return;

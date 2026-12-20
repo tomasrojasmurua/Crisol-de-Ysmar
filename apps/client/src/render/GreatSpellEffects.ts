@@ -7,6 +7,7 @@ import type { CrackTones } from './paintedFx';
 import { SPRAY_DEEP_LIT, SPRAY_DEEP_MATTE, SPRAY_LIT, SPRAY_MATTE } from './paintedGlow';
 import { paintedStyle } from './paintedMagic';
 import { spearBolts } from './paintedSpear';
+import { steamJet } from './paintedSteam';
 import { tempestBolts } from './paintedTempest';
 import { elementColor, glow } from './palette';
 
@@ -71,7 +72,9 @@ export function greatReleased(
       particles.burst(x, 1, z, glow(ICE, 1.8), 40, 3, 0.7);
       return true;
     case 'steamJet':
-      particles.burst(x, 1, z, glow(STEAM, 1.4), 40, 4, 0.6);
+      // Pintado, un chorro de vapor hirviendo sale de las manos (ver `paintedSteam.ts`).
+      if (paintedStyle.on) steamJet(particles, caster.pos, caster.facing);
+      else particles.burst(x, 1, z, glow(STEAM, 1.4), 40, 4, 0.6);
       return true;
     case 'mangrove':
     case 'thornRing':
@@ -284,6 +287,9 @@ function paintedGreatBurst(fx: EffectsView, particles: Particles, event: Burst):
       fx.painted.shockwave('umbra', at, r * 1.8);
       fx.painted.burst('umbra', at, 0.5, r * 0.38);
       return true;
+    case 'steamJet':
+      // El chorro ya lo pinta la salida (ver `greatReleased`).
+      return true;
     case 'fireRain': {
       // Una bola de fuego grande cae sobre el rival y revienta (ver `paintedFireRain.ts`).
       const drop = fireRainDrop(at);
@@ -314,7 +320,9 @@ function paintedGreatBurst(fx: EffectsView, particles: Particles, event: Burst):
       fx.painted.hitstop(0.05);
       return true;
     case 'drown':
-      fx.painted.burst('marea', at, 1, 0.7);
+      // El remolino se desploma: una corona de agua alrededor del rival.
+      crownSplash(fx, particles, at);
+      fx.painted.burst('umbra', at, 1.2, 0.35);
       return true;
     case 'tidalWave':
       // La ola revienta contra el mago: una corona de agua que sube y cae alrededor.
