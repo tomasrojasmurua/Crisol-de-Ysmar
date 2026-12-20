@@ -52,10 +52,16 @@ const funnelGeometry = shared(
 );
 
 /**
- * El viento del embudo: trazos del pincel de humo torcidos en espiral que giran y suben. La
+ * El viento del embudo (o el agua, con otros `tones`): trazos del pincel de humo torcidos en espiral que giran y suben. La
  * forma se mece (`uSway`) para que el embudo se tuerza como una serpiente.
  */
-function funnelMaterial(density: number, spin: number, opacity: number): THREE.ShaderMaterial {
+export function funnelMaterial(
+  density: number,
+  spin: number,
+  opacity: number,
+  tones: readonly string[] = STORM_TONES,
+  height = HEIGHT,
+): THREE.ShaderMaterial {
   const material = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,
@@ -67,10 +73,10 @@ function funnelMaterial(density: number, spin: number, opacity: number): THREE.S
         uOpacity: { value: opacity },
         uFade: { value: 1 },
         uFlash: { value: 0 },
-        uTone0: { value: new THREE.Color(STORM_TONES[0]) },
-        uTone1: { value: new THREE.Color(STORM_TONES[1]) },
-        uTone2: { value: new THREE.Color(STORM_TONES[2]) },
-        uTone3: { value: new THREE.Color(STORM_TONES[3]) },
+        uTone0: { value: new THREE.Color(tones[0]) },
+        uTone1: { value: new THREE.Color(tones[1]) },
+        uTone2: { value: new THREE.Color(tones[2]) },
+        uTone3: { value: new THREE.Color(tones[3]) },
       },
     ]),
     vertexShader: /* glsl */ `
@@ -83,7 +89,7 @@ function funnelMaterial(density: number, spin: number, opacity: number): THREE.S
       void main() {
         vUv = uv;
         vec3 p = position;
-        float h = p.y / ${HEIGHT.toFixed(1)};
+        float h = p.y / ${height.toFixed(2)};
         // Se mece: la punta de arriba se corre más que el pie, como una serpiente.
         p.x += sin( p.y * 1.1 - uTime * 2.6 ) * 0.35 * h;
         p.z += cos( p.y * 0.9 - uTime * 2.1 ) * 0.3 * h;
