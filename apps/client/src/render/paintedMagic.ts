@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { shared } from './dispose';
 
 /**
- * Magia pintada (prueba): los hechizos con el mismo trazo que el resto del juego.
+ * Magia pintada: los hechizos con el mismo trazo que el resto del juego.
  *
  * Dos ideas, las dos sin archivos nuevos:
  * - **Mapa de tonos:** las imágenes de la magia vienen en tres grises (sombra, cuerpo y centro).
@@ -14,12 +14,13 @@ import { shared } from './dispose';
  * - **Material pintado:** lo sólido (muros, raíces, hielo) con tres tonos de luz parejos y un
  *   borde del color del elemento, como los modelos de la arena, en vez de cubos y conos lisos.
  *
- * Mientras se decide, el estilo se elige aquí (`paintedStyle.on`); el juego sigue como antes.
+ * El estilo se elige aquí (`paintedStyle.on`, prendido en partida); la vitrina lo apaga para
+ * comparar con cómo se veía antes.
  * `paintedStyle.glow` (prendido) le da algo de luz a lo que es materia, Marea y Raíz: el mismo
  * volumen y movimiento, pero el agua, el hielo y la savia brillan por el borde y en las vetas,
  * echan luz en el suelo y sueltan destellos. Apagado queda mate (para comparar).
  */
-export const paintedStyle = { on: false, glow: true };
+export const paintedStyle = { on: true, glow: true };
 
 /** Los tres tonos de cada elemento: sombra, cuerpo y centro. */
 export const MAGIC_TONES: Readonly<Record<ElementId, readonly [string, string, string]>> = {

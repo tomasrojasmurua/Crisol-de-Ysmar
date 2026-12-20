@@ -1,7 +1,8 @@
 import { DUEL_RULES } from '@crisol/content';
 import type { Stream } from '@crisol/core';
 import * as THREE from 'three';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { paintedStyle } from './paintedMagic';
 import { createStream, updateStream } from './SupportViews';
 
 // Sin navegador no hay imágenes: el atlas es una textura vacía.
@@ -11,6 +12,14 @@ vi.mock('./particleAtlas', async (original) => ({
 }));
 
 describe('Chorro', () => {
+  // El estilo pintado viene prendido; esta prueba revisa el de siempre.
+  beforeEach(() => {
+    paintedStyle.on = false;
+  });
+  afterEach(() => {
+    paintedStyle.on = true;
+  });
+
   it('el de siempre (sin la prueba pintada) avanza sin romperse', () => {
     const view = createStream(DUEL_RULES.spells.splash.range);
     const stream = {
