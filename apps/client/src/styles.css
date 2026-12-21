@@ -4198,6 +4198,57 @@ html.app-tall .title-entrance {
   --icon-size: 46%;
 }
 
+/*
+ * Aspa de anular: aparece arriba a la izquierda del arco solo mientras se apunta con ✦. Soltar
+ * el dedo encima no lanza nada. Queda fuera del camino de un arrastre corto para apuntar, lejos
+ * del minimapa y de la pausa. No recibe toques: el dedo sigue siendo de ✦.
+ */
+.abort-zone {
+  --size: calc(var(--cancel-size) * 1.25);
+  position: absolute;
+  left: calc(var(--cast-x) - var(--arc) * 0.9);
+  top: calc(var(--cast-y) - var(--arc) * 1.35);
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  /* La misma pieza de bronce que Deshacer y Duelo. */
+  background: url("/ui/boton-redondo.webp") center / 100% 100% no-repeat;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.55);
+  pointer-events: none;
+  opacity: 0;
+  scale: 0.8;
+  --icon-size: 42%;
+  --icon-color: var(--ink-quiet);
+  transition:
+    opacity 0.12s ease,
+    scale 0.12s ease;
+}
+
+.abort-zone.shown {
+  opacity: 1;
+  scale: 1;
+}
+
+/* Con el dedo encima: se enciende en rojo y crece, para que se sepa que soltar anula. */
+.abort-zone.over {
+  scale: 1.18;
+  background:
+    radial-gradient(circle, rgb(200 56 44 / 0.85), rgb(120 30 24 / 0.5) 58%, transparent 66%),
+    url("/ui/boton-redondo.webp") center / 100% 100% no-repeat;
+  box-shadow:
+    0 3px 8px rgb(0 0 0 / 0.55),
+    0 0 18px rgb(230 96 80 / 0.55);
+  --icon-color: #ffe3dc;
+}
+
+/* Lanzar se apaga mientras el dedo está sobre el aspa: soltar ahí no lanza. */
+.cast-button.aborting {
+  opacity: 0.55;
+}
+
 /* El tejido actual, justo encima de Lanzar: el pulgar no lo tapa al lanzar. */
 .weave-slots {
   counter-reset: weave;

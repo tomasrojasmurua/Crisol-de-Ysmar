@@ -3,7 +3,7 @@ import { type ElementId, type GameRules, isElementId, type Wizard } from '@criso
 import type { HudPart } from '../game/Tutorial';
 import { tap } from '../platform/haptics';
 import { el } from '../ui/dom';
-import { CAST_ICON, DUEL_ICON, elementIcon, UNDO_ICON } from '../ui/icons';
+import { ABORT_ICON, CAST_ICON, DUEL_ICON, elementIcon, UNDO_ICON } from '../ui/icons';
 import type { PlayerInput } from './PlayerInput';
 import { TAP_MAX_MS, TAP_SLOP_PX } from './TapToLock';
 
@@ -40,6 +40,11 @@ const LOOK_EDGE_RATE = 3;
  * arrastra en ese rato, se apunta (no se mira): así tejer rápido y apuntar nunca gira la cámara.
  */
 const FRESH_WEAVE_MS = 250;
+/**
+ * Margen (px) alrededor del aspa de anular: el pulgar llega apurado y no tiene que caer justo
+ * dentro del círculo.
+ */
+const ABORT_SLOP_PX = 18;
 /** Lo que dura el destello de un botón cuando no hay un `pointerup` que lo apague. */
 const PRESS_MS = 140;
 const KEY_ELEMENTS = ['1', '2', '3', '4', '5'] as const;
@@ -65,6 +70,8 @@ export class TouchControls {
   private castButton: HTMLButtonElement | null = null;
   private duelButton: HTMLButtonElement | null = null;
   private cancelButton: HTMLButtonElement | null = null;
+  /** El aspa que aparece al apuntar con ✦: soltar el dedo encima no lanza nada. */
+  private abortZone: HTMLElement | null = null;
   private slotRow: HTMLElement | null = null;
   private duelOn = false;
   /** El botón de duelo: fija al mejor puesto o pasa al siguiente rival (lo conecta main). */
@@ -106,6 +113,7 @@ export class TouchControls {
       this.input.aimPreview = null;
       this.input.reachPreview = null;
       this.input.lookRate = 0;
+      this.abortZone?.classList.remove('shown', 'over');
     }
   }
 
@@ -310,6 +318,12 @@ export class TouchControls {
       slotRow.append(slot);
     }
 
+    // Solo se ve mientras se apunta; no recibe toques: el dedo sigue siendo de ✦.
+    const abort = el('div', 'abort-zone');
+    abort.setAttribute('aria-hidden', 'true');
+    abort.innerHTML = ABORT_ICON;
+    this.abortZone = abort;
+
     const cast = el('button', 'cast-button');
     cast.type = 'button';
     cast.setAttribute('aria-label', 'Lanzar el hechizo');
@@ -340,7 +354,7 @@ export class TouchControls {
     });
     this.duelButton = duel;
 
-    pad.append(slotRow, cast, cancel, duel);
+    pad.append(slotRow, abort, cast, cancel, duel);
     this.root.append(pad);
 
     // Los colores de los espacios del tejido se leen de las variables de cada elemento.
@@ -354,6 +368,8 @@ export class TouchControls {
    * hasta dónde cae un hechizo de suelo. ✦ sin tejido: tocar sigue lanzando (te lleva a tu
    * Sombra, si hay una) y arrastrar mira: tejer ya es la intención de lanzar, así que sin tejido
    * ✦ es de la cámara desde que se toca. El elemento tocado justo antes ya cuenta como tejido.
+   * Al apuntar aparece un aspa arriba del arco: soltar el dedo encima no lanza nada y el tejido
+   * queda listo para lanzarlo de nuevo (✕ lo deshace).
    */
   private bindCast(button: HTMLButtonElement): void {
     let pointerId: number | null = null;
@@ -365,6 +381,16 @@ export class TouchControls {
     let mode: 'aim' | 'look' = 'aim';
     /** Si el dedo ya giró la cámara: entonces soltar no lanza nada. */
     let looked = false;
+    /** Si el dedo está sobre el aspa de anular: soltar ahí no lanza. */
+    let aborting = false;
+    /** Centro y radio del aspa, medidos al tocar ✦ (no cambian mientras se arrastra). */
+    let abortX = 0;
+    let abortY = 0;
+    let abortRadius = 0;
+    const zone = this.abortZone;
+    const overAbort = (event: PointerEvent): boolean =>
+      abortRadius > 0 &&
+      Math.hypot(event.clientX - abortX, event.clientY - abortY) <= abortRadius + ABORT_SLOP_PX;
     /** El alcance elegido, si se mantuvo lo suficiente y se arrastró. */
     const reachOf = (event: PointerEvent): number | null => {
       if (performance.now() - startTime < HOLD_TO_PLACE_MS) return null;
@@ -395,6 +421,14 @@ export class TouchControls {
       const armed = this.armed || startTime - this.lastWeaveAt < FRESH_WEAVE_MS;
       mode = armed ? 'aim' : 'look';
       looked = false;
+      aborting = false;
+      abortRadius = 0;
+      if (mode === 'aim' && zone) {
+        const rect = zone.getBoundingClientRect();
+        abortX = rect.left + rect.width / 2;
+        abortY = rect.top + rect.height / 2;
+        abortRadius = rect.width / 2;
+      }
       button.classList.add('pressed');
     });
     button.addEventListener('pointermove', (event) => {
@@ -413,18 +447,35 @@ export class TouchControls {
         this.input.lookRate = edgeRateOf(event);
         return;
       }
-      this.input.aimPreview = dragOf(event);
-      this.input.reachPreview = reachOf(event);
+      const aim = dragOf(event);
+      // El aspa aparece recién al arrastrar: un toque rápido para lanzar no la hace destellar.
+      if (aim) zone?.classList.add('shown');
+      const over = aim !== null && overAbort(event);
+      if (over !== aborting) {
+        aborting = over;
+        zone?.classList.toggle('over', over);
+        button.classList.toggle('aborting', over);
+        if (over) tap(10);
+      }
+      // Sobre el aspa no hay guía en el suelo: se ve que soltar ahí no lanza.
+      this.input.aimPreview = over ? null : aim;
+      this.input.reachPreview = over ? null : reachOf(event);
     });
     const release = (event: PointerEvent): void => {
       if (event.pointerId !== pointerId) return;
       pointerId = null;
-      button.classList.remove('pressed');
+      button.classList.remove('pressed', 'aborting');
+      zone?.classList.remove('shown', 'over');
       this.input.aimPreview = null;
       this.input.reachPreview = null;
       this.input.lookRate = 0;
       // Mirar no lanza nada al soltar.
       if (looked) return;
+      // Soltar sobre el aspa anula el lanzamiento: el tejido sigue ahí.
+      if (aborting) {
+        aborting = false;
+        return;
+      }
       const cancelled = event.type === 'pointercancel';
       const aim = cancelled || mode === 'look' ? null : dragOf(event);
       const reach = cancelled || !aim ? null : reachOf(event);
