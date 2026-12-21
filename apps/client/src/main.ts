@@ -90,6 +90,7 @@ import { BackGuard } from './platform/BackGuard';
 import { blackBox } from './platform/BlackBox';
 import { BootScreen } from './platform/BootScreen';
 import { ProfileBackup } from './platform/backup';
+import { batterySaver, SAVER_FPS } from './platform/batterySaver';
 import { confirmBoot } from './platform/bootGuard';
 import { reportProblem, startErrorReports } from './platform/ErrorReporter';
 import { gpuInfo } from './platform/gpuTier';
@@ -125,6 +126,7 @@ import { LostDrawing } from './ui/LostDrawing';
 import { MasterBubble } from './ui/MasterBubble';
 import { MatchLoading } from './ui/MatchLoading';
 import { Menu } from './ui/Menu';
+import { MenuRest } from './ui/MenuRest';
 import { Minimap } from './ui/Minimap';
 import { PauseMenu } from './ui/PauseMenu';
 import { PocketStrip, type Practice } from './ui/PocketStrip';
@@ -211,6 +213,10 @@ view.warmup.prepare(view.scene, view.camera, () => view.lightKey);
 const { renderer, rig, resolution } = view;
 /** Pasa solo a Gráficos livianos si el celular sigue lento con la resolución al mínimo. */
 const autoQuality = new AutoQuality();
+/** El menú se queda quieto tras un rato sin tocar la pantalla (ver `ui/MenuRest.ts`). */
+const menuRest = new MenuRest();
+// Al volver el dibujo (WebGL) el lienzo queda en blanco: se vuelve a dibujar aunque nadie toque.
+canvas.addEventListener('webglcontextrestored', () => menuRest.touch());
 
 function setQuality(next: QualityName): void {
   quality = next;
@@ -320,7 +326,7 @@ const ownWizard = preloadSkinnedWizard([profile.look.outfit]);
 void ownWizard.then(() => menuPortrait.setLook(ownLook(profile)));
 // Las texturas de los hechiceros se suben al bajar, no en el cuadro en que aparecen. Los demás
 // hechiceros bajan de fondo, de a uno, solo fuera de partida: así ninguno baja en plena pelea.
-uploadTexturesWith(renderer);
+uploadTexturesWith();
 preloadEveryWizard(() => match === null, 10_000);
 const menu = new Menu(
   uiRoot,
@@ -1698,19 +1704,36 @@ renderer.setAnimationLoop((now) => {
   const loading = loader.loading;
   const live =
     match !== null && !loading && !(paused && match !== net) && (!flow.finished || replay !== null);
-  const playFps = capGuard.released ? Number.POSITIVE_INFINITY : PLAY_FPS;
+  // Con "Ahorro de batería" la partida va a 30 (ver `platform/batterySaver.ts`).
+  const playFps = batterySaver.on
+    ? SAVER_FPS
+    : capGuard.released
+      ? Number.POSITIVE_INFINITY
+      : PLAY_FPS;
   const due = limiter.ready(now, live ? playFps : CALM_FPS);
   // En los menús el juego casi no trabaja: si la pantalla igual llama cada 33 ms, la frena el
   // celular (ver render/ScreenCap.ts).
   if (match === null) screenCap.sample(limiter.screenIntervalMs);
   if (!due) return;
+  // Nadie toca la pantalla hace un rato fuera de partida: todo se queda quieto y no se dibuja
+  // (la última imagen sigue a la vista). El Vestidor no, que el mago gira con el dedo.
+  const resting = match === null && !loading && !view.previewing && menuRest.resting(now);
+  menu.resting = resting;
+  if (resting) {
+    lastFrame = now;
+    return;
+  }
   let simMs = 0;
   const frameMs = Math.min(now - lastFrame, 250);
   lastFrame = now;
   diagnostics.beginFrame(frameMs);
   // Con el tope de los menús los cuadros son largos a propósito: no cuentan como lentitud.
   // Con el celular frenado a 30, ir a 30 es ir a tope: no se baja nitidez por eso.
-  const judgedMs = screenCap.judged(frameMs);
+  // Con el ahorro de batería, ir a 30 también es ir a tope.
+  const judgedMs =
+    live && batterySaver.on
+      ? Math.min(screenCap.judged(frameMs), (frameMs * SAVER_FPS) / PLAY_FPS)
+      : screenCap.judged(frameMs);
   const newRatio = live ? resolution.sample(judgedMs) : null;
   if (newRatio !== null) {
     view.resize();
@@ -1772,7 +1795,8 @@ renderer.setAnimationLoop((now) => {
   }
 
   // En el menú con campamento la pintura tapa la arena 3D entera: no se dibuja (solo el retrato).
-  const hidden = !current && !view.previewing && menu.campCovers;
+  // Mientras la pintura carga o aparece tampoco: no tiene sentido subir la arena para taparla.
+  const hidden = !current && !view.previewing && (menu.campCovers || menu.campComing);
   // Mientras se compila lo de la partida nueva, la escena no se dibuja (ver `game/MatchLoader.ts`).
   if (!hidden && loader.stage !== 'hidden') {
     view.render(
@@ -1804,8 +1828,13 @@ renderer.setAnimationLoop((now) => {
 
 // ---------- Inicio ----------
 
-/** Cuánto se espera, con el menú ya a la vista, para preparar el Vestidor: que termine de entrar. */
-const STUDIO_PREWARM_DELAY_MS = 1500;
+/**
+ * Cuánto se espera, con tu mago ya bajado, para preparar el Vestidor. Esa preparación dibuja la
+ * escena entera una vez y sube sus texturas: a los 1,5 s caía justo cuando el menú recién
+ * aparecía y se iba a tocar (con el procesador 4 veces más lento, casi un segundo trabado).
+ * Más tarde casi siempre ya se está en partida (y ahí no se hace) o mirando el menú tranquilo.
+ */
+const STUDIO_PREWARM_DELAY_MS = 8000;
 
 // Un enlace de invitación (…?sala=K7QF) entra directo a la sala del amigo. Se lee antes de
 // mostrar el menú, que limpia la dirección: antes se leía después y el enlace no servía.

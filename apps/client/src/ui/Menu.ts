@@ -106,6 +106,8 @@ const SOUND_CHOICES: readonly { id: SoundChoice; label: string; icon: string }[]
  */
 /** Lo que tarda en aparecer la pintura del campamento (`camp-in` en `styles.css`), con margen. */
 const CAMP_FADE_MS = 1400;
+/** Cuánto se sigue midiendo el retrato tras un cambio: lo que dura la entrada larga del menú. */
+const PORTRAIT_SETTLE_MS = 2500;
 
 export class Menu {
   private readonly root: HTMLElement;
@@ -118,6 +120,10 @@ export class Menu {
   private readonly affinityIcon: HTMLElement;
   private readonly portrait: HTMLElement;
   private campShownAt = Number.POSITIVE_INFINITY;
+  /** El recuadro del retrato, medido la última vez (ver `portraitRect`). */
+  private portraitBox: DOMRect | null = null;
+  /** Hasta cuándo se mide el retrato en cada cuadro: mientras el menú entra y se acomoda. */
+  private measureUntil = 0;
   private readonly grimoireEntry: HTMLElement;
   private readonly grimoireNew: HTMLElement;
   private readonly wardrobeNew: HTMLElement;
@@ -133,6 +139,8 @@ export class Menu {
   private campLoaded: Promise<void> = Promise.resolve();
   /** El Linaje cuya ilustración ya se pidió, para no pedirla de nuevo. */
   private campFor: ElementId | null = null;
+  /** La pintura que no se pudo bajar: el menú se queda con el Crisol 3D. */
+  private campBroken: ElementId | null = null;
   /** Los íconos de arriba a la derecha (sonido, respaldo…), para sumarles otros desde afuera. */
   readonly side: HTMLElement;
   /** La Historia (se ve una vez elegido el Linaje). */
@@ -326,7 +334,19 @@ export class Menu {
   /** Dónde va el mago en 3D, o null si el menú no está a la vista. */
   get portraitRect(): DOMRect | null {
     if (this.root.hidden) return null;
-    return this.portrait.getBoundingClientRect();
+    // Medirlo en cada cuadro obligaba al navegador a recalcular el estilo y el diseño de la página
+    // (el campamento se mueve sin parar): con el procesador 4 veces más lento, la séptima parte
+    // del trabajo del menú. Se mide solo mientras el menú entra o se acomoda; después se guarda.
+    if (!this.portraitBox || performance.now() < this.measureUntil) {
+      this.portraitBox = this.portrait.getBoundingClientRect();
+    }
+    return this.portraitBox;
+  }
+
+  /** El retrato pudo moverse (el menú entra, cambia el tamaño): se vuelve a medir un rato. */
+  private remeasurePortrait(): void {
+    this.portraitBox = null;
+    this.measureUntil = performance.now() + PORTRAIT_SETTLE_MS;
   }
 
   /** La pintura del campamento detrás del retrato, o null sin campamento a la vista. */
@@ -344,6 +364,26 @@ export class Menu {
       this.root.classList.contains('has-camp') &&
       performance.now() - this.campShownAt > CAMP_FADE_MS
     );
+  }
+
+  /**
+   * Quieto tras un rato sin tocar la pantalla (ver `ui/MenuRest.ts`): las animaciones del
+   * campamento y del menú se pausan donde están y las partículas se detienen.
+   */
+  set resting(value: boolean) {
+    if (value === this.root.classList.contains('resting')) return;
+    this.root.classList.toggle('resting', value);
+    this.life.setResting(value);
+  }
+
+  /**
+   * Viene una pintura de campamento que todavía no termina de aparecer. Mientras tanto tampoco
+   * hace falta dibujar la arena 3D: al abrir el juego se dibujaba detrás de la pantalla de
+   * arranque solo para quedar tapada, y subía a la tarjeta todas sus texturas en ese momento
+   * (con el procesador 4 veces más lento, más de un segundo trabado justo al aparecer el menú).
+   */
+  get campComing(): boolean {
+    return !this.root.hidden && this.campFor !== null && this.campBroken !== this.campFor;
   }
 
   /** El Linaje del campamento a la vista (para el sonido de sus botones), o null. */
@@ -415,6 +455,7 @@ export class Menu {
     // juntos: la entrada larga, de más de un segundo, es solo al abrir el juego. Antes el botón de
     // jugar tardaba más de medio segundo en aparecer cada vez que se volvía al menú.
     if (arriving) {
+      this.remeasurePortrait();
       this.root.classList.add('back');
       replayEntrance(this.root);
     }
@@ -432,6 +473,7 @@ export class Menu {
   /** Vuelve a tocar la entrada del menú (al irse la pantalla de arranque, que la tapaba). */
   replayEntrance(): void {
     if (this.root.hidden) return;
+    this.remeasurePortrait();
     this.root.classList.remove('back');
     replayEntrance(this.root);
   }
@@ -466,13 +508,17 @@ export class Menu {
         this.life.setRunning(!this.root.hidden);
         this.fitCampWindow();
       };
-      image.onerror = () => resolve();
+      image.onerror = () => {
+        if (this.campFor === school) this.campBroken = school;
+        resolve();
+      };
     });
     image.src = url;
   }
 
   /** La ventana en la ilustración por donde se ve tu mago (que vive en el lienzo de atrás). */
   private fitCampWindow(): void {
+    this.remeasurePortrait();
     if (this.root.hidden) return;
     const root = this.root.getBoundingClientRect();
     const rect = this.portrait.getBoundingClientRect();

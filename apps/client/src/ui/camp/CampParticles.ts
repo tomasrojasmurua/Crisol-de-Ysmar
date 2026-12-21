@@ -29,11 +29,22 @@ export class CampParticles {
   private last = 0;
   private scale = 0.5;
   private budget = 1;
+  /**
+   * Lo que mide el lienzo en la página, guardado: leer `clientWidth` en cada cuadro obligaba a
+   * recalcular el diseño (el campamento cambia de estilo en cada cuadro). Lo avisa un observador.
+   */
+  private box = { width: 0, height: 0 };
 
   constructor(private readonly scene: CampScene) {
     this.canvas.className = 'camp-particles';
     this.canvas.setAttribute('aria-hidden', 'true');
     this.context = this.canvas.getContext('2d');
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver((entries) => {
+        const size = entries[0]?.contentRect;
+        if (size) this.box = { width: size.width, height: size.height };
+      }).observe(this.canvas);
+    }
   }
 
   /** Liviana: un tercio de resolución y la mitad de partículas. */
@@ -62,8 +73,11 @@ export class CampParticles {
   private draw(step: number): void {
     const context = this.context;
     if (!context) return;
-    const width = Math.round(this.canvas.clientWidth * this.scale);
-    const height = Math.round(this.canvas.clientHeight * this.scale);
+    if (this.box.width === 0 && typeof ResizeObserver === 'undefined') {
+      this.box = { width: this.canvas.clientWidth, height: this.canvas.clientHeight };
+    }
+    const width = Math.round(this.box.width * this.scale);
+    const height = Math.round(this.box.height * this.scale);
     if (width < 2 || height < 2) return;
     if (this.canvas.width !== width || this.canvas.height !== height) {
       this.canvas.width = width;

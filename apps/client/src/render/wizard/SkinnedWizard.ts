@@ -19,6 +19,7 @@ import profetaUrl from '../../assets/modelos/profeta.glb?url';
 import sapoUrl from '../../assets/modelos/sapo.glb?url';
 import sombreroUrl from '../../assets/modelos/sombrero.glb?url';
 import { shared } from '../dispose';
+import { uploadEarly } from '../earlyUpload';
 import { addRimLight, type WizardLighting } from './rim';
 
 /**
@@ -106,24 +107,24 @@ const pending = new Map<string, Promise<boolean>>();
 const failedAt = new Map<string, number>();
 const RETRY_MS = 5000;
 let loader: GLTFLoader | null = null;
-/** Sube la textura de cada modelo apenas baja (ver `uploadTexturesWith`). */
-let uploader: THREE.WebGLRenderer | null = null;
+/** Si ya se suben las texturas al bajar (ver `uploadTexturesWith`). */
+let uploading = false;
 
 /**
- * Desde ahora, la textura de cada hechicero se sube a la tarjeta gráfica apenas baja, y no en el
+ * Desde ahora, la textura de cada hechicero se sube a la tarjeta gráfica al bajar, y no en el
  * primer cuadro en que se dibuja: así un modelo que llega no traba ese cuadro de la partida.
+ * Hace fila con las demás (ver `render/earlyUpload.ts`) para no trabar el menú.
  */
-export function uploadTexturesWith(renderer: THREE.WebGLRenderer): void {
-  uploader = renderer;
+export function uploadTexturesWith(): void {
+  uploading = true;
   for (const scene of scenes.values()) upload(scene);
 }
 
 function upload(scene: THREE.Object3D): void {
-  if (!uploader) return;
-  const renderer = uploader;
+  if (!uploading) return;
   scene.traverse((object) => {
     const map = ((object as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined)?.map;
-    if ((object as THREE.Mesh).isMesh && map) renderer.initTexture(map);
+    if ((object as THREE.Mesh).isMesh && map) uploadEarly(map);
   });
 }
 

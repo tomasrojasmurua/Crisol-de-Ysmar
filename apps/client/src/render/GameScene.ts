@@ -53,6 +53,10 @@ const MODEST_PARTICLES = 700;
 
 /** Lo más que se deja de dibujar esperando los sombreadores, por si el navegador no avisa. */
 const MAX_HOLD_MS = 3000;
+/** A 60 cuadros, las sombras se rearman uno de cada tantos (ver `render`). */
+const SHADOW_EVERY = 2;
+/** Un cuadro más largo que esto (s) ya no es de 60: las sombras se rearman en cada uno. */
+const SLOW_FRAME_S = 0.025;
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -137,6 +141,8 @@ export class GameScene {
   private readonly matchSamples = gpuInfo().modest ? 0 : PREVIEW_SAMPLES;
   /** Cuánto está girado el mago del Vestidor (radianes, 0 de frente). */
   private previewTurn = 0;
+  /** Cuadros dibujados, para rearmar las sombras uno de cada `SHADOW_EVERY`. */
+  private shadowFrame = 0;
   /** El último tamaño aplicado al dibujo, en píxeles CSS. */
   private size = { width: 0, height: 0 };
 
@@ -497,7 +503,20 @@ export class GameScene {
     this.maps.jungle.update(elapsed, this.camera.position, player);
     this.effects.update(simDelta);
     this.particles.update(simDelta);
-    if (!this.holding) this.post.render();
+    if (this.holding) return;
+    // A 60 cuadros las sombras se rearman uno de cada dos: ese pase vuelve a dibujar cada mago,
+    // bestia, árbol y roca desde la luna. Una sombra que se atrasa 16 ms no se nota, y la tarjeta
+    // gráfica se ahorra ese trabajo la mitad de las veces (menos calor). Con cuadros más largos
+    // (30 por segundo, un celular lento) se rearman siempre, para que no se despeguen de los pies.
+    // Fuera de aquí (retrato, preparación) las sombras se rearman siempre.
+    const shadows = this.renderer.shadowMap;
+    shadows.autoUpdate = false;
+    shadows.needsUpdate = delta > SLOW_FRAME_S || this.shadowFrame++ % SHADOW_EVERY === 0;
+    try {
+      this.post.render();
+    } finally {
+      shadows.autoUpdate = true;
+    }
   }
 }
 

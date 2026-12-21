@@ -20,6 +20,8 @@ export class MenuPortrait {
   private wizard: Wizard | null = null;
   private lookKey = '';
   private readonly backdrop = new THREE.Color('#0d0b14');
+  /** Lo que mide el lienzo, para no pedírselo a la página en cada cuadro. */
+  private readonly canvasSize = new THREE.Vector2();
   /** La pintura del campamento, para dibujarla detrás del mago (ver `PortraitBackdrop`). */
   private painting: { url: string; texture: THREE.Texture } | null = null;
 
@@ -103,7 +105,9 @@ export class MenuPortrait {
     this.camera.aspect = rect.width / rect.height;
     this.camera.updateProjectionMatrix();
 
-    const height = renderer.domElement.clientHeight;
+    // El tamaño que el lienzo ya tiene guardado: leer `clientHeight` en cada cuadro obligaba a
+    // recalcular el diseño de la página.
+    const { x: canvasWidth, y: height } = renderer.getSize(this.canvasSize);
     const y = height - rect.bottom;
     const previousClear = renderer.getClearColor(new THREE.Color());
     const previousAlpha = renderer.getClearAlpha();
@@ -123,7 +127,7 @@ export class MenuPortrait {
     renderer.setViewport(rect.left, y, rect.width, rect.height);
     renderer.render(this.blitScene, this.blitCamera);
     renderer.setScissorTest(false);
-    renderer.setViewport(0, 0, renderer.domElement.clientWidth, height);
+    renderer.setViewport(0, 0, canvasWidth, height);
     renderer.setClearColor(previousClear, previousAlpha);
   }
 

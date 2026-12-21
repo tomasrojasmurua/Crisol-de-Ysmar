@@ -23,6 +23,8 @@ export class CampLife {
   private readonly stage = el('div', 'camp-stage');
   private particles: CampParticles | null = null;
   private running = false;
+  /** Quieto tras un rato sin tocar la pantalla (ver `ui/MenuRest.ts`). */
+  private resting = false;
   private light = false;
   private url = '';
   /** La pintura con sus telas recortadas, para el fondo del retrato (ver `paintingWithCloth`). */
@@ -97,6 +99,14 @@ export class CampLife {
     else this.particles?.stop();
   }
 
+  /** En reposo las partículas se detienen (las animaciones las pausa la hoja de estilos). */
+  setResting(value: boolean): void {
+    if (value === this.resting) return;
+    this.resting = value;
+    if (value) this.particles?.stop();
+    else if (this.running) this.start();
+  }
+
   /**
    * El destello del cielo. Cada vuelta de su animación programa el momento del relámpago, así el
    * mago se aclara y el trueno suena justo con lo que se ve (y nunca con el menú escondido).
@@ -106,7 +116,7 @@ export class CampLife {
     const arm = () => {
       clearTimeout(this.flashTimer);
       this.flashTimer = window.setTimeout(() => {
-        if (!this.running) return;
+        if (!this.running || this.resting) return;
         this.flashAt = performance.now();
         this.onThunder?.();
       }, FLASH_AFTER_MS);
@@ -117,6 +127,7 @@ export class CampLife {
   }
 
   private start(): void {
+    if (this.resting) return;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     this.particles?.start();
   }
