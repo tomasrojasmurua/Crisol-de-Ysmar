@@ -33,6 +33,9 @@ const ELEMENT_PATHS: Record<ElementId, string> = {
 /** Estrella sólida de Lanzar: el botón más importante pesa más que los demás. */
 const CAST_PATH = '<path d="M16 3L20 12L29 16L20 20L16 29L12 20L3 16L12 12Z" fill="currentColor"/>';
 
+/** Aspa: soltar ✦ aquí no lanza el hechizo. */
+const ABORT_PATH = '<path d="M8 8L24 24M24 8L8 24"/>';
+
 /** Flecha que vuelve: deshace el tejido. */
 const UNDO_PATH =
   '<path d="M10 11H4L9 5M4 11L9 16"/>' +
@@ -88,6 +91,7 @@ export function glyphIcon(glyph: Glyph): string {
 
 export const CAST_ICON = svg(CAST_PATH, 'icon-cast');
 export const UNDO_ICON = svg(UNDO_PATH, 'icon-undo');
+export const ABORT_ICON = svg(ABORT_PATH, 'icon-abort');
 export const DUEL_ICON = svg(DUEL_PATH, 'icon-duel');
 
 /** Marcador de libro: lo que llevas en el bolsillo. */
