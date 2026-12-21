@@ -3392,6 +3392,12 @@ html.app-tall .title-entrance {
   gap: 2px;
 }
 
+/* El perfil y los logros se deslizan con el dedo (el juego bloquea el gesto en todo lo demás). */
+.profile-main,
+.profile-main * {
+  touch-action: pan-y;
+}
+
 .profile-lineage {
   margin: 4px 0 6px;
   font-size: 11px;
@@ -3756,6 +3762,14 @@ html.app-tall .title-entrance {
   margin-bottom: 2px;
 }
 
+.profile-achievements-tip {
+  margin: 0;
+  font-size: 11px;
+  font-style: italic;
+  text-align: center;
+  color: var(--ink-quiet);
+}
+
 .profile-achievement-group h3 {
   margin: 6px 0 3px;
   font-family: var(--display);
@@ -3774,12 +3788,34 @@ html.app-tall .title-entrance {
   list-style: none;
 }
 
+.profile-achievement-item {
+  min-width: 0;
+}
+
+/* Cada logro es un botón: tocarlo abre su ficha. */
 .profile-achievement {
   display: flex;
   align-items: center;
   gap: 7px;
+  width: 100%;
   min-width: 0;
-  padding: 2px 0;
+  margin: 0;
+  padding: 3px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-shadow: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.profile-achievement:active,
+.profile-achievement:focus-visible {
+  background: rgba(200, 166, 119, 0.12);
+  outline: none;
 }
 
 .profile-achievement-text {
@@ -3841,6 +3877,108 @@ html.app-tall .title-entrance {
   font-size: 11px;
   font-style: italic;
   color: var(--ink-quiet);
+}
+
+/* La ficha de un logro: cómo se avanza, cuánto llevas y los siete niveles en fila. */
+.achievement-detail-summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 4px 0 10px;
+}
+
+.achievement-detail-medal {
+  width: 56px;
+  height: 56px;
+}
+
+.achievement-detail-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.achievement-detail-text p {
+  margin: 0;
+}
+
+.achievement-detail-how {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.achievement-detail-now {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--element, var(--ink-quiet));
+}
+
+.achievement-detail-next {
+  font-family: var(--display);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--gold-bright);
+}
+
+.achievement-detail-tiers {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.achievement-detail-tier {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 5px 2px 6px;
+  border-radius: 6px;
+  text-align: center;
+  color: var(--ink-quiet);
+}
+
+.achievement-detail-tier .tier-medal {
+  width: 30px;
+  height: 30px;
+}
+
+.achievement-detail-tier strong {
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.achievement-detail-need {
+  font-size: 11px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.achievement-detail-tier.reached strong {
+  color: var(--tier);
+}
+
+.achievement-detail-tier.reached .achievement-detail-need {
+  color: var(--ink);
+}
+
+/* El nivel que sigue: un filete del metal que vas a ganar. */
+.achievement-detail-tier.next {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tier) 55%, transparent);
+  background: rgba(200, 166, 119, 0.06);
+}
+
+.achievement-detail-tier.next strong {
+  color: var(--tier);
 }
 
 @media (prefers-reduced-motion: reduce) {

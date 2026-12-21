@@ -26,6 +26,10 @@ describe('logros con niveles', () => {
     expect(last('combos')).toBe(COMBOS.length);
   });
 
+  it('cada logro explica cómo se avanza (la ficha del Perfil)', () => {
+    for (const a of ACHIEVEMENTS) expect(a.howTo.length, a.id).toBeGreaterThan(40);
+  });
+
   it('hay una maestría por elemento', () => {
     for (const element of ELEMENT_IDS)
       expect(ACHIEVEMENTS.some((a) => a.counter === `mastery.${element}`)).toBe(true);
