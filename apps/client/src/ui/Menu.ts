@@ -139,6 +139,8 @@ export class Menu {
   private readonly storyEntry: HTMLElement;
   /** Al tocar la Historia. */
   onStory: () => void = () => {};
+  /** Al tocar la rueda de Ajustes. */
+  onSettings: () => void = () => {};
   /** El último tamaño elegido en cada pestaña, para volver a él. */
   private readonly lastSize = new Map<string, string>();
 
@@ -219,7 +221,13 @@ export class Menu {
       if (next !== 'off') this.audio.musicOn = next === 'all';
       this.refresh();
     });
-    this.side.append(this.soundButton);
+    const settingsButton = el('button', 'menu-tool menu-settings') as HTMLButtonElement;
+    settingsButton.type = 'button';
+    settingsButton.setAttribute('aria-label', 'Ajustes');
+    settingsButton.title = 'Ajustes';
+    settingsButton.innerHTML = MENU_ICONS.settings;
+    settingsButton.addEventListener('click', () => this.onSettings());
+    this.side.append(this.soundButton, settingsButton);
     new HomeScreenInvite(this.side, this.root);
     query(this.root, '.menu-wardrobe').addEventListener('click', onWardrobe);
     query(this.root, '.menu-profile').addEventListener('click', onProfile);
@@ -479,13 +487,18 @@ export class Menu {
     return this.audio.muted ? 'off' : this.audio.musicOn ? 'all' : 'effects';
   }
 
-  private refresh(): void {
+  /** Pone al día el ícono de sonido (también cuando se cambió desde Ajustes). */
+  refreshSound(): void {
     const sound = SOUND_CHOICES.find((choice) => choice.id === this.sound) ?? SOUND_CHOICES[0];
     if (sound) {
       this.soundButton.innerHTML = sound.icon;
       this.soundButton.setAttribute('aria-label', sound.label);
       this.soundButton.title = sound.label;
     }
+  }
+
+  private refresh(): void {
+    this.refreshSound();
     const tab = TABS.find((t) => t.sizes.some((size) => size.modeId === this.modeId)) ?? TABS[0];
     if (tab) this.lastSize.set(tab.id, this.modeId);
     for (const button of this.root.querySelectorAll<HTMLElement>('.menu-tab')) {

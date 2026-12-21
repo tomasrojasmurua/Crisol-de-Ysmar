@@ -629,11 +629,13 @@ const pauseMenu = new PauseMenu(
       autoQuality.stop();
       setQuality(on ? 'liviana' : 'alta');
     },
+    onSound: () => menu.refreshSound(),
   },
   diagnostics.enabled,
   quality === 'liviana',
   damageNumbers,
 );
+menu.onSettings = () => pauseMenu.openSettings();
 const screens = new Screens({
   view,
   menu,
@@ -713,7 +715,12 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && match && match !== net) pauseMenu.open();
 });
 window.addEventListener('keydown', (event) => {
-  if (event.key !== 'Escape' || !match) return;
+  if (event.key !== 'Escape') return;
+  // Fuera de partida, Escape solo cierra los Ajustes del menú.
+  if (!match) {
+    if (pauseMenu.isOpen) pauseMenu.close();
+    return;
+  }
   // El Grimorio abierto encima se cierra primero (vuelve a la Pausa o al resultado).
   if (grimoireBook.visible) {
     grimoireBook.hide();

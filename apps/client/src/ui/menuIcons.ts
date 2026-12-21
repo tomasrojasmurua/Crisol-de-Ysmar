@@ -51,6 +51,10 @@ export const MENU_ICONS = {
   /** Rayo: Partida rápida. */
   quick: icon('<path d="M13 2L4 14h7l-1 8 9-12h-7Z"/>'),
   pause: icon('<path d="M9 5v14M15 5v14"/>'),
+  /** Ajustes: una rueda dentada. */
+  settings: icon(
+    '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/><circle cx="12" cy="12" r="7"/>',
+  ),
   /** Ver la repetición: el triángulo de reproducir dentro de un círculo. */
   replay: icon('<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5Z"/>'),
   /** Saltar: dos triángulos y una barra. */
