@@ -338,9 +338,9 @@ export class PaintedFx {
   /**
    * Espinas pintadas que revientan el suelo en `at`: salen de golpe inclinadas hacia afuera,
    * se quedan un momento y se hunden. Con la luz de Raíz, la savia de las vetas se enciende al
-   * brotar y se apaga, y el suelo se tiñe de verde un instante.
+   * brotar y se apaga, y el suelo se tiñe de verde un instante (`poolSize` metros de ancho).
    */
-  thorns(at: Vec2, radius: number): void {
+  thorns(at: Vec2, radius: number, poolSize = radius * 3): void {
     const group = new THREE.Group();
     group.position.set(at.x, 0, at.z);
     const lit = paintedStyle.glow;
@@ -352,9 +352,7 @@ export class PaintedFx {
       map: brushTexture('hojas'),
       ...(lit ? sapVeins(SAP_LIGHT, 1.4) : {}),
     });
-    const light = lit
-      ? lightPool(new THREE.Color(SAP_LIGHT).multiplyScalar(0.5), radius * 3)
-      : null;
+    const light = lit ? lightPool(new THREE.Color(SAP_LIGHT).multiplyScalar(0.5), poolSize) : null;
     if (light) group.add(light);
     const count = 6;
     const seed = Math.random() * 100;

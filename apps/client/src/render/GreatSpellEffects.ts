@@ -238,6 +238,23 @@ function paintedGreatBurst(fx: EffectsView, particles: Particles, event: Burst):
   const at = event.pos;
   const r = event.radius;
   switch (event.spell) {
+    case 'magmaGolem':
+      // El Gólem revienta: pedazos de basalto, el suelo rajado con lava y una onda de fuego.
+      fx.scorch(x, z, r * 1.8, 5);
+      fx.painted.shockwave('brasa', at, r * 1.5);
+      fx.painted.lavaCracks(at, r * 0.8, 2.5);
+      fx.painted.debris(at, 1.1, 8, 0.3, 7);
+      fx.painted.burst('brasa', at, 1, r * 0.3);
+      fx.painted.hitstop(0.05);
+      particles.burst(x, 1, z, glow(FIRE, 1.8), 24, 5, 0.9, 'ember');
+      return true;
+    case 'ancientTree':
+      // El Árbol ancestral azota: sus raíces revientan el suelo alrededor, hasta su alcance.
+      fx.scorch(x, z, r * 2, 3, 'raices');
+      fx.painted.shockwave('raiz', at, r * 1.15);
+      fx.painted.thorns(at, r * 1.45, r * 2.2);
+      particles.burst(x, 0.3, z, new THREE.Color('#4a3a2a'), 18, r * 1.2, 0.7, 'smoke');
+      return true;
     case 'meteor':
       // La roca revienta: un estallido grande y dos menores que salen hacia los lados.
       fx.ring(x, z, FIRE, r * 1.3, 0.6);
