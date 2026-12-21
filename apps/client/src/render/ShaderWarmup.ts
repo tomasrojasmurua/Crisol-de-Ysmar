@@ -54,6 +54,19 @@ export class ShaderWarmup {
   private compiling: Promise<void> = Promise.resolve();
   /** Las luces con que se compiló la última vez (ver `GameScene.lightKey`). */
   private compiledFor: string | null = null;
+  /** Si ya empieza una partida: lo que falta se hace de una vez (ver `hurry`). */
+  private rushed = false;
+  /** Hace de una vez las muestras que faltan (lo arma `prepare`). */
+  private rush: (() => void) | null = null;
+  private finished = false;
+  private done: () => void = () => undefined;
+  /** Se resuelve cuando todo quedó armado y compilado. */
+  private readonly whenDone = new Promise<void>((resolve) => {
+    this.done = () => {
+      this.finished = true;
+      resolve();
+    };
+  });
 
   constructor(
     private readonly renderer: THREE.WebGLRenderer,
@@ -75,9 +88,32 @@ export class ShaderWarmup {
     let state: MatchState | null = null;
     let next = 0;
     let nextId = 1;
+    let building = false;
+    const finish = (last: MatchState): void => {
+      if (building) return;
+      building = true;
+      // El Errante (ver `wizard/SkinnedWizard.ts`) y las bestias de Meshy (ver `BeastModel.ts`)
+      // se compilan con los demás cuando bajaron. Si una bestia no baja, se compila la de piezas.
+      void Promise.all([preloadSkinnedWizard(), preloadBeastModels()]).then(() => {
+        const build = (): void => {
+          this.build(spells, events, last);
+          this.ready = true;
+          void this.compile(scene, camera, lights()).then(() => {
+            this.prune();
+            this.done();
+          });
+        };
+        // Apurado (ya empieza una partida): ahora, detrás de la pantalla de carga.
+        if (this.rushed) build();
+        else idle(build);
+      });
+    };
     const slice = (deadline: Deadline): void => {
+      if (next >= weaves.length) return;
       const start = performance.now();
-      const budget = Math.max(SLICE_MS, deadline.timeRemaining() - 2);
+      const budget = this.rushed
+        ? Number.POSITIVE_INFINITY
+        : Math.max(SLICE_MS, deadline.timeRemaining() - 2);
       do {
         const weave = weaves[next++];
         if (!weave) break;
@@ -90,22 +126,25 @@ export class ShaderWarmup {
           },
           events,
         );
-      } while (performance.now() - start < budget);
+      } while (next < weaves.length && performance.now() - start < budget);
       if (next < weaves.length) idle(slice);
-      else if (state) {
-        const last = state;
-        // El Errante (ver `wizard/SkinnedWizard.ts`) y las bestias de Meshy (ver `BeastModel.ts`)
-        // se compilan con los demás cuando bajaron. Si una bestia no baja, se compila la de piezas.
-        void Promise.all([preloadSkinnedWizard(), preloadBeastModels()]).then(() =>
-          idle(() => {
-            this.build(spells, events, last);
-            this.ready = true;
-            void this.compile(scene, camera, lights()).then(() => this.prune());
-          }),
-        );
-      }
+      else if (state) finish(state);
     };
+    this.rush = () => slice({ timeRemaining: () => 0 });
     idle(slice);
+  }
+
+  /**
+   * Empieza una partida y la preparación no terminó (se entró rápido desde el menú): lo que
+   * falta se hace ya, detrás de la pantalla de carga, y no de a poco en plena pelea (medido: la
+   * preparación seguía corriendo durante la partida y compilaba sombreadores en medio de ella).
+   * Se resuelve cuando todo quedó compilado.
+   */
+  hurry(): Promise<void> {
+    if (!this.started || this.finished) return this.compiling;
+    this.rushed = true;
+    this.rush?.();
+    return this.whenDone;
   }
 
   /**

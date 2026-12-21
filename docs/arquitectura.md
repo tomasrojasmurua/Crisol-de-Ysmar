@@ -332,6 +332,14 @@ sombras. Reglas que lo sostienen:
   más de 25 ms se rearma en cada uno, para que no se despeguen de los pies.
 - **Ahorro de batería** (Pausa, `platform/batterySaver.ts`): la partida va a 30 cuadros. Ir a 30
   con el ahorro cuenta como ir a tope: no baja la nitidez ni pasa a Liviana por eso.
+- **El resplandor no se vuelve a pegar sobre la escena** (`MergedBloom` en
+  `render/postprocessing.ts`): queda en su textura a media resolución y lo suma la pasada final,
+  que igual lee cada píxel. Antes era una pasada más de pantalla completa que escribía en la
+  textura de la escena (la del suavizado de bordes, 4 muestras por píxel en Alta) y la volvía a
+  resolver. Comprobado cuadro contra cuadro: la imagen difiere a lo más en 1/255.
+- **La preparación de hechizos nunca corre en plena pelea** (`ShaderWarmup.hurry`): si se entra a
+  una partida antes de que termine (unos 20 s en un celular lento), lo que falta se hace detrás
+  de la pantalla de carga. Antes seguía de a poco durante la partida y compilaba ahí.
 - **Una sola pasada de pantalla completa al final**: el toque de color (viñeta, sombras violeta,
   contraste) va dentro de la pasada de tono y sRGB. Separado costaba otro 12% del cuadro en Alta.
 
