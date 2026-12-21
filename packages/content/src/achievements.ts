@@ -73,6 +73,8 @@ export interface Achievement {
   readonly name: string;
   /** Qué cuenta, en pocas palabras. */
   readonly hint: string;
+  /** Cómo se avanza, para la ficha que abre al tocar el logro en el Perfil. */
+  readonly howTo: string;
   readonly counter: AchievementCounter;
   /** Lo que pide cada nivel, de Madera a Diamante (siete cifras que suben). */
   readonly steps: readonly number[];
@@ -96,6 +98,8 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     name: 'Grimorio',
     hint: 'Hechizos descubiertos',
     counter: 'spells',
+    howTo:
+      'Cada hechizo que lanzas por primera vez queda en tu Grimorio. Prueba tejidos nuevos combinando los cinco elementos: Diamante es tener el libro completo.',
     steps: [5, 15, 25, 50, 90, 130, 155],
   },
   {
@@ -104,6 +108,8 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     name: 'Grandes hechizos',
     hint: 'Grandes hechizos descubiertos',
     counter: 'greatSpells',
+    howTo:
+      'Los Grandes hechizos son los tejidos de tres elementos. Cuenta cada uno que lanzas por primera vez: Diamante es tenerlos todos.',
     steps: [1, 5, 20, 40, 70, 100, 125],
   },
   {
@@ -112,6 +118,8 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     name: 'Combos',
     hint: 'Combos descubiertos',
     counter: 'combos',
+    howTo:
+      'Un combo es una seguidilla de hechizos que se potencian. Cuenta cada uno que descubres en partida; los ves en la pestaña Combos del Grimorio.',
     steps: [1, 5, 10, 25, 45, 70, 90],
   },
   {
@@ -120,6 +128,8 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     name: 'Alquimista',
     hint: 'Reacciones entre estados',
     counter: 'reactions',
+    howTo:
+      'Golpea a un rival que ya tiene un estado con un hechizo de otro elemento: Tormenta sobre Empapado, Brasa sobre Enraizado, Marea sobre Quemándose… Cada reacción que provocas suma una.',
     steps: [5, 15, 30, 80, 200, 450, 1000],
   },
   {
@@ -128,6 +138,8 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     name: 'Encadenador',
     hint: 'Combos acertados en partida',
     counter: 'chains',
+    howTo:
+      'Cuenta cada combo que aciertas en una partida, aunque ya lo conozcas. Arma en tu tríada los hechizos que se encadenan y lánzalos seguidos.',
     steps: [3, 10, 30, 75, 150, 300, 600],
   },
   {
@@ -136,6 +148,8 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     name: 'Lector',
     hint: 'Choques ganados y tejidos cortados',
     counter: 'reads',
+    howTo:
+      'Suma cuando desarmas un proyectil rival con un hechizo de elemento opuesto (un choque de tejidos) y cuando cortas con un control a un rival que estaba tejiendo.',
     steps: [1, 5, 15, 40, 100, 200, 400],
   },
   {
@@ -144,6 +158,8 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     name: 'Ancla',
     hint: 'Minutos atando rivales',
     counter: 'controlMinutes',
+    howTo:
+      'Cuenta el tiempo que tus rivales pasan atados por tus hechizos: aturdidos, congelados, enraizados, ralentizados o cegados. Cada minuto sumado sube uno.',
     steps: [1, 5, 15, 40, 90, 180, 360],
   },
   {
@@ -152,6 +168,8 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     name: 'Muchos caminos',
     hint: 'Hechizos distintos en partidas ganadas',
     counter: 'wonVariety',
+    howTo:
+      'Cuenta los hechizos distintos que lanzaste en partidas que ganaste. Gana usando hechizos que todavía no te dieron una victoria.',
     steps: [5, 15, 30, 50, 80, 110, 140],
   },
   ...MASTERY.map(
@@ -161,6 +179,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
       name,
       hint: `Victorias con ${name} como tu elemento más tejido`,
       counter: `mastery.${element}`,
+      howTo: `Gana partidas en las que ${name} sea el elemento que más tejiste. Cuenta el elemento de tus hechizos lanzados, no el de tu linaje.`,
       steps: [1, 3, 8, 20, 40, 75, 150],
     }),
   ),
@@ -170,6 +189,8 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     name: 'Victorias',
     hint: 'Partidas ganadas',
     counter: 'wins',
+    howTo:
+      'Cada partida que ganas suma una. Las victorias contra la IA Iniciado o Aprendiz solo te llevan hasta Bronce: para seguir, gana a rivales más fuertes.',
     steps: [1, 5, 15, 40, 100, 250, 500],
   },
   {
@@ -178,6 +199,8 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     name: 'Racha',
     hint: 'Tu mejor racha de victorias',
     counter: 'streak',
+    howTo:
+      'Cuenta tu mejor racha de victorias seguidas. Una derrota la corta, pero tu mejor racha queda guardada.',
     steps: [2, 3, 4, 5, 7, 10, 15],
   },
   {
@@ -186,6 +209,8 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     name: 'Escalera',
     hint: 'Gánale a cada nivel de la IA',
     counter: 'ladder',
+    howTo:
+      'Sube un escalón cada vez que vences por primera vez a un nivel más alto de la IA. Los dos últimos piden 10 victorias contra el Maestro y 3 seguidas.',
     steps: [1, 2, 3, 4, 5, 6, 7],
     labels: [
       'vence a la IA Iniciado',
@@ -203,6 +228,8 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     name: 'En red',
     hint: 'Partidas en red',
     counter: 'online',
+    howTo:
+      'Cada partida en red, ganes o pierdas, suma una. Crea una sala y comparte el código con tus amigos.',
     steps: [1, 5, 10, 30, 80, 200, 500],
   },
   {
@@ -211,6 +238,8 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     name: 'Sostén',
     hint: 'Aliados que levantaste',
     counter: 'revives',
+    howTo:
+      'En partidas por equipos, quédate junto a un aliado caído hasta levantarlo. Cada aliado que pones de pie suma uno.',
     steps: [1, 5, 15, 40, 100, 200, 400],
   },
   {
@@ -219,6 +248,8 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     name: 'Cazador',
     hint: 'Bestias rematadas',
     counter: 'beasts',
+    howTo:
+      'Cuenta cada bestia de la jungla que rematas tú (o tus invocaciones). Las bestias están en los campamentos de los mapas con jungla.',
     steps: [5, 20, 50, 120, 250, 500, 1000],
   },
 ];

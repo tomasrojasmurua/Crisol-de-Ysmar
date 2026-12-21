@@ -352,6 +352,9 @@ IA) y Compañía (En red, Sostén, Cazador). Las cifras están en
   (`ACHIEVEMENT_ASPECTS`, vacío hasta que estén hechos). Los hechiceros siguen con sus metas.
 - Se ven en el Perfil, con el enlace **Logros** (abajo a la izquierda): cada logro con su
   insignia (un escudo del metal del nivel), su barra y lo que falta.
+  La lista se desliza con el dedo. **Tocar un logro abre su ficha** en el mismo lugar: cómo se
+  avanza (`howTo` en el contenido), cuánto llevas, lo que falta para el nivel que sigue y los siete
+  niveles en fila con lo que pide cada uno. Volver regresa a la lista donde ibas.
 - El Perfil suma **Tu estilo** (qué parte de lo que lanzas va a Daño, Control, Cura, Apoyo y
   Movimiento, con una frase como la de la tríada: "Atar y castigar") y **Últimas partidas** (las
   10 últimas: resultado, modo, tu hechizo más lanzado y tu sello).

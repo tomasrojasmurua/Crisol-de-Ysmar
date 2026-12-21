@@ -1,4 +1,11 @@
-import { ACHIEVEMENT_GROUPS, ELEMENTS, INTENT_NAMES, SEALS, spellName } from '@crisol/content';
+import {
+  ACHIEVEMENT_GROUPS,
+  ELEMENTS,
+  INTENT_NAMES,
+  SEALS,
+  spellName,
+  TIERS,
+} from '@crisol/content';
 import { SPELL_WEAVES } from '@crisol/core';
 import {
   type AchievementCounts,
@@ -57,6 +64,10 @@ export class ProfileScreen {
   private readonly history: HTMLElement;
   private readonly main: HTMLElement;
   private readonly achievements: HTMLElement;
+  /** La ficha de un logro: se abre al tocarlo y reemplaza a la lista en el mismo lugar. */
+  private readonly detail: HTMLElement;
+  /** Dónde ibas en la lista, para volver al mismo lugar al cerrar la ficha. */
+  private listScroll = 0;
   private readonly toggle: HTMLButtonElement;
 
   constructor(
@@ -100,8 +111,10 @@ export class ProfileScreen {
       <div class="profile-main profile-achievements" hidden>
         <h2 class="profile-heading">Logros</h2>
         <p class="profile-lineage profile-achievements-note"></p>
+        <p class="profile-achievements-tip">Toca un logro para ver cómo subirlo</p>
         <div class="profile-achievement-groups"></div>
       </div>
+      <div class="profile-main achievement-detail" hidden></div>
       <nav class="profile-links" aria-label="Perfil">
         <button type="button" class="menu-link profile-toggle">Logros</button>
         <button type="button" class="menu-link profile-close">Volver</button>
@@ -118,13 +131,13 @@ export class ProfileScreen {
     this.history = query(this.root, '.profile-history');
     this.main = query(this.root, '.profile-main');
     this.achievements = query(this.root, '.profile-achievements');
+    this.detail = query(this.root, '.achievement-detail');
     this.toggle = query(this.root, '.profile-toggle');
-    this.toggle.addEventListener('click', () =>
-      this.showAchievements(this.achievements.hidden === true),
-    );
+    this.toggle.addEventListener('click', () => this.showAchievements(this.main.hidden !== true));
     query(this.root, '.profile-close').addEventListener('click', () => {
-      // Desde los logros, Volver regresa al perfil.
-      if (this.achievements.hidden !== true) this.showAchievements(false);
+      // Volver deshace un paso: de la ficha a la lista de logros, y de los logros al perfil.
+      if (this.detail.hidden !== true) this.closeDetail();
+      else if (this.achievements.hidden !== true) this.showAchievements(false);
       else this.close();
     });
   }
@@ -207,8 +220,26 @@ export class ProfileScreen {
   private showAchievements(on: boolean): void {
     this.main.hidden = on;
     this.achievements.hidden = !on;
+    this.detail.hidden = true;
+    this.achievements.scrollTop = 0;
     this.toggle.textContent = on ? 'Perfil' : 'Logros';
     replayEntrance(this.root);
+  }
+
+  /** Abre la ficha de un logro: cómo se avanza, cuánto llevas y lo que pide cada nivel. */
+  private openDetail(state: AchievementState): void {
+    this.listScroll = this.achievements.scrollTop;
+    this.detail.replaceChildren(...achievementDetail(state));
+    this.achievements.hidden = true;
+    this.detail.hidden = false;
+    this.detail.scrollTop = 0;
+    replayEntrance(this.root);
+  }
+
+  private closeDetail(): void {
+    this.detail.hidden = true;
+    this.achievements.hidden = false;
+    this.achievements.scrollTop = this.listScroll;
   }
 
   /** Qué parte de tus lanzamientos va a cada uso, con la frase de tu estilo. */
@@ -281,7 +312,9 @@ export class ProfileScreen {
         block.append(el('h3', '', group.name));
         const grid = el('ul', 'profile-achievement-grid');
         grid.append(
-          ...states.filter((s) => s.achievement.group === group.id).map((s) => achievementCard(s)),
+          ...states
+            .filter((s) => s.achievement.group === group.id)
+            .map((s) => achievementCard(s, () => this.openDetail(s))),
         );
         block.append(grid);
         return block;
@@ -296,15 +329,27 @@ export class ProfileScreen {
   }
 }
 
-function achievementCard(state: AchievementState): HTMLElement {
-  const card = el('li', 'profile-achievement');
-  card.classList.toggle('locked', state.tier < 0);
-  card.title = state.achievement.hint;
+/** El color del elemento en las maestrías (el nombre del logro va de ese color). */
+function masteryColor(state: AchievementState): string | undefined {
   const counter = state.achievement.counter;
-  const element = counter.startsWith('mastery.')
-    ? ELEMENTS.find((e) => `mastery.${e.id}` === counter)
+  return counter.startsWith('mastery.')
+    ? ELEMENTS.find((e) => `mastery.${e.id}` === counter)?.color
     : undefined;
-  if (element) card.style.setProperty('--element', element.color);
+}
+
+/** Un logro de la lista; tocarlo abre su ficha. */
+function achievementCard(state: AchievementState, onOpen: () => void): HTMLElement {
+  const item = el('li', 'profile-achievement-item');
+  const card = el('button', 'profile-achievement');
+  card.type = 'button';
+  card.classList.toggle('locked', state.tier < 0);
+  card.setAttribute(
+    'aria-label',
+    `${state.achievement.name}: ${tierName(state.tier)}. Ver cómo avanzar`,
+  );
+  card.addEventListener('click', onOpen);
+  const color = masteryColor(state);
+  if (color) card.style.setProperty('--element', color);
   const text = el('div', 'profile-achievement-text');
   const head = el('div', 'profile-achievement-head');
   head.append(
@@ -321,7 +366,70 @@ function achievementCard(state: AchievementState): HTMLElement {
   track.append(fill);
   text.append(head, track, el('span', 'profile-achievement-next', nextLine(state)));
   card.append(tierMedal(state.tier), text);
-  return card;
+  item.append(card);
+  return item;
+}
+
+/** Lo que llevas, dicho con el logro: "Reacciones entre estados: 42". */
+function currentLine(state: AchievementState): string {
+  const { achievement, value, tier } = state;
+  if (achievement.labels) {
+    const done = achievement.labels[tier];
+    return done ? `Lo último que lograste: ${done}` : 'Aún no subes el primer escalón';
+  }
+  return `${achievement.hint}: ${formatNumber(value)}`;
+}
+
+/** La ficha de un logro: título, cómo se avanza, cuánto llevas y los siete niveles. */
+function achievementDetail(state: AchievementState): HTMLElement[] {
+  const { achievement, tier, next, value } = state;
+  const title = el('h2', 'profile-heading', achievement.name);
+  const color = masteryColor(state);
+  const group = ACHIEVEMENT_GROUPS.find((g) => g.id === achievement.group)?.name ?? '';
+  const lineage = el('p', 'profile-lineage', `${group} · ${tierName(tier)}`);
+
+  const summary = el('div', 'achievement-detail-summary');
+  if (color) summary.style.setProperty('--element', color);
+  const text = el('div', 'achievement-detail-text');
+  text.append(
+    el('p', 'achievement-detail-how', achievement.howTo),
+    el('p', 'achievement-detail-now', currentLine(state)),
+  );
+  if (next) {
+    const label = achievement.labels?.[tier + 1];
+    const missing = next.need - value;
+    text.append(
+      el(
+        'p',
+        'achievement-detail-next',
+        label
+          ? `Para ${next.tier.name}: ${label}`
+          : `Te faltan ${formatNumber(missing)} para ${next.tier.name}`,
+      ),
+    );
+  } else {
+    text.append(el('p', 'achievement-detail-next', '¡Completo! Llegaste a Diamante'));
+  }
+  summary.append(tierMedal(tier, 'tier-medal achievement-detail-medal'), text);
+
+  // Los siete niveles en fila: los alcanzados encendidos y el que sigue marcado.
+  const ladder = el('ol', 'achievement-detail-tiers');
+  ladder.setAttribute('aria-label', 'Lo que pide cada nivel');
+  TIERS.forEach((data, i) => {
+    const step = el('li', 'achievement-detail-tier');
+    step.classList.toggle('reached', i <= tier);
+    step.classList.toggle('next', i === tier + 1);
+    step.style.setProperty('--tier', data.color);
+    const need = achievement.labels?.[i] ?? formatNumber(achievement.steps[i] ?? 0);
+    step.append(
+      tierMedal(i <= tier ? i : -1),
+      el('strong', '', data.name),
+      el('span', 'achievement-detail-need', need),
+    );
+    ladder.append(step);
+  });
+
+  return [title, lineage, summary, ladder];
 }
 
 function tile(label: string, value: string, note = ''): HTMLElement {
