@@ -77,6 +77,9 @@ export class MatchLoader {
     // Lo que aún esperaba su turno para subir a la tarjeta, ahora y no en plena pelea.
     flushEarlyUploads();
     this.screen.progress(0.72);
+    // Si se entró rápido desde el menú, la preparación de los hechizos termina aquí.
+    await until(this.view.warmup.hurry(), deadline);
+    if (stale()) return false;
     await until(this.view.warmUp(true), deadline);
     if (stale()) return false;
 
