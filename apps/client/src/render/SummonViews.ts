@@ -4,6 +4,8 @@ import { createGlowTexture } from './arena/textures';
 import { shared } from './dispose';
 import { createGreatSummon, updateGreatSummon } from './GreatSummonViews';
 import type { Particles } from './Particles';
+import { paintedStyle } from './paintedMagic';
+import { createPaintedSummon, isPaintedSummon, updatePaintedSummon } from './paintedSummons';
 import { elementColor, glow } from './palette';
 
 const FIRE = elementColor('brasa');
@@ -134,6 +136,14 @@ function createGuardian(): THREE.Object3D {
 
 /** Crea la vista de una invocación (salvo el Señuelo, que se dibuja como un mago). */
 export function createSummon(summon: Summon): THREE.Object3D {
+  if (
+    paintedStyle.on &&
+    (summon.summon === 'wisp' ||
+      summon.summon === 'lightningRod' ||
+      summon.summon === 'mossGuardian')
+  ) {
+    return createPaintedSummon(summon.summon, summon);
+  }
   switch (summon.summon) {
     case 'wisp':
       return createWisp();
@@ -161,6 +171,10 @@ export function updateSummon(
   view.rotation.y = Math.atan2(summon.facing.x, summon.facing.z);
   // Al final de su tiempo, parpadea.
   view.visible = summon.ticksLeft > 30 || Math.sin(time * 30) > -0.3;
+  if (isPaintedSummon(view)) {
+    updatePaintedSummon(view, summon, time, particles);
+    return;
+  }
   switch (summon.summon) {
     case 'wisp': {
       const y = 1.1 + Math.sin(time * 5 + summon.id) * 0.15;

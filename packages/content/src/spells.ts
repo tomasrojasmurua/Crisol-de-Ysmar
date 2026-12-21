@@ -216,7 +216,8 @@ export const SPELL_RULES: GameRules['spells'] = {
     guardDistance: 1.8,
   },
   // Marea → Raíz → Raíz · Glaciar vivo: 10 s; congela (estado `frozen`) y hace 10 al primero que toca.
-  glacier: { hp: 40, radius: 0.7, durationTicks: 300, damage: 10, speed: 3.5, seekRange: 14 },
+  // Una Bola ígnea lo derrite: su vida no pasa del daño de ella (lo revisa `content.test.ts`).
+  glacier: { hp: 30, radius: 0.7, durationTicks: 300, damage: 10, speed: 3.5, seekRange: 14 },
   // Raíz → Tormenta → Tormenta · Enjambre: 5 s pegado al rival; lo frena y lo ciega mientras esté a 1,3 m.
   swarm: {
     hp: 20,
