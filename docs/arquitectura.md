@@ -208,8 +208,8 @@ sombras. Reglas que lo sostienen:
   moverse invisibles y el minimapa se redibuja a 30 por segundo.
 - **Nada lee `window.innerWidth` ni mide el DOM en cada cuadro**: después de mover etiquetas eso
   obliga a recalcular el diseño. El tamaño de la ventana está en `ui/viewport.ts`.
-- **Calor y batería:** tope de 60 cuadros por segundo en partida y 30 en menús, pausa y
-  resultado (`render/FrameLimiter.ts`). El ritmo de la pantalla es el hueco que deja por debajo
+- **Calor y batería:** tope de 60 cuadros por segundo en partida (30 con Ahorro de batería) y 30
+  en menús, pausa y resultado (`render/FrameLimiter.ts`). El ritmo de la pantalla es el hueco que deja por debajo
   al 40% de los huecos del último segundo, y se cuentan los cuadros de pantalla que pasaron, no
   las llamadas: con el promedio, en 120 Hz bastaba que algunos cuadros tardaran más de 8 ms para
   que se dibujara en cada llamada (el Galaxy A35 iba entre 60 y 120, disparejo y con el doble de
@@ -312,6 +312,26 @@ sombras. Reglas que lo sostienen:
   luz difusa): con aspereza de 0,85 a 1 el brillo del material realista casi no se ve, pero se
   pagaba en cada píxel del suelo y los árboles. Medido con la tarjeta gráfica por software a 1,5
   píxeles por punto: 22 a 24% menos trabajo por cuadro en Liviana y 12 a 14% en Alta.
+- **Al abrir, nada se sube de golpe** (`render/earlyUpload.ts`). Las imágenes de efectos, escenario
+  y hechiceros hacen fila y suben a la tarjeta de a una por rato libre, desde 2,5 s después de
+  abrir; lo que quede lo sube la pantalla de carga antes de la pelea (`flushEarlyUploads`). Antes
+  subían apenas bajaban: con el procesador 4 veces más lento, unos 3 s seguidos en que el menú
+  recién aparecido no respondía. Con campamento, la arena 3D tampoco se dibuja mientras la
+  pintura carga (`Menu.campComing`): se dibujaba tapada y subía todas sus texturas en ese
+  momento. La preparación del Vestidor espera 8 s (antes 1,5, justo al aparecer el menú).
+- **El menú no mide la página en cada cuadro.** El recuadro del retrato se guarda (se mide solo
+  mientras el menú entra), el lienzo de partículas sabe su tamaño por un observador y el retrato
+  usa el tamaño guardado del lienzo: cada lectura obligaba a recalcular estilo y diseño.
+- **El menú reposa** (`ui/MenuRest.ts`): tras 30 s sin tocar la pantalla fuera de partida (y fuera
+  del Vestidor) se pausan las animaciones del campamento y del menú, se detienen las partículas y
+  no se dibuja nada; el primer toque, girar o volver a la app lo despierta. Medido con Chrome sin
+  pantalla: el hilo principal pasa de ~53% a ~3% ocupado. Antes el menú abierto calentaba el
+  celular aunque nadie lo mirara.
+- **Sombras a medio ritmo** (`GameScene.render`): a 60 cuadros el mapa de sombras de la luna se
+  rearma uno de cada dos (ese pase vuelve a dibujar todo lo que proyecta sombra). Con cuadros de
+  más de 25 ms se rearma en cada uno, para que no se despeguen de los pies.
+- **Ahorro de batería** (Pausa, `platform/batterySaver.ts`): la partida va a 30 cuadros. Ir a 30
+  con el ahorro cuenta como ir a tope: no baja la nitidez ni pasa a Liviana por eso.
 - **Una sola pasada de pantalla completa al final**: el toque de color (viñeta, sombras violeta,
   contraste) va dentro de la pasada de tono y sRGB. Separado costaba otro 12% del cuadro en Alta.
 

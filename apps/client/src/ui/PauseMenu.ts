@@ -1,4 +1,5 @@
 import type { AudioEngine } from '../audio/AudioEngine';
+import { batterySaver, saveBatterySaver } from '../platform/batterySaver';
 import { haptics, saveHaptics } from '../platform/haptics';
 import { impact, saveImpact } from '../render/impact';
 import { el, query } from './dom';
@@ -83,6 +84,10 @@ export class PauseMenu {
               <span>Gráficos livianos <small>Más fluido: sin sombras, resplandor ni estelas</small></span>
             </label>
             <label class="pause-toggle">
+              <input type="checkbox" class="pause-saver" />
+              <span>Ahorro de batería <small>Partida a 30 cuadros: calienta menos el celular</small></span>
+            </label>
+            <label class="pause-toggle">
               <input type="checkbox" class="pause-diagnostics" />
               <span>Datos de rendimiento <small>Muestra los FPS y la conexión</small></span>
             </label>
@@ -109,6 +114,9 @@ export class PauseMenu {
     const impactToggle = query(this.overlay, '.pause-impact') as HTMLInputElement;
     impactToggle.checked = impact.on;
     impactToggle.addEventListener('change', () => saveImpact(impactToggle.checked));
+    const saverToggle = query(this.overlay, '.pause-saver') as HTMLInputElement;
+    saverToggle.checked = batterySaver.on;
+    saverToggle.addEventListener('change', () => saveBatterySaver(saverToggle.checked));
     const hapticsToggle = query(this.overlay, '.pause-haptics') as HTMLInputElement;
     hapticsToggle.checked = haptics.on;
     hapticsToggle.addEventListener('change', () => saveHaptics(hapticsToggle.checked));

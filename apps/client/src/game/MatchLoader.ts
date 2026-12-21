@@ -1,3 +1,4 @@
+import { flushEarlyUploads } from '../render/earlyUpload';
 import type { GameScene } from '../render/GameScene';
 import { preloadSkinnedWizard } from '../render/wizard/SkinnedWizard';
 import type { LoadingInfo, MatchLoading } from '../ui/MatchLoading';
@@ -73,6 +74,8 @@ export class MatchLoader {
     //    santuarios) para que la compilación las alcance a todas.
     await nextFrame();
     if (stale()) return false;
+    // Lo que aún esperaba su turno para subir a la tarjeta, ahora y no en plena pelea.
+    flushEarlyUploads();
     this.screen.progress(0.72);
     await until(this.view.warmUp(true), deadline);
     if (stale()) return false;

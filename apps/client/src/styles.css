@@ -288,6 +288,18 @@ html.app-tall .title-entrance {
 }
 
 /*
+ * En reposo (nadie toca la pantalla hace un rato, ver `ui/MenuRest.ts`) todo lo que se mueve
+ * se pausa donde está: el campamento y sus luces, el brillo del logo y del botón. Seguir
+ * animando sin que nadie mire calentaba el celular.
+ */
+.menu.resting,
+.menu.resting *,
+.menu.resting *::before,
+.menu.resting *::after {
+  animation-play-state: paused !important;
+}
+
+/*
  * Solo la primera vez que carga. Si se repitiera al volver del Grimorio, el Perfil o el Vestidor,
  * la pintura partiría transparente y por un rato se vería el Crisol 3D detrás, con el recuadro de
  * tu mago y sin botones (en iPhone, hasta un par de segundos).
