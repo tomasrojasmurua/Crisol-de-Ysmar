@@ -3,6 +3,14 @@ import * as THREE from 'three';
 import { createGlowTexture } from './arena/textures';
 import { shared } from './dispose';
 import type { Particles } from './Particles';
+import { paintedStyle } from './paintedMagic';
+import {
+  createPaintedSummon,
+  hasPaintedSummon,
+  isPaintedSummon,
+  updatePaintedSummon,
+} from './paintedSummons';
+import { createPaintedTree, isPaintedTree, updatePaintedTree } from './paintedTree';
 import { elementColor, glow } from './palette';
 
 const FIRE = elementColor('brasa');
@@ -38,6 +46,7 @@ export type GreatSummonKind = Exclude<
 >;
 
 export function createGreatSummon(kind: GreatSummonKind, summon: Summon): THREE.Object3D {
+  if (paintedStyle.on && hasPaintedSummon(kind)) return createPaintedSummon(kind, summon);
   switch (kind) {
     case 'wanderingSpark':
       return createSpark();
@@ -48,7 +57,7 @@ export function createGreatSummon(kind: GreatSummonKind, summon: Summon): THREE.
     case 'swarm':
       return createSwarm();
     case 'ancientTree':
-      return createTree(summon.radius);
+      return paintedStyle.on ? createPaintedTree(summon) : createTree(summon.radius);
     case 'carnivore':
       return createCarnivore();
     case 'sentinel':
@@ -370,6 +379,10 @@ export function updateGreatSummon(
   time: number,
   particles: Particles,
 ): void {
+  if (isPaintedSummon(view)) {
+    updatePaintedSummon(view, summon, time, particles);
+    return;
+  }
   switch (kind) {
     case 'wanderingSpark':
       if (Math.random() < 0.5) {
@@ -438,6 +451,10 @@ export function updateGreatSummon(
       return;
     }
     case 'ancientTree': {
+      if (isPaintedTree(view)) {
+        updatePaintedTree(view, summon, time, particles);
+        return;
+      }
       const canopy = view.userData.canopy as THREE.Group;
       canopy.rotation.y = Math.sin(time * 0.8) * 0.05;
       // Justo antes de azotar, las hojas se agitan.

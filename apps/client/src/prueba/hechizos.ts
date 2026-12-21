@@ -44,7 +44,7 @@ export interface SpellShot {
 
 const STEP_SECONDS = 1 / 30;
 /** Hechizos que no llegan a 9 m: la vitrina acerca al rival. */
-const SHORT_RANGE: ReadonlySet<string> = new Set(['drown', 'steamJet', 'claw']);
+const SHORT_RANGE: ReadonlySet<string> = new Set(['drown', 'steamJet', 'claw', 'ancientTree']);
 const PLAYER_ID = 1;
 
 /** El dedo de la vitrina: fija al muñeco, teje los elementos de a uno y suelta. */

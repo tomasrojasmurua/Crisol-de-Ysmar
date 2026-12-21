@@ -282,6 +282,12 @@ export function summonGone(particles: Particles, kind: SummonKind, pos: Vec2): v
     case 'decoy':
       particles.burst(x, 1, z, SHADOW.clone().multiplyScalar(0.8), 40, 3, 0.7);
       break;
+    case 'ancientTree':
+      // Se viene abajo: astillas de corteza, la copa deshecha en hojas y polvo.
+      particles.burst(x, 1.2, z, new THREE.Color('#6b4a2e'), 26, 4, 0.7, 'shard');
+      particles.burst(x, 3.4, z, new THREE.Color('#5fa040'), 40, 3, 1.4, 'leaf');
+      particles.burst(x, 0.4, z, new THREE.Color('#4a3a2a'), 20, 3, 1, 'smoke');
+      break;
   }
 }
 
