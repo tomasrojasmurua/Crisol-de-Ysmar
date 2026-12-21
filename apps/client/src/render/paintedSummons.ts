@@ -2,26 +2,50 @@ import type { Summon } from '@crisol/core';
 import * as THREE from 'three';
 import { shared } from './dispose';
 import type { Particles } from './Particles';
-import { brushTexture } from './paintedBolt';
+import { brushTexture, createPaintedBolt, updatePaintedBolt } from './paintedBolt';
 import { flowSap, ICE_LIGHT, lightPool, SAP_LIGHT, sapVeins } from './paintedGlow';
-import { crystalClusterGeometry, paintedSolidMaterial, paintedStyle } from './paintedMagic';
+import {
+  crystalClusterGeometry,
+  MAGIC_TONES,
+  paintedSolidMaterial,
+  paintedStyle,
+} from './paintedMagic';
 import { meteorRockGeometry, rockChunkGeometry } from './paintedRock';
-import { limbGeometry } from './paintedTree';
+import { leafClumpGeometry, limbGeometry } from './paintedTree';
 
 /**
- * Las invocaciones de los Grandes en el estilo pintado (ver `paintedMagic.ts`): el Gólem de
- * magma, el Glaciar vivo, la Planta carnívora y el Hongo gigante. El Árbol ancestral tiene su
- * propio archivo (`paintedTree.ts`). Cada una se arma con pocas piezas de material pintado y se
- * mueve en `updatePaintedSummon`.
+ * Las invocaciones en el estilo pintado (ver `paintedMagic.ts`): las de los Grandes (Gólem de
+ * magma, Glaciar vivo, Planta carnívora, Hongo gigante, Chispas errantes, Enjambre, Centinela y
+ * Muñeco vudú) y las de dos elementos (Fuego fatuo, Pararrayos y Guardián de musgo). El Árbol
+ * ancestral tiene su propio archivo (`paintedTree.ts`). Cada una se arma con pocas piezas de
+ * material pintado y se mueve en `updatePaintedSummon`.
  */
 
-export type PaintedSummonKind = 'magmaGolem' | 'glacier' | 'carnivore' | 'mushroom';
+export type PaintedSummonKind =
+  | 'magmaGolem'
+  | 'glacier'
+  | 'carnivore'
+  | 'mushroom'
+  | 'wisp'
+  | 'lightningRod'
+  | 'mossGuardian'
+  | 'wanderingSpark'
+  | 'swarm'
+  | 'sentinel'
+  | 'voodooDoll';
 
 const PAINTED: ReadonlySet<string> = new Set<PaintedSummonKind>([
   'magmaGolem',
   'glacier',
   'carnivore',
   'mushroom',
+  'wisp',
+  'lightningRod',
+  'mossGuardian',
+  'wanderingSpark',
+  'swarm',
+  'sentinel',
+  'voodooDoll',
 ]);
 
 /** Si la invocación tiene vista pintada. */
@@ -99,6 +123,20 @@ export function createPaintedSummon(kind: PaintedSummonKind, summon: Summon): TH
       return createCarnivore();
     case 'mushroom':
       return createMushroom(summon.radius);
+    case 'wisp':
+      return createWisp();
+    case 'lightningRod':
+      return createRod();
+    case 'mossGuardian':
+      return createGuardian();
+    case 'wanderingSpark':
+      return createSpark();
+    case 'swarm':
+      return createSwarm();
+    case 'sentinel':
+      return createSentinel();
+    case 'voodooDoll':
+      return createDoll();
   }
 }
 
@@ -424,6 +462,394 @@ function createMushroom(radius: number): THREE.Group {
   return rig('mushroom', group, body, { cap }, { spots }, pool);
 }
 
+// ---------- Fuego fatuo y Chispas errantes ----------
+
+/** El azul frío del corazón del Fuego fatuo. */
+const WISP_BLUE = new THREE.Color('#6fb4ff');
+
+/**
+ * Fuego fatuo: una llama pintada que flota, con un corazón azul frío; deja chispas al moverse.
+ * Las lenguas de la llama quedan hacia atrás, como si la arrastrara el aire.
+ */
+function createWisp(): THREE.Group {
+  const group = new THREE.Group();
+  const body = new THREE.Group();
+  const flame = createPaintedBolt('brasa', 0.28, { pool: false, stretch: 0.7 });
+  const heart = new THREE.Mesh(
+    sphere,
+    new THREE.MeshBasicMaterial({ color: WISP_BLUE.clone().multiplyScalar(1.6) }),
+  );
+  heart.scale.setScalar(0.1);
+  body.add(flame, heart);
+  group.add(body);
+  const pool = paintedStyle.glow
+    ? lightPool(new THREE.Color('#ff7a2a').multiplyScalar(0.35), 2)
+    : null;
+  if (pool) group.add(pool);
+  return rig('wisp', group, body, { flame, heart }, {}, pool);
+}
+
+/** Chispa errante: una brasa chica con chispas de trueno que gira alrededor de su dueño. */
+function createSpark(): THREE.Group {
+  const group = new THREE.Group();
+  const body = new THREE.Group();
+  body.position.y = 1.3;
+  const flame = createPaintedBolt('brasa', 0.16, { pool: false, stretch: 0.6 });
+  body.add(flame);
+  group.add(body);
+  return rig('wanderingSpark', group, body, { flame }, {});
+}
+
+// ---------- Pararrayos ----------
+
+/**
+ * Pararrayos: un tótem de madera torcida atado con bandas de cobre, con un cristal de tormenta
+ * en la punta que chisporrotea.
+ */
+function createRod(): THREE.Group {
+  const group = new THREE.Group();
+  const body = new THREE.Group();
+  const wood = paintedSolidMaterial({
+    base: '#6a4a30',
+    rim: '#9fd8ff',
+    rimStrength: 0.8,
+    map: brushTexture('hojas'),
+  });
+  const pole = new THREE.Mesh(
+    limbGeometry(
+      [
+        new THREE.Vector3(0, -0.1, 0),
+        new THREE.Vector3(0.06, 0.8, 0.03),
+        new THREE.Vector3(-0.05, 1.5, -0.02),
+        new THREE.Vector3(0, 2.05, 0),
+      ],
+      (u, a) => (0.2 * (1 - u) ** 0.6 + 0.08) * (1 + 0.1 * Math.sin(a * 3 + u * 10)),
+      10,
+      7,
+    ),
+    wood,
+  );
+  pole.castShadow = true;
+  body.add(pole);
+  const copper = paintedSolidMaterial({ base: '#b8743a', rim: '#ffd9a0', rimStrength: 0.9 });
+  for (const [y, r] of [
+    [0.7, 0.2],
+    [1.45, 0.16],
+  ] as const) {
+    const band = new THREE.Mesh(shared(new THREE.TorusGeometry(1, 0.22, 6, 14)), copper);
+    band.scale.setScalar(r);
+    band.rotation.x = Math.PI / 2;
+    band.position.y = y;
+    body.add(band);
+  }
+  const crystalMaterial = paintedSolidMaterial({
+    base: '#7fc4ff',
+    rim: '#f6fcff',
+    rimStrength: 1.3,
+    glow: '#3f8fd8',
+  });
+  const crystal = new THREE.Mesh(crystalClusterGeometry(), crystalMaterial);
+  crystal.scale.set(0.45, 0.6, 0.45);
+  crystal.position.y = 2;
+  body.add(crystal);
+  group.add(body);
+  const pool = paintedStyle.glow
+    ? lightPool(new THREE.Color('#8fd3ff').multiplyScalar(0.3), 2.4)
+    : null;
+  if (pool) group.add(pool);
+  return rig('lightningRod', group, body, { crystal }, { crystal: crystalMaterial }, pool);
+}
+
+// ---------- Guardián de musgo ----------
+
+/**
+ * Guardián de musgo: una bestia baja de piedra con lomo de musgo, cuatro patas de roca y ojos
+ * verdes que brillan. Trota detrás de su dueño.
+ */
+function createGuardian(): THREE.Group {
+  const group = new THREE.Group();
+  const body = new THREE.Group();
+  const stone = paintedSolidMaterial({
+    base: '#7a7d72',
+    rim: '#a8f07a',
+    rimStrength: 0.7,
+    map: brushTexture('humo'),
+  });
+  const moss = paintedSolidMaterial({
+    base: '#4f8a34',
+    rim: '#9fdc6e',
+    rimStrength: 0.55,
+    map: brushTexture('hojas'),
+  });
+  const torso = new THREE.Group();
+  torso.position.y = 0.72;
+  body.add(torso);
+  const trunk = new THREE.Mesh(meteorRockGeometry(), stone);
+  trunk.scale.set(0.58, 0.42, 0.72);
+  trunk.castShadow = true;
+  const back = new THREE.Mesh(leafClumpGeometry(5), moss);
+  back.scale.set(0.5, 0.26, 0.62);
+  back.position.set(0, 0.3, -0.05);
+  back.castShadow = true;
+  const head = new THREE.Mesh(rockChunkGeometry(1), stone);
+  head.scale.set(0.3, 0.26, 0.32);
+  head.position.set(0, 0.12, 0.72);
+  const tuft = new THREE.Mesh(leafClumpGeometry(9), moss);
+  tuft.scale.set(0.2, 0.12, 0.2);
+  tuft.position.set(0, 0.36, 0.66);
+  torso.add(trunk, back, head, tuft);
+  const eyes = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(SAP_LIGHT).multiplyScalar(1.8),
+  });
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(sphere, eyes);
+    eye.scale.set(0.05, 0.035, 0.03);
+    eye.position.set(side * 0.13, 0.18, 1.0);
+    torso.add(eye);
+  }
+  const legs: THREE.Object3D[] = [];
+  for (const [lx, lz] of [
+    [-0.36, 0.38],
+    [0.36, 0.38],
+    [-0.36, -0.38],
+    [0.36, -0.38],
+  ] as const) {
+    const leg = new THREE.Group();
+    leg.position.set(lx, 0.55, lz);
+    const foot = new THREE.Mesh(rockChunkGeometry(lx > 0 ? 0 : 2), stone);
+    foot.scale.set(0.15, 0.3, 0.16);
+    foot.position.y = -0.3;
+    foot.castShadow = true;
+    leg.add(foot);
+    body.add(leg);
+    legs.push(leg);
+  }
+  group.add(body);
+  return rig(
+    'mossGuardian',
+    group,
+    body,
+    {
+      torso,
+      leg0: legs[0] as THREE.Object3D,
+      leg1: legs[1] as THREE.Object3D,
+      leg2: legs[2] as THREE.Object3D,
+      leg3: legs[3] as THREE.Object3D,
+    },
+    {},
+  );
+}
+
+// ---------- Enjambre ----------
+
+const BUGS = 16;
+const bugGeometry = shared(new THREE.SphereGeometry(1, 6, 4));
+const wingGeometry = shared(
+  new THREE.PlaneGeometry(1, 0.5).translate(0.5, 0, 0).rotateX(-Math.PI / 2),
+);
+
+/**
+ * Enjambre: escarabajos de caparazón verde y alas que relumbran, en una nube que zumbea
+ * alrededor de su presa.
+ */
+function createSwarm(): THREE.Group {
+  const group = new THREE.Group();
+  const body = new THREE.Group();
+  body.position.y = 1.2;
+  const shell = paintedSolidMaterial({ base: '#2f5a24', rim: '#c8ff8a', rimStrength: 1 });
+  const wing = new THREE.MeshBasicMaterial({
+    color: new THREE.Color('#c8ff8a').multiplyScalar(0.9),
+    transparent: true,
+    opacity: 0.4,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  for (let i = 0; i < BUGS; i++) {
+    const bug = new THREE.Group();
+    const back = new THREE.Mesh(bugGeometry, shell);
+    back.scale.set(0.05, 0.04, 0.08);
+    bug.add(back);
+    for (const side of [-1, 1]) {
+      const w = new THREE.Mesh(wingGeometry, wing);
+      w.scale.set(side * 0.12, 1, 0.12);
+      w.position.y = 0.03;
+      w.userData.side = side;
+      bug.add(w);
+    }
+    bug.userData.phase = i * 1.7;
+    bug.userData.radius = 0.25 + (i % 5) * 0.12;
+    body.add(bug);
+  }
+  group.add(body);
+  return rig('swarm', group, body, {}, {});
+}
+
+// ---------- Centinela ----------
+
+/**
+ * Centinela: un ojo de sombra que flota, con párpados de piedra oscura e iris violeta, y jirones
+ * de sombra que cuelgan debajo y se mecen.
+ */
+function createSentinel(): THREE.Group {
+  const group = new THREE.Group();
+  const body = new THREE.Group();
+  const eye = new THREE.Group();
+  eye.position.y = 2.2;
+  const lid = paintedSolidMaterial({
+    base: '#4a3560',
+    rim: '#c08aff',
+    rimStrength: 1.1,
+    map: brushTexture('sombra'),
+  });
+  const ball = new THREE.Mesh(
+    sphere,
+    paintedSolidMaterial({ base: '#d8cfe6', rim: '#ffffff', rimStrength: 0.6 }),
+  );
+  ball.scale.setScalar(0.3);
+  const iris = new THREE.Mesh(
+    sphere,
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color(MAGIC_TONES.umbra[1]).multiplyScalar(1.5),
+    }),
+  );
+  iris.scale.set(0.15, 0.15, 0.05);
+  iris.position.z = 0.27;
+  const pupil = new THREE.Mesh(sphere, new THREE.MeshBasicMaterial({ color: '#0a0610' }));
+  pupil.scale.set(0.05, 0.09, 0.03);
+  pupil.position.z = 0.31;
+  const lids: THREE.Mesh[] = [];
+  for (const side of [1, -1]) {
+    const half = new THREE.Mesh(halfSphere, lid);
+    half.scale.setScalar(0.34);
+    half.rotation.x = side > 0 ? -0.55 : Math.PI + 0.55;
+    eye.add(half);
+    lids.push(half);
+  }
+  eye.add(ball, iris, pupil);
+  const tendrilMaterial = paintedSolidMaterial({
+    base: '#1e1030',
+    rim: '#a35cff',
+    rimStrength: 1,
+    map: brushTexture('sombra'),
+  });
+  const tendrils = new THREE.Group();
+  for (let i = 0; i < 4; i++) {
+    const angle = (i / 4) * Math.PI * 2 + 0.4;
+    const t = new THREE.Mesh(
+      limbGeometry(
+        [
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(Math.sin(angle) * 0.18, -0.35, Math.cos(angle) * 0.18),
+          new THREE.Vector3(Math.sin(angle) * 0.1, -0.75, Math.cos(angle) * 0.1),
+          new THREE.Vector3(Math.sin(angle) * 0.22, -1.05, Math.cos(angle) * 0.22),
+        ],
+        (u) => 0.07 * (1 - u) + 0.01,
+        8,
+        5,
+      ),
+      tendrilMaterial,
+    );
+    t.position.y = -0.2;
+    tendrils.add(t);
+  }
+  eye.add(tendrils);
+  body.add(eye);
+  group.add(body);
+  return rig('sentinel', group, body, { eye, tendrils }, {});
+}
+
+// ---------- Muñeco vudú ----------
+
+/**
+ * Muñeco vudú: un muñeco de arpillera cosido, con botones por ojos, una costura en el pecho y
+ * dos alfileres de cabeza violeta clavados.
+ */
+function createDoll(): THREE.Group {
+  const group = new THREE.Group();
+  const body = new THREE.Group();
+  const cloth = paintedSolidMaterial({
+    base: '#a07a4c',
+    rim: '#c08aff',
+    rimStrength: 0.9,
+    map: brushTexture('humo'),
+  });
+  const trunk = new THREE.Mesh(
+    limbGeometry(
+      [
+        new THREE.Vector3(0, 0.15, 0),
+        new THREE.Vector3(0, 0.45, 0.02),
+        new THREE.Vector3(0, 0.72, 0),
+      ],
+      (u) => 0.2 - 0.05 * u,
+      6,
+      8,
+    ),
+    cloth,
+  );
+  trunk.castShadow = true;
+  const head = new THREE.Mesh(sphere, cloth);
+  head.scale.set(0.24, 0.22, 0.22);
+  head.position.y = 0.92;
+  const limbs: THREE.Mesh[] = [];
+  for (const [x, y, rz] of [
+    [-0.24, 0.55, 0.9],
+    [0.24, 0.55, -0.9],
+    [-0.1, 0.12, 0.15],
+    [0.1, 0.12, -0.15],
+  ] as const) {
+    const limb = new THREE.Mesh(sphere, cloth);
+    limb.scale.set(0.07, 0.18, 0.07);
+    limb.position.set(x, y, 0);
+    limb.rotation.z = rz;
+    limbs.push(limb);
+  }
+  const button = new THREE.MeshBasicMaterial({ color: '#16101c' });
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(sphere, button);
+    eye.scale.set(0.05, 0.05, 0.02);
+    eye.position.set(side * 0.08, 0.95, 0.2);
+    body.add(eye);
+  }
+  const stitch = new THREE.Mesh(
+    sphere,
+    new THREE.MeshBasicMaterial({
+      color: new THREE.Color(MAGIC_TONES.umbra[1]).multiplyScalar(1.2),
+    }),
+  );
+  stitch.scale.set(0.12, 0.012, 0.01);
+  stitch.position.set(0, 0.5, 0.19);
+  stitch.rotation.z = 0.4;
+  const pinMaterial = paintedSolidMaterial({ base: '#c8c8d0', rim: '#ffffff', rimStrength: 0.7 });
+  const pinHead = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(MAGIC_TONES.umbra[1]).multiplyScalar(1.6),
+  });
+  for (const [x, y, tilt] of [
+    [0.08, 0.98, -0.5],
+    [-0.1, 0.48, 0.6],
+  ] as const) {
+    const pin = new THREE.Group();
+    pin.position.set(x, y, 0.15);
+    pin.rotation.set(tilt, 0, tilt);
+    const shaft = new THREE.Mesh(
+      shared(new THREE.CylinderGeometry(0.012, 0.012, 0.42, 4)),
+      pinMaterial,
+    );
+    shaft.position.y = 0.1;
+    const tip = new THREE.Mesh(sphere, pinHead);
+    tip.scale.setScalar(0.045);
+    tip.position.y = 0.31;
+    pin.add(shaft, tip);
+    body.add(pin);
+  }
+  body.add(trunk, head, stitch, ...limbs);
+  group.add(body);
+  const pool = paintedStyle.glow
+    ? lightPool(new THREE.Color('#a35cff').multiplyScalar(0.35), 1.8)
+    : null;
+  if (pool) group.add(pool);
+  return rig('voodooDoll', group, body, { head }, { pinHead }, pool);
+}
+
 // ---------- Movimiento ----------
 
 /** Brota del suelo en `seconds` con un rebote; devuelve de 0 a 1. */
@@ -586,6 +1012,158 @@ export function updatePaintedSummon(
           color: new THREE.Color('#c8ff9a').multiplyScalar(1.3),
           life: 2.2,
           size: 0.14,
+        });
+      }
+      return;
+    }
+
+    case 'wisp': {
+      const y = 1.1 + Math.sin(time * 5 + summon.id) * 0.15;
+      rig.body.position.y = y;
+      updatePaintedBolt(rig.parts.flame as THREE.Object3D, time);
+      (rig.parts.heart as THREE.Object3D).scale.setScalar(0.1 + 0.02 * Math.sin(time * 14));
+      if (Math.random() < 0.5) {
+        particles.emit({
+          x: x + (Math.random() - 0.5) * 0.2,
+          y: y + (Math.random() - 0.5) * 0.2,
+          z: z + (Math.random() - 0.5) * 0.2,
+          vy: 0.8,
+          color:
+            Math.random() < 0.6
+              ? new THREE.Color('#ff8a3a').multiplyScalar(1.4)
+              : WISP_BLUE.clone().multiplyScalar(1.3),
+          life: 0.45,
+          size: 0.18,
+          shape: 'ember',
+        });
+      }
+      return;
+    }
+    case 'wanderingSpark': {
+      updatePaintedBolt(rig.parts.flame as THREE.Object3D, time + summon.slot);
+      if (Math.random() < 0.3) {
+        particles.emit({
+          x,
+          y: 1.3,
+          z,
+          vx: (Math.random() - 0.5) * 1.5,
+          vy: (Math.random() - 0.5) * 1.5,
+          vz: (Math.random() - 0.5) * 1.5,
+          color: new THREE.Color(Math.random() < 0.7 ? '#ff8a3a' : '#bfe6ff').multiplyScalar(1.4),
+          life: 0.2,
+          size: 0.14,
+          shape: 'spark',
+        });
+      }
+      return;
+    }
+    case 'lightningRod': {
+      const crystal = rig.parts.crystal as THREE.Object3D;
+      crystal.rotation.y = time * 0.8;
+      const flicker = Math.random() < 0.15 ? 1 : 0;
+      (rig.materials.crystal as THREE.MeshToonMaterial).emissiveIntensity = 0.9 + flicker * 0.8;
+      if (rig.pool) rig.pool.material.opacity = Math.min(1, grown) * (0.6 + flicker * 0.4);
+      if (Math.random() < 0.25) {
+        const angle = Math.random() * Math.PI * 2;
+        particles.emit({
+          x: x + Math.cos(angle) * 0.2,
+          y: 2.3,
+          z: z + Math.sin(angle) * 0.2,
+          vx: Math.cos(angle) * 2,
+          vy: (Math.random() - 0.5) * 2,
+          vz: Math.sin(angle) * 2,
+          color: new THREE.Color('#bfe6ff').multiplyScalar(1.4),
+          life: 0.15,
+          size: 0.16,
+          shape: 'bolt',
+        });
+      }
+      return;
+    }
+    case 'mossGuardian': {
+      const step = Math.sin(rig.stride * 1.4);
+      const torso = rig.parts.torso as THREE.Object3D;
+      torso.position.y = 0.72 + Math.abs(step) * 0.07 * rig.walk + Math.sin(time * 2) * 0.015;
+      // Se sacude más cuanto menos vida le queda: se está agrietando.
+      torso.rotation.z = hurt * 0.12 * Math.sin(time * 20);
+      for (let i = 0; i < 4; i++) {
+        const leg = rig.parts[`leg${i}`] as THREE.Object3D;
+        leg.rotation.x = (i === 0 || i === 3 ? 1 : -1) * step * 0.55 * rig.walk;
+      }
+      return;
+    }
+    case 'swarm': {
+      rig.body.position.y = 1.2;
+      for (const bug of rig.body.children) {
+        const phase = bug.userData.phase as number;
+        const r = bug.userData.radius as number;
+        const a = time * 9 + phase;
+        bug.position.set(
+          Math.cos(a) * r,
+          Math.sin(time * 13 + phase * 2) * 0.35,
+          Math.sin(time * 11 + phase) * r,
+        );
+        bug.rotation.y = -a;
+        // Las alas baten rápido.
+        const beat = Math.sin(time * 60 + phase) * 0.9;
+        for (const wing of bug.children) {
+          const side = wing.userData.side as number | undefined;
+          if (side) wing.rotation.z = side * beat;
+        }
+      }
+      if (Math.random() < 0.2) {
+        particles.emit({
+          x: x + (Math.random() - 0.5) * 0.8,
+          y: 1.2 + (Math.random() - 0.5) * 0.5,
+          z: z + (Math.random() - 0.5) * 0.8,
+          color: new THREE.Color('#c8ff8a').multiplyScalar(1.2),
+          life: 0.3,
+          size: 0.08,
+        });
+      }
+      return;
+    }
+    case 'sentinel': {
+      const eye = rig.parts.eye as THREE.Object3D;
+      eye.position.y = 2.2 + Math.sin(time * 1.5 + summon.id) * 0.12;
+      // Mira de un lado a otro, despacio.
+      eye.rotation.y = Math.sin(time * 0.6 + summon.id) * Math.PI;
+      const tendrils = rig.parts.tendrils as THREE.Object3D;
+      tendrils.children.forEach((t, i) => {
+        t.rotation.x = Math.sin(time * 1.8 + i * 1.3) * 0.18;
+        t.rotation.z = Math.cos(time * 1.5 + i) * 0.15;
+      });
+      if (Math.random() < 0.12) {
+        particles.emit({
+          x: x + (Math.random() - 0.5) * 0.4,
+          y: eye.position.y - 1,
+          z: z + (Math.random() - 0.5) * 0.4,
+          vy: -0.3,
+          color: new THREE.Color(MAGIC_TONES.umbra[0]).multiplyScalar(0.9),
+          life: 0.9,
+          size: 0.35,
+          shape: 'shadow',
+        });
+      }
+      return;
+    }
+    case 'voodooDoll': {
+      const head = rig.parts.head as THREE.Object3D;
+      head.rotation.z = Math.sin(time * 5) * 0.25;
+      // Cada golpe que recibe lo sacude.
+      rig.body.rotation.z = Math.sin(time * 3) * 0.05;
+      const pin = rig.materials.pinHead as THREE.MeshBasicMaterial;
+      pin.color.set(MAGIC_TONES.umbra[1]).multiplyScalar(1.3 + 0.4 * Math.sin(time * 4));
+      if (Math.random() < 0.1) {
+        particles.emit({
+          x,
+          y: 1.1,
+          z,
+          vy: 0.6,
+          color: new THREE.Color(MAGIC_TONES.umbra[1]).multiplyScalar(1.1),
+          life: 0.7,
+          size: 0.22,
+          shape: 'shadow',
         });
       }
       return;

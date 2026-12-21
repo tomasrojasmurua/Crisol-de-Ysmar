@@ -154,7 +154,7 @@ export const TEST_RULES: GameRules = {
       speed: 6,
       guardDistance: 1.8,
     },
-    glacier: { hp: 40, radius: 0.7, durationTicks: 300, damage: 10, speed: 3.5, seekRange: 14 },
+    glacier: { hp: 30, radius: 0.7, durationTicks: 300, damage: 10, speed: 3.5, seekRange: 14 },
     swarm: {
       hp: 20,
       radius: 0.6,

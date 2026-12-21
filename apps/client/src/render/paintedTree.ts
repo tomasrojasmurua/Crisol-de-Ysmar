@@ -59,7 +59,7 @@ export function limbGeometry(
 }
 
 /** Un manojo de hojas: una bola de caras planas abollada, como las copas de la jungla. */
-function clump(seed: number): THREE.BufferGeometry {
+export function leafClumpGeometry(seed: number): THREE.BufferGeometry {
   const geometry = new THREE.IcosahedronGeometry(1, 1);
   const position = geometry.getAttribute('position');
   const seen = new Map<string, number>();
@@ -176,7 +176,7 @@ function treeGeometries(): TreeGeometries {
   const leaves: THREE.BufferGeometry[] = [];
   tips.forEach((tip, i) => {
     const size = i === 0 ? 1.25 : 0.85 + hash(i + 60) * 0.25;
-    const ball = clump(i * 17);
+    const ball = leafClumpGeometry(i * 17);
     ball.scale(size * 1.05, size * 0.95, size * 1.05);
     ball.translate(tip.x, tip.y + size * 0.3, tip.z);
     leaves.push(ball);
@@ -184,7 +184,7 @@ function treeGeometries(): TreeGeometries {
   // Entre las ramas, más manojos para que la copa se vea llena y no una fila de bolas.
   for (let i = 0; i < 4; i++) {
     const angle = (i / 4) * Math.PI * 2 + 0.8 + Math.PI / 4;
-    const ball = clump(90 + i * 13);
+    const ball = leafClumpGeometry(90 + i * 13);
     const size = 0.75 + hash(i + 70) * 0.2;
     ball.scale(size * 1.05, size * 0.9, size * 1.05);
     ball.translate(Math.sin(angle) * 0.95, 3.75 + hash(i + 74) * 0.25, Math.cos(angle) * 0.95);

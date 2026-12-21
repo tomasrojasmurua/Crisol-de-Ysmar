@@ -208,3 +208,10 @@ describe('hechiceros que se ganan', () => {
     expect(start).toEqual([DEFAULT_LOOK.outfit]);
   });
 });
+
+describe('Glaciar vivo', () => {
+  it('se derrite con una sola Bola ígnea', () => {
+    const { glacier, fireball } = GAME_RULES.spells;
+    expect(glacier.hp).toBeLessThanOrEqual(fireball.damage);
+  });
+});

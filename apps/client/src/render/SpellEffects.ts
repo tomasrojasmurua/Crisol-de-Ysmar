@@ -225,7 +225,27 @@ export function spellBurst(fx: EffectsView, particles: Particles, event: Burst):
 }
 
 /** El rayo del Pararrayos: de la punta del tótem al rival. */
-export function zap(fx: EffectsView, particles: Particles, from: Vec2, to: Vec2): void {
+export function zap(
+  fx: EffectsView,
+  particles: Particles,
+  from: Vec2,
+  to: Vec2,
+  /** De qué invocación sale, si sale de una: el Muñeco vudú o el Pararrayos. */
+  source: 'voodooDoll' | 'lightningRod' | null = null,
+): void {
+  if (paintedStyle.on) {
+    if (source === 'lightningRod') {
+      // Un rayo pintado desde el cristal de la punta.
+      fx.painted.lightning(from, to, 2.3, 1.2, 0.7);
+      fx.painted.burst('tormenta', to, 1.2, 0.22);
+      return;
+    }
+    // Pintado, un hilo fino y no una barra de luz (con el resplandor, la barra tapaba todo).
+    const doll = source === 'voodooDoll';
+    fx.beam({ x: from.x, z: from.z }, to, doll ? SHADOW : STORM, 0.3, doll ? 0.9 : 2.3, true);
+    if (!doll) particles.burst(to.x, 1.2, to.z, glow(LIGHTNING, 0.9), 8, 3, 0.25);
+    return;
+  }
   fx.beam({ x: from.x, z: from.z }, to, LIGHTNING, 0.2, 2.3);
   fx.beam({ x: from.x, z: from.z }, to, STORM, 0.3, 2.3);
   particles.burst(to.x, 1.2, to.z, glow(LIGHTNING, 2), 12, 3, 0.25);

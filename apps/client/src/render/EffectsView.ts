@@ -287,9 +287,23 @@ export class EffectsView {
             shadowStepped(this, this.particles, event.from, event.to);
           else blinked(this, this.particles, event.from, event.to);
           break;
-        case 'zap':
-          zap(this, this.particles, event.from, event.to);
+        case 'zap': {
+          // El hilo de sombra del Muñeco vudú y el rayo del Pararrayos salen de donde están.
+          const source = state.spells.find(
+            (s) =>
+              s.kind === 'summon' &&
+              (s.summon === 'voodooDoll' || s.summon === 'lightningRod') &&
+              s.pos.x === event.from.x &&
+              s.pos.z === event.from.z,
+          );
+          const from =
+            source?.kind === 'summon' &&
+            (source.summon === 'voodooDoll' || source.summon === 'lightningRod')
+              ? source.summon
+              : null;
+          zap(this, this.particles, event.from, event.to, from);
           break;
+        }
         case 'vine': {
           const caster = byId(event.wizardId);
           if (caster) vine(this, this.particles, caster.pos, event.to, event.hit);
@@ -886,7 +900,7 @@ export class EffectsView {
       if (!advance(beam, deltaSeconds)) continue;
       const t = beam.age / beam.duration;
       (beam.mesh.material as THREE.MeshBasicMaterial).opacity = 1 - t;
-      const width = 1 + (1 - t) * 2;
+      const width = beam.mesh.userData.thread ? 0.5 : 1 + (1 - t) * 2;
       beam.mesh.scale.x = width;
       beam.mesh.scale.y = width;
     }
@@ -1025,15 +1039,18 @@ export class EffectsView {
     duration: number,
     /** Altura de donde sale: la mano de un mago o la punta de un tótem. */
     fromHeight = 1.5,
+    /** Fino y tenue: un hilo que no se enciende con el resplandor. */
+    thread = false,
   ): void {
     const beam = this.take(this.beams, this.beamGeometry, duration);
+    beam.mesh.userData.thread = thread;
     const start = new THREE.Vector3(from.x, fromHeight, from.z);
     const end = new THREE.Vector3(to.x, HIT_HEIGHT, to.z);
     beam.mesh.position.copy(start);
     beam.mesh.lookAt(end);
     beam.mesh.scale.set(1, 1, start.distanceTo(end));
     (beam.mesh.material as THREE.MeshBasicMaterial).color.copy(
-      glow(color, paintedStyle.on ? 0.8 : 2.5),
+      glow(color, thread ? 0.5 : paintedStyle.on ? 0.8 : 2.5),
     );
   }
 
