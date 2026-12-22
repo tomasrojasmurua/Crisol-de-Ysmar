@@ -14,6 +14,7 @@ export function decodeClientMessage(raw: string): ClientMessage | null {
     'intents',
     'glyph',
     'rematch',
+    'loaded',
     'away',
     'begin',
     'settings',
