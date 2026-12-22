@@ -154,6 +154,15 @@ function paintedSeal(element: ElementId): THREE.MeshBasicMaterial {
   return material;
 }
 
+/**
+ * Un sello pintado de muestra para la preparación de sombreadores (ver `render/ShaderWarmup.ts`):
+ * el mago lo muestra recién al tejer, así que la preparación no lo veía y su sombreador se
+ * compilaba con el primer tejido de la partida.
+ */
+export function paintedSealSample(): THREE.Mesh {
+  return new THREE.Mesh(SEAL_GEOMETRY, paintedSeal('brasa'));
+}
+
 function mesh(geometry: THREE.BufferGeometry, material: THREE.Material, flat: boolean): THREE.Mesh {
   const result = new THREE.Mesh(geometry, material);
   if (flat) result.rotation.x = -Math.PI / 2;
