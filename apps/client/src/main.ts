@@ -209,7 +209,12 @@ const view = new GameScene(canvas, rules, PLAYER_ID);
 view.applyQuality(quality);
 // Mientras se está en el menú, se preparan de a poco los hechizos de muestra para compilar
 // sus sombreadores al empezar cada partida (ver `render/ShaderWarmup.ts`).
-view.warmup.prepare(view.scene, view.camera, () => view.lightKey);
+view.warmup.prepare(
+  view.scene,
+  view.camera,
+  () => view.lightKey,
+  () => match === null,
+);
 const { renderer, rig, resolution } = view;
 /** Pasa solo a Gráficos livianos si el celular sigue lento con la resolución al mínimo. */
 const autoQuality = new AutoQuality();

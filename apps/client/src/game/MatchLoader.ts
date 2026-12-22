@@ -82,6 +82,9 @@ export class MatchLoader {
     if (stale()) return false;
     await until(this.view.warmUp(true), deadline);
     if (stale()) return false;
+    // Lo que el menú no alcanzó a cebar (cada hechizo dibujado una vez en un píxel): si no, el
+    // primer hechizo de cada tipo trababa la pelea al aparecer, aunque ya estuviera compilado.
+    this.view.primeSpells();
 
     // 3. Dos cuadros dibujados detrás de la pantalla.
     this.stage = 'drawing';

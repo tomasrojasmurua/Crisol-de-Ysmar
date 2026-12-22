@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { AimGuide } from './AimGuide';
 import { preloadBeastModels } from './BeastModel';
 import { BeastView } from './BeastView';
+import { paintedSealSample } from './CastSigil';
 import { EffectsView } from './EffectsView';
 import { Particles } from './Particles';
 import { ShrineView } from './ShrineView';
@@ -30,6 +31,14 @@ const SAMPLE_TICKS = 75;
 const SLICE_MS = 6;
 /** Dónde queda el rival de la muestra: al alcance de casi todo. */
 const RIVAL_AT = { x: 0, z: 6 };
+/**
+ * La capa donde se dibujan las muestras al cebarlas (ver `prime`): la cámara de cebado mira solo
+ * esta capa, así no vuelve a dibujar el mapa, y las luces de la escena se suman a ella para que
+ * el sombreador salga con las mismas luces que en la partida.
+ */
+const PRIME_LAYER = 7;
+/** Lo que se ceba en cada rato libre del menú, en milisegundos (al menos una muestra). */
+const PRIME_SLICE_MS = 8;
 
 /**
  * Compila de antemano los sombreadores de todos los hechizos y sus efectos.
@@ -59,6 +68,12 @@ export class ShaderWarmup {
   /** Hace de una vez las muestras que faltan (lo arma `prepare`). */
   private rush: (() => void) | null = null;
   private finished = false;
+  /** Las luces con que se cebaron las muestras (ver `prime`) y las que faltan por cebar. */
+  private primedFor: string | null = null;
+  private primeQueue: THREE.Object3D[] = [];
+  private readonly primeCamera = new THREE.PerspectiveCamera();
+  /** El cebado dejó el mapa de sombras solo con las muestras: el próximo cuadro lo rearma. */
+  private shadowsStale = false;
   private done: () => void = () => undefined;
   /** Se resuelve cuando todo quedó armado y compilado. */
   private readonly whenDone = new Promise<void>((resolve) => {
@@ -79,7 +94,13 @@ export class ShaderWarmup {
    * En los ratos libres (en el menú): simula los hechizos de muestra, arma sus vistas y las
    * compila con las luces de `scene`. Se hace una sola vez.
    */
-  prepare(scene: THREE.Scene, camera: THREE.Camera, lights: () => string): void {
+  prepare(
+    scene: THREE.Scene,
+    camera: THREE.Camera,
+    lights: () => string,
+    /** Si se está fuera de partida: el cebado de a poco (ver `prime`) solo corre ahí. */
+    outsideMatch: () => boolean = () => true,
+  ): void {
     if (this.started) return;
     this.started = true;
     const spells: SpellEntity[] = [];
@@ -101,6 +122,7 @@ export class ShaderWarmup {
           void this.compile(scene, camera, lights()).then(() => {
             this.prune();
             this.done();
+            this.primeWhenIdle(scene, camera, lights, outsideMatch);
           });
         };
         // Apurado (ya empieza una partida): ahora, detrás de la pantalla de carga.
@@ -164,6 +186,135 @@ export class ShaderWarmup {
     return this.compiling;
   }
 
+  /**
+   * Dibuja de verdad cada muestra una vez, en un solo píxel del destino de la escena. Compilar no
+   * alcanza: Safari termina el sombreador recién al primer dibujo (y su tarjeta arma ahí el resto
+   * del estado de dibujo), y Chrome sin compilación en paralelo también lo espera ahí. Por eso un
+   * hechizo ya "preparado" igual trababa el cuadro en que aparecía: en un iPhone, 7 s en
+   * Entrenamiento el 22 de diciembre. Cebado, ese costo se paga aquí: en el menú de a poco
+   * (`primeWhenIdle`) o, lo que falte, detrás de la pantalla de carga.
+   * Devuelve true si no queda nada por cebar con estas luces.
+   */
+  prime(
+    scene: THREE.Scene,
+    camera: THREE.Camera,
+    lights: string,
+    budgetMs = Number.POSITIVE_INFINITY,
+  ): boolean {
+    if (!this.finished) return false;
+    if (lights !== this.compiledFor) return false;
+    if (lights !== this.primedFor) {
+      this.primedFor = lights;
+      this.primeQueue = [...this.samples.children];
+    }
+    if (this.primeQueue.length === 0) return true;
+    if (budgetMs === Number.POSITIVE_INFINITY) {
+      // Detrás de la pantalla de carga: todo lo que falta, en un solo dibujo.
+      this.draw(scene, camera, this.primeQueue);
+      this.primeQueue = [];
+      return true;
+    }
+    // En el menú, una muestra por vez (cada sombreador nuevo puede tardar) hasta el presupuesto.
+    const start = performance.now();
+    do {
+      const sample = this.primeQueue.pop();
+      if (sample) this.draw(scene, camera, [sample]);
+    } while (this.primeQueue.length > 0 && performance.now() - start < budgetMs);
+    return this.primeQueue.length === 0;
+  }
+
+  /** Si el cebado ensució el mapa de sombras (y lo da por rearmado al preguntar). */
+  takeStaleShadows(): boolean {
+    const stale = this.shadowsStale;
+    this.shadowsStale = false;
+    return stale;
+  }
+
+  /** En los ratos libres del menú, una muestra a la vez hasta cebarlas todas. */
+  private primeWhenIdle(
+    scene: THREE.Scene,
+    camera: THREE.Camera,
+    lights: () => string,
+    outsideMatch: () => boolean,
+  ): void {
+    const later = (): void => {
+      setTimeout(() => idle(slice), 2000);
+    };
+    const slice = (deadline: Deadline): void => {
+      // En partida no: lo que falte ya se cebó detrás de la pantalla de carga.
+      if (!outsideMatch()) {
+        later();
+        return;
+      }
+      const key = lights();
+      // Sin destino propio (calidad sin resplandor) se dibujaría en la pantalla: eso queda para
+      // la pantalla de carga, que igual dibuja encima.
+      if (!this.target()) return;
+      if (key !== this.compiledFor) {
+        // Las luces cambiaron (el Vestidor) o falta compilar: se vuelve a mirar más tarde.
+        later();
+        return;
+      }
+      const budget = Math.max(1, Math.min(PRIME_SLICE_MS, deadline.timeRemaining() - 2));
+      if (!this.prime(scene, camera, key, budget)) idle(slice);
+    };
+    idle(slice);
+  }
+
+  /** Dibuja `batch` con las luces de `scene` en un píxel del destino (y en el mapa de sombras). */
+  private draw(scene: THREE.Scene, camera: THREE.Camera, batch: readonly THREE.Object3D[]): void {
+    const renderer = this.renderer;
+    const target = this.target();
+    scene.traverse((object) => {
+      if ((object as THREE.Light).isLight) object.layers.enable(PRIME_LAYER);
+    });
+    const view = this.primeCamera;
+    if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) {
+      view.copy(camera as THREE.PerspectiveCamera, false);
+    }
+    view.layers.set(PRIME_LAYER);
+    for (const sample of batch) {
+      sample.layers.set(PRIME_LAYER);
+      scene.add(sample);
+    }
+    const previous = renderer.getRenderTarget();
+    const shadows = renderer.shadowMap;
+    const autoUpdate = shadows.autoUpdate;
+    const scissor = new THREE.Vector4();
+    const scissorTest = target ? target.scissorTest : renderer.getScissorTest();
+    if (target) scissor.copy(target.scissor);
+    else renderer.getScissor(scissor);
+    try {
+      // Con sombras: la de cada muestra que proyecta sombra tiene su propio sombreador. El mapa
+      // de sombras queda solo con las muestras, así que se rearma en el cuadro siguiente.
+      shadows.autoUpdate = false;
+      shadows.needsUpdate = true;
+      renderer.setRenderTarget(target);
+      if (target) {
+        target.scissor.set(0, 0, 1, 1);
+        target.scissorTest = true;
+        renderer.setRenderTarget(target);
+      } else {
+        renderer.setScissor(0, 0, 1, 1);
+        renderer.setScissorTest(true);
+      }
+      renderer.render(scene, view);
+    } finally {
+      if (target) {
+        target.scissor.copy(scissor);
+        target.scissorTest = scissorTest;
+      } else {
+        renderer.setScissor(scissor);
+        renderer.setScissorTest(scissorTest);
+      }
+      renderer.setRenderTarget(previous);
+      shadows.autoUpdate = autoUpdate;
+      shadows.needsUpdate = true;
+      this.shadowsStale = true;
+      for (const sample of batch) this.samples.add(sample);
+    }
+  }
+
   /** Arma una vista de cada conjuro y cada efecto en la escena de muestra. */
   private build(spells: readonly SpellEntity[], events: GameEvent[], state: MatchState): void {
     const particles = new Particles();
@@ -216,7 +367,7 @@ export class ShaderWarmup {
       }
     }
     // La marca del duelo y la guía de puntería, escondidas en el menú.
-    this.samples.add(new TargetMarker('#ffffff').group, new AimGuide().mesh);
+    this.samples.add(new TargetMarker('#ffffff').group, new AimGuide().mesh, paintedSealSample());
     const shrine = state.shrines[0];
     if (shrine) {
       const view = new ShrineView(shrine, this.rules);

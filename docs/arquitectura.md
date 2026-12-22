@@ -270,6 +270,17 @@ sombras. Reglas que lo sostienen:
   efectos fuera de la escena y se compilan sin bloquear (`compileAsync`); queda una pieza por
   sombreador para sostenerlos. Medido en la jungla: de 6 a 12 compilaciones en los primeros 45 s
   de partida (cada una, un tirón en un Android de gama media) a ninguna.
+- **Compilado no basta: cada muestra se dibuja una vez** (`prime` en `render/ShaderWarmup.ts`).
+  Safari termina el sombreador recién en su primer dibujo (y la tarjeta arma ahí el resto del
+  estado de dibujo), igual que Chrome sin compilación en paralelo: un hechizo "preparado" trababa
+  igual el cuadro en que aparecía (en el iPhone, un cuadro de 7 s en Entrenamiento el 22 de
+  diciembre; en la prueba con Chromium, de 3 a 18 s el primer Géiser, Ataúd de hielo, Muralla,
+  Velo o Ventisca, y después 2 a 6 ms). Cada muestra se dibuja en un solo píxel del destino real,
+  con las luces de la partida (una capa propia que las luces también tienen) y en el mapa de
+  sombras: en el menú, de a una por rato libre y solo con calidad Alta (sin resplandor se
+  dibujaría en la pantalla); lo que falte, detrás de la pantalla de carga y al cambiar la calidad.
+  El sello pintado del tejido (`CastSigil`) también tiene su muestra: era el único sombreador que
+  todavía aparecía con el primer tejido.
 - **Cada partida empieza tapada por la pantalla de carga** (`game/MatchLoader.ts`,
   `ui/MatchLoading.ts`). Muestra el lugar, quiénes pelean, el Presagio y un consejo, y mientras
   tanto baja los hechiceros de Meshy de todos los magos y compila la escena ya armada (mapa,

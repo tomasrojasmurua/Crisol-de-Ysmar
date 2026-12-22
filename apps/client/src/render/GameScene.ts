@@ -227,6 +227,8 @@ export class GameScene {
     // hace sin bloquear, y mientras tanto queda el último cuadro a la vista.
     this.holding = true;
     void Promise.race([this.warmUp(true), wait(MAX_HOLD_MS)]).then(() => {
+      // Con el último cuadro todavía a la vista: que los hechizos no traben al aparecer.
+      this.primeSpells();
       this.holding = false;
     });
   }
@@ -244,6 +246,14 @@ export class GameScene {
       () => undefined,
     );
     return Promise.all([scene, spells]).then(() => undefined);
+  }
+
+  /**
+   * Dibuja una vez, en un píxel, cada hechizo de muestra con las luces de ahora (ver
+   * `ShaderWarmup.prime`): lo que no se cebó en el menú se paga aquí y no al lanzarlo.
+   */
+  primeSpells(): void {
+    this.warmup.prime(this.scene, this.camera, this.lightKey);
   }
 
   /**
@@ -511,7 +521,10 @@ export class GameScene {
     // Fuera de aquí (retrato, preparación) las sombras se rearman siempre.
     const shadows = this.renderer.shadowMap;
     shadows.autoUpdate = false;
-    shadows.needsUpdate = delta > SLOW_FRAME_S || this.shadowFrame++ % SHADOW_EVERY === 0;
+    shadows.needsUpdate =
+      this.warmup.takeStaleShadows() ||
+      delta > SLOW_FRAME_S ||
+      this.shadowFrame++ % SHADOW_EVERY === 0;
     try {
       this.post.render();
     } finally {
