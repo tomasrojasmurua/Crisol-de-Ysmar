@@ -702,6 +702,19 @@ export class NetMatch implements MatchView {
     this.send({ type: 'rematch' });
   }
 
+  /** Terminó la pantalla de carga: la Sala empieza cuando terminan todos (ver `syncing`). */
+  markLoaded(): void {
+    this.send({ type: 'loaded' });
+  }
+
+  /**
+   * Si la Sala todavía espera que alguien termine de cargar (la partida ya está armada y quieta):
+   * la pantalla de carga sigue a la vista hasta que empiece.
+   */
+  get syncing(): boolean {
+    return this.awaitingFirst || this.netStage.kind === 'loading';
+  }
+
   /** Al terminar la serie: lo que hizo cada mago, según la Sala. */
   /** Al terminar: la mejor jugada (o el desenlace) con lo que este celular recibió. */
   replayClip(): ReplayClip | null {
@@ -1574,6 +1587,7 @@ function glyphById(id: string): Glyph | undefined {
 function toStage(stage: NetStage, previous: MatchStage): MatchStage {
   switch (stage.kind) {
     case 'lobby':
+    case 'loading':
     case 'playing':
       return { kind: 'playing' };
     case 'intermission':

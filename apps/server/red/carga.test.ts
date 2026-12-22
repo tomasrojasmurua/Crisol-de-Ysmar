@@ -119,6 +119,8 @@ class LightPhone {
     // Al terminar la serie se pide la revancha, para que la sala siga jugando toda la prueba (la
     // Sala no la toma si no ha terminado).
     if (this.tick % 75 === 0) this.send({ type: 'rematch' });
+    // Y avisa que terminó de cargar (la Sala lo ignora si no está esperando la carga).
+    if (this.tick % 30 === 15) this.send({ type: 'loaded' });
     if (this.tick % 20 === 0) {
       const angle = Math.random() * Math.PI * 2;
       this.dir = { x: Math.cos(angle), z: Math.sin(angle) };

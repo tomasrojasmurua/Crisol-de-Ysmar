@@ -70,6 +70,12 @@ import {
 export const INTERMISSION_TICKS = TICK_RATE * 4;
 /** Si alguien no elige Glifo en este tiempo, se le elige uno al azar. */
 export const CHOOSE_TICKS = TICK_RATE * 25;
+/**
+ * Lo más que la Sala espera, al empezar una partida, a que cada celular termine su pantalla de
+ * carga (hechiceros, sombreadores y hechizos cebados). Si alguien no avisa en este tiempo (sin
+ * señal, un celular muy lento), la partida empieza igual y lo suyo sigue cargando.
+ */
+export const LOADING_TICKS = TICK_RATE * 15;
 /** Glifos que se ofrecen entre rondas; quien perdió la ronda ve uno más. */
 const GLYPH_OPTIONS = 3;
 /** Mensajes de toques que se guardan por jugador (2 s): lo más viejo se descarta. */
@@ -184,10 +190,14 @@ interface Slot {
   rematch: boolean;
   /** Paso en que se cortó (para soltar su lugar en la sala de espera). */
   leftAt: number;
+  /** Terminó la pantalla de carga de la partida que empieza (ver `loaded`). */
+  loaded: boolean;
 }
 
 type Stage =
   | { kind: 'lobby' }
+  /** La partida ya está armada y la Sala espera a que todos terminen de cargar. */
+  | { kind: 'loading'; ticksLeft: number }
   | { kind: 'playing' }
   | { kind: 'intermission'; roundWinner: number; ticksLeft: number }
   | { kind: 'choosing'; ticksLeft: number }
@@ -237,6 +247,8 @@ export class DuelHost {
   startedNew = false;
   /** Sala pública de Partida rápida: ajustes fijos y empieza sola. */
   quick = false;
+  /** Lo más que se espera la carga de todos al empezar (0: se juega al tiro, en las pruebas). */
+  loadingTicks = LOADING_TICKS;
   /** Paso en que la Partida rápida empieza sola (0: nadie la está esperando). */
   private quickStartAt = 0;
 
@@ -319,6 +331,7 @@ export class DuelHost {
       chosen: false,
       rematch: false,
       leftAt: 0,
+      loaded: false,
     };
     this.slots.set(id, slot);
     // Si quien mandaba se cortó y no queda nadie más, manda el que llega.
@@ -361,6 +374,7 @@ export class DuelHost {
       acked: 0,
       rematch: false,
       leftAt: 0,
+      loaded: false,
     };
     this.slots.set(slot.id, slot);
     return { playerId: slot.id, token: slot.token };
@@ -502,6 +516,7 @@ export class DuelHost {
         chosen: false,
         rematch: false,
         leftAt: 0,
+        loaded: false,
       });
     }
     this.startSeries();
@@ -660,6 +675,9 @@ export class DuelHost {
         this.refreshHost();
         this.maybeQuickStart();
         return;
+      case 'loading':
+        if (--this.stage.ticksLeft <= 0 || this.everyoneLoaded()) this.beginPlaying();
+        return;
       case 'finished':
         // Si quien faltaba se fue o salió de la app, los que pidieron la revancha no esperan más.
         this.maybeRematch();
@@ -725,6 +743,8 @@ export class DuelHost {
     switch (this.stage.kind) {
       case 'lobby':
         return { kind: 'lobby' };
+      case 'loading':
+        return { kind: 'loading' };
       case 'playing':
         return { kind: 'playing' };
       case 'intermission':
@@ -832,6 +852,7 @@ export class DuelHost {
       slot.chosen = false;
       slot.rematch = false;
       slot.pending = [];
+      slot.loaded = false;
     }
     this.logRounds = [];
     this.humans.clear();
@@ -839,8 +860,35 @@ export class DuelHost {
     this.stats = createMatchStats(this.state.wizards.map((w) => w.id));
     this.highlights = createHighlightTracker(HIGHLIGHT_RULES);
     this.roundHighlight = null;
-    this.stage = { kind: 'playing' };
+    // Antes de jugar, cada celular termina su pantalla de carga: así nadie parte con tirones ni
+    // con los demás ya corriendo (como sincronizar a los jugadores antes de partir).
+    this.stage = { kind: 'loading', ticksLeft: this.loadingTicks };
+    if (this.loadingTicks <= 0) this.beginPlaying();
     this.startedNew = true;
+  }
+
+  /**
+   * Un celular terminó su pantalla de carga. Cuando terminan todos los que están (quien se cortó
+   * o salió de la app no frena a los demás), empieza la partida.
+   */
+  loaded(playerId: number): void {
+    const slot = this.slots.get(playerId);
+    if (!slot || this.stage.kind !== 'loading') return;
+    slot.loaded = true;
+    if (this.everyoneLoaded()) this.beginPlaying();
+  }
+
+  private everyoneLoaded(): boolean {
+    return [...this.slots.values()].every((s) => s.bot || s.loaded || !s.connected || s.away);
+  }
+
+  private beginPlaying(): void {
+    // La carga no cuenta como silencio: nadie manda toques detrás de la pantalla de carga.
+    for (const slot of this.slots.values()) {
+      slot.heardAt = this.clock;
+      slot.pending = [];
+    }
+    this.stage = { kind: 'playing' };
   }
 
   private stepRound(): void {

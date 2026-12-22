@@ -6,14 +6,18 @@ import {
   DuelHost,
   HOST_SILENT_TICKS,
   INTERMISSION_TICKS,
+  LOADING_TICKS,
   LOBBY_GRACE_TICKS,
   QUICK_START_TICKS,
   SILENT_TICKS,
 } from './duel';
 
+/** Una Sala que juega al tiro al empezar (la espera de la carga tiene sus propias pruebas). */
 function host(): DuelHost {
   let n = 0;
-  return new DuelHost(7, () => `token-${++n}`);
+  const duel = new DuelHost(7, () => `token-${++n}`);
+  duel.loadingTicks = 0;
+  return duel;
 }
 
 /** Juega pasos hasta que la condición se cumpla (o se acaben los pasos). */
@@ -551,5 +555,72 @@ describe('Partida rápida', () => {
     expect(duel.join({ name: 'Beto', quick: true })?.playerId).toBe(1);
     expect(duel.players).toHaveLength(1);
     expect(duel.quickStartsIn).toBe(10_000);
+  });
+});
+
+describe('Sala: todos terminan de cargar antes de partir', () => {
+  function loadingHost(): DuelHost {
+    let n = 0;
+    return new DuelHost(7, () => `token-${++n}`);
+  }
+
+  it('la partida queda quieta hasta que los dos celulares terminan de cargar', () => {
+    const duel = loadingHost();
+    duel.join({ name: 'A' });
+    duel.join({ name: 'B' });
+    duel.begin(1);
+    expect(duel.stageFor(1).kind).toBe('loading');
+    const start = duel.state?.wizards[0]?.pos;
+    for (let i = 0; i < 30; i++) {
+      duel.intents(1, [{ kind: 'move', x: 1, z: 0 }]);
+      duel.tick();
+    }
+    // Lo que se tocó detrás de la pantalla de carga no mueve a nadie ni queda guardado.
+    expect(duel.state?.wizards[0]?.pos).toEqual(start);
+    expect(duel.state?.tick).toBe(0);
+    duel.loaded(1);
+    expect(duel.stageFor(1).kind).toBe('loading');
+    duel.loaded(2);
+    expect(duel.stageFor(1).kind).toBe('playing');
+    duel.tick();
+    expect(duel.state?.wizards[0]?.pos).toEqual(start);
+    expect(duel.players.every((p) => !p.away)).toBe(true);
+  });
+
+  it('quien se cortó o salió de la app no frena a los demás', () => {
+    const duel = loadingHost();
+    duel.join({ name: 'A' });
+    duel.join({ name: 'B' });
+    duel.join({ name: 'C' });
+    duel.begin(1);
+    duel.leave(2);
+    duel.setAway(3, true);
+    duel.loaded(1);
+    expect(duel.stageFor(1).kind).toBe('playing');
+  });
+
+  it('si alguien nunca avisa, empieza igual al cumplirse el tope', () => {
+    const duel = loadingHost();
+    duel.join({ name: 'A' });
+    duel.join({ name: 'B' });
+    duel.begin(1);
+    duel.loaded(1);
+    for (let i = 0; i < LOADING_TICKS - 1; i++) duel.tick();
+    expect(duel.stageFor(1).kind).toBe('loading');
+    duel.tick();
+    expect(duel.stageFor(1).kind).toBe('playing');
+  });
+
+  it('la revancha también espera la carga', () => {
+    const duel = loadingHost();
+    duel.join({ name: 'A' });
+    duel.join({ name: 'B' });
+    duel.begin(1);
+    duel.loaded(1);
+    duel.loaded(2);
+    until(duel, () => duel.stageFor(1).kind === 'finished');
+    duel.rematch(1);
+    duel.rematch(2);
+    expect(duel.stageFor(1).kind).toBe('loading');
   });
 });

@@ -66,6 +66,8 @@ const listener: NetListener = {
   },
   start: (started) => {
     bot = new BotController((Math.random() * 2 ** 31) >>> 0, started.rules);
+    // Como la pantalla de carga: avisa a la Sala que terminó, cada celular a su ritmo.
+    setTimeout(() => started.markLoaded(), 300 + Math.random() * 1500);
   },
   problem: (reason, isFatal) => {
     problems.push(reason);

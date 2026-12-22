@@ -101,6 +101,8 @@ describe('RoomHost: la Sala sin saber dónde corre', () => {
       const host = room([a]);
       host.message(a, hello('Ana'));
       host.message(a, encode({ type: 'begin' } as never));
+      // Como el celular al terminar su pantalla de carga: la Sala empieza al tiro.
+      host.message(a, encode({ type: 'loaded' }));
       vi.advanceTimersByTime(20_000);
       // Antes, con un reloj fijo de 33 ms, cada 3 s salía un hueco de 66 ms (y el celular se
       // quedaba sin estado que mostrar). Jugando sale uno cada 33 o 34 ms.
@@ -143,6 +145,8 @@ describe('RoomHost: la Sala sin saber dónde corre', () => {
       a.fast = link;
       host.fastOpened(a);
       host.message(a, encode({ type: 'begin' }));
+      // Como el celular al terminar su pantalla de carga: la Sala empieza al tiro.
+      host.message(a, encode({ type: 'loaded' }));
       const decoder = new DatagramStateDecoder();
       // El celular confirma cada estado que le llega por el canal.
       const confirmAll = () => {
@@ -191,6 +195,8 @@ describe('RoomHost: la Sala sin saber dónde corre', () => {
       a.fast = link;
       host.fastOpened(a);
       host.message(a, encode({ type: 'begin' }));
+      // Como el celular al terminar su pantalla de carga: la Sala empieza al tiro.
+      host.message(a, encode({ type: 'loaded' }));
       const decoder = new DatagramStateDecoder();
       let seq = 0;
       // Como el celular: cada paso, los toques con la confirmación del último estado leído.
@@ -228,6 +234,8 @@ describe('RoomHost: la Sala sin saber dónde corre', () => {
     const host = room([a]);
     host.message(a, hello('Ana'));
     host.message(a, encode({ type: 'begin' }));
+    // Como el celular al terminar su pantalla de carga: la Sala empieza al tiro.
+    host.message(a, encode({ type: 'loaded' }));
     const intents = [{ kind: 'move', x: 1, z: 0 }] as never;
     host.fastMessage(
       a,

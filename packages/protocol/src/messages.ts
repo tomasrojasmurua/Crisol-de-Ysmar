@@ -2,7 +2,7 @@ import type { ElementId, Highlight, Intent, MatchState, WizardMatchStats } from 
 import type { RoomSettings } from './settings';
 
 /** Se sube cuando cambia el formato de los mensajes; cliente y Sala deben coincidir. */
-export const PROTOCOL_VERSION = 35;
+export const PROTOCOL_VERSION = 36;
 
 /** Cómo se ve un hechicero: su modelo de Meshy y el color de su ropa. Solo cosmético. */
 export interface PlayerLook {
@@ -28,6 +28,11 @@ export interface PlayerInfo {
 /** En qué parte de la partida va la Sala, visto por un jugador. */
 export type NetStage =
   | { readonly kind: 'lobby' }
+  /**
+   * La partida ya está armada (el estado viene quieto): la Sala espera a que cada celular termine
+   * su pantalla de carga (`loaded`) o a que pase su tope, y recién ahí empieza.
+   */
+  | { readonly kind: 'loading' }
   | { readonly kind: 'playing' }
   /** Pausa tras una ronda: quién la ganó y su mejor jugada (la elige la Sala, igual para todos). */
   | {
@@ -82,6 +87,8 @@ export type ClientMessage =
   | { readonly type: 'intents'; readonly seq: number; readonly intents: readonly Intent[] }
   | { readonly type: 'glyph'; readonly glyphId: string }
   | { readonly type: 'rematch' }
+  /** Terminó la pantalla de carga: la Sala empieza cuando terminan todos. */
+  | { readonly type: 'loaded' }
   /** Saliste de la app (o volviste): mientras no miras, la IA juega por ti y no te llega estado. */
   | { readonly type: 'away'; readonly away: boolean }
   | { readonly type: 'ping'; readonly sentAt: number }
