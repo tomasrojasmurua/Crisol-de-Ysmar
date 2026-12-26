@@ -168,11 +168,14 @@ adoptCarriedProgress();
 // Para jugar hace falta cuenta (ver docs/cuentas.md). Si con esta cuenta se jugó en otro celular
 // desde la última vez, se trae ese progreso (y se abre de nuevo con él).
 const account = new Account();
-const accountChecked = account.refresh().then((changed) => {
-  if (changed) location.reload();
-});
 // Y el progreso se guarda en la cuenta cada vez que cambia.
 const backup = new ProfileBackup(account);
+const accountChecked = account.refresh().then((changed) => {
+  if (!changed) return;
+  // Lo de este celular quedó reemplazado: no se vuelve a subir al recargar (ver `freeze`).
+  backup.freeze();
+  location.reload();
+});
 backup.start(accountChecked);
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 const uiRoot = document.querySelector<HTMLElement>('#ui');

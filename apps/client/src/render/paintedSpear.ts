@@ -6,9 +6,9 @@ import { brushTexture, MAGIC_GLOW, RAMP, setUniform } from './paintedBolt';
 import type { PaintedFx } from './paintedFx';
 import {
   addStroke,
+  addTube,
   boltCoreMaterial,
   boltSheathMaterial,
-  boltTube,
   clearBolt,
   jaggedPath,
 } from './paintedLightning';
@@ -592,6 +592,6 @@ function groundArcs(spear: Spear, progress: number): void {
     );
     const points = jaggedPath(start, end, 5, 0.22, Math.random() * 1000);
     for (const point of points) point.y = Math.max(0.06, point.y + 0.15);
-    spear.arcs.add(new THREE.Mesh(boltTube(points, 0.045, 0.6), spear.arcMaterial));
+    addTube(spear.arcs, points, 0.045, 0.6, spear.arcMaterial);
   }
 }

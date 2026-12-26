@@ -40,38 +40,128 @@ export function jaggedPath(
   return points;
 }
 
-/** Un tubo a lo largo de un trazo quebrado, que se afina hacia la punta (`taper` de 0 a 1). */
-export function boltTube(
+/** Lados de cada anillo del tubo de un rayo. */
+const BOLT_RADIAL = 6;
+
+const tangentA = new THREE.Vector3();
+const tangentB = new THREE.Vector3();
+const ringCenter = new THREE.Vector3();
+const ringTangent = new THREE.Vector3();
+const ringNormal = new THREE.Vector3();
+const ringBinormal = new THREE.Vector3();
+const ringSide = new THREE.Vector3();
+
+/**
+ * Escribe en `geometry` un tubo a lo largo de un trazo quebrado, que se afina hacia la punta
+ * (`taper` de 0 a 1). Hay un anillo en cada quiebre y otro a medio camino de cada tramo. Si la
+ * geometría ya tiene el largo justo, se reescribe donde está: el rayo salta varias veces por
+ * segundo y armar un tubo nuevo en cada salto ensuciaba la memoria y daba tirones.
+ */
+export function writeBoltTube(
+  geometry: THREE.BufferGeometry,
   points: readonly THREE.Vector3[],
   radius: number,
   taper: number,
 ): THREE.BufferGeometry {
-  const path = new THREE.CurvePath<THREE.Vector3>();
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1];
-    const b = points[i];
-    if (a && b) path.add(new THREE.LineCurve3(a, b));
-  }
-  const tubular = (points.length - 1) * 2;
-  const radial = 6;
-  const geometry = new THREE.TubeGeometry(path, tubular, radius, radial, false);
-  if (taper > 0) {
-    // Se encoge cada anillo hacia su centro.
-    const position = geometry.getAttribute('position') as THREE.BufferAttribute;
-    const center = new THREE.Vector3();
-    const vertex = new THREE.Vector3();
-    for (let ring = 0; ring <= tubular; ring++) {
-      const t = ring / tubular;
-      path.getPointAt(t, center);
-      const keep = 1 - taper * t;
-      for (let j = 0; j <= radial; j++) {
-        const k = ring * (radial + 1) + j;
-        vertex.fromBufferAttribute(position, k).sub(center).multiplyScalar(keep).add(center);
-        position.setXYZ(k, vertex.x, vertex.y, vertex.z);
+  const count = points.length;
+  const tubular = Math.max(1, (count - 1) * 2);
+  const rings = tubular + 1;
+  const vertices = rings * (BOLT_RADIAL + 1);
+  let position = geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
+  let normal = geometry.getAttribute('normal') as THREE.BufferAttribute | undefined;
+  let uv = geometry.getAttribute('uv') as THREE.BufferAttribute | undefined;
+  if (!position || !normal || !uv || position.count !== vertices) {
+    position = new THREE.BufferAttribute(new Float32Array(vertices * 3), 3);
+    normal = new THREE.BufferAttribute(new Float32Array(vertices * 3), 3);
+    uv = new THREE.BufferAttribute(new Float32Array(vertices * 2), 2);
+    geometry.setAttribute('position', position);
+    geometry.setAttribute('normal', normal);
+    geometry.setAttribute('uv', uv);
+    const index: number[] = [];
+    for (let j = 1; j <= tubular; j++) {
+      for (let i = 1; i <= BOLT_RADIAL; i++) {
+        const a = (BOLT_RADIAL + 1) * (j - 1) + (i - 1);
+        const b = (BOLT_RADIAL + 1) * j + (i - 1);
+        const c = (BOLT_RADIAL + 1) * j + i;
+        const d = (BOLT_RADIAL + 1) * (j - 1) + i;
+        index.push(a, b, d, b, c, d);
       }
     }
+    geometry.setIndex(index);
   }
+  let total = 0;
+  for (let i = 1; i < count; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    if (a && b) total += a.distanceTo(b);
+  }
+  total = Math.max(total, 1e-6);
+  let travelled = 0;
+  for (let ring = 0; ring < rings; ring++) {
+    // Los anillos pares caen en un quiebre y los impares a medio tramo.
+    const at = Math.min(count - 1, ring >> 1);
+    const from = points[at] ?? points[0];
+    if (!from) break;
+    const next = points[Math.min(count - 1, at + 1)] ?? from;
+    const prev = points[Math.max(0, at - 1)] ?? from;
+    if (ring % 2 === 1) {
+      ringCenter.copy(from).lerp(next, 0.5);
+      ringTangent.subVectors(next, from);
+    } else {
+      ringCenter.copy(from);
+      tangentA.subVectors(from, prev);
+      tangentB.subVectors(next, from);
+      if (tangentA.lengthSq() > 0) tangentA.normalize();
+      if (tangentB.lengthSq() > 0) tangentB.normalize();
+      ringTangent.addVectors(tangentA, tangentB);
+    }
+    if (ring > 0) {
+      const back = ring % 2 === 1 ? from : (points[at - 1] ?? from);
+      travelled += back.distanceTo(ringCenter) * (ring % 2 === 1 ? 1 : 0.5);
+    }
+    if (ringTangent.lengthSq() < 1e-12) ringTangent.set(0, 0, 1);
+    ringTangent.normalize();
+    // Se arrastra la orientación del anillo anterior, para que el tubo no se retuerza.
+    if (ring === 0) {
+      ringNormal.set(0, 1, 0);
+      if (Math.abs(ringTangent.y) > 0.9) ringNormal.set(1, 0, 0);
+    }
+    ringNormal.addScaledVector(ringTangent, -ringNormal.dot(ringTangent));
+    if (ringNormal.lengthSq() < 1e-12) ringNormal.set(1, 0, 0).cross(ringTangent);
+    ringNormal.normalize();
+    ringBinormal.crossVectors(ringTangent, ringNormal);
+    const t = travelled / total;
+    const width = radius * (1 - taper * t);
+    for (let j = 0; j <= BOLT_RADIAL; j++) {
+      const v = (j / BOLT_RADIAL) * Math.PI * 2;
+      const sin = Math.sin(v);
+      const cos = -Math.cos(v);
+      ringSide.set(0, 0, 0).addScaledVector(ringNormal, cos).addScaledVector(ringBinormal, sin);
+      const k = ring * (BOLT_RADIAL + 1) + j;
+      normal.setXYZ(k, ringSide.x, ringSide.y, ringSide.z);
+      position.setXYZ(
+        k,
+        ringCenter.x + ringSide.x * width,
+        ringCenter.y + ringSide.y * width,
+        ringCenter.z + ringSide.z * width,
+      );
+      uv.setXY(k, t, j / BOLT_RADIAL);
+    }
+  }
+  position.needsUpdate = true;
+  normal.needsUpdate = true;
+  uv.needsUpdate = true;
+  geometry.computeBoundingSphere();
   return geometry;
+}
+
+/** Un tubo nuevo a lo largo de un trazo quebrado (ver `writeBoltTube`). */
+function boltTube(
+  points: readonly THREE.Vector3[],
+  radius: number,
+  taper: number,
+): THREE.BufferGeometry {
+  return writeBoltTube(new THREE.BufferGeometry(), points, radius, taper);
 }
 
 /** El centro del rayo: el material de la tormenta, sin hervir y con el pincel del rayo. */
@@ -136,12 +226,36 @@ export function boltSheathMaterial(): THREE.ShaderMaterial {
   return material;
 }
 
-/** Quita y libera los trazos de un rayo antes de volver a dibujarlo. */
+/** Cuántos tubos del grupo ya se usaron desde el último `clearBolt`. */
+const usedTubes = new WeakMap<THREE.Group, number>();
+
+/**
+ * Esconde los trazos de un rayo antes de volver a dibujarlo. Los tubos quedan en el grupo y
+ * los siguientes `addTube` los reescriben, así el rayo no arma mallas ni geometrías nuevas.
+ */
 export function clearBolt(group: THREE.Group): void {
-  for (const child of [...group.children]) {
-    child.removeFromParent();
-    (child as THREE.Mesh).geometry.dispose();
+  for (const child of group.children) child.visible = false;
+  usedTubes.set(group, 0);
+}
+
+/** Un tubo del rayo con su material: reusa uno escondido del grupo si queda. */
+export function addTube(
+  group: THREE.Group,
+  points: readonly THREE.Vector3[],
+  radius: number,
+  taper: number,
+  material: THREE.Material,
+): void {
+  const used = usedTubes.get(group) ?? group.children.length;
+  usedTubes.set(group, used + 1);
+  const spare = group.children[used];
+  if (spare instanceof THREE.Mesh) {
+    writeBoltTube(spare.geometry, points, radius, taper);
+    spare.material = material;
+    spare.visible = true;
+    return;
   }
+  group.add(new THREE.Mesh(boltTube(points, radius, taper), material));
 }
 
 /** Un trazo con su centro y su vaina (la vaina, `sheath` veces más ancha). */
@@ -154,6 +268,6 @@ export function addStroke(
   sheath: THREE.ShaderMaterial,
   sheathScale = 2.1,
 ): void {
-  group.add(new THREE.Mesh(boltTube(points, radius, taper), core));
-  group.add(new THREE.Mesh(boltTube(points, radius * sheathScale, taper * 1.1), sheath));
+  addTube(group, points, radius, taper, core);
+  addTube(group, points, radius * sheathScale, taper * 1.1, sheath);
 }

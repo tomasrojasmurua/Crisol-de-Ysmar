@@ -7,6 +7,7 @@ import {
   coreMaterial,
   createPaintedBurst,
   MAGIC_GLOW,
+  releasePaintedBurst,
   setUniform,
   updatePaintedBurst,
 } from './paintedBolt';
@@ -32,10 +33,15 @@ import { lavaCrackTexture, rockChunkGeometry, rockChunkMaterial } from './painte
  * Efectos pintados de un momento (prueba, ver `paintedMagic.ts`): rayos y estallidos que no
  * dependen de un conjuro vivo. Los mueve `EffectsView` en cada cuadro y se quitan solos.
  */
+/** Cuántos rayos terminados se guardan para volver a usarlos. */
+const FREE_LIGHTNING = 8;
+
 interface Item {
   readonly object: THREE.Object3D;
   /** Avanza el efecto; falso cuando terminó. */
   readonly step: (delta: number, time: number) => boolean;
+  /** Qué hacer al terminar en vez de liberarlo (devolverlo a una reserva). */
+  readonly release?: (object: THREE.Object3D) => void;
 }
 
 /** El anillo de la onda de choque: ancho por fuera y fino por dentro, acostado en el suelo. */
@@ -65,6 +71,15 @@ const REJAG_SECONDS = 0.06;
 
 export class PaintedFx {
   private items: Item[] = [];
+  /**
+   * Rayos terminados, listos para volver a usarse: cada rayo son 8 tubos y 2 materiales, y la
+   * Tormenta lanza varios por segundo en una pelea de 6.
+   */
+  private freeBolts: {
+    group: THREE.Group;
+    core: THREE.ShaderMaterial;
+    sheath: THREE.ShaderMaterial;
+  }[] = [];
   private time = 0;
 
   constructor(private readonly scene: THREE.Scene) {}
@@ -87,6 +102,10 @@ export class PaintedFx {
     this.time += step;
     this.items = this.items.filter((item) => {
       if (item.step(step, this.time)) return true;
+      if (item.release) {
+        item.release(item.object);
+        return false;
+      }
       item.object.removeFromParent();
       disposeTree(item.object);
       return false;
@@ -332,7 +351,11 @@ export class PaintedFx {
     const object = createPaintedBurst(element, size);
     object.position.set(at.x, y, at.z);
     this.scene.add(object);
-    this.items.push({ object, step: (delta, time) => updatePaintedBurst(object, delta, time) });
+    this.items.push({
+      object,
+      step: (delta, time) => updatePaintedBurst(object, delta, time),
+      release: releasePaintedBurst,
+    });
   }
 
   /**
@@ -456,9 +479,13 @@ export class PaintedFx {
    * una vez y se adelgaza al apagarse.
    */
   lightning(from: Vec2, to: Vec2, fromY = 1.3, toY = 1.2, width = 1): void {
-    const group = new THREE.Group();
-    const core = boltCoreMaterial();
-    const sheath = boltSheathMaterial();
+    // Un rayo terminado vuelve a usarse con sus mallas y materiales (ver `freeBolts`).
+    const reused = this.freeBolts.pop();
+    const group = reused?.group ?? new THREE.Group();
+    const core = reused?.core ?? boltCoreMaterial();
+    const sheath = reused?.sheath ?? boltSheathMaterial();
+    clearBolt(group);
+    group.visible = true;
     this.scene.add(group);
     const start = new THREE.Vector3(from.x, fromY, from.z);
     const end = new THREE.Vector3(to.x, toY, to.z);
@@ -498,6 +525,11 @@ export class PaintedFx {
     };
     this.items.push({
       object: group,
+      release: () => {
+        group.removeFromParent();
+        if (this.freeBolts.length < FREE_LIGHTNING) this.freeBolts.push({ group, core, sheath });
+        else disposeTree(group);
+      },
       step: (delta, time) => {
         age += delta;
         sinceJag += delta;

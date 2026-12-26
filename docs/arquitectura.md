@@ -281,6 +281,15 @@ sombras. Reglas que lo sostienen:
   dibujaría en la pantalla); lo que falte, detrás de la pantalla de carga y al cambiar la calidad.
   El sello pintado del tejido (`CastSigil`) también tiene su muestra: era el único sombreador que
   todavía aparecía con el primer tejido.
+- **La magia que va y viene se recicla, no se arma** (`paintedBolt.ts`, `paintedFx.ts`,
+  `paintedLightning.ts`). three.js revisa cada material nuevo en el cuadro en que aparece, aunque
+  su sombreador ya esté compilado: en una pelea de 6 con el procesador 4 veces más lento eran
+  unos 7 materiales nuevos por cuadro (cada estallido son 16 y cada proyectil 5). Los estallidos,
+  los proyectiles pintados y los rayos terminados vuelven a una reserva y el siguiente los reusa;
+  los tubos de un rayo se reescriben donde están en cada salto en vez de armarse de nuevo. Al
+  cargar la partida (`GameScene.primeSpells`) se dejan listos 4 estallidos y 3 proyectiles por
+  elemento, ya revisados por three.js. Medido en la misma pelea: de unos 400 materiales y
+  geometrías nuevos cada 10 s a unos 30.
 - **Cada partida empieza tapada por la pantalla de carga** (`game/MatchLoader.ts`,
   `ui/MatchLoading.ts`). Muestra el lugar, quiénes pelean, el Presagio y un consejo, y mientras
   tanto baja los hechiceros de Meshy de todos los magos y compila la escena ya armada (mapa,
