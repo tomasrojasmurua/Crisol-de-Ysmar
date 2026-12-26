@@ -7,7 +7,7 @@ import smokeBrushUrl from '../assets/vfx/pincel-humo.webp';
 import stormBrushUrl from '../assets/vfx/pincel-rayo.webp';
 import shadowBrushUrl from '../assets/vfx/pincel-sombra.webp';
 import { createGlowTexture } from './arena/textures';
-import { shared } from './dispose';
+import { disposeTree, shared } from './dispose';
 import { paintedStyle } from './paintedMagic';
 
 /**
@@ -421,7 +421,26 @@ interface BoltParts {
   readonly tongues: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[];
   readonly materials: THREE.ShaderMaterial[];
   readonly halo: THREE.Sprite | null;
+  /** De qué reserva es (elemento y si lleva luz en el suelo), ver `releasePaintedBolt`. */
+  readonly key: string;
 }
+
+/** Una lengua grande al centro y tres más finas alrededor, cada una a su ritmo. */
+const TONGUE_LAYOUT = [
+  { length: 4.6, width: 0.95, x: 0, y: 0.05, phase: 0 },
+  { length: 3.2, width: 0.6, x: 0.4, y: 0.3, phase: 1.7 },
+  { length: 2.8, width: 0.55, x: -0.4, y: 0.2, phase: 3.4 },
+  { length: 2.4, width: 0.5, x: 0.05, y: -0.35, phase: 5.1 },
+] as const;
+
+/**
+ * Proyectiles terminados, listos para volver a usarse. Cada uno son 5 materiales de
+ * sombreador propios: en una pelea de 6 salen varios por segundo, y three.js revisa el
+ * sombreador de cada material nuevo en el cuadro en que aparece.
+ */
+const freeBolts = new Map<string, THREE.Group[]>();
+/** Cuántos proyectiles terminados se guardan por elemento. */
+const FREE_BOLTS_PER_KIND = 12;
 
 /**
  * Arma el proyectil pintado de un elemento con radio `size`. Va dentro del grupo del
@@ -436,44 +455,108 @@ export function createPaintedBolt(
     readonly stretch?: number;
   } = {},
 ): THREE.Group {
+  const key = `${element}:${options.pool !== false}`;
+  const group = freeBolts.get(key)?.pop() ?? buildPaintedBolt(element, options.pool !== false, key);
+  const parts = group.userData.bolt as BoltParts;
+  const stretch = options.stretch ?? 1;
+  parts.core.scale.setScalar(size * 0.85);
+  parts.core.rotation.set(0, 0, 0);
+  parts.tongues.forEach((tongue, i) => {
+    const t = TONGUE_LAYOUT[i] ?? TONGUE_LAYOUT[0];
+    const length = t.length * (t.width > 0.9 ? stretch : 1 + (stretch - 1) * 0.6);
+    tongue.scale.set(size * t.width, size * length, size * t.width);
+    tongue.position.set(size * t.x, size * t.y, -size * (length * 0.5 - 0.6));
+  });
+  if (parts.halo) {
+    parts.halo.scale.setScalar(size * 3.4);
+    parts.halo.userData.size = size * 3.4;
+  }
+  return group;
+}
+
+/**
+ * Devuelve un proyectil terminado para volver a usarlo (lo saca de donde estaba). Solo para
+ * los que nadie cambió por fuera de `createPaintedBolt` y `updatePaintedBolt`.
+ */
+export function releasePaintedBolt(group: THREE.Object3D): void {
+  group.removeFromParent();
+  const parts = group.userData.bolt as BoltParts | undefined;
+  if (!parts) return;
+  let free = freeBolts.get(parts.key);
+  if (!free) {
+    free = [];
+    freeBolts.set(parts.key, free);
+  }
+  if (free.length < FREE_BOLTS_PER_KIND) free.push(group as THREE.Group);
+  else disposeTree(group);
+}
+
+/** Cuántos estallidos y proyectiles por elemento se dejan listos al cargar (ver `stockPaintedPools`). */
+const STOCK_BURSTS = 4;
+const STOCK_BOLTS = 3;
+
+/**
+ * Llena las reservas de estallidos y proyectiles de cada elemento y devuelve los que armó, para
+ * que quien llama prepare sus materiales (`renderer.compile`) en la pantalla de carga. Así los
+ * primeros golpes de la partida ya no arman nada.
+ */
+export function stockPaintedPools(): THREE.Object3D[] {
+  const made: THREE.Object3D[] = [];
+  for (const element of Object.keys(BOLT_TONES) as ElementId[]) {
+    let bursts = freeBursts.get(element);
+    if (!bursts) {
+      bursts = [];
+      freeBursts.set(element, bursts);
+    }
+    while (bursts.length < STOCK_BURSTS) {
+      const burst = buildPaintedBurst(element);
+      resetPaintedBurst(burst, 0.4);
+      bursts.push(burst);
+      made.push(burst);
+    }
+    const key = `${element}:true`;
+    let bolts = freeBolts.get(key);
+    if (!bolts) {
+      bolts = [];
+      freeBolts.set(key, bolts);
+    }
+    while (bolts.length < STOCK_BOLTS) {
+      const bolt = buildPaintedBolt(element, true, key);
+      bolts.push(bolt);
+      made.push(bolt);
+    }
+  }
+  return made;
+}
+
+function buildPaintedBolt(element: ElementId, withPool: boolean, key: string): THREE.Group {
   const group = new THREE.Group();
   const noise = brushTexture(ELEMENT_BRUSH[element]);
   const core = new THREE.Mesh(coreGeometry, coreMaterial(element));
   setUniform(core.material, 'uNoise', noise);
-  core.scale.setScalar(size * 0.85);
   group.add(core);
   const tongues: BoltParts['tongues'] = [];
-  // Una lengua grande al centro y tres más finas alrededor, cada una a su ritmo.
-  const layout = [
-    { length: 4.6, width: 0.95, x: 0, y: 0.05, phase: 0 },
-    { length: 3.2, width: 0.6, x: 0.4, y: 0.3, phase: 1.7 },
-    { length: 2.8, width: 0.55, x: -0.4, y: 0.2, phase: 3.4 },
-    { length: 2.4, width: 0.5, x: 0.05, y: -0.35, phase: 5.1 },
-  ];
-  const stretch = options.stretch ?? 1;
-  for (const t of layout) {
-    const length = t.length * (t.width > 0.9 ? stretch : 1 + (stretch - 1) * 0.6);
+  for (const t of TONGUE_LAYOUT) {
     const material = tongueMaterial(element);
     setUniform(material, 'uNoise', noise);
     setUniform(material, 'uPhase', t.phase);
     const tongue = new THREE.Mesh(tongueGeometry, material);
     // El cono apunta hacia atrás (-z) desde el cuerpo.
     tongue.rotation.x = Math.PI / 2;
-    tongue.scale.set(size * t.width, size * length, size * t.width);
-    tongue.position.set(size * t.x, size * t.y, -size * (length * 0.5 - 0.6));
     group.add(tongue);
     tongues.push(tongue);
   }
   // Proyectiles a 1,3 m del suelo (ver `SpellViews.updateProjectile`).
   // La luz en el suelo, solo si vuela derecho a la altura de un proyectil.
-  if (options.pool !== false) group.add(lightPool(element, 3.2, 1.3));
-  const halo = glowHalo(element, size * 3.4);
+  if (withPool) group.add(lightPool(element, 3.2, 1.3));
+  const halo = glowHalo(element, 1);
   if (halo) group.add(halo);
   const parts: BoltParts = {
     core,
     tongues,
     materials: [core.material, ...tongues.map((t) => t.material)],
     halo,
+    key,
   };
   group.userData.bolt = parts;
   return group;
@@ -508,7 +591,7 @@ export const BURST_SECONDS = 1.1;
 
 interface Puff {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  /** Hacia dónde sale (y cuánto). */
+  /** Hacia dónde sale con un estallido de tamaño 1 (se multiplica por el tamaño). */
   readonly drift: THREE.Vector3;
   /** Cuándo empieza (segundos) y cuánto crece. */
   readonly delay: number;
@@ -518,13 +601,14 @@ interface Puff {
 }
 
 interface Burst {
+  readonly element: ElementId;
   readonly puffs: Puff[];
   readonly flash: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   /** La luz en el suelo: fuerte en el golpe y se apaga con el fuego. */
   readonly pool: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** El resplandor del golpe: grande en el instante y se apaga rápido. */
   readonly halo: THREE.Sprite | null;
-  readonly size: number;
+  size: number;
   age: number;
 }
 
@@ -534,7 +618,41 @@ function hash(i: number): number {
   return x - Math.floor(x);
 }
 
+/**
+ * Estallidos terminados, listos para volver a usarse (por elemento). Cada estallido son 16
+ * materiales y 16 piezas: armarlos en cada golpe eran unos 20 materiales nuevos por segundo en
+ * una pelea de 6, y three.js revisa el sombreador de cada material nuevo en el cuadro en que
+ * aparece (con el procesador 4 veces más lento, la mitad del trabajo de dibujo de la magia).
+ */
+const freeBursts = new Map<ElementId, THREE.Group[]>();
+/** Cuántos estallidos terminados se guardan por elemento (más que esto a la vez no se ve). */
+const FREE_BURSTS_PER_ELEMENT = 12;
+
 export function createPaintedBurst(element: ElementId, size: number): THREE.Group {
+  const reused = freeBursts.get(element)?.pop();
+  const group = reused ?? buildPaintedBurst(element);
+  resetPaintedBurst(group, size);
+  return group;
+}
+
+/**
+ * Devuelve un estallido terminado para volver a usarlo (en vez de liberarlo). Sus materiales y
+ * geometrías son propios del estallido o compartidos: no hay nada que liberar.
+ */
+export function releasePaintedBurst(group: THREE.Object3D): void {
+  group.removeFromParent();
+  const burst = group.userData.burst as Burst | undefined;
+  if (!burst) return;
+  let free = freeBursts.get(burst.element);
+  if (!free) {
+    free = [];
+    freeBursts.set(burst.element, free);
+  }
+  if (free.length < FREE_BURSTS_PER_ELEMENT) free.push(group as THREE.Group);
+  else disposeTree(group);
+}
+
+function buildPaintedBurst(element: ElementId): THREE.Group {
   const group = new THREE.Group();
   const noise = brushTexture(ELEMENT_BRUSH[element]);
   const smokeBrush = brushTexture('humo');
@@ -548,10 +666,7 @@ export function createPaintedBurst(element: ElementId, size: number): THREE.Grou
     (material.uniforms.uSmoke?.value as THREE.Color | undefined)?.set(AFTER_TONES[element]);
     // Nubes desparejas: la superficie hierve el doble que en vuelo.
     setUniform(material, 'uBoil', smoke ? 0.9 : 0.7);
-    // En los estallidos grandes cada nube brilla menos: juntas ya llenan la vista de luz.
-    setUniform(material, 'uGlow', magicGlow(element) * Math.min(1, 0.6 / size));
     const mesh = new THREE.Mesh(coreGeometry, material);
-    mesh.scale.setScalar(0.001);
     group.add(mesh);
     const angle = hash(i + 20) * Math.PI * 2;
     const out = smoke ? 0.6 + hash(i + 40) * 0.5 : 0.7 + hash(i + 40) * 0.6;
@@ -561,7 +676,7 @@ export function createPaintedBurst(element: ElementId, size: number): THREE.Grou
         Math.cos(angle) * out,
         smoke ? 0.9 + hash(i + 60) * 0.8 : 0.2 + hash(i + 60) * 0.8,
         Math.sin(angle) * out,
-      ).multiplyScalar(size),
+      ),
       delay: smoke ? 0.16 + (i - 7) * 0.05 : hash(i + 80) * 0.06,
       grow: smoke ? 0.4 + hash(i + 90) * 0.25 : 0.7 + hash(i + 90) * 0.5,
       smoke,
@@ -570,19 +685,46 @@ export function createPaintedBurst(element: ElementId, size: number): THREE.Grou
   // El golpe: un centro blanco caliente que dura dos o tres cuadros.
   const flashMaterial = coreMaterial(element);
   setUniform(flashMaterial, 'uNoise', noise);
-  setUniform(flashMaterial, 'uGlow', magicGlow(element) * Math.min(1, 0.6 / size));
   const flash = new THREE.Mesh(coreGeometry, flashMaterial);
-  flash.scale.setScalar(size);
   group.add(flash);
-  const pool = lightPool(element, size * 9, 1.3);
+  const pool = lightPool(element, 1, 1.3);
   group.add(pool);
-  // Grande en los estallidos chicos; en los enormes (meteoro) no pasa de 6 m, que si no
-  // lava toda la escena de luz.
-  const halo = glowHalo(element, Math.min(size * 7, 6));
+  const halo = glowHalo(element, 1);
   if (halo) group.add(halo);
-  const burst: Burst = { puffs, flash, pool, halo, size, age: 0 };
+  const burst: Burst = { element, puffs, flash, pool, halo, size: 1, age: 0 };
   group.userData.burst = burst;
   return group;
+}
+
+/** Deja un estallido (nuevo o reusado) listo para empezar con tamaño `size`. */
+function resetPaintedBurst(group: THREE.Group, size: number): void {
+  const burst = group.userData.burst as Burst;
+  burst.size = size;
+  burst.age = 0;
+  group.position.set(0, 0, 0);
+  group.rotation.set(0, 0, 0);
+  group.scale.setScalar(1);
+  group.visible = true;
+  // En los estallidos grandes cada nube brilla menos: juntas ya llenan la vista de luz.
+  const glow = magicGlow(burst.element) * Math.min(1, 0.6 / size);
+  for (const puff of burst.puffs) {
+    setUniform(puff.mesh.material, 'uGlow', glow);
+    puff.mesh.scale.setScalar(0.001);
+    puff.mesh.visible = false;
+  }
+  setUniform(burst.flash.material, 'uGlow', glow);
+  burst.flash.scale.setScalar(size);
+  burst.flash.visible = true;
+  burst.pool.scale.setScalar(size * 9);
+  burst.pool.material.opacity = 1;
+  if (burst.halo) {
+    // Grande en los estallidos chicos; en los enormes (meteoro) no pasa de 6 m, que si no
+    // lava toda la escena de luz.
+    const haloSize = Math.min(size * 7, 6);
+    burst.halo.userData.size = haloSize;
+    burst.halo.scale.setScalar(haloSize);
+    burst.halo.material.opacity = 1;
+  }
 }
 
 /** Sale rápido y frena: el golpe se siente al principio. */
@@ -616,9 +758,9 @@ export function updatePaintedBurst(group: THREE.Object3D, delta: number, time: n
     const grow = easeOut(Math.min(1, t * (puff.smoke ? 1.4 : 2.2)));
     // Sale hacia afuera y frena, y el calor la sigue subiendo todo el rato.
     puff.mesh.position.set(
-      puff.drift.x * grow,
-      puff.drift.y * grow + t * t * size * (puff.smoke ? 1.6 : 1.1),
-      puff.drift.z * grow,
+      puff.drift.x * size * grow,
+      puff.drift.y * size * grow + t * t * size * (puff.smoke ? 1.6 : 1.1),
+      puff.drift.z * size * grow,
     );
     puff.mesh.scale.setScalar(
       size * puff.grow * (0.35 + grow * 0.85) * (puff.smoke ? 1 + t * 0.5 : 1),

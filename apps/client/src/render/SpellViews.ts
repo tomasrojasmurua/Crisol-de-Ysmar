@@ -29,6 +29,8 @@ import type { Particles } from './Particles';
 import {
   createPaintedBolt,
   createPaintedBurst,
+  releasePaintedBolt,
+  releasePaintedBurst,
   updatePaintedBolt,
   updatePaintedBurst,
 } from './paintedBolt';
@@ -174,8 +176,7 @@ export class SpellViews {
         else if (linger) this.lingering.push({ view, step: linger });
         else {
           if (view.userData.bolt) this.burstAt(view);
-          view.removeFromParent();
-          disposeTree(view);
+          this.remove(view);
         }
         this.views.delete(id);
         this.decoys.delete(id);
@@ -185,19 +186,26 @@ export class SpellViews {
     this.trails.update(world.delta);
     this.lingering = this.lingering.filter(({ view, step }) => {
       if (step(world.delta, world.time)) return true;
-      view.removeFromParent();
-      disposeTree(view);
+      this.remove(view);
       return false;
     });
     this.bursts = this.bursts.filter((burst) => {
       if (updatePaintedBurst(burst, world.delta, world.time)) return true;
-      burst.removeFromParent();
-      disposeTree(burst);
+      // Vuelve a la reserva para el próximo golpe (ver `releasePaintedBurst`).
+      releasePaintedBurst(burst);
       return false;
     });
   }
 
   /** El estallido pintado donde terminó un proyectil pintado. */
+  /** Quita una vista y la libera; el proyectil pintado vuelve a su reserva. */
+  private remove(view: THREE.Object3D): void {
+    const bolt = view.userData.bolt as THREE.Object3D | undefined;
+    if (bolt) releasePaintedBolt(bolt);
+    view.removeFromParent();
+    disposeTree(view);
+  }
+
   private burstAt(view: THREE.Object3D): void {
     const element = (view.userData.boltElement as ElementId | undefined) ?? 'brasa';
     const burst = createPaintedBurst(element, (view.userData.boltSize as number) ?? 0.4);

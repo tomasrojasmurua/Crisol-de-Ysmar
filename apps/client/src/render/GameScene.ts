@@ -13,6 +13,8 @@ import { CreatureViews } from './CreatureViews';
 import { EffectsView } from './EffectsView';
 import { setEarlyUploader } from './earlyUpload';
 import { Particles } from './Particles';
+import { stockPaintedPools } from './paintedBolt';
+import { paintedStyle } from './paintedMagic';
 import { PostProcessing } from './postprocessing';
 import { compileFor, ShaderWarmup } from './ShaderWarmup';
 import { SpellViews, type SpellWorld } from './SpellViews';
@@ -254,6 +256,17 @@ export class GameScene {
    */
   primeSpells(): void {
     this.warmup.prime(this.scene, this.camera, this.lightKey);
+    // Las reservas de estallidos y proyectiles (ver `stockPaintedPools`): three.js arma lo de
+    // cada material nuevo la primera vez que lo ve, y mejor que sea ahora que en el primer golpe.
+    if (!paintedStyle.on) return;
+    const stock = stockPaintedPools();
+    if (stock.length === 0) return;
+    const holder = new THREE.Group();
+    holder.add(...stock);
+    void compileFor(this.renderer, this.post.sceneTarget, holder, this.camera, this.scene).catch(
+      () => undefined,
+    );
+    holder.remove(...stock);
   }
 
   /**
