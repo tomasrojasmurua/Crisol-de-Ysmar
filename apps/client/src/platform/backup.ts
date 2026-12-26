@@ -97,6 +97,10 @@ export class ProfileBackup {
   private sending = false;
   /** Hasta que no se revise si hay progreso más nuevo en la cuenta, no se sube nada. */
   private checked: Promise<unknown> = Promise.resolve();
+  /** Ya terminó esa revisión (y no trajo progreso nuevo que obligue a recargar). */
+  private ready = false;
+  /** Se trajo el progreso de la cuenta y la página se recarga: no se sube nada más. */
+  private frozen = false;
   /** Avisa cuando cambia lo que muestra la tarjeta de la cuenta. */
   onChange: () => void = () => {};
 
@@ -108,6 +112,9 @@ export class ProfileBackup {
    */
   start(checked: Promise<unknown>): void {
     this.checked = checked;
+    void checked.then(() => {
+      this.ready = true;
+    });
     setTimeout(() => void this.sync(), FIRST_CHECK_MS);
     setInterval(() => {
       if (!document.hidden) void this.sync();
@@ -116,6 +123,16 @@ export class ProfileBackup {
       if (document.hidden) void this.sync(true);
     });
     window.addEventListener('pagehide', () => void this.sync(true));
+  }
+
+  /**
+   * Se trajo el progreso de la cuenta y la página va a recargarse: desde ya no se sube nada. Si
+   * no, al recargar se subía (al dejar la página) ese mismo progreso, la cuenta cambiaba su hora
+   * de guardado sin que el celular alcanzara a saberlo, y al abrir de nuevo, si algo del arranque
+   * había tocado el progreso (un hechicero regalado), se volvía a traer y a recargar sin fin.
+   */
+  freeze(): void {
+    this.frozen = true;
   }
 
   /** El código de respaldo de este celular (se inventa la primera vez que se pide). */
@@ -148,8 +165,12 @@ export class ProfileBackup {
    * Devuelve true si la cuenta quedó al día.
    */
   async sync(leaving = false): Promise<boolean> {
-    if (this.sending || !this.account.signedIn) return false;
+    if (this.sending || this.frozen || !this.account.signedIn) return false;
+    // Al dejar la app no hay tiempo de esperar la revisión: sin ella no se sube, porque podría
+    // pisar en la cuenta el progreso más nuevo de otro celular con el viejo de este.
+    if (leaving && !this.ready) return false;
     if (!leaving) await this.checked;
+    if (this.frozen) return false;
     const entries = backupEntries(readAll());
     if (!heroName(entries)) return true;
     const sent = fingerprint(`${this.account.username}\n${JSON.stringify(entries)}`);
