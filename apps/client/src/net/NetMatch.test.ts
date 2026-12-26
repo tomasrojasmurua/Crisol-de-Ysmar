@@ -522,8 +522,8 @@ describe('duelo en red: el celular', () => {
       kind: 'projectile',
       ownerId: 2,
       pos: { x: me.pos.x + 1, z: me.pos.z },
-    } as unknown as MatchState['spells'][number];
-    frame.state.spells.push(spell);
+    };
+    frame.state.spells.push(spell as unknown as MatchState['spells'][number]);
     for (let i = 0; i < 3; i++)
       socket.receive({ ...frame, state: { ...frame.state, tick: 1 + i } });
     // Hasta que aparece en lo que se muestra.

@@ -1724,7 +1724,7 @@ type MovingSpell = Extract<
   { kind: 'projectile' | 'summon' | 'sweeper' | 'guidedBolt' }
 >;
 /** Lo que sale volando de la mano de quien lo lanza (las invocaciones caminan desde su lugar). */
-function launchesFromHand(spell: SpellEntity): boolean {
+function launchesFromHand(spell: SpellEntity): spell is MovingSpell {
   return spell.kind === 'projectile' || spell.kind === 'guidedBolt' || spell.kind === 'sweeper';
 }
 
