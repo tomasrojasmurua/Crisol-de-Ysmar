@@ -17,6 +17,7 @@ import {
 import {
   affinityPatch,
   BotController,
+  canAct,
   combineMods,
   createHighlightTracker,
   createLogRound,
@@ -33,6 +34,7 @@ import {
   type HighlightTracker,
   type Intent,
   isElementId,
+  liveRules,
   type MatchLogRound,
   type MatchState,
   type MatchStats,
@@ -49,7 +51,9 @@ import {
   TICK_RATE,
   teamCount,
   type Vec2,
+  vec2,
   type Wizard,
+  walkTarget,
 } from '@crisol/core';
 import {
   cleanRoomSettings,
@@ -70,6 +74,12 @@ import {
 export const INTERMISSION_TICKS = TICK_RATE * 4;
 /** Si alguien no elige Glifo en este tiempo, se le elige uno al azar. */
 export const CHOOSE_TICKS = TICK_RATE * 25;
+/**
+ * Lo más que la Sala espera, al empezar una partida, a que cada celular termine su pantalla de
+ * carga (hechiceros, sombreadores y hechizos cebados). Si alguien no avisa en este tiempo (sin
+ * señal, un celular muy lento), la partida empieza igual y lo suyo sigue cargando.
+ */
+export const LOADING_TICKS = TICK_RATE * 15;
 /** Glifos que se ofrecen entre rondas; quien perdió la ronda ve uno más. */
 const GLYPH_OPTIONS = 3;
 /** Mensajes de toques que se guardan por jugador (2 s): lo más viejo se descarta. */
@@ -86,24 +96,100 @@ interface PendingInput {
 }
 
 /**
- * Lo que juega este paso un jugador: un mensaje de toques, como el celular los mandó, uno por
- * paso. Antes se jugaban juntos todos los llegados desde el paso anterior: cuando la red traía dos
- * a la vez, el mago caminaba un paso en vez de dos, el celular (que caminó dos) quedaba adelante
- * y tu mago daba un saltito atrás y adelante. Si no llegó ninguno, sigue la última dirección.
+ * Cuántos pasos puede caminar la Sala "a cuenta" por un jugador cuyos toques no llegaron a tiempo
+ * (medio segundo). Más que eso ya es un corte: se sigue caminando, pero sin anotarlo.
  */
-export function takeInputs(slot: { pending: PendingInput[]; acked: number }): Intent[] {
+export const MAX_CREDIT = 15;
+
+/** Lo que juega este paso un jugador (ver `takeInputs`). */
+export interface TakenInputs {
+  readonly intents: Intent[];
+  /**
+   * Pasos de más que caminar antes del paso de la simulación, uno por cada mensaje juntado de
+   * más: el núcleo camina una vez por paso, y el celular caminó una vez por mensaje.
+   */
+  readonly extraMoves: Vec2[];
+}
+
+/** Lo de un jugador que usa `takeInputs`. */
+export interface InputSlot {
+  pending: PendingInput[];
+  acked: number;
+  /** Pasos que la Sala ya caminó por mensajes que todavía no llegan (ver `takeInputs`). */
+  credit: number;
+}
+
+/**
+ * Lo que juega este paso un jugador: un mensaje de toques, como el celular los mandó, uno por
+ * paso, así la Sala camina con tu mago exactamente una vez por cada paso que caminó el celular.
+ * - **Llegó tarde** (la red lo atrasó): este paso sigue en la última dirección, como si hubiera
+ *   llegado, y se anota en `credit`. Cuando llega, sus toques se juegan pero no se vuelve a
+ *   caminar por él, y el celular, que lo sabe por el estado, tampoco lo repite al predecir.
+ *   Antes, esa caminata de más dejaba a la Sala un paso adelante del celular y luego, al juntar
+ *   mensajes, uno atrás: tu mago se corregía adelante y atrás unas 50 veces por minuto en una
+ *   red con vaivén.
+ * - **Se juntaron** (más de `INPUT_BACKLOG` esperando): se juegan juntos para no atrasar tus
+ *   toques, y los pasos de esos mensajes se caminan igual (`extraMoves`), no se pierden.
+ */
+export function takeInputs(slot: InputSlot): TakenInputs {
+  const intents: Intent[] = [];
+  const extraMoves: Vec2[] = [];
+  // Los que llegan tarde ya se caminaron a cuenta: solo sus toques.
+  while (slot.credit > 0 && slot.pending.length > 0) {
+    const late = slot.pending.shift();
+    if (!late) break;
+    intents.push(...late.intents);
+    slot.acked = Math.max(slot.acked, late.seq);
+    slot.credit--;
+  }
   const first = slot.pending.shift();
-  if (!first) return [];
-  const intents = [...first.intents];
+  if (!first) {
+    // Este paso se camina por el próximo mensaje, que todavía no llega.
+    if (slot.acked > 0 && slot.credit < MAX_CREDIT) slot.credit++;
+    return { intents, extraMoves };
+  }
+  intents.push(...first.intents);
   let seq = first.seq;
+  let last = first;
   while (slot.pending.length > INPUT_BACKLOG) {
     const next = slot.pending.shift();
     if (!next) break;
+    extraMoves.push(moveOf(last));
     intents.push(...next.intents);
     seq = next.seq;
+    last = next;
   }
   slot.acked = Math.max(slot.acked, seq);
-  return intents;
+  return { intents, extraMoves };
+}
+
+/**
+ * Camina los pasos de más de los mensajes juntados (ver `takeInputs`), igual que la predicción
+ * del celular: con `walkTarget` del núcleo y solo si el mago puede moverse por su cuenta.
+ */
+export function walkAhead(
+  state: MatchState,
+  wizard: Wizard,
+  moves: readonly Vec2[],
+  roomRules: GameRules,
+): void {
+  if (wizard.hp <= 0 || wizard.fallen || wizard.leap || !canAct(wizard)) return;
+  const rules = liveRules(state, roomRules);
+  for (const move of moves) {
+    const input = vec2.clampLength(move, 1);
+    if (vec2.length(input) === 0) continue;
+    wizard.pos = walkTarget(state, wizard, input, rules);
+    if (!wizard.channel) wizard.facing = vec2.normalize(input, wizard.facing);
+  }
+}
+
+/** Hacia dónde caminó el celular en ese mensaje (el último `move`; sin él, quieto). */
+function moveOf(input: PendingInput): Vec2 {
+  for (let i = input.intents.length - 1; i >= 0; i--) {
+    const intent = input.intents[i];
+    if (intent?.kind === 'move') return { x: intent.x, z: intent.z };
+  }
+  return { x: 0, z: 0 };
 }
 
 /** Jugando, si un jugador conectado no manda nada en este tiempo, la IA lo cubre (2 s). */
@@ -178,16 +264,22 @@ interface Slot {
   /** El número del último mensaje de toques recibido y el del último ya jugado. */
   received: number;
   acked: number;
+  /** Pasos caminados a cuenta de toques que no llegaron a tiempo (ver `takeInputs`). */
+  credit: number;
   glyphs: Glyph[];
   options: Glyph[];
   chosen: boolean;
   rematch: boolean;
   /** Paso en que se cortó (para soltar su lugar en la sala de espera). */
   leftAt: number;
+  /** Terminó la pantalla de carga de la partida que empieza (ver `loaded`). */
+  loaded: boolean;
 }
 
 type Stage =
   | { kind: 'lobby' }
+  /** La partida ya está armada y la Sala espera a que todos terminen de cargar. */
+  | { kind: 'loading'; ticksLeft: number }
   | { kind: 'playing' }
   | { kind: 'intermission'; roundWinner: number; ticksLeft: number }
   | { kind: 'choosing'; ticksLeft: number }
@@ -237,6 +329,8 @@ export class DuelHost {
   startedNew = false;
   /** Sala pública de Partida rápida: ajustes fijos y empieza sola. */
   quick = false;
+  /** Lo más que se espera la carga de todos al empezar (0: se juega al tiro, en las pruebas). */
+  loadingTicks = LOADING_TICKS;
   /** Paso en que la Partida rápida empieza sola (0: nadie la está esperando). */
   private quickStartAt = 0;
 
@@ -283,6 +377,7 @@ export class DuelHost {
       back.pending = [];
       back.received = 0;
       back.acked = 0;
+      back.credit = 0;
       if (name) back.name = name;
       return { playerId: back.id, token: back.token };
     }
@@ -313,12 +408,14 @@ export class DuelHost {
       aliveAt: this.clock,
       pending: [],
       received: 0,
+      credit: 0,
       acked: 0,
       glyphs: [],
       options: [],
       chosen: false,
       rematch: false,
       leftAt: 0,
+      loaded: false,
     };
     this.slots.set(id, slot);
     // Si quien mandaba se cortó y no queda nadie más, manda el que llega.
@@ -358,9 +455,11 @@ export class DuelHost {
       aliveAt: this.clock,
       pending: [],
       received: 0,
+      credit: 0,
       acked: 0,
       rematch: false,
       leftAt: 0,
+      loaded: false,
     };
     this.slots.set(slot.id, slot);
     return { playerId: slot.id, token: slot.token };
@@ -496,12 +595,14 @@ export class DuelHost {
         aliveAt: this.clock,
         pending: [],
         received: 0,
+        credit: 0,
         acked: 0,
         glyphs: [],
         options: [],
         chosen: false,
         rematch: false,
         leftAt: 0,
+        loaded: false,
       });
     }
     this.startSeries();
@@ -610,6 +711,7 @@ export class DuelHost {
     if (Number.isFinite(seq) && seq > slot.received) slot.received = seq;
     if (this.stage.kind !== 'playing') {
       slot.acked = slot.received;
+      slot.credit = 0;
       return;
     }
     // Lo muy atrasado se descarta (quedan los últimos): así no se juega un rato del pasado.
@@ -659,6 +761,9 @@ export class DuelHost {
         this.releaseLobbySeats();
         this.refreshHost();
         this.maybeQuickStart();
+        return;
+      case 'loading':
+        if (--this.stage.ticksLeft <= 0 || this.everyoneLoaded()) this.beginPlaying();
         return;
       case 'finished':
         // Si quien faltaba se fue o salió de la app, los que pidieron la revancha no esperan más.
@@ -725,6 +830,8 @@ export class DuelHost {
     switch (this.stage.kind) {
       case 'lobby':
         return { kind: 'lobby' };
+      case 'loading':
+        return { kind: 'loading' };
       case 'playing':
         return { kind: 'playing' };
       case 'intermission':
@@ -755,6 +862,11 @@ export class DuelHost {
   /** El último mensaje de toques de este jugador que ya entró a la simulación. */
   ackOf(playerId: number): number {
     return this.slots.get(playerId)?.acked ?? 0;
+  }
+
+  /** Pasos que la Sala caminó por este jugador a cuenta de toques que no llegan (ver `takeInputs`). */
+  creditOf(playerId: number): number {
+    return this.slots.get(playerId)?.credit ?? 0;
   }
 
   /**
@@ -792,6 +904,7 @@ export class DuelHost {
     const series = this.seriesInfo();
     return {
       ack: this.ackOf(playerId),
+      ...(this.creditOf(playerId) > 0 ? { credit: this.creditOf(playerId) } : {}),
       state,
       stage: structuredClone(this.stageFor(playerId)),
       wins: [...series.wins],
@@ -832,6 +945,7 @@ export class DuelHost {
       slot.chosen = false;
       slot.rematch = false;
       slot.pending = [];
+      slot.loaded = false;
     }
     this.logRounds = [];
     this.humans.clear();
@@ -839,8 +953,35 @@ export class DuelHost {
     this.stats = createMatchStats(this.state.wizards.map((w) => w.id));
     this.highlights = createHighlightTracker(HIGHLIGHT_RULES);
     this.roundHighlight = null;
-    this.stage = { kind: 'playing' };
+    // Antes de jugar, cada celular termina su pantalla de carga: así nadie parte con tirones ni
+    // con los demás ya corriendo (como sincronizar a los jugadores antes de partir).
+    this.stage = { kind: 'loading', ticksLeft: this.loadingTicks };
+    if (this.loadingTicks <= 0) this.beginPlaying();
     this.startedNew = true;
+  }
+
+  /**
+   * Un celular terminó su pantalla de carga. Cuando terminan todos los que están (quien se cortó
+   * o salió de la app no frena a los demás), empieza la partida.
+   */
+  loaded(playerId: number): void {
+    const slot = this.slots.get(playerId);
+    if (!slot || this.stage.kind !== 'loading') return;
+    slot.loaded = true;
+    if (this.everyoneLoaded()) this.beginPlaying();
+  }
+
+  private everyoneLoaded(): boolean {
+    return [...this.slots.values()].every((s) => s.bot || s.loaded || !s.connected || s.away);
+  }
+
+  private beginPlaying(): void {
+    // La carga no cuenta como silencio: nadie manda toques detrás de la pantalla de carga.
+    for (const slot of this.slots.values()) {
+      slot.heardAt = this.clock;
+      slot.pending = [];
+    }
+    this.stage = { kind: 'playing' };
   }
 
   private stepRound(): void {
@@ -852,12 +993,15 @@ export class DuelHost {
       const slot = this.slots.get(wizard.id);
       if (slot?.connected && !this.isAway(slot)) {
         this.humans.add(wizard.id);
-        intents.set(wizard.id, takeInputs(slot));
+        const taken = takeInputs(slot);
+        intents.set(wizard.id, taken.intents);
+        if (taken.extraMoves.length > 0) walkAhead(state, wizard, taken.extraMoves, this.rules);
       } else {
         // Mientras la IA juega por él, lo que llegue no se guarda para después.
         if (slot) {
           slot.pending.length = 0;
           slot.acked = slot.received;
+          slot.credit = 0;
         }
         const started = performance.now();
         intents.set(wizard.id, [...(this.bots.get(wizard.id)?.intentsFor(state, wizard) ?? [])]);

@@ -19,7 +19,7 @@ import {
   walkTarget,
 } from '@crisol/core';
 
-const { distance, normalize } = vec2;
+const { clampLength, distance, normalize } = vec2;
 
 import {
   DEFAULT_ROOM_SETTINGS,
@@ -115,6 +115,8 @@ const HARD_SKIP = 30;
  */
 const RECONNECT_MS = 5 * 60_000;
 const RECONNECT_EVERY_MS = 1500;
+/** El primer intento tras un corte casi no espera (antes, 1,5 s como los demás). */
+const FIRST_RETRY_MS = 100;
 /**
  * Si un intento de conexión no contesta en este tiempo, se abandona y se intenta otro. Sin señal
  * (un túnel, un cambio de antena), el celular puede dejar el intento colgado un minuto o más: así
@@ -122,6 +124,16 @@ const RECONNECT_EVERY_MS = 1500;
  * conectar con 750 ms de ida y vuelta y algún paquete perdido.
  */
 const CONNECT_TIMEOUT_MS = 8000;
+/**
+ * Si un intento lleva esto sin contestar, se lanza otro al lado sin soltar el primero, y se queda
+ * el que abra antes (como los navegadores con IPv4 e IPv6). Un intento que salió sin señal queda
+ * esperando el reenvío del celular (1, 3, 7 s…): al volver la señal, el intento nuevo conecta en
+ * el acto. En la prueba de los 6 celulares, tras un túnel de 10 s se tardaba hasta 8,5 s en
+ * volver a jugar después de recuperar la señal.
+ */
+const OVERLAP_MS = 2500;
+/** Intentos viejos que se dejan seguir al lado del nuevo. */
+const MAX_SPARES = 2;
 const PING_EVERY_MS = 2000;
 /** Si no llega nada en este tiempo con la app a la vista, la conexión está muerta aunque no avise. */
 const SILENCE_MS = 6000;
@@ -131,6 +143,12 @@ const SILENCE_MS = 6000;
  * vez de esperar los 6 s de silencio normales.
  */
 const AWAY_SUSPECT_MS = 3000;
+/**
+ * Jugando, la Sala manda un estado 30 veces por segundo: si con la app a la vista no llega nada
+ * en este tiempo, la conexión se da por colgada sin esperar los 6 s de `SILENCE_MS` (a los 2 s
+ * la IA ya juega por ti). Tras una señal intermitente se tardaba más de 6 s en volver.
+ */
+const PLAYING_SILENCE_MS = 3000;
 const RETURN_CHECK_MS = 1500;
 /** Cuánto se recuerda el pase para volver a una sala (por si se cierra la pestaña). */
 const TOKEN_TTL_MS = 3 * 60 * 60 * 1000;
@@ -142,6 +160,16 @@ const SNAP_DISTANCE = 3;
  * ~70 ms). Antes tu mago daba un saltito adelante y atrás cada vez que la red se trababa un poco.
  */
 const SELF_SMOOTH = 0.72;
+/**
+ * Tus proyectiles salen de tu mano: la Sala los lanza desde donde estaba tu mago en el estado que
+ * se muestra, que va un poco atrás del tuyo predicho (el colchón más la ida y vuelta, unos 20 a
+ * 50 cm caminando). Al aparecer se dibujan corridos esa diferencia, y se acomodan a su camino de
+ * verdad en estos pasos (267 ms), antes de llegar a casi nada. Así lo hacen los juegos de
+ * disparos en línea con los proyectiles propios.
+ */
+const LAUNCH_BLEND_STEPS = 8;
+/** Solo se corre lo que aparece a menos de esto de tu mago (m). */
+const LAUNCH_NEAR = 2.5;
 /** Pasos cuyos eventos se recuerdan (unos 15 s) para no repetirlos si llegan por los dos canales. */
 const EVENTS_REMEMBERED = 450;
 /** Como mucho se arman estos estados seguidos que faltan (unos 260 ms); más es un corte. */
@@ -266,11 +294,14 @@ function sameWeave(a: readonly ElementId[], b: readonly ElementId[]): boolean {
   return a.length === b.length && a.every((element, i) => element === b[i]);
 }
 
-/** Lo que tarda en salir un tejido, como lo calcula el núcleo (sin estados que lo apuren). */
+/** Lo que tarda en salir un tejido, como lo calcula el núcleo (`startChannel`). */
 function castTicks(length: number, wizard: Wizard, rules: GameRules): number {
   const floor = rules.weave.castTicksByLength[0] ?? 1;
   const base = rules.weave.castTicksByLength[length - 1] ?? floor;
-  return Math.max(floor, Math.round(base * wizard.mods.castTime));
+  const pace =
+    (wizard.statuses.quickened ? rules.statuses.quickened.castMultiplier : 1) *
+    (wizard.statuses.sluggish ? rules.statuses.sluggish.castMultiplier : 1);
+  return Math.max(floor, Math.round(base * wizard.mods.castTime * pace));
 }
 
 function sample(list: number[], value: number): void {
@@ -401,6 +432,10 @@ export class NetMatch implements MatchView {
   private coastFrom = new Map<number, Vec2>();
   /** Lo que se dibujó de más al seguir de largo, que se va corrigiendo (ver `CORRECT_STEPS`). */
   private correction: { left: number; total: number; offsets: Map<number, Vec2> } | null = null;
+  /** Tus proyectiles recién lanzados: cuánto se corren para salir de tu mano (`LAUNCH_BLEND_STEPS`). */
+  private readonly launched = new Map<number, { offset: Vec2; age: number }>();
+  /** Los hechizos que ya se vieron, para saber cuál acaba de aparecer. */
+  private readonly spellsSeen = new Set<number>();
   private summary = new NetSummary();
   /** El último toque cuya confirmación ya se midió. */
   private ackMeasured = 0;
@@ -468,6 +503,8 @@ export class NetMatch implements MatchView {
   private readonly onOnline = (): void => this.retryNow();
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private connectTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Intentos de conexión anteriores que siguen esperando, al lado del actual (`OVERLAP_MS`). */
+  private readonly spares = new Set<WebSocket>();
   private bytesIn = 0;
   /** Cuándo llegó el último estado jugando (0: no se mide, tras un corte o entre rondas). */
   private lastFrameAt = 0;
@@ -503,6 +540,7 @@ export class NetMatch implements MatchView {
   }
 
   private advance(): readonly GameEvent[] {
+    this.checkSilence();
     // La pausa entre rondas se cuenta aquí, como en el celular: el servidor la manda de a ratos.
     if (this.stage.kind === 'intermission' && this.stage.ticksLeft > 0) this.stage.ticksLeft--;
     if (this.started && this.netStage.kind === 'playing' && this.state.wizards.length > 0) {
@@ -581,6 +619,7 @@ export class NetMatch implements MatchView {
     }
     // No hay a qué acercarse: el dibujo llega al último estado y espera ahí.
     if (this.buffer.length === 0) this.lead = 0;
+    this.anchorLaunches();
     this.aimAhead();
     this.moveClock(clockFrom, this.state.tick + this.lead);
     if (coasted) this.startCorrection(coasted);
@@ -702,6 +741,19 @@ export class NetMatch implements MatchView {
     this.send({ type: 'rematch' });
   }
 
+  /** Terminó la pantalla de carga: la Sala empieza cuando terminan todos (ver `syncing`). */
+  markLoaded(): void {
+    this.send({ type: 'loaded' });
+  }
+
+  /**
+   * Si la Sala todavía espera que alguien termine de cargar (la partida ya está armada y quieta):
+   * la pantalla de carga sigue a la vista hasta que empiece.
+   */
+  get syncing(): boolean {
+    return this.awaitingFirst || this.netStage.kind === 'loading';
+  }
+
   /** Al terminar la serie: lo que hizo cada mago, según la Sala. */
   /** Al terminar: la mejor jugada (o el desenlace) con lo que este celular recibió. */
   replayClip(): ReplayClip | null {
@@ -736,6 +788,42 @@ export class NetMatch implements MatchView {
 
   /** Posición entre el paso anterior y el actual, según `alpha` (0 a 1). Tu mago va predicho. */
   interpolated(id: number, current: Vec2, alpha: number): Vec2 {
+    const pos = this.drawnAt(id, current, alpha);
+    const launch = this.launched.get(id);
+    if (!launch || this.stage.kind !== 'playing') return pos;
+    // Se acomoda a su camino de a poco, más rápido al principio.
+    const t = Math.min(1, (launch.age + alpha) / LAUNCH_BLEND_STEPS);
+    const keep = (1 - t) * (1 - t);
+    return { x: pos.x + launch.offset.x * keep, z: pos.z + launch.offset.z * keep };
+  }
+
+  /**
+   * Tus proyectiles que acaban de aparecer: salen de tu mago dibujado (el predicho), no de donde
+   * estaba en el estado que se muestra (ver `LAUNCH_BLEND_STEPS`).
+   */
+  private anchorLaunches(): void {
+    for (const [id, launch] of this.launched) {
+      if (++launch.age >= LAUNCH_BLEND_STEPS) this.launched.delete(id);
+    }
+    const me = this.state.wizards.find((w) => w.id === this.playerId);
+    const drawn = this.shownSelf;
+    const present = new Set<number>();
+    for (const spell of this.state.spells) {
+      present.add(spell.id);
+      if (this.spellsSeen.has(spell.id)) continue;
+      this.spellsSeen.add(spell.id);
+      if (!me || !drawn || spell.ownerId !== this.playerId || !launchesFromHand(spell)) continue;
+      // Lo que cae lejos de tu mago (desde el cielo, junto al rival) no sale de tu mano.
+      if (distance(spell.pos, me.pos) > LAUNCH_NEAR) continue;
+      const offset = { x: drawn.x - me.pos.x, z: drawn.z - me.pos.z };
+      if (Math.hypot(offset.x, offset.z) > SNAP_DISTANCE) continue;
+      this.launched.set(spell.id, { offset, age: 0 });
+    }
+    for (const id of this.spellsSeen) if (!present.has(id)) this.spellsSeen.delete(id);
+    for (const id of this.launched.keys()) if (!present.has(id)) this.launched.delete(id);
+  }
+
+  private drawnAt(id: number, current: Vec2, alpha: number): Vec2 {
     if (id === this.playerId && this.shownSelf) {
       const from = this.shownSelfBefore;
       const to = this.shownSelf;
@@ -856,9 +944,16 @@ export class NetMatch implements MatchView {
     let channel: Wizard['channel'] = me.channel;
     // Cuántos pasos lleva el conjuro que tocaste y la Sala todavía no jugó.
     let channelSteps = 0;
+    // Los primeros toques sin confirmar que la Sala ya caminó a cuenta (le llegaron tarde) no se
+    // caminan de nuevo: sus toques sí cuentan (ver `takeInputs` en la Sala).
+    let credit = latest.credit ?? 0;
+    // Cuántos pasos le quedan al conjuro para la caminata: canalizando se camina más lento, así
+    // que la predicción debe saber en qué pasos se canaliza. En la Sala, cada paso juega primero
+    // los toques (✦ empieza el conjuro), luego descuenta el conjuro y al final camina. Antes se
+    // caminaba siempre con el conjuro de la Sala: al tocar ✦ y al terminar de salir, tu mago se
+    // corregía unos 20 cm (dos veces por hechizo, también sin lag).
+    let channelLeft = me.channel?.ticksLeft ?? 0;
     for (const input of this.sent) {
-      pos = walkTarget(latest.state, { ...me, pos }, input.move, rules);
-      if (input.seq <= believedSeq) posThen = pos;
       if (input.move.x !== 0 || input.move.z !== 0) facing = normalize(input.move, me.facing);
       if (channel && channel !== me.channel) channelSteps++;
       for (const intent of input.intents) {
@@ -872,10 +967,19 @@ export class NetMatch implements MatchView {
               aim: { x: intent.dirX, z: intent.dirZ },
             };
             channelSteps = 0;
+            if (channelLeft === 0) channelLeft = channel.ticksLeft;
           }
           weave = [];
         }
       }
+      if (channelLeft > 0) channelLeft--;
+      if (credit > 0) credit--;
+      else {
+        const walking = { ...me, pos, channel: channelLeft > 0 ? (channel ?? me.channel) : null };
+        // Como el núcleo (`applyIntents`): el joystick no pasa de 1.
+        pos = walkTarget(latest.state, walking, clampLength(input.move, 1), rules);
+      }
+      if (input.seq <= believedSeq) posThen = pos;
     }
     if (channel && channel !== me.channel) {
       // Solo para verlo: la Sala decide cuándo sale. Se queda en el último paso hasta que llegue.
@@ -935,8 +1039,22 @@ export class NetMatch implements MatchView {
     if (this.returnCheck) clearTimeout(this.returnCheck);
     if (this.pingTimer) clearInterval(this.pingTimer);
     this.closeFast();
+    this.dropSpares();
     this.socket?.close(1000, 'Salió');
     this.socket = null;
+  }
+
+  /** Suelta los intentos de conexión que siguen esperando al lado del actual. */
+  private dropSpares(except?: WebSocket): void {
+    for (const spare of this.spares) {
+      if (spare === except) continue;
+      this.spares.delete(spare);
+      try {
+        spare.close();
+      } catch {
+        // Ya estaba cerrándose.
+      }
+    }
   }
 
   /** Si la Sala dice que no ves a ese rival (escondido o por tu Ceguera). */
@@ -956,8 +1074,51 @@ export class NetMatch implements MatchView {
       if (socket !== this.socket || socket.readyState !== WebSocket.CONNECTING) return;
       this.abandon(socket, 4005);
     }, CONNECT_TIMEOUT_MS);
+    // Sin respuesta en un rato, otro intento al lado (ver `OVERLAP_MS`); este sigue hasta su tope.
+    setTimeout(() => {
+      if (this.closed || socket !== this.socket || socket.readyState !== WebSocket.CONNECTING) {
+        return;
+      }
+      // Siempre hay uno nuevo cada `OVERLAP_MS`: si ya hay muchos esperando, se suelta el más viejo.
+      if (this.spares.size >= MAX_SPARES) {
+        const oldest = this.spares.values().next().value;
+        if (oldest) {
+          this.spares.delete(oldest);
+          try {
+            oldest.close();
+          } catch {
+            // Ya estaba cerrándose.
+          }
+        }
+      }
+      this.spares.add(socket);
+      setTimeout(() => {
+        if (!this.spares.delete(socket)) return;
+        try {
+          socket.close();
+        } catch {
+          // Ya estaba cerrándose.
+        }
+      }, CONNECT_TIMEOUT_MS - OVERLAP_MS);
+      this.connect();
+    }, OVERLAP_MS);
     socket.addEventListener('open', () => {
+      if (this.spares.has(socket)) {
+        // Un intento anterior abrió primero: se queda ese y se suelta el actual.
+        this.spares.delete(socket);
+        const current = this.socket;
+        this.socket = socket;
+        this.decoder = new StateDecoder();
+        if (current && current !== socket) {
+          try {
+            current.close();
+          } catch {
+            // Ya estaba cerrándose.
+          }
+        }
+      }
       if (socket !== this.socket) return;
+      this.dropSpares();
       if (this.lostAt !== 0) {
         this.listener.notice('Conexión recuperada');
         const seconds = Math.round((Date.now() - this.lostAt) / 1000);
@@ -1013,6 +1174,8 @@ export class NetMatch implements MatchView {
     // Ya hay un intento en camino (el corte se detectó dos veces): no se duplica.
     if (this.retryTimer) return;
     const now = Date.now();
+    // El primer intento tras un corte va en el acto; los siguientes, cada `RECONNECT_EVERY_MS`.
+    const firstTry = this.lostAt === 0;
     if (this.lostAt === 0) {
       this.lostAt = now;
       this.summary.cuts++;
@@ -1031,10 +1194,21 @@ export class NetMatch implements MatchView {
       this.close();
       return;
     }
-    this.retryTimer = setTimeout(() => {
-      this.retryTimer = null;
-      if (!this.closed) this.connect();
-    }, RECONNECT_EVERY_MS);
+    this.retryTimer = setTimeout(
+      () => {
+        this.retryTimer = null;
+        if (!this.closed) this.connect();
+      },
+      firstTry ? FIRST_RETRY_MS : RECONNECT_EVERY_MS,
+    );
+  }
+
+  /** Jugando, un socket que no trae nada hace `PLAYING_SILENCE_MS` está colgado: se reconecta. */
+  private checkSilence(): void {
+    const socket = this.socket;
+    if (!socket || socket.readyState !== WebSocket.OPEN || document.hidden) return;
+    if (!this.started || this.netStage.kind !== 'playing' || this.lastHeard === 0) return;
+    if (performance.now() - this.lastHeard > PLAYING_SILENCE_MS) this.abandon(socket, 4004);
   }
 
   /** Cada 2 s: mide el ping y revisa que la conexión siga viva aunque no lo haya avisado. */
@@ -1073,6 +1247,7 @@ export class NetMatch implements MatchView {
     }
     const socket = this.socket;
     if (socket?.readyState === WebSocket.CONNECTING) {
+      this.dropSpares();
       this.socket = null;
       try {
         socket.close();
@@ -1128,6 +1303,7 @@ export class NetMatch implements MatchView {
     this.catchUp = 0;
     this.coast = null;
     this.correction = null;
+    this.launched.clear();
     this.sent.length = 0;
     this.pendingLock = null;
     this.resuming = true;
@@ -1181,6 +1357,7 @@ export class NetMatch implements MatchView {
         this.catchUp = 0;
         this.coast = null;
         this.correction = null;
+        this.launched.clear();
         this.rematchAsked = false;
         this.recorder.reset();
         this.summary = new NetSummary();
@@ -1546,6 +1723,11 @@ type MovingSpell = Extract<
   SpellEntity,
   { kind: 'projectile' | 'summon' | 'sweeper' | 'guidedBolt' }
 >;
+/** Lo que sale volando de la mano de quien lo lanza (las invocaciones caminan desde su lugar). */
+function launchesFromHand(spell: SpellEntity): spell is MovingSpell {
+  return spell.kind === 'projectile' || spell.kind === 'guidedBolt' || spell.kind === 'sweeper';
+}
+
 function movesSmoothly(spell: SpellEntity): spell is MovingSpell {
   return (
     spell.kind === 'projectile' ||
@@ -1574,6 +1756,7 @@ function glyphById(id: string): Glyph | undefined {
 function toStage(stage: NetStage, previous: MatchStage): MatchStage {
   switch (stage.kind) {
     case 'lobby':
+    case 'loading':
     case 'playing':
       return { kind: 'playing' };
     case 'intermission':

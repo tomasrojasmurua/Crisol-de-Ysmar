@@ -72,12 +72,26 @@ tocas ✦.
   tuyo ya jugó (`ack`); el celular parte de tu mago en el estado más nuevo y repite encima lo que
   falta con `walkTarget`, la misma función con que camina el núcleo. Tu tejido también se ve al
   tocar. Los demás se ven un poco en el pasado, interpolados. El colchón se adapta a la red.
+  La predicción camina igual que la Sala también canalizando (más lento, `channelMoveMultiplier`):
+  cada toque se juega en el orden de la Sala (toques, conjuro, caminata). Antes caminaba siempre
+  con el conjuro del último estado, y al tocar ✦ y al salir el hechizo tu mago se corregía unos
+  20 cm, unas 45 veces por minuto también sin lag.
+- **Tus proyectiles salen de tu mano** (`anchorLaunches` en `NetMatch`): la Sala los lanza desde
+  tu mago en el estado que se muestra, que va atrás del predicho (el colchón más la ida y vuelta).
+  Al aparecer se dibujan corridos esa diferencia y se acomodan a su camino en 8 pasos. Antes
+  salían de 0,5 a 2 m detrás de tu mago con 80 a 200 ms de lag.
 - **Un mensaje de toques por paso** (`takeInputs` en `duel.ts`): la Sala juega los toques como
   los jugó el celular, uno por paso; si la red trae dos juntos, el segundo espera al paso
   siguiente (más de 2 esperando se juntan, para no atrasar). Antes se jugaban todos juntos: el
   mago caminaba un paso donde el celular había caminado dos, y tu mago daba saltitos atrás y
   adelante cada vez que la red se trababa. Mientras la IA juega por alguien, lo que llega se
   descarta.
+  **Una caminata por toque:** si en un paso no llegó el toque (la red lo atrasó), la Sala camina
+  igual en la última dirección y lo anota "a cuenta" (`credit` en el estado, protocolo 37, hasta
+  medio segundo); cuando llega, juega sus toques sin volver a caminar por él, y el celular no
+  repite al predecir los toques ya caminados a cuenta. Si se juntan más de 2, los pasos de los que
+  se juegan juntos se caminan igual antes del paso (`walkAhead`, con `walkTarget` del núcleo).
+  Antes la Sala quedaba un paso adelante tras cada atraso y uno atrás al juntar.
 - **Corrección suave de tu mago** (`smoothSelf` en `NetMatch`): si la Sala te pone en otro lado
   (un empujón, un choque, un toque que llegó tarde), la diferencia se absorbe en unos pasos (la
   mitad en ~70 ms) en vez de verse de golpe; más de 3 m (un salto de verdad) se ve de una vez.
@@ -121,20 +135,30 @@ tocas ✦.
 - Medir: `?lag=150&perdida=5` en la dirección simula 150 ms de ida y vuelta y un 5% de mensajes
   atrasados (`net/LagSimulator.ts`). El indicador de red muestra ping, colchón, cortes, kB/s y el
   estado más grande del último rato.
+- Cómo se siente (no corre en CI): `apps/client/red/sensacion.test.ts` juega con 3 celulares
+  sin pantalla y la red pedida (`LAG`, `PERDIDA`) y cuenta, cuadro a cuadro y con el mismo
+  `interpolated` del dibujo, las correcciones y retrocesos de tu mago, los tirones de los rivales
+  y a qué distancia de tu mano salen tus proyectiles (`sensacion.ts`). Con `SENSACION_DETALLE=1`
+  anota cada corrección con lo que decía la Sala. Sirve para comparar antes y después de un
+  cambio en la misma máquina.
 - Prueba de estrés (no corre en CI; necesita `pnpm dev:server`):
   - `apps/server/red/simulacion.test.ts`: 6 clientes simples contra la Sala, con lag y cortes.
   - `apps/client/red/celulares.test.ts`: 6 celulares sin pantalla, cada uno en su proceso con el
     código de red real (`NetMatch`), simulan una noche con amigos: quien crea la sala con 750 ms y
     15% de pérdida, túneles, WhatsApp con la conexión cortada por iOS, recargas y señal
-    intermitente. Falla si alguno no vuelve a jugar su mago en 12 s tras cada problema.
+    intermitente. Falla si alguno no vuelve a jugar su mago en 12 s tras cada problema. (Hasta el
+    protocolo 37 estos celulares jugaban sin el lag ni la pérdida pedidos: `entorno.ts` se
+    importaba después de `NetMatch`, que lee `?lag=` al cargarse.)
 - Celular robusto:
   - **App de fondo:** al ocultarse la pestaña el celular manda `away`; la IA juega por ti y la Sala
     deja de mandarte el estado (ahorra batería y datos). Al volver, se descarta lo viejo y llega
     un estado completo. Antes, tu mago seguía caminando en la última dirección.
   - **Silencio:** jugando, si un jugador conectado no manda nada en 2 s (túnel, cambio de wifi a
     4G), la IA lo cubre hasta que vuelva a hablar. Los demás ven el aviso.
-  - **Conexión colgada:** si con la app a la vista no llega nada en 6 s, el celular corta y
-    reconecta. Un intento de conexión que no contesta en 8 s se abandona y se repite (sin señal,
+  - **Conexión colgada:** si con la app a la vista no llega nada en 6 s (3 s jugando, cuando la
+    Sala manda 30 estados por segundo), el celular corta y reconecta; el primer intento va en el
+    acto. Si un intento no contesta en 2,5 s se lanza otro al lado sin soltar el anterior y se
+    queda el que abra primero: un intento que salió sin señal queda esperando aunque vuelva. Un intento de conexión que no contesta en 8 s se abandona y se repite (sin señal,
     el celular puede dejarlo colgado más de un minuto). Con el evento `online` reintenta en el
     acto, también si había un intento colgado.
   - **Sala de espera:** manda quien llegó primero entre los que siguen respondiendo (cualquier
@@ -294,9 +318,12 @@ sombras. Reglas que lo sostienen:
   `ui/MatchLoading.ts`). Muestra el lugar, quiénes pelean, el Presagio y un consejo, y mientras
   tanto baja los hechiceros de Meshy de todos los magos y compila la escena ya armada (mapa,
   magos, bestias y santuarios) sin dibujarla; después la dibuja dos cuadros detrás de la pantalla
-  y recién ahí la deja ver. Contra la IA la partida espera quieta (al menos 1,5 s, a lo más 6 s);
-  en red la Sala no espera, así que se levanta apenas está lista (a lo más 2 s). Esos cuadros no
-  cuentan para la resolución adaptativa ni para el informe de la partida.
+  y recién ahí la deja ver. Contra la IA la partida espera quieta (al menos 1,5 s y hasta que todo
+  esté listo, con un tope de 20 s por si algo no baja); en red la Sala arma la partida y la deja
+  quieta (etapa `loading`) hasta que cada celular avisa que terminó (`loaded`) o pasan 15 s
+  (`LOADING_TICKS`), y empieza a la vez para todos; quien se cortó o salió de la app no frena a
+  los demás. Esos cuadros no cuentan para la resolución adaptativa ni para el informe de la
+  partida.
 - **Al abrir, la pantalla de arranque** (`index.html` y `platform/BootScreen.ts`): logo y una
   barra que avanza sola mientras baja el código y después con lo que de verdad falta para ver el
   menú completo (letras, pintura del campamento y tu hechicero). No agrega espera: se va a los

@@ -292,6 +292,9 @@ export class RoomHost {
       case 'rematch':
         if (playerId !== undefined) this.duel.rematch(playerId);
         return;
+      case 'loaded':
+        if (playerId !== undefined) this.duel.loaded(playerId);
+        return;
       case 'settings': {
         if (playerId === undefined) return;
         const moved = this.duel.configure(playerId, message.settings);

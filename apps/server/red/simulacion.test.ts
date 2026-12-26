@@ -204,6 +204,8 @@ class Phone {
       if (frame.stage.kind === 'choosing' && !frame.stage.chosen && frame.stage.options[0]) {
         if (Math.random() < 0.05) this.send({ type: 'glyph', glyphId: frame.stage.options[0] });
       }
+      // Como la pantalla de carga: cada celular termina a su ritmo.
+      if (frame.stage.kind === 'loading' && Math.random() < 0.1) this.send({ type: 'loaded' });
       if (frame.stage.kind === 'finished' && !frame.stage.rematch.includes(this.playerId)) {
         if (Math.random() < 0.02) this.send({ type: 'rematch' });
       }

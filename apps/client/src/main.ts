@@ -1220,7 +1220,7 @@ let lastTip = '';
 
 /**
  * Tapa la partida recién armada con la pantalla de carga hasta que esté lista. Contra la IA la
- * partida espera quieta detrás; en red sigue su curso (la Sala no espera) y se levanta enseguida.
+ * partida espera quieta detrás; en red la Sala espera a que todos terminen de cargar.
  */
 function loadMatch(current: MatchView, origin: LoadingOrigin): void {
   const jungle = rules.arenaRadius > PLAZA_ARENA_RADIUS;
@@ -1238,7 +1238,7 @@ function loadMatch(current: MatchView, origin: LoadingOrigin): void {
     lastTip,
   );
   const outfits = [...view.wizardLooks.values()].map((look) => look.outfit);
-  void loader.run(info, outfits, current === net).then((shown) => {
+  void loader.run(info, outfits, current === net ? net : null).then((shown) => {
     if (shown) obstacles.invalidate();
   });
 }

@@ -4,15 +4,23 @@ import { preloadSkinnedWizard } from '../render/wizard/SkinnedWizard';
 import type { LoadingInfo, MatchLoading } from '../ui/MatchLoading';
 
 /**
- * Cuánto se queda a la vista la pantalla de carga. Contra la IA la partida espera quieta detrás,
- * así que hay tiempo de leer el consejo y de bajar lo que falte. En red la Sala ya empezó: se
- * levanta apenas todo está listo, y nunca tarda más que un par de segundos de la Caza (con los
- * magos lejos entre sí), aunque algo no haya bajado.
+ * Cuánto se queda a la vista la pantalla de carga. Se espera a que todo esté listo (hechiceros,
+ * sombreadores y hechizos cebados): Tomás prefiere una carga más larga a una partida con tirones.
+ * Contra la IA la partida espera quieta detrás. En red la Sala espera a que todos terminen de
+ * cargar (o a su tope, `LOADING_TICKS` en la Sala) y recién ahí empieza, igual para todos.
+ * Los topes de aquí son solo por si algo no baja nunca (sin señal).
  */
 const LIMITS = {
-  local: { minMs: 1500, maxMs: 6000 },
-  online: { minMs: 600, maxMs: 2000 },
+  local: { minMs: 1500, maxMs: 20_000 },
+  online: { minMs: 600, maxMs: 16_000 },
 } as const;
+
+/** En red: avisar a la Sala que este celular terminó y saber si los demás también. */
+export interface MatchSync {
+  markLoaded(): void;
+  /** La Sala todavía espera a alguien (la partida no empezó). */
+  readonly syncing: boolean;
+}
 
 /**
  * Qué hace la partida mientras la pantalla de carga la tapa:
@@ -47,9 +55,13 @@ export class MatchLoader {
    * Muestra la pantalla, prepara la partida que ya se armó (con `beginMatch`) y la deja ver.
    * Devuelve false si se canceló a medio camino (volvió al menú o empezó otra).
    */
-  async run(info: LoadingInfo, outfits: readonly string[], online: boolean): Promise<boolean> {
+  async run(
+    info: LoadingInfo,
+    outfits: readonly string[],
+    sync: MatchSync | null,
+  ): Promise<boolean> {
     const token = ++this.token;
-    const limits = online ? LIMITS.online : LIMITS.local;
+    const limits = sync ? LIMITS.online : LIMITS.local;
     const started = performance.now();
     const deadline = started + limits.maxMs;
     const stale = (): boolean => token !== this.token;
@@ -91,6 +103,15 @@ export class MatchLoader {
     this.screen.progress(0.9);
     await nextFrame();
     await nextFrame();
+    // 4. En red, hasta que todos terminen: la Sala da la partida por empezada a la vez para todos.
+    if (sync) {
+      sync.markLoaded();
+      this.screen.progress(0.96);
+      while (sync.syncing && performance.now() < deadline) {
+        await nextFrame();
+        if (stale()) return false;
+      }
+    }
     const rest = started + limits.minMs - performance.now();
     if (rest > 0) await wait(rest);
     if (stale()) return false;
