@@ -2,7 +2,7 @@ import type { ElementId, Highlight, Intent, MatchState, WizardMatchStats } from 
 import type { RoomSettings } from './settings';
 
 /** Se sube cuando cambia el formato de los mensajes; cliente y Sala deben coincidir. */
-export const PROTOCOL_VERSION = 36;
+export const PROTOCOL_VERSION = 37;
 
 /** Cómo se ve un hechicero: su modelo de Meshy y el color de su ropa. Solo cosmético. */
 export interface PlayerLook {
@@ -153,6 +153,12 @@ export type ServerMessage =
 export interface StateFrame {
   /** El último mensaje de toques tuyo que ya entró a la simulación (para la predicción). */
   readonly ack: number;
+  /**
+   * Pasos que la Sala caminó con tu mago a cuenta de toques tuyos que todavía no le llegan (la
+   * red los atrasó): al predecir, los primeros `credit` toques sin confirmar no se caminan de
+   * nuevo. Sin el campo, cero. Ver `takeInputs` en `apps/server/src/duel.ts`.
+   */
+  readonly credit?: number;
   readonly state: MatchState;
   readonly stage: NetStage;
   readonly wins: readonly number[];

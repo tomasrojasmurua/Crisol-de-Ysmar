@@ -8,6 +8,7 @@ import {
   INTERMISSION_TICKS,
   LOADING_TICKS,
   LOBBY_GRACE_TICKS,
+  MAX_CREDIT,
   QUICK_START_TICKS,
   SILENT_TICKS,
 } from './duel';
@@ -273,6 +274,64 @@ describe('Sala: los toques, uno por paso', () => {
     duel.tick();
     duel.tick();
     expect(duel.ackOf(1)).toBe(6);
+  });
+});
+
+describe('Sala: tu mago camina una vez por cada toque, aunque la red los atrase o junte', () => {
+  function playing(): DuelHost {
+    const duel = host();
+    duel.join({ name: 'A' });
+    duel.join({ name: 'B' });
+    duel.begin(1);
+    return duel;
+  }
+  const move = [{ kind: 'move', x: 1, z: 0 }] as const;
+  const frame = (duel: DuelHost) => duel.frameFor(1, structuredClone(duel.state as MatchState));
+
+  it('si un toque llega tarde, camina a cuenta y al llegar no camina de nuevo por él', () => {
+    const duel = playing();
+    const x = (): number => duel.state?.wizards[0]?.pos.x ?? 0;
+    const start = x();
+    duel.intents(1, [...move], 1);
+    duel.tick();
+    const step = x() - start;
+    expect(step).toBeGreaterThan(0);
+    // El 2 no llegó a tiempo: se sigue en la misma dirección, anotado a cuenta.
+    duel.tick();
+    expect(duel.ackOf(1)).toBe(1);
+    expect(duel.creditOf(1)).toBe(1);
+    expect(frame(duel).credit).toBe(1);
+    duel.intents(1, [...move], 2);
+    duel.intents(1, [...move], 3);
+    duel.tick();
+    expect(duel.ackOf(1)).toBe(3);
+    expect(duel.creditOf(1)).toBe(0);
+    expect(frame(duel).credit).toBeUndefined();
+    // Tres toques, tres pasos (antes: tres pasos y uno más guardado para después).
+    expect(x() - start).toBeCloseTo(3 * step, 6);
+  });
+
+  it('si se juntan muchos, los juega juntos pero camina todos sus pasos', () => {
+    const duel = playing();
+    const x = (): number => duel.state?.wizards[0]?.pos.x ?? 0;
+    const start = x();
+    duel.intents(1, [...move], 1);
+    duel.tick();
+    const step = x() - start;
+    for (let seq = 2; seq <= 7; seq++) duel.intents(1, [...move], seq);
+    duel.tick();
+    expect(duel.ackOf(1)).toBe(5);
+    duel.tick();
+    duel.tick();
+    expect(duel.ackOf(1)).toBe(7);
+    expect(x() - start).toBeCloseTo(7 * step, 6);
+  });
+
+  it('a cuenta camina a lo más medio segundo', () => {
+    const duel = playing();
+    duel.intents(1, [...move], 1);
+    for (let i = 0; i < 40; i++) duel.tick();
+    expect(duel.creditOf(1)).toBe(MAX_CREDIT);
   });
 });
 

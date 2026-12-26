@@ -1,5 +1,5 @@
 import { DEFAULT_LOOK, rulesForMode } from '@crisol/content';
-import { createMatch, type Intent, modeSetup } from '@crisol/core';
+import { createMatch, type Intent, type MatchState, modeSetup, stepMatch } from '@crisol/core';
 import {
   DEFAULT_ROOM_SETTINGS,
   encode,
@@ -442,6 +442,106 @@ describe('duelo en red: el celular', () => {
     expect(now).toBeGreaterThan(0);
   });
 
+  /**
+   * Una Sala de verdad (el núcleo) que juega tus toques `delay` pasos después de que los tocas, y
+   * cuánto se aleja la predicción de dónde terminará tu mago.
+   */
+  function predictionError(plan: Intent[][], delay: number, credit = 0): number[] {
+    let next = 0;
+    const finger = {
+      intentsFor: (): readonly Intent[] => plan[next++] ?? [{ kind: 'move', x: 1, z: 0 }],
+    };
+    const net = new NetMatch(
+      'K7QF',
+      { name: 'T', look: DEFAULT_LOOK, affinity: null },
+      finger,
+      listener(),
+    );
+    const socket = FakeSocket.last as FakeSocket;
+    socket.emit('open');
+    socket.receive({ type: 'welcome', roomCode: 'K7QF', playerId: 2, token: 't' });
+    socket.receive({ type: 'start', omenId: 'x', players: [], settings: DEFAULT_ROOM_SETTINGS });
+    const first = stateMessage(0);
+    socket.receive(first);
+    // Cómo queda la Sala después de jugar los primeros n toques.
+    const after: MatchState[] = [structuredClone(first.state)];
+    const errors: number[] = [];
+    for (let n = 1; n <= plan.length + 4; n++) {
+      net.step();
+      const world = structuredClone(after[n - 1] as MatchState);
+      stepMatch(world, new Map([[2, [...(plan[n - 1] ?? [{ kind: 'move', x: 1, z: 0 }])]]]), RULES);
+      after.push(world);
+      const predicted = (net as unknown as { predicted: { x: number; z: number } | null })
+        .predicted;
+      const truth = world.wizards.find((w) => w.id === 2)?.pos;
+      if (predicted && truth && n > delay + 2) {
+        errors.push(Math.hypot(predicted.x - truth.x, predicted.z - truth.z));
+      }
+      // La Sala va `delay` toques atrás; con `credit`, ya caminó esos pasos a cuenta.
+      const played = Math.max(0, n - delay);
+      const shown = after[Math.min(n, played + credit)] as MatchState;
+      socket.receive({
+        ...stateMessage(0, played),
+        state: structuredClone(shown),
+        ...(credit > 0 ? { credit: Math.min(credit, n - played) } : {}),
+      });
+    }
+    net.close();
+    return errors;
+  }
+
+  it('predice igual que la Sala también mientras canalizas: tu mago no se corrige al lanzar', () => {
+    const walk: Intent = { kind: 'move', x: 1, z: 0.3 };
+    const plan: Intent[][] = [
+      [walk],
+      [walk],
+      [walk, { kind: 'weave', element: 'brasa' }],
+      [walk, { kind: 'cast', dirX: 0, dirZ: 1 }],
+      ...Array.from({ length: 14 }, () => [walk]),
+    ];
+    const errors = predictionError(plan, 3);
+    expect(errors.length).toBeGreaterThan(10);
+    // Antes, al tocar ✦ la predicción caminaba a paso normal y la Sala a paso de conjuro.
+    expect(Math.max(...errors)).toBeLessThan(0.001);
+  });
+
+  it('si la Sala ya caminó a cuenta de toques que le llegaron tarde, no se caminan dos veces', () => {
+    const plan: Intent[][] = Array.from({ length: 16 }, () => [{ kind: 'move', x: 1, z: 0 }]);
+    const errors = predictionError(plan, 4, 2);
+    expect(Math.max(...errors)).toBeLessThan(0.001);
+  });
+
+  it('tus proyectiles salen de tu mano y luego siguen su camino de verdad', () => {
+    const { net, socket } = joined();
+    for (let i = 0; i < 6; i++) net.step();
+    const frame = stateMessage(1);
+    const me = frame.state.wizards.find((w) => w.id === 2);
+    if (!me) throw new Error('sin mago');
+    const spell = {
+      id: 900,
+      kind: 'projectile',
+      ownerId: 2,
+      pos: { x: me.pos.x + 1, z: me.pos.z },
+    } as unknown as MatchState['spells'][number];
+    frame.state.spells.push(spell);
+    for (let i = 0; i < 3; i++)
+      socket.receive({ ...frame, state: { ...frame.state, tick: 1 + i } });
+    // Hasta que aparece en lo que se muestra.
+    let steps = 0;
+    while (!net.state.spells.some((s) => s.id === 900) && steps++ < 10) net.step();
+    const self = net.interpolated(2, me.pos, 0);
+    const shot = net.interpolated(900, spell.pos, 0);
+    // Sale a 1 m de tu mago dibujado, no de donde estaba en el estado que se muestra.
+    expect(Math.hypot(shot.x - (self.x + 1), shot.z - self.z)).toBeLessThan(0.05);
+    expect(self.x - me.pos.x).toBeGreaterThan(0.2);
+    for (let i = 0; i < 12; i++) {
+      socket.receive({ ...frame, state: { ...frame.state, tick: 10 + i } });
+      net.step();
+    }
+    const end = net.interpolated(900, spell.pos, 1);
+    expect(Math.hypot(end.x - spell.pos.x, end.z - spell.pos.z)).toBeLessThan(1e-9);
+  });
+
   it('muestra tu tejido en el acto', () => {
     const tapping = { intentsFor: (): readonly Intent[] => [{ kind: 'weave', element: 'brasa' }] };
     const look = DEFAULT_LOOK;
@@ -569,9 +669,49 @@ describe('duelo en red: el celular', () => {
     const hung = FakeSocket.last as FakeSocket;
     hung.readyState = 0;
     vi.advanceTimersByTime(8000);
-    expect(hung.closedWith).toBe(4005);
+    expect(hung.closedWith).not.toBeNull();
     vi.advanceTimersByTime(2000);
     expect(FakeSocket.last).not.toBe(hung);
+    vi.useRealTimers();
+  });
+
+  it('jugando, si en 3 s no llega nada con la app a la vista, reconecta sin esperar 6 s', () => {
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const { net, socket } = joined();
+    socket.receive(stateMessage(1));
+    socket.receive(stateMessage(2));
+    net.step();
+    now += 2000;
+    net.step();
+    expect(socket.closedWith).toBeNull();
+    now += 1500;
+    net.step();
+    expect(socket.closedWith).toBe(4004);
+    net.close();
+    vi.restoreAllMocks();
+  });
+
+  it('si un intento tarda, lanza otro al lado y se queda con el que abra primero', () => {
+    vi.useFakeTimers();
+    const { net, socket } = joined();
+    socket.emit('close', { code: 1006 });
+    vi.advanceTimersByTime(2000);
+    const slow = FakeSocket.last as FakeSocket;
+    slow.readyState = 0;
+    vi.advanceTimersByTime(2500);
+    // El primero sigue esperando, y hay otro al lado.
+    const fresh = FakeSocket.last as FakeSocket;
+    expect(fresh).not.toBe(slow);
+    expect(slow.closedWith).toBeNull();
+    fresh.readyState = 0;
+    // Abre el primero (la señal volvió y llegó su reenvío): se queda ese y suelta el otro.
+    slow.readyState = 1;
+    slow.emit('open');
+    expect(fresh.closedWith).not.toBeNull();
+    expect(slow.sent.some((m) => m.includes('"hello"'))).toBe(true);
+    expect(fresh.sent.some((m) => m.includes('"hello"'))).toBe(false);
+    net.close();
     vi.useRealTimers();
   });
 

@@ -5,11 +5,15 @@
  * perder la señal, empezar la partida. Cada segundo cuenta cómo le va.
  */
 
+// Primero el navegador de mentira: `NetMatch` lee la dirección (`?lag=`) al cargarse. Antes se
+// importaba después y estos celulares jugaban sin el lag ni la pérdida que se les pedía.
+import './entorno';
 import { cleanLook, GLYPHS } from '@crisol/content';
 import { BotController, type Controller, type Intent, TICK_MS } from '@crisol/core';
 import type { NetListener } from '../src/net/NetMatch';
 import { NetMatch } from '../src/net/NetMatch';
 import { killSockets, setHidden, signalBack, signalLost } from './entorno';
+import { type Feel, FeelMeter } from './sensacion';
 
 /** Lo que el celular le cuenta a la prueba. */
 export interface PhoneStatus {
@@ -28,6 +32,8 @@ export interface PhoneStatus {
   readonly tick: number;
   /** Cuándo llegó el último mensaje de la Sala, de cualquier tipo. */
   readonly lastHeardAt: number;
+  /** Cómo se vio la partida (solo con `SENSACION=1`, ver `sensacion.ts`). */
+  readonly feel?: Feel;
 }
 
 /** Lo que la prueba le pide al celular. */
@@ -42,12 +48,14 @@ const NAME = process.env.NOMBRE ?? 'Amigo';
 const CODE = process.env.CODIGO ?? '';
 
 let bot: BotController | null = null;
+let meter: FeelMeter | null = null;
 // Como el dedo de verdad, manda dónde camina en cada paso aunque la IA no quiera hacer nada (por
 // ejemplo, con su mago caído): si no, la Sala lo daría por callado.
 const human: Controller = {
   intentsFor: (state, self): readonly Intent[] => {
     const intents = [...(bot?.intentsFor(state, self) ?? [])];
     if (!intents.some((i) => i.kind === 'move')) intents.unshift({ kind: 'move', x: 0, z: 0 });
+    meter?.noteIntents(intents);
     return intents;
   },
 };
@@ -83,11 +91,13 @@ const match = new NetMatch(
   human,
   listener,
 );
+if (process.env.SENSACION === '1') meter = new FeelMeter(match);
 
 // La pantalla: 30 pasos por segundo con la app a la vista (afuera, el navegador la congela).
 setInterval(() => {
   if (document.hidden) return;
   match.step();
+  meter?.stepped();
   if (match.state.tick !== lastTick) {
     lastTick = match.state.tick;
     lastFrameAt = Date.now();
@@ -122,6 +132,7 @@ setInterval(() => {
     tick: match.state.tick,
     lastHeardAt:
       Date.now() - (performance.now() - (match as unknown as { lastHeard: number }).lastHeard),
+    ...(meter ? { feel: meter.report() } : {}),
   };
   process.send?.({ status });
 }, 250);
